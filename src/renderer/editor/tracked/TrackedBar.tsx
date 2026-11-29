@@ -2,7 +2,7 @@ import type { AgentInfo, AgentId } from "../../../shared/types/agents";
 import type { TrackedDetail } from "../../../shared/types/providers";
 import type { TrackedSession } from "../../../shared/types/terminals";
 import { agentEntry, AgentIcon } from "../../ui/agent-icons";
-import { BAR_MENU_DROP, useAnchoredMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
+import { BAR_MENU_DROP, BAR_MENU_EDGE, useAnchoredMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { askName, confirmed } from "../../ui/Dialog";
 import { IconButton } from "../../ui/IconButton";
 import { RemoteIcon, SendIcon, PencilIcon, TrashIcon } from "../../ui/icons";
@@ -73,7 +73,7 @@ export function TrackedBar({
   const request = changeRequestOf(issue);
   // As a pane's new-tab menu: a button's padding off it, and beside the bar, whose stacking it slides
   // out from behind.
-  const agentMenu = useAnchoredMenu((rect) => ({ x: rect.left - 6, y: rect.bottom + BAR_MENU_DROP }), true);
+  const agentMenu = useAnchoredMenu((rect) => ({ x: rect.left - 6, y: rect.bottom + BAR_MENU_DROP, edgeGap: BAR_MENU_EDGE }), true);
   const agentEntries = (): ContextMenuEntry[] => {
     const offered = trackedAgentEntries(agents, actions.sendToAgent);
     return offered.length > 0 ? offered : [{ label: "No agent installed" }];

@@ -7,7 +7,7 @@ import { ARCHIVED_TAB_DRAG_TYPE, PANE_LABELS, PRESET_PANES, SESSION_TAB_DRAG_TYP
 import type { PaneId, SplitPreset } from "./pane-layout";
 import { AgentIcon, agentEntry } from "../ui/agent-icons";
 import { agentInfo, agentName } from "../ui/use-agents";
-import { BAR_MENU_DROP, SEPARATOR, useAnchoredMenu, useContextMenu, type ContextMenuEntry } from "../ui/ContextMenu";
+import { BAR_MENU_DROP, BAR_MENU_EDGE, SEPARATOR, useAnchoredMenu, useContextMenu, type ContextMenuEntry } from "../ui/ContextMenu";
 import { askName, confirmed, refusal } from "../ui/Dialog";
 import { notify } from "../ui/Notices";
 import { TerminalHost } from "./TerminalHost";
@@ -149,7 +149,11 @@ export const Pane = memo(function Pane({
   useWatchedSessions("change-request", at.projectId);
   // A pixel into the plus's box (`.new-tab`), in the gap left of its button.
   const plusMenu = useAnchoredMenu(
-    (rect) => ({ x: (newTab.current?.getBoundingClientRect().left ?? rect.left) + 1, y: rect.bottom + BAR_MENU_DROP }),
+    (rect) => ({
+      x: (newTab.current?.getBoundingClientRect().left ?? rect.left) + 1,
+      y: rect.bottom + BAR_MENU_DROP,
+      edgeGap: BAR_MENU_EDGE,
+    }),
     true,
   );
   const tabMenu = useContextMenu<string>();

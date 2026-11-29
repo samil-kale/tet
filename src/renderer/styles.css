@@ -2344,6 +2344,7 @@ button.change-request-check:hover {
 
 .pick-menu {
   min-width: 200px;
+  margin-top: 2px;
 }
 
 /* What marks a picked option stands at the entry's right edge, as `.context-menu-chevron` does; the
@@ -2441,7 +2442,7 @@ button.change-request-check:hover {
    Slides down as a pane's new-tab menu does (`drop-in`), and back up when the mode ends. */
 .annotate-island {
   position: absolute;
-  top: var(--island-gap);
+  top: 2px;
   left: calc(var(--share) * 100%);
   translate: calc(var(--share) * -100%) 0;
   pointer-events: auto;
