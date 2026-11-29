@@ -520,6 +520,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
                     resolved={activeResolved}
                     shown={shown}
                     openIssue={trackedNumberOf("issue", editorTabs[activeResolved.refKey], activeTabId)}
+                    activeTabId={activeTabId}
                     onOpenFile={openEditor}
                     onOpenAccounts={openAccounts}
                   />

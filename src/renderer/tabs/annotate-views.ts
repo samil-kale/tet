@@ -549,7 +549,7 @@ export function startAnnotating(key: string, term: Terminal, edit: (annotationId
   const screen = term.modes.mouseTrackingMode !== "none" ? screenOf(term) : undefined;
   const bounds = screen?.getBoundingClientRect();
   if (screen && bounds && bounds.width >= 1 && bounds.height >= 1) {
-    const corner = { target: screen, x: bounds.right - 1, y: bounds.top };
+    const corner = { target: screen, x: bounds.right - 1, y: bounds.bottom - 1 };
     remake("mousedown", corner);
     remake("mouseup", corner);
   }

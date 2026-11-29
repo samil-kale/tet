@@ -7,7 +7,7 @@ import { openProjectIssueLink } from "../../editor/tracked/tracked-views";
 import { loadProjectTrackedImage } from "../../editor/tracked/tracked-views";
 import { keepAllSeen, keepSeen, keepUnread, useSeen } from "../../editor/tracked/tracked-seen";
 import { newIssueUrl } from "../../editor/tracked/tracked-text";
-import { trackedSessionsOf, useWatchedSessions } from "../../editor/tracked/use-tracked-sessions";
+import { trackedSessionsOf, useTrackedSessions } from "../../editor/tracked/use-tracked-sessions";
 import { trackedSessionEntry } from "../../editor/tracked/TrackedBar";
 import { confirmDeleteIssue } from "../../editor/tracked/TrackedBar";
 import { askTrackedTitle } from "../../editor/tracked/TrackedBar";
@@ -108,7 +108,7 @@ function IssueRow({
   onMenu,
 }: {
   issue: Issue;
-  /** Its tab is the focused pane's active tab. */
+  /** Its tab, or its session's, is the focused pane's active tab. */
   active: boolean;
   /** The tracker created or changed it since its tab last showed it (`isUnread`). */
   unread: boolean;
@@ -159,6 +159,7 @@ export const IssueList = memo(function IssueList({
   resolved,
   shown,
   openIssue,
+  activeTabId,
   onOpenFile,
   onOpenAccounts,
 }: {
@@ -166,6 +167,8 @@ export const IssueList = memo(function IssueList({
   shown: boolean;
   /** The issue of the focused pane's active tab — its row is marked. */
   openIssue: number | null;
+  /** The focused pane's active tab: the row of the issue its session is linked to is marked too. */
+  activeTabId: string | undefined;
   onOpenFile: (ref: ProjectRef, path: string, how?: OpenEditor) => void;
   onOpenAccounts: () => void;
 }) {
@@ -189,8 +192,7 @@ export const IssueList = memo(function IssueList({
   );
   const menu = useContextMenu<Issue>();
   const agents = useAgents();
-  // Read by the row's menu alone, when it opens.
-  useWatchedSessions("issue", projectId);
+  const sessions = useTrackedSessions("issue", projectId);
   const issueDrop = useDropTarget(SESSION_TAB_DRAG_TYPE, (tabId, number: number) => {
     void linkTrackedSession(resolved.ref, tabId, trackedOf(number), (linked) => `Issue #${linked}`);
   });
@@ -334,7 +336,7 @@ export const IssueList = memo(function IssueList({
               <div key={issue.number} className={`tracked-item${entering ? " entering" : ""}${leaving ? " leaving" : ""}`}>
                 <IssueRow
                   issue={issue}
-                  active={issue.number === openIssue}
+                  active={issue.number === openIssue || (activeTabId !== undefined && sessions[issue.number]?.tabId === activeTabId)}
                   unread={unread(issue)}
                   dropTarget={issueDrop.over === issue.number}
                   dropProps={issueDrop.dropPropsOf(issue.number)}

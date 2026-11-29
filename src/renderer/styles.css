@@ -2342,6 +2342,10 @@ button.change-request-check:hover {
   overflow-y: auto;
 }
 
+.dropdown-menu {
+  margin-top: 2px;
+}
+
 .pick-menu {
   min-width: 200px;
   margin-top: 2px;
