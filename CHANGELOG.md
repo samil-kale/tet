@@ -3,6 +3,10 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.29.4 (2026-11-29)
+
+- **Annotate from the keyboard.** Shift+A starts annotating in an agent tab, Enter sends the annotations and Escape ends.
+
 ## 0.29.3 (2026-11-29)
 
 - **Select words and lines in Annotate.** Double click selects a word and triple click a line of the terminal's text.
