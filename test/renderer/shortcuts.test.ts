@@ -24,6 +24,7 @@ describe("shortcutOf", () => {
     assert.equal(shortcutOf(press("X", "KeyX", { shiftKey: true }), WINDOWS), "toggleNotices");
     assert.equal(shortcutOf(press("T", "KeyT", { shiftKey: true }), WINDOWS), "settings");
     assert.equal(shortcutOf(press("S", "KeyS", { shiftKey: true }), WINDOWS), "newShellTab");
+    assert.equal(shortcutOf(press("A", "KeyA", { shiftKey: true }), WINDOWS), "annotate");
   });
 
   it("takes only the platform's modifier, never Alt", () => {

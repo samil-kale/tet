@@ -98,13 +98,47 @@ export function AnnotateOverlay({ at, tabId, shown, waiting }: AnnotateOverlayPr
     return () => clearTimeout(timer);
   }, [closing]);
   const view = snapshot.active ? snapshot : lastActive.current;
+  const count = view?.annotations.length ?? 0;
+  // The pills, the menu and the popup only where the island is on screen and not on its way out.
+  const live = shown && !closing;
+  const terminal = view?.layer?.parentElement;
+  // Enter in the terminal sends, as the island's button does, and Escape ends the mode; with a dialog
+  // open the focus is not in the terminal, so the dialog's own keys answer.
+  const sends = count > 0 && !waiting;
+  useEffect(() => {
+    if (!live || !terminal) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      const enter = event.key === "Enter" && sends;
+      if (
+        !(enter || event.key === "Escape") ||
+        event.shiftKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.metaKey ||
+        event.isComposing ||
+        !(event.target instanceof Node && terminal.contains(event.target))
+      ) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) {
+        if (enter) {
+          sendAnnotations(key);
+        } else {
+          stopAnnotating(key);
+        }
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [live, terminal, sends, key]);
   if (!view) {
     return null;
   }
   const { annotations, hover, menu, pills, layer, selected } = view;
-  const count = annotations.length;
-  // The pills, the menu and the popup only where the island is on screen and not on its way out.
-  const live = shown && !closing;
   const hovered = hover && annotations.find((annotation) => annotation.id === hover.id);
   return (
     <>

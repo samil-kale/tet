@@ -18,6 +18,7 @@ function askComment(quote: string, current?: string): Promise<string | null> {
         onChange={onChange}
         disabled={busy}
         multiline
+        enterSubmits
         sizeKey="annotate-comment"
         ref={field}
         error={error}

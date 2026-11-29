@@ -647,6 +647,8 @@ export function addAnnotation(key: string, kind: AnnotationKind, selected: Selec
   const annotation: Annotation = { ...selected, id: session.nextId++, kind, comment };
   session.term.clearSelection();
   change(session, { annotations: [...session.snapshot.annotations, annotation] });
+  // Back to the terminal, whichever button, menu or dialog it was made from: Enter and Escape are read there.
+  session.term.focus();
 }
 
 export function annotationOf(key: string, annotationId: number): Annotation | undefined {
@@ -657,6 +659,7 @@ export function setComment(key: string, annotationId: number, comment: string): 
   const session = sessions.get(key);
   if (session) {
     change(session, { annotations: session.snapshot.annotations.map((a) => (a.id === annotationId ? { ...a, comment } : a)) });
+    session.term.focus();
   }
 }
 
@@ -664,6 +667,7 @@ export function removeAnnotation(key: string, annotationId: number): void {
   const session = sessions.get(key);
   if (session) {
     change(session, { annotations: session.snapshot.annotations.filter((a) => a.id !== annotationId), hover: undefined });
+    session.term.focus();
   }
 }
 
@@ -672,6 +676,7 @@ export function clearAnnotations(key: string): void {
   const session = sessions.get(key);
   if (session) {
     change(session, { annotations: [], hover: undefined });
+    session.term.focus();
   }
 }
 

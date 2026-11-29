@@ -39,7 +39,8 @@ import { NavigationBar } from "./lanes/NavigationBar";
 import { StatusBar } from "./ui/StatusBar";
 import type { StatusListItem } from "./ui/StatusList";
 import { useWindowCovered } from "./ui/window-covered";
-import { useAgents } from "./ui/use-agents";
+import { agentInfo, useAgents } from "./ui/use-agents";
+import { focusTerminal, hasTerminal, isTabAnnotating, setAnnotating } from "./tabs/terminal-views";
 import { forget, sameList } from "./identity";
 import { onRefClosed, refClosed } from "./ref-lifetime";
 import { PLATFORM } from "./platform";
@@ -347,6 +348,21 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     }
   }, [activeRef, openShellTab]);
 
+  /** The `annotate` shortcut: the focused pane's active tab, where it is a terminal of an agent with
+   *  a prompt and shown. */
+  const annotate = useCallback(() => {
+    const tab = activeResolved && activeTabId ? activeStripTabs?.find((candidate) => candidate.tabId === activeTabId) : undefined;
+    const kinded = tab && kindOf(tab);
+    if (!activeResolved || kinded?.kind !== "terminal") {
+      return;
+    }
+    const { tabId, agentId } = kinded.tab;
+    if (agentInfo(agents, agentId)?.takesPrompt === true && hasTerminal(activeResolved.ref, tabId) && !isTabAnnotating(activeResolved.ref, tabId)) {
+      setAnnotating(activeResolved.ref, tabId, true);
+      focusTerminal(activeResolved.ref, tabId);
+    }
+  }, [activeResolved, activeTabId, activeStripTabs, agents]);
+
   /**
    * Refresh on window focus, for changes the watcher missed. Only the repository or worktree on
    * screen — each other would cost git processes for a state nobody reads.
@@ -375,6 +391,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     nextTab: () => cycleTab(1),
     previousTab: () => cycleTab(-1),
     newShellTab,
+    annotate,
   });
 
   const activeState = (activeRefKey ? states[activeRefKey] : undefined) ?? EMPTY_REPOSITORY_STATE;
