@@ -357,7 +357,11 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
       return;
     }
     const { tabId, agentId } = kinded.tab;
-    if (agentInfo(agents, agentId)?.takesPrompt === true && hasTerminal(activeResolved.ref, tabId) && !isTabAnnotating(activeResolved.ref, tabId)) {
+    if (
+      agentInfo(agents, agentId)?.takesPrompt === true &&
+      hasTerminal(activeResolved.ref, tabId) &&
+      !isTabAnnotating(activeResolved.ref, tabId)
+    ) {
       setAnnotating(activeResolved.ref, tabId, true);
       focusTerminal(activeResolved.ref, tabId);
     }
