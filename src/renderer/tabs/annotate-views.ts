@@ -388,10 +388,10 @@ export function startAnnotating(key: string, term: Terminal, edit: (annotationId
 
   // The left press that a program with the mouse is not given yet, until it is a click or a drag:
   // `pending`, then `starting` while xterm is switched to selecting, then `selecting`.
-  let press: { target: EventTarget | null; x: number; y: number; phase: "pending" | "starting" | "selecting" } | undefined;
+  let press: { target: EventTarget | null; x: number; y: number; detail: number; phase: "pending" | "starting" | "selecting" } | undefined;
   // Our own presses, which the listeners below let through.
   let remaking = false;
-  const remake = (type: "mousedown" | "mouseup", held: Omit<NonNullable<typeof press>, "phase">): void => {
+  const remake = (type: "mousedown" | "mouseup", held: Omit<NonNullable<typeof press>, "phase" | "detail"> & { detail?: number }): void => {
     remaking = true;
     try {
       (held.target ?? element).dispatchEvent(
@@ -401,8 +401,8 @@ export function startAnnotating(key: string, term: Terminal, edit: (annotationId
           view: window,
           clientX: held.x,
           clientY: held.y,
-          // xterm starts a selection only on a single click (`detail` 1), and a made event has 0.
-          detail: 1,
+          // A made event has 0, and xterm selects by it: a word on 2, a line on 3.
+          detail: held.detail ?? 1,
           button: 0,
           buttons: type === "mousedown" ? 1 : 0,
         }),
@@ -421,6 +421,9 @@ export function startAnnotating(key: string, term: Terminal, edit: (annotationId
     if (held.phase === "starting" || Math.hypot(event.clientX - held.x, event.clientY - held.y) < CLICK_SLOP) {
       return;
     }
+    beginSelecting(held);
+  };
+  const beginSelecting = (held: NonNullable<typeof press>): void => {
     held.phase = "starting";
     session.suspended = term.modes.mouseTrackingMode;
     // Without the reporting xterm turns the wheel on an alternate screen into arrow keys.
@@ -501,9 +504,13 @@ export function startAnnotating(key: string, term: Terminal, edit: (annotationId
       event.stopPropagation();
       event.preventDefault();
       term.focus();
-      press = { target: event.target, x: event.clientX, y: event.clientY, phase: "pending" };
+      press = { target: event.target, x: event.clientX, y: event.clientY, detail: event.detail, phase: "pending" };
       document.addEventListener("mousemove", onMove, true);
       document.addEventListener("mouseup", onRelease, true);
+      // A double or triple click selects a word or line in xterm, never the program's.
+      if (event.detail >= 2) {
+        beginSelecting(press);
+      }
     },
     true,
   );
