@@ -1,4 +1,5 @@
 import { memo, useRef } from "react";
+import { CopyLinkButton } from "./CopyLinkButton";
 import { ClearIcon, CloseIcon } from "./icons";
 import {
   centerOrder,
@@ -70,6 +71,7 @@ export const NoticesCenter = memo(function NoticesCenter(openers: NoticeOpeners)
                 }
               >
                 <NoticeBody notice={notice}>
+                  {notice.link && <CopyLinkButton url={notice.link} />}
                   {removable(notice) && (
                     <button
                       type="button"

@@ -15,6 +15,7 @@ import {
   CircleX,
   Code,
   Columns2,
+  Copy,
   Eraser,
   File,
   FileCode,
@@ -392,6 +393,11 @@ export function CommitIcon(props: IconProps) {
 /** Lucide's `git-pull-request` — a pull or merge request, on either host. */
 export function ChangeRequestIcon(props: IconProps) {
   return <Lucide {...props} icon={GitPullRequest} />;
+}
+
+/** Lucide's `copy` — copies a link (`CopyLinkButton`). */
+export function CopyIcon(props: IconProps) {
+  return <Lucide {...props} icon={Copy} />;
 }
 
 /** Lucide's `package` — a stash. */

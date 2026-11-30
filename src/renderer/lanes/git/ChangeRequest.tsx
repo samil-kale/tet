@@ -236,9 +236,10 @@ export async function askChangeRequest(
     return;
   }
   if (found.open) {
-    const { number } = found.open;
+    const { number, url } = found.open;
     notify("info", `${capitalized(kind.noun)} ${changeRequestName(kind, number)} is open already.`, {
       opens: { projectId: ref.projectId, tracked: { kind: "change-request", number } },
+      link: url,
     });
     return;
   }
@@ -314,7 +315,7 @@ export async function askChangeRequest(
     return;
   }
   if (created) {
-    const { number } = created;
+    const { number, url } = created;
     // It stands either way, so what did not follow is told beside it.
     const missed = [
       created.assignError === undefined ? undefined : `Could not assign it: ${created.assignError}.`,
@@ -325,7 +326,7 @@ export async function askChangeRequest(
     notify(
       missed.length > 0 ? "warning" : "info",
       [`Created ${kind.noun} ${changeRequestName(kind, number)} into ${created.into}.`, ...missed].join(" "),
-      { opens: { projectId: ref.projectId, tracked: { kind: "change-request", number } } },
+      { opens: { projectId: ref.projectId, tracked: { kind: "change-request", number } }, link: url },
     );
   }
 }

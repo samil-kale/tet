@@ -3,6 +3,7 @@ import type { TrackedDetail } from "../../../shared/types/providers";
 import type { TrackedSession } from "../../../shared/types/terminals";
 import { agentEntry, AgentIcon } from "../../ui/agent-icons";
 import { BAR_MENU_DROP, BAR_MENU_EDGE, useAnchoredMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
+import { CopyLinkButton } from "../../ui/CopyLinkButton";
 import { askName, confirmed } from "../../ui/Dialog";
 import { IconButton } from "../../ui/IconButton";
 import { RemoteIcon, SendIcon, PencilIcon, TrashIcon } from "../../ui/icons";
@@ -85,6 +86,7 @@ export function TrackedBar({
           <IconButton title="Open in Browser" onClick={() => void window.tet.shell.openUrl(issue.url)}>
             <RemoteIcon />
           </IconButton>
+          <CopyLinkButton url={issue.url} />
           {session ? (
             <IconButton title="Open Session" onClick={() => void openTrackedSession(session)}>
               <AgentIcon agentId={session.agentId} className="line-icon" />

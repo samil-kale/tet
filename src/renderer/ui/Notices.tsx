@@ -8,6 +8,7 @@ import type { TrackedRef } from "../../shared/types/providers";
 import { isWorking } from "../../shared/types/terminals";
 import type { TabDescriptor, TabRef } from "../../shared/types/terminals";
 import { AgentIcon } from "./agent-icons";
+import { CopyLinkButton } from "./CopyLinkButton";
 import { CloseIcon, SeverityIcon } from "./icons";
 import { TabMark } from "./TabMark";
 import { ProgressBar } from "./ProgressBar";
@@ -148,7 +149,7 @@ function runAfterClose(): void {
 }
 
 /** What a notice may carry beside its words. */
-type NoticeOptions = Pick<Notice, "title" | "toast" | "target" | "mark" | "agentId" | "opens">;
+type NoticeOptions = Pick<Notice, "title" | "toast" | "target" | "mark" | "agentId" | "link" | "opens">;
 
 export function notify(severity: NoticeSeverity, message: string, options: NoticeOptions = {}): void {
   const wait = options.toast === false ? 0 : takeSlot("enter");
@@ -160,7 +161,7 @@ export function notify(severity: NoticeSeverity, message: string, options: Notic
 }
 
 function add(severity: NoticeSeverity, message: string, options: NoticeOptions): void {
-  const { title, toast, target, mark, agentId, opens } = options;
+  const { title, toast, target, mark, agentId, link, opens } = options;
   const same = shown
     .get()
     .find(
@@ -185,6 +186,7 @@ function add(severity: NoticeSeverity, message: string, options: NoticeOptions):
     target,
     mark,
     agentId,
+    link,
     opens,
   };
   shown.set([...shown.get().filter((notice) => notice !== same), entry].slice(-CENTER_MAX));
@@ -528,6 +530,7 @@ export const Notices = memo(function Notices(openers: NoticeOpeners) {
               }
             >
               <NoticeBody notice={notice}>
+                {notice.link && <CopyLinkButton url={notice.link} />}
                 <button
                   type="button"
                   className="icon-button"
