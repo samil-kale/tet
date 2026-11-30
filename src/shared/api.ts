@@ -322,19 +322,21 @@ export interface TETApi {
     /** Kills the agent a running suggestion waits on (`suggestCommitMessage`,
      *  `suggestChangeRequest`) — its prompt's Cancel; one is up at a time. */
     cancelSuggestion: () => void;
-    /** Where the checked-out branch's pull or merge request goes, read without asking the host;
-     *  why it has none — no remote on a host, no account there, no branch to merge into. */
-    changeRequestTarget: (ref: ProjectRef) => Promise<ChangeRequestTargetResult>;
-    /** The checked-out branch's open pull or merge request, asked of its host. */
-    findChangeRequest: (ref: ProjectRef) => Promise<ChangeRequestFindResult>;
+    /** Where the pull or merge request of the local branch `from`, the checked-out one unless named,
+     *  goes, read without asking the host; why it has none — no remote on a host, no account there,
+     *  no branch to merge into. */
+    changeRequestTarget: (ref: ProjectRef, from?: string) => Promise<ChangeRequestTargetResult>;
+    /** The local branch `from`'s open pull or merge request, asked of its host. */
+    findChangeRequest: (ref: ProjectRef, from: string) => Promise<ChangeRequestFindResult>;
     /** Who its host lets be assigned to one or review it, and the project's last picks among them. */
-    changeRequestPeople: (ref: ProjectRef) => Promise<ChangeRequestPeopleResult>;
-    /** The settings' `prompts.commitSuggesters` suggest the title and description of the checked-out
-     *  branch's pull or merge request into `into`, in the shape of a commit message: the first line is
-     *  the title. */
-    suggestChangeRequest: (ref: ProjectRef, into: string) => Promise<SuggestionResult>;
-    /** Opens one from the checked-out branch, pushed by then. */
-    createChangeRequest: (ref: ProjectRef, input: ChangeRequestInput) => Promise<ChangeRequestCreateResult>;
+    changeRequestPeople: (ref: ProjectRef, from: string) => Promise<ChangeRequestPeopleResult>;
+    /** The settings' `prompts.commitSuggesters` suggest the title and description of the local
+     *  branch `from`'s pull or merge request into `into`, in the shape of a commit message: the first
+     *  line is the title. */
+    suggestChangeRequest: (ref: ProjectRef, from: string, into: string) => Promise<SuggestionResult>;
+    /** Opens one from the local branch `input.from`, pushed first where the remote lacks what it has;
+     *  a push wanting a login answers `loginUrl`, and the call again takes the `login` typed. */
+    createChangeRequest: (ref: ProjectRef, input: ChangeRequestInput, login?: GitLogin) => Promise<ChangeRequestCreateResult>;
     /** Everything the changes list shows, untracked included. */
     stashPush: (ref: ProjectRef, message: string) => Promise<GitCommandResult>;
     /** By `StashEntry.sha`, looked up when it runs. */

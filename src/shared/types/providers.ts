@@ -1,4 +1,5 @@
 import type { ActionDone, ActionRefused } from "./action";
+import type { GitRefused } from "./git";
 
 export type ProviderId = "github" | "gitlab";
 
@@ -480,16 +481,16 @@ export interface ChangeRequestKind {
   deletesSourceBranch: boolean;
 }
 
-/** Where the checked-out branch's pull or merge request can go: the host's kind, the branches of
- *  its remote it can merge into, and the one offered first (`change-requests/create.ts`: the base
- *  TET recorded, else the default branch). */
+/** Where a local branch's pull or merge request can go: the host's kind, the branches of its remote
+ *  it can merge into, and the one offered first (`change-requests/create.ts`: the base TET recorded,
+ *  else the default branch). */
 export interface ChangeRequestTarget {
   kind: ChangeRequestKind;
   into: string;
   branches: string[];
 }
 
-/** The target, or why the checked-out branch has none. */
+/** The target, or why the branch has none. */
 export type ChangeRequestTargetResult = ChangeRequestTarget | { refusal: string };
 
 /** A pull or merge request, by its number and its page. */
@@ -498,7 +499,7 @@ export interface ChangeRequest {
   url: string;
 }
 
-/** The checked-out branch's open pull or merge request, `open` absent where it has none. */
+/** A local branch's open pull or merge request, `open` absent where it has none. */
 export type ChangeRequestFindResult = (ActionDone & { open?: ChangeRequest }) | ActionRefused;
 
 /** Whom a pull or merge request is assigned to and asked to review, by login; absent for nobody. */
@@ -507,12 +508,14 @@ export interface ChangeRequestPeople {
   reviewer?: string;
 }
 
-/** Who can be assigned to the checked-out branch's pull or merge request or review it, by login, and
- *  the project's last picks among them (`Project.changeRequestPeople`). */
+/** Who can be assigned to a local branch's pull or merge request or review it, by login, and the
+ *  project's last picks among them (`Project.changeRequestPeople`). */
 export type ChangeRequestPeopleResult = (ActionDone & ChangeRequestPeople & { people: string[] }) | ActionRefused;
 
 /** What the dialog asks for: its text, whom it goes to, and what is done with it once it is open. */
 export interface ChangeRequestInput extends ChangeRequestPeople {
+  /** The local branch it is opened from, pushed by then; the checked-out one unless picked. */
+  from: string;
   /** The branch it merges into, one of `ChangeRequestTarget.branches`. */
   into: string;
   title: string;
@@ -530,8 +533,9 @@ export interface ChangeRequestInput extends ChangeRequestPeople {
   deleteSourceBranch: boolean;
 }
 
-/** Opened, with why what was to follow did not: the request stands either way. */
-export type ChangeRequestCreateResult = (ActionDone & ChangeRequest & ChangeRequestFollowUps) | ActionRefused;
+/** Opened, with why what was to follow did not: the request stands either way. Refused as a push of
+ *  its branch is (`loginUrl`) where that went first. */
+export type ChangeRequestCreateResult = (ActionDone & ChangeRequest & ChangeRequestFollowUps) | GitRefused;
 
 /** Why an assignee, a reviewer, an approval or auto-merge asked for did not happen; absent where it
  *  did or was not asked. */

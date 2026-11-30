@@ -243,11 +243,11 @@ discard, `.gitignore`, fetch/pull/push, commit of the checked changes (IntelliJ'
 staging), the read-only commit graph (VS Code's "Auto": HEAD, its upstream and the default branch;
 a commit's files diffed against its first parent; searched by message, author or path), stash of
 all and apply/pop/drop, remote URL, worktrees (add, rename, delete), init and clone (via
-`GitProvider`), a commit message suggested by an installed agent, and a pull or merge request of the
-checked-out branch (`change-requests/create.ts`). Where Desktop differs from git's defaults, follow
-Desktop. The project row's entries are repository-wide and never touch the working tree — but a
-worktree's own row, which is that tree, and its merge into the base, run where the base is checked
-out.
+`GitProvider`), a commit message suggested by an installed agent, and a pull or merge request of a
+local branch, the checked-out one first (`change-requests/create.ts`). Where Desktop differs from
+git's defaults, follow Desktop. The project row's entries are repository-wide and never touch the
+working tree — but a worktree's own row, which is that tree, and its merge into the base, run where
+the base is checked out.
 
 Don't add without being asked: staging or per-line staging, history beyond the graph, cherry-pick,
 revert, squash, reorder, bisect, submodules, conflict resolution beyond aborting, discarding
@@ -261,11 +261,11 @@ per-line decision is for an agent.
   them a tab: the projects (with their worktrees, and the Commands), files, git, the project's
   issues (read from its tracker, written from an issue's tab and the section's new issue, rename and
   delete), its repository's pull or merge requests (read from its own remote, written from their
-  tab) and the archived tabs (taken off the strip, their sessions kept). Only one is ever shown; the
-  toggles swap it, each closing it on its own click (`use-lanes.ts`). No pinning, no reordering.
-  Which lane is shown and its width are the window's layout storage. The tab strip is the agent,
-  shell and editor tabs of the repository or a worktree — VS Code's preview rule, one preview tab
-  each (`editor-tab.ts`).
+  tab and opened from the section's new one, as from Branches) and the archived tabs (taken off the
+  strip, their sessions kept). Only one is ever shown; the toggles swap it, each closing it on its
+  own click (`use-lanes.ts`). No pinning, no reordering. Which lane is shown and its width are the
+  window's layout storage. The tab strip is the agent, shell and editor tabs of the repository or a
+  worktree — VS Code's preview rule, one preview tab each (`editor-tab.ts`).
 - **Section titles are the screen's, code names the code's**: Projects `ProjectList`, Commands
   `CommandList`, Branches `BranchTree` (its header's button swaps it for Graph `CommitGraph`),
   Local Changes `ChangesList`, Search `FileSearch`, Explorer `Explorer`, Issues `IssueList`, Pull Requests or

@@ -39,6 +39,7 @@ import { NavigationBar } from "./lanes/NavigationBar";
 import { StatusBar } from "./ui/StatusBar";
 import type { StatusListItem } from "./ui/StatusList";
 import { useWindowCovered } from "./ui/window-covered";
+import { useHeldWhileHidden } from "./ui/use-held-while-hidden";
 import { agentInfo, useAgents } from "./ui/use-agents";
 import { focusTerminal, hasTerminal, isTabAnnotating, setAnnotating } from "./tabs/terminal-views";
 import { forget, sameList } from "./identity";
@@ -402,6 +403,10 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   /** Git, files and archive need an active repository or worktree; without one, projects stands
    *  in for whichever lane was shown. */
   const effectiveLane = activeResolved ? shownLane : shownLane ? "projects" : null;
+  // The lanes reading the state keep the one they last showed while hidden: every push would
+  // re-render their trees and lists for nobody.
+  const gitLaneState = useHeldWhileHidden(activeState, effectiveLane === "git", activeRefKey);
+  const changeRequestsState = useHeldWhileHidden(activeState, effectiveLane === "change-requests", activeRefKey);
 
   /** The status bar's branch list: the local branches, a click switching to one as the branch tree's
    *  double-click does. */
@@ -551,7 +556,9 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
                   <ChangeRequestList
                     key={activeResolved.ref.projectId}
                     resolved={activeResolved}
+                    state={changeRequestsState}
                     shown={shown}
+                    branch={activeBranch}
                     openChangeRequest={trackedNumberOf("change-request", editorTabs[activeResolved.refKey], activeTabId)}
                     onOpenFile={openEditor}
                     onOpenAccounts={openAccounts}
@@ -564,7 +571,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
                 {lane === "git" && activeResolved && (
                   <GitLane
                     resolved={activeResolved}
-                    state={activeState}
+                    state={gitLaneState}
                     shown={shown}
                     branch={activeBranch}
                     treeHeight={branchTreeHeight}

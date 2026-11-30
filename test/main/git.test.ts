@@ -343,7 +343,7 @@ describe("a branch's commits since its base, as a pull or merge request takes th
   });
 
   it("reads the commits since the base, oldest first, and their diff, but no local change", async () => {
-    const context = await readRangeContext(cwd, "main");
+    const context = await readRangeContext(cwd, "main", "feature");
     assert.match(context, /=== commits since main ===\nreload the fields[\s\S]*test the reload/);
     assert.match(context, /=== diff against main ===[\s\S]*\+fields[\s\S]*\+test/);
     assert.doesNotMatch(context, /\bbase\b/, "the base's own commit is not the branch's");
@@ -351,7 +351,13 @@ describe("a branch's commits since its base, as a pull or merge request takes th
   });
 
   it("refuses a base git does not know", async () => {
-    await assert.rejects(() => readRangeContext(cwd, "origin/missing"));
+    await assert.rejects(() => readRangeContext(cwd, "origin/missing", "feature"));
+  });
+
+  it("reads a branch that is not checked out", async () => {
+    run("checkout", "-q", "main");
+    const context = await readRangeContext(cwd, "main", "feature");
+    assert.match(context, /=== commits since main ===\nreload the fields[\s\S]*test the reload/);
   });
 });
 

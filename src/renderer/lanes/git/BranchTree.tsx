@@ -1,7 +1,6 @@
 import { memo, useState } from "react";
 import type { ReactNode } from "react";
-import { ownValue } from "../../../shared/own-value";
-import { defaultRemote, refName, upstreamName, upstreamOf } from "../../../shared/types/git";
+import { defaultRemote, refName, trackOf, upstreamName, upstreamOf } from "../../../shared/types/git";
 import { projectRef, worktreeName } from "../../../shared/types/project";
 import type { CheckoutTarget, RepositoryState, StashEntry, WorktreeInfo } from "../../../shared/types/git";
 import type { ResolvedRef } from "../../resolved-ref";
@@ -111,11 +110,6 @@ export const BranchTree = memo(function BranchTree({
   const inWorktree = inLinkedWorktree(state);
 
   const isCurrent = (name: string): boolean => !state.detached && name === state.head;
-
-  /** The current branch's from the status header; others' from `state.branchTrack`, which holds
-   *  only branches differing from their upstream. */
-  const track = (name: string): { ahead: number; behind: number } | undefined =>
-    isCurrent(name) ? { ahead: state.ahead, behind: state.behind } : ownValue(state.branchTrack, name);
 
   const repository = window.tet.repository;
   /** The remote tags go to (`defaultRemote`). */
@@ -468,7 +462,7 @@ export const BranchTree = memo(function BranchTree({
           onToggle={() => toggle("local")}
           rows={() =>
             localBranches.map((localBranch) => {
-              const status = track(localBranch);
+              const status = trackOf(state, localBranch);
               return (
                 <TreeRow
                   key={localBranch}

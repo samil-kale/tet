@@ -7,7 +7,7 @@ import { shell } from "electron";
 import { errorMessage, failure } from "../../shared/errors";
 import type { ActionRefused, ActionResult } from "../../shared/types/action";
 import { ownValue } from "../../shared/own-value";
-import { defaultRemote, EMPTY_REPOSITORY_STATE, fullRefName, headRemote, upstreamOf } from "../../shared/types/git";
+import { branchRemote, defaultRemote, EMPTY_REPOSITORY_STATE, fullRefName, headRemote, upstreamOf } from "../../shared/types/git";
 import { refKeyOf } from "../../shared/types/project";
 import type { NoticeSeverity } from "../../shared/types/app";
 import { MISSING_MTIME_MS } from "../../shared/types/files";
@@ -526,18 +526,25 @@ export class Repository {
     });
   }
 
-  /** Pushes the current branch to its upstream, or publishes it to `remote` when it has none. */
+  /** Pushes the current branch (`pushBranch`). */
   push(login?: GitLogin): Promise<GitCommandResult> {
+    return this.pushBranch(undefined, login);
+  }
+
+  /** Pushes a local branch, the current one unless named, to its upstream, or publishes it to
+   *  `branchRemote` when it has none; one not checked out is pushed without a checkout. */
+  pushBranch(name: string | undefined, login?: GitLogin): Promise<GitCommandResult> {
     return this.runAction(() => {
-      const upstream = upstreamOf(this.state, this.state.head);
-      const remote = headRemote(this.state);
+      const branch = name ?? this.state.head;
+      const upstream = upstreamOf(this.state, branch);
+      const remote = branchRemote(this.state, branch);
       if (!remote) {
         return Promise.resolve({ ok: false, error: "This repository has no remote to push to" });
       }
-      if (this.state.detached) {
+      if (name === undefined && this.state.detached) {
         return Promise.resolve({ ok: false, error: "HEAD is detached — check out a branch to push it" });
       }
-      return this.network(remote, login, (networkLogin) => git.push(this.at.path, remote, this.state.head, upstream?.branch, networkLogin));
+      return this.network(remote, login, (networkLogin) => git.push(this.at.path, remote, branch, upstream?.branch, networkLogin));
     });
   }
 

@@ -1272,11 +1272,12 @@ export async function readCommitContext(cwd: string, selection?: string[]): Prom
 
 /**
  * Everything an agent needs for a pull or merge request's text up front, as `readCommitContext` for a
- * commit: the subjects and bodies of the commits since `base` (a remote branch, "origin/main") and
- * their diff, from where the branch left it. Committed alone: the request takes no local change.
+ * commit: the subjects and bodies of the local branch `branch`'s commits since `base` (a remote
+ * branch, "origin/main") and their diff, from where the branch left it, checked out or not. Committed
+ * alone: the request takes no local change.
  */
-export async function readRangeContext(cwd: string, base: string): Promise<string> {
-  const range = `${base}...HEAD`;
+export async function readRangeContext(cwd: string, base: string, branch: string): Promise<string> {
+  const range = `${base}...${localBranchRef(branch)}`;
   const [commits, diff] = await Promise.all([git(cwd, ["log", "--reverse", "--format=%s%n%n%b%n---", range]), git(cwd, ["diff", range])]);
   if (commits.code !== 0) {
     throw new Error(commits.stderr.trim() || `git log ${range} failed`);

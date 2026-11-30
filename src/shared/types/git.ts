@@ -222,20 +222,30 @@ export function defaultRemote(state: RepositoryState): string | undefined {
   return state.remotes[0]?.name;
 }
 
-/** The remote a fetch, pull or push of the checked-out branch reaches: its upstream's, else
- *  `defaultRemote`. */
-export function headRemote(state: RepositoryState): string | undefined {
-  return upstreamOf(state, state.head)?.remote ?? defaultRemote(state);
+/** The remote a push of a local branch reaches: its upstream's, else `defaultRemote`. */
+export function branchRemote(state: RepositoryState, branch: string): string | undefined {
+  return upstreamOf(state, branch)?.remote ?? defaultRemote(state);
 }
 
-/** The checked-out branch's name on `headRemote`: its upstream's, else its own, as a push publishes it. */
-export function headRemoteBranch(state: RepositoryState): string {
-  return upstreamOf(state, state.head)?.branch ?? state.head;
+/** A local branch's name on `branchRemote`: its upstream's, else its own, as a push publishes it. */
+export function branchRemoteBranch(state: RepositoryState, branch: string): string {
+  return upstreamOf(state, branch)?.branch ?? branch;
+}
+
+/** The remote a fetch, pull or push of the checked-out branch reaches (`branchRemote`). */
+export function headRemote(state: RepositoryState): string | undefined {
+  return branchRemote(state, state.head);
 }
 
 /** A local branch's upstream. */
 export function upstreamOf(state: RepositoryState, branch: string): BranchUpstream | undefined {
   return ownValue(state.branchUpstreams, branch);
+}
+
+/** How far a local branch is ahead of and behind its upstream: the checked-out one's from the status
+ *  header, others' from `branchTrack`, which holds only branches differing from their upstream. */
+export function trackOf(state: RepositoryState, branch: string): { ahead: number; behind: number } | undefined {
+  return !state.detached && branch === state.head ? { ahead: state.ahead, behind: state.behind } : ownValue(state.branchTrack, branch);
 }
 
 /** `headRemote`, and whether fetch, pull and push can go: not without a remote, nor from a

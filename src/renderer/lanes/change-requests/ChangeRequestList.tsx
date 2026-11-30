@@ -1,4 +1,5 @@
-import { memo, useState } from "react";
+import { memo, useCallback, useState } from "react";
+import type { RepositoryState } from "../../../shared/types/git";
 import type { ProjectRef } from "../../../shared/types/project";
 import {
   changeRequestName,
@@ -16,12 +17,14 @@ import { Person } from "../../editor/tracked/Person";
 import { dayOf } from "../../editor/tracked/tracked-words";
 import { keepAllSeen, keepSeen, keepUnread, useSeen } from "../../editor/tracked/tracked-seen";
 import { trackedSessionsOf, useWatchedSessions } from "../../editor/tracked/use-tracked-sessions";
+import { useChangeRequestButton } from "../../git/ChangeRequest";
+import type { BranchActions } from "../../git/run-action";
 import type { ResolvedRef } from "../../resolved-ref";
 import { SESSION_TAB_DRAG_TYPE, TRACKED_DRAG_TYPE } from "../../tabs/pane-layout";
 import { SEPARATOR, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { FilterField } from "../../ui/FilterField";
 import { IconButton } from "../../ui/IconButton";
-import { ListCheckIcon, SyncIcon, UserPlusIcon } from "../../ui/icons";
+import { ListCheckIcon, PlusIcon, SyncIcon, UserPlusIcon } from "../../ui/icons";
 import { useStoredJson } from "../../ui/layout-storage";
 import { Section } from "../../ui/Section";
 import { useAgents } from "../../ui/use-agents";
@@ -110,18 +113,25 @@ function ChangeRequestRow({
  * The pull or merge requests of the project's repository, on its own remote, as the Issues section
  * lists its issues: a click opens one in the preview tab, a double click keeps it, a drag onto a pane
  * opens it there, and a tab with a session dropped on a row is linked to it. A row marks failed checks
- * in the error colour beside the unread dot. Nothing is made or deleted here: a change request is
- * opened from Branches, and changed in its tab.
+ * in the error colour beside the unread dot. One is opened here as from Branches
+ * (`useChangeRequestButton`), and then shown in its tab; changed in its tab, and deleted nowhere.
  */
 export const ChangeRequestList = memo(function ChangeRequestList({
   resolved,
+  state,
   shown,
+  branch,
   openChangeRequest,
   onOpenFile,
   onOpenAccounts,
 }: {
   resolved: ResolvedRef;
+  /** The repository's or worktree's, whose local branches one is opened from; the one it last showed
+   *  while hidden (`useHeldWhileHidden`). */
+  state: RepositoryState;
   shown: boolean;
+  /** Branches' gate, which opening one runs through as it does there. */
+  branch: BranchActions;
   /** The change request of the focused pane's active tab — its row is marked. */
   openChangeRequest: number | null;
   onOpenFile: (ref: ProjectRef, path: string, how?: OpenEditor) => void;
@@ -150,6 +160,18 @@ export const ChangeRequestList = memo(function ChangeRequestList({
     reload();
     reloadTrackedTabs("change-request", projectId);
   };
+
+  /** Once open, one is kept in its tab, and the list read again for its row. */
+  const onCreated = useCallback(
+    (number: number) => {
+      reload();
+      openTrackedTab(onOpenFile, resolved.ref, trackedOf(number), { keep: true });
+    },
+    [reload, onOpenFile, resolved.ref],
+  );
+  // Off for Branches' reasons but the local changes', which take no part here.
+  const newOne = useChangeRequestButton(resolved.ref, state, branch, branch.locked, onCreated);
+  const newKind = newOne.kind ?? kind;
 
   const menuEntries = (row: Row): ContextMenuEntry[] => {
     const readEntries: ContextMenuEntry[] = row.open
@@ -195,6 +217,13 @@ export const ChangeRequestList = memo(function ChangeRequestList({
                 <UserPlusIcon />
               </IconButton>
             )}
+            <IconButton
+              title={newOne.refusal ?? `New ${newKind ? titleCased(newKind.noun) : "Change Request"}...`}
+              disabled={newOne.open === undefined}
+              onClick={() => newOne.open?.()}
+            >
+              <PlusIcon />
+            </IconButton>
           </>
         }
       >

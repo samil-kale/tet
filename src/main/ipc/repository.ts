@@ -172,12 +172,14 @@ export function registerRepositoryIpc({
     );
   });
   on("repository:cancel-suggestion", () => cancelSuggestion());
-  handle("repository:change-request-target", (_event, ref: ProjectRef) => changeRequestTarget(changeRequests, ref));
-  handle("repository:find-change-request", (_event, ref: ProjectRef) => findChangeRequest(changeRequests, ref));
-  handle("repository:change-request-people", (_event, ref: ProjectRef) => changeRequestPeople(changeRequests, ref));
-  handle("repository:suggest-change-request", (_event, ref: ProjectRef, into: string) => suggestChangeRequest(changeRequests, ref, into));
-  handle("repository:create-change-request", (_event, ref: ProjectRef, input: ChangeRequestInput) =>
-    createChangeRequest(changeRequests, ref, input),
+  handle("repository:change-request-target", (_event, ref: ProjectRef, from?: string) => changeRequestTarget(changeRequests, ref, from));
+  handle("repository:find-change-request", (_event, ref: ProjectRef, from: string) => findChangeRequest(changeRequests, ref, from));
+  handle("repository:change-request-people", (_event, ref: ProjectRef, from: string) => changeRequestPeople(changeRequests, ref, from));
+  handle("repository:suggest-change-request", (_event, ref: ProjectRef, from: string, into: string) =>
+    suggestChangeRequest(changeRequests, ref, from, into),
+  );
+  handle("repository:create-change-request", (_event, ref: ProjectRef, input: ChangeRequestInput, login?: GitLogin) =>
+    createChangeRequest(changeRequests, ref, input, login),
   );
   handle(
     "repository:stash-push",

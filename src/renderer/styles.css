@@ -3359,7 +3359,9 @@ button.change-request-check:hover {
 }
 
 /* The options in two columns: draft, auto-merge and squash, each ruling out the next, one below the
-   other in the first; the host's own beside them. Assignee and Reviewer above them in the same two. */
+   other in the first; the host's own beside them. Assignee and Reviewer above them in the same two,
+   and the branches from and into atop the dialog. */
+.change-request-branches,
 .change-request-people,
 .change-request-options {
   display: grid;

@@ -1,7 +1,15 @@
 import { errorMessage, failure } from "../../shared/errors";
 import { effectivePrompt } from "../../shared/prompts";
 import type { SuggestionResult } from "../../shared/types/agents";
-import { headRemote, headRemoteBranch, type RepositoryState } from "../../shared/types/git";
+import {
+  branchRemote,
+  branchRemoteBranch,
+  trackOf,
+  upstreamOf,
+  type GitCommandResult,
+  type GitLogin,
+  type RepositoryState,
+} from "../../shared/types/git";
 import type { ProjectRef } from "../../shared/types/project";
 import type {
   ChangeRequestCreateResult,
@@ -22,19 +30,28 @@ import type { SettingsAccess } from "../store/settings";
 import { logFailure } from "../util/json-file";
 
 /**
- * A pull or merge request from the checked-out branch, into a branch of the repository it is pushed
- * to (`headRemote`), on that remote's host, through the host's accounts as the Issues section reaches
- * its tracker (`onHost`): what Branches' button and the checked-out branch's menu ask.
+ * A pull or merge request from a local branch, the checked-out one unless named, into a branch of the
+ * repository it is pushed to (`branchRemote`), on that remote's host, through the host's accounts as
+ * the Issues section reaches its tracker (`onHost`): what Branches' button, the checked-out branch's
+ * menu and the change requests section's button ask.
  */
 export interface ChangeRequestDeps {
   accounts: TrackerAccounts;
-  repositories: { get(ref: ProjectRef): { at: { path: string }; getState(): RepositoryState } | undefined };
+  repositories: { get(ref: ProjectRef): OpenRepository | undefined };
   settings: SettingsAccess;
   store: ProjectStore;
 }
 
-/** Where the checked-out branch goes: its remote, that remote's host and repository path, the
- *  branch's name there (`headRemoteBranch`), and the branch it merges into. */
+/** The repository or worktree, as far as one is opened from it: where it is, its state, and the push
+ *  of its branch. */
+interface OpenRepository {
+  at: { path: string };
+  getState(): RepositoryState;
+  pushBranch(name: string, login?: GitLogin): Promise<GitCommandResult>;
+}
+
+/** Where the branch goes: its remote, that remote's host and repository path, the branch's name
+ *  there (`branchRemoteBranch`), and the branch it merges into. */
 interface PushTarget {
   remote: string;
   host: string;
@@ -44,25 +61,31 @@ interface PushTarget {
 }
 
 /**
- * The repository or worktree, its push target and the branches of the remote but its own, or why it
- * has none. It merges into `into`, one of those; asked for none, into the one offered first: the base
- * TET recorded when it made the branch (`WorktreeInfo.base`), else the default branch, each where the
+ * The repository or worktree, the push target of the local branch `from` (the checked-out one unless
+ * named) and the branches of the remote but its own, or why it has none. It merges into `into`, one of
+ * those; asked for none, into the one offered first: the base TET recorded when it made the branch
+ * (`WorktreeInfo.base`, of the worktree it is checked out in), else the default branch, each where the
  * remote has it, else the remote's first.
  */
 function targetOf(
   deps: Pick<ChangeRequestDeps, "repositories" | "store">,
   ref: ProjectRef,
+  from?: string,
   into?: string,
-): { cwd: string; target: PushTarget; branches: string[] } | { refusal: string } {
+): { repository: OpenRepository; target: PushTarget; branches: string[] } | { refusal: string } {
   const repository = deps.repositories.get(ref);
   if (!repository) {
     return { refusal: notOpenMessage(deps.store, ref) };
   }
   const state = repository.getState();
-  if (state.detached || state.head === "") {
+  if (from === undefined && (state.detached || state.head === "")) {
     return { refusal: "Only a checked-out branch can be opened as a pull or merge request" };
   }
-  const remote = headRemote(state);
+  const source = from ?? state.head;
+  if (!state.localBranches.includes(source)) {
+    return { refusal: `There is no local branch ${source}` };
+  }
+  const remote = branchRemote(state, source);
   if (remote === undefined) {
     return { refusal: "This repository has no remote" };
   }
@@ -71,26 +94,27 @@ function targetOf(
   if (!parsed) {
     return { refusal: `The remote ${remote} is on no host` };
   }
-  const head = headRemoteBranch(state);
+  const head = branchRemoteBranch(state, source);
   const branches = (known?.branches ?? []).filter((name) => name !== head);
   if (branches.length === 0) {
-    return { refusal: `${remote} has no other branch to merge ${state.head} into` };
+    return { refusal: `${remote} has no other branch to merge ${source} into` };
   }
   if (into !== undefined && !branches.includes(into)) {
-    return { refusal: `${remote} has no branch ${into} to merge ${state.head} into` };
+    return { refusal: `${remote} has no branch ${into} to merge ${source} into` };
   }
-  const base = state.worktrees.find((worktree) => worktree.current)?.base;
+  const base = state.worktrees.find((worktree) => worktree.branch === source)?.base;
   const offered = [base, state.defaultBranch?.name].find((name) => name !== undefined && branches.includes(name)) ?? branches[0];
-  return { cwd: repository.at.path, target: { remote, ...parsed, head, into: into ?? offered }, branches };
+  return { repository, target: { remote, ...parsed, head, into: into ?? offered }, branches };
 }
 
-/** `targetOf`, its refusal thrown. */
+/** `targetOf` of a named branch, its refusal thrown. */
 function requireTarget(
   deps: Pick<ChangeRequestDeps, "repositories" | "store">,
   ref: ProjectRef,
+  from: string,
   into?: string,
-): { cwd: string; target: PushTarget } {
-  const found = targetOf(deps, ref, into);
+): { repository: OpenRepository; target: PushTarget } {
+  const found = targetOf(deps, ref, from, into);
   if ("refusal" in found) {
     throw new Error(found.refusal);
   }
@@ -102,8 +126,9 @@ function requireTarget(
 export function changeRequestTarget(
   deps: Pick<ChangeRequestDeps, "accounts" | "repositories" | "store">,
   ref: ProjectRef,
+  from?: string,
 ): ChangeRequestTargetResult {
-  const found = targetOf(deps, ref);
+  const found = targetOf(deps, ref, from);
   if ("refusal" in found) {
     return found;
   }
@@ -112,13 +137,14 @@ export function changeRequestTarget(
   return provider ? { kind: provider.changeRequests.kind, into, branches: found.branches } : { refusal: new NoAccountError(host).message };
 }
 
-/** The checked-out branch's open one, asked of its host. */
+/** The branch's open one, asked of its host. */
 export async function findChangeRequest(
   deps: Pick<ChangeRequestDeps, "accounts" | "repositories" | "store">,
   ref: ProjectRef,
+  from: string,
 ): Promise<ChangeRequestFindResult> {
   try {
-    const { target } = requireTarget(deps, ref);
+    const { target } = requireTarget(deps, ref, from);
     const open = await onHost(deps.accounts, target, (provider, tracker) => provider.changeRequests.find(tracker, target.head));
     return { ok: true, open };
   } catch (error) {
@@ -131,9 +157,10 @@ export async function findChangeRequest(
 export async function changeRequestPeople(
   deps: Pick<ChangeRequestDeps, "accounts" | "repositories" | "store">,
   ref: ProjectRef,
+  from: string,
 ): Promise<ChangeRequestPeopleResult> {
   try {
-    const { target } = requireTarget(deps, ref);
+    const { target } = requireTarget(deps, ref, from);
     const people = await onHost(deps.accounts, target, (provider, tracker) => provider.repository.listPeople(tracker));
     const { assignee, reviewer } = deps.store.get(ref.projectId)?.changeRequestPeople ?? {};
     return {
@@ -151,34 +178,51 @@ export async function changeRequestPeople(
 export async function suggestChangeRequest(
   deps: Pick<ChangeRequestDeps, "repositories" | "settings" | "store">,
   ref: ProjectRef,
+  from: string,
   into: string,
 ): Promise<SuggestionResult> {
-  const found = targetOf(deps, ref, into);
+  const found = targetOf(deps, ref, from, into);
   if ("refusal" in found) {
     return { error: found.refusal };
   }
-  const { cwd, target } = found;
+  const { target } = found;
+  const cwd = found.repository.at.path;
   const { commitSuggesters, texts } = deps.settings.get().prompts;
   return suggestText(
     commitSuggesters,
     cwd,
     effectivePrompt(texts, "changeRequest"),
-    () => git.readRangeContext(cwd, `${target.remote}/${target.into}`),
+    () => git.readRangeContext(cwd, `${target.remote}/${target.into}`, from),
     `No new commits on ${target.head} to merge into ${target.into}`,
   );
 }
 
-/** Opens one from the checked-out branch, pushed by then, assigns it and asks for a review, and
- *  approves it and sets it to auto-merge as asked, through the account that opened it; whom it went
- *  to is the project's next pick. A write: another account takes over only from one that does not
- *  reach the repository (`WRITE_HANDS_OVER`). */
+/** Whether the remote lacks what the local branch has, or has no branch of it yet: the checked-out
+ *  one's upstream as the status header reads it, a local one too. */
+function needsPush(state: RepositoryState, branch: string): boolean {
+  const upstream = branch === state.head ? state.upstream : upstreamOf(state, branch);
+  return upstream === undefined || (trackOf(state, branch)?.ahead ?? 0) > 0;
+}
+
+/** Opens one from the branch `from`, pushed first where the remote lacks what it has by the state as
+ *  it stands then, with the `login` typed after the push answered `loginUrl`; assigns it and asks for
+ *  a review, and approves it and sets it to auto-merge as asked, through the account that opened it;
+ *  whom it went to is the project's next pick. A write: another account takes over only from one
+ *  that does not reach the repository (`WRITE_HANDS_OVER`). */
 export async function createChangeRequest(
   deps: Pick<ChangeRequestDeps, "accounts" | "repositories" | "store">,
   ref: ProjectRef,
-  { into, title, description, draft, deleteSourceBranch, assignee, reviewer, ...asked }: ChangeRequestInput,
+  { from, into, title, description, draft, deleteSourceBranch, assignee, reviewer, ...asked }: ChangeRequestInput,
+  login?: GitLogin,
 ): Promise<ChangeRequestCreateResult> {
   try {
-    const { target } = requireTarget(deps, ref, into);
+    const { repository, target } = requireTarget(deps, ref, from, into);
+    if (needsPush(repository.getState(), from)) {
+      const pushed = await repository.pushBranch(from, login);
+      if (!pushed.ok) {
+        return pushed;
+      }
+    }
     const created = await onHost(
       deps.accounts,
       target,
