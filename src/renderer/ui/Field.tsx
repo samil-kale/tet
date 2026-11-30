@@ -232,8 +232,6 @@ interface SuggestFieldProps {
   /** A box of several lines (`dialog-textarea`) in place of one: Enter breaks the line, Ctrl+Enter
    *  (Cmd on the Mac) answers the dialog. */
   multiline?: boolean;
-  /** With `multiline`: Enter answers the dialog and Shift+Enter breaks the line. */
-  enterSubmits?: boolean;
   /** With `multiline`: the layout storage key the height the user drags the box to is kept under
    *  (`useStoredHeight`). */
   sizeKey?: string;
@@ -254,7 +252,6 @@ export function SuggestField({
   suggestion,
   disabled,
   multiline,
-  enterSubmits,
   sizeKey,
   ref,
   error,
@@ -327,8 +324,7 @@ export function SuggestField({
           className="dialog-textarea"
           {...typed}
           onKeyDown={(event) => {
-            const plainEnter = enterSubmits === true && !event.shiftKey && !event.altKey && !event.nativeEvent.isComposing;
-            if (event.key === "Enter" && (isModifierHeld(event) || plainEnter)) {
+            if (event.key === "Enter" && isModifierHeld(event)) {
               event.preventDefault();
               event.currentTarget.form?.requestSubmit();
             }
