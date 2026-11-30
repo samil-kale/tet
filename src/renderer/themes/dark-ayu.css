@@ -1,0 +1,144 @@
+/*
+ * "Dark Ayu": the Dark variant of teabyii.ayu (MIT). Values, token colors included, come from the
+ * theme file as shiki ships it (@shikijs/themes/ayu-dark). See THEMES.md for the layer.
+ */
+:root[data-theme="dark-ayu"] {
+  color-scheme: dark;
+
+  /* Not the theme's #5a6378, its dimmed grey, which leaves no step between text and its
+     description: its editor.foreground. The grey stays the description's. */
+  --tet-foreground: #bfbdb6;
+  --tet-descriptionForeground: #5a6378;
+  --tet-errorForeground: #d95757;
+  --tet-textLink-foreground: #e6b450;
+  --tet-textLink-activeForeground: #e6b450;
+  --tet-textPreformat-foreground: #bfbdb6;
+  --tet-textPreformat-background: #ffffff1a;
+  --tet-textBlockQuote-background: #141821;
+  --tet-textBlockQuote-border: #007acc80;
+  --tet-textCodeBlock-background: #0a0a0a66;
+  --tet-focusBorder: #e6b450;
+
+  --tet-editor-background: #10141c;
+  --tet-editor-foreground: #bfbdb6;
+  --tet-terminal-foreground: #bfbdb6;
+
+  /* Not the theme's #5a6378: the foreground above. */
+  --tet-sectionHeader-foreground: #bfbdb6;
+  /* Not the theme's #5a6378, which vanishes where the background gradient mixes the yellow accent
+     into the ground: the foreground above. */
+  --tet-titleBar-activeForeground: #bfbdb6;
+
+  /* Not the theme's #0d1017, darker than the editor: the islands' ground stands lighter than them
+     (THEMES.md) — the theme's widget ground. */
+  --tet-app-background: #141821;
+  --tet-app-border: #5a637833;
+
+  --tet-tab-activeBackground: #10141c;
+  /* TET outlines the active tab in the theme's own mark colour, its tab.activeBorderTop. */
+  --tet-tab-activeBorder: #e6b450;
+  --tet-tab-activeForeground: #bfbdb6;
+  --tet-tab-inactiveForeground: #5a6378;
+
+  /* As Dark Modern's — see the note there. */
+  --tet-toolbar-hoverBackground: #47526640;
+
+  --tet-list-activeSelectionBackground: #47526640;
+  --tet-list-activeSelectionForeground: #bfbdb6;
+  --tet-list-hoverBackground: #47526640;
+
+  /* Not the theme's #10141c, same as the dialog's ground (the terminal's), which leaves the input
+     unseen but for its border: the theme's dropdown background. */
+  --tet-input-background: #141821;
+  --tet-input-foreground: #bfbdb6;
+  --tet-input-placeholderForeground: #5a637880;
+
+  --tet-radio-activeForeground: #e6b450;
+  --tet-radio-activeBackground: #e6b4501a;
+  --tet-radio-activeBorder: #e6b45033;
+  --tet-radio-inactiveForeground: #bfbdb6;
+  --tet-radio-inactiveHoverBackground: #5a637833;
+
+  --tet-button-background: #e6b450;
+  --tet-button-foreground: #765b24;
+  --tet-button-border: #765b241a;
+  --tet-button-hoverBackground: #deae4d;
+  --tet-button-secondaryBackground: #5a637833;
+  --tet-button-secondaryForeground: #bfbdb6;
+  --tet-button-secondaryHoverBackground: #5a637880;
+
+  --tet-popup-background: #141821;
+  --tet-popup-shadow: #00000080;
+
+  /* Not the theme's #0f131a, a shade off the editor it opens over: its dropdown background. */
+  --tet-menu-background: #141821;
+  /* Not the theme's #5a6378: the foreground above. */
+  --tet-menu-foreground: #bfbdb6;
+
+  --tet-progressBar-background: #e6b450;
+
+  --tet-noticeErrorIcon-foreground: #d95757;
+  --tet-noticeWarningIcon-foreground: #e6b450;
+  --tet-noticeInfoIcon-foreground: #59a4f9;
+
+  --tet-scrollbarSlider-background: #5a637866;
+  --tet-scrollbarSlider-hoverBackground: #5a637899;
+  --tet-scrollbarSlider-activeBackground: #5a6378b3;
+
+  --tet-gitDecoration-modifiedResourceForeground: #73b8ff;
+  --tet-gitDecoration-deletedResourceForeground: #f26d78;
+  --tet-gitDecoration-untrackedResourceForeground: #70bf56;
+  --tet-gitDecoration-addedResourceForeground: #81b88b;
+  --tet-gitDecoration-conflictingResourceForeground: #e4676b;
+  --tet-graph-foreground1: #ffb000;
+  --tet-graph-foreground2: #dc267f;
+  --tet-graph-foreground3: #994f00;
+  --tet-graph-foreground4: #40b0a6;
+  --tet-graph-foreground5: #b66dff;
+  --tet-graph-refColor: #3794ff;
+  --tet-graph-remoteRefColor: #b180d7;
+  --tet-graph-baseRefColor: #ea5c00;
+
+  --tet-diffEditor-insertedLineBackground: #9bb95533;
+  --tet-diffEditor-removedLineBackground: #ff000033;
+  --tet-diffEditor-insertedTextBackground: #70bf561f;
+  --tet-diffEditor-removedTextBackground: #f26d781f;
+  /* The theme's editorOverviewRuler.addedForeground and deletedForeground: it sets no diff ruler,
+     and monaco's fallback, the text background at twice its alpha, disappears on the editor. */
+  --tet-diffEditorOverview-insertedForeground: #70bf56;
+  --tet-diffEditorOverview-removedForeground: #f26d78;
+  --tet-editorLineNumber-foreground: #5a6378a6;
+  --tet-editorLineNumber-activeForeground: #5a6378;
+  --tet-editorCursor-foreground: #e6b450;
+  --tet-editor-selectionBackground: #3388ff40;
+  --tet-editor-inactiveSelectionBackground: #80b5ff26;
+  /* The theme's lineHighlightBackground, as the border TET draws it with. */
+  --tet-editor-lineHighlightBorder: #161a24;
+  --tet-editor-findMatchBackground: #4c4126;
+  --tet-editor-findMatchHighlightBackground: #4c412680;
+  /* The theme's editorIndentGuide.background and activeBackground, which the numbered ones
+     default to. */
+  --tet-editorIndentGuide-background1: #5a637842;
+  --tet-editorIndentGuide-activeBackground1: #5a6378a1;
+
+  --tet-terminalCursor-foreground: #bfbdb6;
+  --tet-terminal-selectionBackground: #3388ff40;
+  --tet-terminal-inactiveSelectionBackground: #3388ff20;
+
+  --tet-terminal-ansiBlack: #1b1f29;
+  --tet-terminal-ansiRed: #f06b73;
+  --tet-terminal-ansiGreen: #70bf56;
+  --tet-terminal-ansiYellow: #fdb04c;
+  --tet-terminal-ansiBlue: #4fbfff;
+  --tet-terminal-ansiMagenta: #d0a1ff;
+  --tet-terminal-ansiCyan: #93e2c8;
+  --tet-terminal-ansiWhite: #c7c7c7;
+  --tet-terminal-ansiBrightBlack: #686868;
+  --tet-terminal-ansiBrightRed: #f07178;
+  --tet-terminal-ansiBrightGreen: #aad94c;
+  --tet-terminal-ansiBrightYellow: #ffb454;
+  --tet-terminal-ansiBrightBlue: #59c2ff;
+  --tet-terminal-ansiBrightMagenta: #d2a6ff;
+  --tet-terminal-ansiBrightCyan: #95e6cb;
+  --tet-terminal-ansiBrightWhite: #ffffff;
+}

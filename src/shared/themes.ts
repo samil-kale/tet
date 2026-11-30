@@ -19,8 +19,10 @@ export interface ThemeDefinition {
     | "dark-intellij"
     | "dracula"
     | "dark-claude"
+    | "ayu-dark"
     | "light-intellij"
-    | "light-claude";
+    | "light-claude"
+    | "ayu-light";
   /** VS Code's theme `type`; also Claude Code's `theme` and pi's `--use-theme` value. */
   kind: "dark" | "light";
   /** BrowserWindow paint and Windows title-bar overlay, set before the CSS exists — kept in step
@@ -95,6 +97,16 @@ export const THEMES: ThemeDefinition[] = [
     terminalForeground: "#c3c1ba",
   },
   {
+    id: "dark-ayu",
+    label: "Ayu",
+    shikiTheme: "ayu-dark",
+    kind: "dark",
+    windowBackground: "#141821",
+    titleBarSymbolColor: "#bfbdb6",
+    terminalBackground: "#10141c",
+    terminalForeground: "#bfbdb6",
+  },
+  {
     id: "light-modern",
     label: "VS Code",
     shikiTheme: "light-plus",
@@ -133,6 +145,16 @@ export const THEMES: ThemeDefinition[] = [
     titleBarSymbolColor: "#2a2a28",
     terminalBackground: "#fcfcfb",
     terminalForeground: "#2a2a28",
+  },
+  {
+    id: "light-ayu",
+    label: "Ayu",
+    shikiTheme: "ayu-light",
+    kind: "light",
+    windowBackground: "#f8f9fa",
+    titleBarSymbolColor: "#5c6166",
+    terminalBackground: "#fcfcfc",
+    terminalForeground: "#5c6166",
   },
 ];
 

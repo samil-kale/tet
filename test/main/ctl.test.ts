@@ -884,10 +884,12 @@ describe("tet-ctl against the control server", () => {
       "dark-intellij:dark",
       "dark-dracula:dark",
       "dark-claude:dark",
+      "dark-ayu:dark",
       "light-modern:light",
       "light-github:light",
       "light-intellij:light",
       "light-claude:light",
+      "light-ayu:light",
     ]);
   });
 
