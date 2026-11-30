@@ -98,7 +98,6 @@ describe("formatFeedback", () => {
   it("numbers the annotations in the order made, a comment after its quote", () => {
     const text = formatFeedback([
       annotation(7, { startRow: 0, startCol: 0, endRow: 0, endCol: 1 }, { text: "3 attempts", comment: "Make it configurable." }),
-      annotation(9, { startRow: 1, startCol: 0, endRow: 1, endCol: 1 }, { kind: "good", text: "fail fast" }),
       annotation(8, { startRow: 2, startCol: 0, endRow: 2, endCol: 1 }, { kind: "delete", text: "use axios" }),
     ]);
     assert.equal(
@@ -107,8 +106,7 @@ describe("formatFeedback", () => {
         "Annotations on your output",
         "",
         '1 (comment) "3 attempts": Make it configurable.',
-        '2 (looks good) "fail fast"',
-        '3 (delete) "use axios"',
+        '2 (delete) "use axios"',
       ].join("\n"),
     );
   });

@@ -1,6 +1,6 @@
 /** What the annotate mode keeps and says, apart from xterm: pure, so a test needs no terminal. */
 
-export type AnnotationKind = "good" | "comment" | "delete";
+export type AnnotationKind = "comment" | "delete";
 
 /**
  * Buffer coordinates as xterm's `getSelectionPosition` gives them: rows absolute (scrollback
@@ -110,13 +110,13 @@ export function relocateRange(source: RangeSource, length: number, range: CellRa
 }
 
 /** What marking the selection is called, in the menu and on the island's buttons. */
-export const ACTION_LABELS: Record<AnnotationKind, string> = { good: "Looks good", comment: "Comment", delete: "Delete" };
+export const ACTION_LABELS: Record<AnnotationKind, string> = { comment: "Comment", delete: "Delete" };
 
 /** Asks for the comment, as a question does. */
 export const COMMENT_ACTION = `${ACTION_LABELS.comment}...`;
 
 /** The feedback's word for an annotation of each kind. */
-const KIND_WORDS: Record<AnnotationKind, string> = { good: "looks good", comment: "comment", delete: "delete" };
+const KIND_WORDS: Record<AnnotationKind, string> = { comment: "comment", delete: "delete" };
 
 /** The feedback typed into the agent's prompt: one numbered line per annotation, in the order made. */
 export function formatFeedback(annotations: readonly Annotation[]): string {

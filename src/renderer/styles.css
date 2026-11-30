@@ -2482,12 +2482,8 @@ button.change-request-check:hover {
   pointer-events: none;
 }
 
-/* What an annotation is, by its colour: the terminal's green for "looks good", its red for a delete,
-   its blue for a comment. Its text and its pill take it alike. */
-.annotation-kind-good {
-  --annotation-color: var(--tet-terminal-ansiGreen);
-}
-
+/* What an annotation is, by its colour: the terminal's red for a delete, its blue for a comment. Its
+   text and its pill take it alike. */
 .annotation-kind-delete {
   --annotation-color: var(--tet-terminal-ansiRed);
 }

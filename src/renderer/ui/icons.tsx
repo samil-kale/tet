@@ -67,7 +67,6 @@ import {
   SquareTerminal,
   Tag,
   TextQuote,
-  ThumbsUp,
   Trash2,
   Undo2,
   User,
@@ -533,11 +532,6 @@ export function SendIcon(props: IconProps) {
  *  24-unit grid edge to edge, so its crop (18 of a full 19.2) leaves it just inside the box. */
 export function EraserIcon(props: IconProps) {
   return <Lucide {...props} icon={Eraser} extent={18} />;
-}
-
-/** The annotate island's "Looks good": Lucide's `thumbs-up`. */
-export function ThumbsUpIcon(props: IconProps) {
-  return <Lucide {...props} icon={ThumbsUp} />;
 }
 
 /** Local Changes' "View as List", and a text box's bullet list: Lucide's `list`. */

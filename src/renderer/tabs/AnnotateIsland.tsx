@@ -1,6 +1,6 @@
 import { memo, useRef, type CSSProperties, type PointerEvent } from "react";
 import { IconButton } from "../ui/IconButton";
-import { CloseIcon, EraserIcon, GripIcon, MessageIcon, SendIcon, ThumbsUpIcon } from "../ui/icons";
+import { CloseIcon, EraserIcon, GripIcon, MessageIcon, SendIcon } from "../ui/icons";
 import { useStoredShare } from "../ui/layout-storage";
 import { commentOnSelection } from "./annotate-comment";
 import { ACTION_LABELS, COMMENT_ACTION } from "./annotate-feedback";
@@ -76,9 +76,6 @@ export const AnnotateIsland = memo(function AnnotateIsland({ viewKey, selected, 
           >
             <GripIcon />
           </span>
-          <IconButton title={ACTION_LABELS.good} disabled={!selected} onClick={() => markSelection(viewKey, "good")}>
-            <ThumbsUpIcon />
-          </IconButton>
           <IconButton title={COMMENT_ACTION} disabled={!selected} onClick={() => void commentOnSelection(viewKey)}>
             <MessageIcon />
           </IconButton>

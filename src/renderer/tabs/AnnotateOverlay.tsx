@@ -26,7 +26,6 @@ function menuEntries(key: string, menu: AnnotateMenu, count: number, waiting: bo
   const mark = (kind: AnnotationKind) => (menu.selected ? () => markSelection(key, kind) : undefined);
   const { annotationId } = menu;
   return [
-    { label: ACTION_LABELS.good, run: mark("good") },
     { label: COMMENT_ACTION, run: menu.selected ? () => void commentOnSelection(key) : undefined },
     { label: ACTION_LABELS.delete, run: mark("delete") },
     SEPARATOR,
@@ -147,7 +146,7 @@ export function AnnotateOverlay({ at, tabId, shown, waiting }: AnnotateOverlayPr
       {live && menu && (
         <ContextMenu x={menu.x} y={menu.y} entries={menuEntries(key, menu, count, waiting)} onClose={() => closeMenu(key)} />
       )}
-      {/* Only a comment has something to say; a looks good or a delete says it by its colour. */}
+      {/* Only a comment has something to say; a delete says it by its colour. */}
       {live && hover && hovered?.kind === "comment" && (
         <AnnotatePopup x={hover.x} y={hover.y}>
           {hovered.comment}
