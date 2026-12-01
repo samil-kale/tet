@@ -13,6 +13,7 @@ import {
   type TrackedChange,
   type TrackedFieldValue,
   type TrackedFilterOptions,
+  type TrackedOption,
   type ReviewThread,
 } from "../../shared/types/providers";
 import type { ChangeRequestOps } from "../ctl/ctl-verb";
@@ -97,7 +98,7 @@ export async function changeRequestImage(deps: TrackerDeps, projectId: string, s
   }
 }
 
-export function changeRequestFieldOptions(deps: TrackerDeps, projectId: string, number: number, fieldId: string): Promise<string[]> {
+export function changeRequestFieldOptions(deps: TrackerDeps, projectId: string, number: number, fieldId: string): Promise<TrackedOption[]> {
   return onRemote(deps, projectId, (provider, tracker) => provider.changeRequests.listOptions(tracker, number, fieldId));
 }
 

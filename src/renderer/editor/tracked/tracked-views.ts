@@ -10,6 +10,7 @@ import {
   type TrackedField,
   type TrackedFieldValue,
   type TrackedKind,
+  type TrackedOption,
   type TrackedRef,
   type TrackedRow,
 } from "../../../shared/types/providers";
@@ -267,7 +268,7 @@ export async function deleteIssue(tabId: string): Promise<void> {
 
 /** What a pick field of the tab's issue can be set to; undefined, with a notice, when the tracker
  *  cannot say. */
-export async function trackedFieldOptions(tabId: string, fieldId: string): Promise<string[] | undefined> {
+export async function trackedFieldOptions(tabId: string, fieldId: string): Promise<TrackedOption[] | undefined> {
   const tab = trackedTab(tabId);
   if (!tab) {
     return undefined;

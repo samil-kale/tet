@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import type { TrackedOption } from "../../shared/types/providers";
 import { IconButton } from "./IconButton";
 import { ChevronIcon, CloseIcon } from "./icons";
 import { PickMenu } from "./PickMenu";
@@ -10,7 +11,7 @@ interface FilterControlProps {
   title: string;
   /** What it stands at, as shown after the title; undefined narrows nothing. */
   value: string | undefined;
-  options: string[];
+  options: TrackedOption[];
   isPicked: (option: string) => boolean;
   /** Takes the option, or takes it back where it is picked. */
   onPick: (option: string) => void;
@@ -62,7 +63,7 @@ export function StateFilter<S extends string>({
     <FilterControl
       title="State"
       value={name}
-      options={names}
+      options={names.map((entry) => ({ name: entry }))}
       isPicked={(option) => option === name}
       onPick={(option) => onChange(states[option] === value ? undefined : states[option])}
       onClear={() => onChange(undefined)}
@@ -79,7 +80,7 @@ export function PersonFilter({
 }: {
   title: string;
   value: string | undefined;
-  people: string[];
+  people: TrackedOption[];
   onChange: (person: string | undefined) => void;
 }) {
   return (
@@ -100,7 +101,7 @@ export function LabelFilter({ labels, options, onChange }: { labels: string[]; o
     <FilterControl
       title="Label"
       value={labels.length === 0 ? undefined : labels.length === 1 ? labels[0] : `${labels[0]} +${labels.length - 1}`}
-      options={options}
+      options={options.map((label) => ({ name: label }))}
       isPicked={(option) => labels.includes(option)}
       onPick={(option) => onChange(labels.includes(option) ? labels.filter((label) => label !== option) : [...labels, option])}
       onClear={() => onChange([])}

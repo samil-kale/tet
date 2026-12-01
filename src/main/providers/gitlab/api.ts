@@ -57,14 +57,14 @@ export function allLabels(send: GraphqlSend, path: string): Promise<NamedId[]> {
   return projectNodes(send, path, "labels", "id name: title", "includeAncestorGroups: true");
 }
 
-/** Who can be assigned, by login, with their ids. */
+/** Who can be assigned, by login, with their ids and full names. */
 export async function allPeople(send: GraphqlSend, path: string): Promise<NamedId[]> {
   // relations: the default leaves out who reaches the project through a group shared with it.
   const members = await projectNodes<{ user: NamedId | null }>(
     send,
     path,
     "projectMembers",
-    "user { id name: username }",
+    "user { id name: username fullName: name }",
     "relations: [DIRECT, INHERITED, INVITED_GROUPS, SHARED_INTO_ANCESTORS]",
   );
   return members.flatMap((member) => (member.user ? [member.user] : []));

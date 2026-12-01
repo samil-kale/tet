@@ -1,12 +1,15 @@
 import { useRef, type ReactNode, type RefObject } from "react";
+import type { TrackedOption } from "../../shared/types/providers";
 import { SEPARATOR, type ContextMenuEntry } from "./ContextMenu";
 import { CheckIcon } from "./icons";
 import { MenuButton, type MenuButtonHandle } from "./MenuButton";
 import { useOptionFilter } from "./use-option-filter";
 
 interface PickMenuProps {
-  /** Undefined while they are on their way. */
-  options: string[] | undefined;
+  /** Listed by their names, a person's full name matched by the filter alone; undefined while they
+   *  are on their way. */
+  options: TrackedOption[] | undefined;
+  /** By the option's name, as are the callbacks below. */
   isPicked: (option: string) => boolean;
   /** Takes the option, or takes it back where it is picked. */
   onPick: (option: string) => void;
@@ -30,12 +33,12 @@ export function PickMenu({ options, isPicked, onPick, several, className, title,
   const menu = useRef<MenuButtonHandle>(null);
   const filter = useOptionFilter(
     options ?? [],
-    (option) => option,
-    (option) => {
+    ({ name, fullName }) => (fullName === undefined ? [name] : [name, fullName]),
+    ({ name }) => {
       if (!several) {
         menu.current?.close();
       }
-      onPick(option);
+      onPick(name);
     },
   );
 
@@ -51,8 +54,8 @@ export function PickMenu({ options, isPicked, onPick, several, className, title,
   // What is picked leads, the rest follows below a separator.
   const picked: string[] = [];
   const rest: string[] = [];
-  for (const option of filter.matching) {
-    (isPicked(option) ? picked : rest).push(option);
+  for (const { name } of filter.matching) {
+    (isPicked(name) ? picked : rest).push(name);
   }
   const pickedGroup: ContextMenuEntry[] = picked.map(entryOf(true));
   const separator: ContextMenuEntry[] = picked.length > 0 && rest.length > 0 ? [SEPARATOR] : [];

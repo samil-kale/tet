@@ -45,7 +45,7 @@ export function Dropdown<T extends string>({ value, options, onChange, disabled,
 
   const filter = useOptionFilter(
     options,
-    (option) => option.label,
+    (option) => [option.label],
     (option) => {
       menu.close();
       onChange(option.value);

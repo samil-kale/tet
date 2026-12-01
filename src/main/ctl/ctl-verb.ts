@@ -32,7 +32,7 @@ import type {
 import type { ActionResult } from "../../shared/types/action";
 import type { HandoverResult, TrackedSession, TrackedLinkResult, TabDescriptor, TabRef } from "../../shared/types/terminals";
 import type { AgentDefinition } from "../agents/agent";
-import type { IssueTrackerInfo } from "../../shared/types/providers";
+import type { IssueTrackerInfo, TrackedOption } from "../../shared/types/providers";
 import type { ListPage } from "../providers/provider";
 import type { SbxAccess } from "../sbx/sbx-access";
 import type { HookOutcome } from "../terminals/session-manager";
@@ -184,7 +184,7 @@ export interface TrackedOps {
   agentFile(ref: ProjectRef, number: number): Promise<{ content: string; prompt: string }>;
   /** An image of its text as a data url; null when it takes no token or cannot be read. */
   image(projectId: string, source: string): Promise<string | null>;
-  fieldOptions(projectId: string, number: number, fieldId: string): Promise<string[]>;
+  fieldOptions(projectId: string, number: number, fieldId: string): Promise<TrackedOption[]>;
   setField(projectId: string, number: number, fieldId: string, value: TrackedFieldValue): Promise<void>;
   /** Its title, text or state; a change request is merged by `mergeChangeRequest` alone. */
   update(projectId: string, number: number, change: TrackedChange): Promise<void>;
@@ -219,7 +219,7 @@ export interface IssueOps {
   list(projectId: string, filter: IssueFilter): Promise<Issue[]>;
   /** What the tracker says of the filtered list without sending it. */
   latest(projectId: string, filter: IssueFilter): Promise<TrackedLatest>;
-  filterOptions(projectId: string): Promise<{ labels: string[]; people: string[] }>;
+  filterOptions(projectId: string): Promise<{ labels: string[]; people: TrackedOption[] }>;
   /** Those changed since their tab last showed them (`isUnread`), among the section's first list. */
   unread(projectId: string): Promise<Issue[]>;
   /** A new issue, answered by its number. */
@@ -248,7 +248,7 @@ export interface ChangeRequestOps {
   ): Promise<ListPage<ChangeRequestRow> & { latest?: ChangeRequestsLatest }>;
   list(projectId: string, filter: ChangeRequestFilter): Promise<ChangeRequestRow[]>;
   latest(projectId: string, filter: ChangeRequestFilter): Promise<ChangeRequestsLatest>;
-  filterOptions(projectId: string): Promise<{ labels: string[]; people: string[] }>;
+  filterOptions(projectId: string): Promise<{ labels: string[]; people: TrackedOption[] }>;
   /** Those changed, or whose checks failed, since their tab last showed them (`isChangeRequestUnread`). */
   unread(projectId: string): Promise<ChangeRequestRow[]>;
   approve(projectId: string, number: number): Promise<void>;

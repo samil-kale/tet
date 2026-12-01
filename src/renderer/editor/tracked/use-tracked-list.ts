@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { TrackedRow, TrackedFilterOptions, TrackedLatest, TrackedListResult, TrackedSeen } from "../../../shared/types/providers";
+import type {
+  TrackedRow,
+  TrackedFilterOptions,
+  TrackedLatest,
+  TrackedListResult,
+  TrackedOption,
+  TrackedSeen,
+} from "../../../shared/types/providers";
 import { notify } from "../../ui/Notices";
 import { useWindowFocused } from "../../ui/use-window-focused";
 
@@ -7,7 +14,7 @@ import { useWindowFocused } from "../../ui/use-window-focused";
 export interface TrackedOptions {
   labels: string[];
   /** Offered for every filter that names a person. */
-  people: string[];
+  people: TrackedOption[];
 }
 
 const NO_OPTIONS: TrackedOptions = { labels: [], people: [] };

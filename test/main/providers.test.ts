@@ -28,7 +28,7 @@ import {
 } from "../../src/main/providers/github/issues";
 import { issueFieldOf as gitHubIssueFieldOf, FIELD_HANDLERS as GITHUB_FIELD_HANDLERS } from "../../src/main/providers/github/fields";
 import { issueSearch, pullRequestSearch } from "../../src/main/providers/github/queries";
-import { graphqlUrl, readsWithToken } from "../../src/main/providers/github/api";
+import { allAssignable, graphqlUrl, readsWithToken } from "../../src/main/providers/github/api";
 import { gitlab } from "../../src/main/providers/gitlab";
 import {
   blockersOf as gitLabBlockersOf,
@@ -47,7 +47,7 @@ import {
   toIssueInput,
 } from "../../src/main/providers/gitlab/mapping";
 import { mergeRequestsVariables, issuesVariables } from "../../src/main/providers/gitlab/queries";
-import { uploadOf } from "../../src/main/providers/gitlab/api";
+import { allPeople, uploadOf } from "../../src/main/providers/gitlab/api";
 import { FIELD_HANDLERS as GITLAB_FIELD_HANDLERS } from "../../src/main/providers/gitlab/fields";
 import {
   hostProvider,
@@ -71,6 +71,7 @@ import {
   firstNodes,
   graphqlError,
   idsByName,
+  optionOf,
   optionsOf,
   ownTotal,
   pickHandler,
@@ -341,6 +342,30 @@ describe("the issues of a tracker", () => {
     assert.equal(graphqlUrl("git.example.com"), "https://git.example.com/api/graphql");
   });
 
+  it("lists who can be assigned by login, with a full name only where the host has one", async () => {
+    const page = (nodes: object[]) => ({ pageInfo: { hasNextPage: false, endCursor: null }, nodes });
+    const assignable = await allAssignable(
+      async () => ({
+        repository: {
+          assignableUsers: page([
+            { id: "U1", name: "m.gruender", fullName: "Markus Gründer" },
+            { id: "U2", name: "lena", fullName: null },
+            { id: "U3", name: "jonas", fullName: "" },
+          ]),
+        },
+      }),
+      "o/r",
+    );
+    assert.deepEqual(assignable.map(optionOf), [{ name: "m.gruender", fullName: "Markus Gründer" }, { name: "lena" }, { name: "jonas" }]);
+    const members = await allPeople(
+      async () => ({
+        project: { projectMembers: page([{ user: { id: "G1", name: "m.gruender", fullName: "Markus Gründer" } }, { user: null }]) },
+      }),
+      "g/p",
+    );
+    assert.deepEqual(members.map(optionOf), [{ name: "m.gruender", fullName: "Markus Gründer" }]);
+  });
+
   it("puts a change in GitLab's words", () => {
     const issue = { projectPath: "g/t", iid: "12" };
     // As it is sent: what is left out stays out of the request.
@@ -566,7 +591,7 @@ describe("the issues of a tracker", () => {
       { what: "milestone", choices: () => Promise.resolve([{ id: "M1", name: "May" }]) },
       (target, ids) => ({ mutation: "change", inputType: "ChangeInput", input: { id: target.id, ids } }),
     );
-    assert.deepEqual(await optionsOf(pick, context, "milestone"), ["May"]);
+    assert.deepEqual(await optionsOf(pick, context, "milestone"), [{ name: "May" }]);
     assert.deepEqual(await writeOf(pick, context, "milestone", ["May"]), {
       mutation: "change",
       inputType: "ChangeInput",

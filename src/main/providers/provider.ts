@@ -14,6 +14,7 @@ import type {
   TrackedFieldValue,
   IssueFilter,
   TrackedLatest,
+  TrackedOption,
   IssueUploads,
   RemoteRepository,
 } from "../../shared/types/providers";
@@ -55,7 +56,7 @@ export interface GitProviderRepository {
   /** Refuses a path the token cannot read, which is how a new issue source is checked. */
   listLabels(tracker: Tracker): Promise<string[]>;
   /** Who can be assigned, so external authors are not among them. */
-  listPeople(tracker: Tracker): Promise<string[]>;
+  listPeople(tracker: Tracker): Promise<TrackedOption[]>;
   /** An image of an issue's or change request's text that takes the token to read; undefined for any
    *  other source. */
   readImage(tracker: Tracker, source: string): Promise<Response | undefined>;
@@ -76,7 +77,7 @@ export interface GitProviderIssues {
   /** When an issue last changed, what counting it as seen takes, without its text, comments or events. */
   readUpdate(tracker: Tracker, number: number): Promise<{ updatedAt: string }>;
   /** What a pick field of the issue can be set to, by the names `TrackedField.value` uses. */
-  listOptions(tracker: Tracker, number: number, fieldId: string): Promise<string[]>;
+  listOptions(tracker: Tracker, number: number, fieldId: string): Promise<TrackedOption[]>;
   /** Sets one field of the issue, a pick's values as a whole; refuses one it does not have or a value
    *  it does not take. */
   setField(tracker: Tracker, number: number, fieldId: string, value: TrackedFieldValue): Promise<void>;
@@ -123,7 +124,7 @@ export interface GitProviderChangeRequests {
   /** As `GitProviderIssues.readUpdate`, and how its checks stand. */
   readUpdate(tracker: Tracker, number: number): Promise<{ updatedAt: string; checks?: ChecksState }>;
   /** As `GitProviderIssues.listOptions` and `setField`. */
-  listOptions(tracker: Tracker, number: number, fieldId: string): Promise<string[]>;
+  listOptions(tracker: Tracker, number: number, fieldId: string): Promise<TrackedOption[]>;
   setField(tracker: Tracker, number: number, fieldId: string, value: TrackedFieldValue): Promise<void>;
   /** Its title, text or state; merged it is set by `merge` alone. */
   update(tracker: Tracker, number: number, change: TrackedChange): Promise<void>;
@@ -303,9 +304,13 @@ export function reached<T>(found: T | null | undefined, what: string): T {
 }
 
 /** What a pick field lists: a name as `TrackedField.value` shows it, with the id the tracker addresses it by. */
-export interface NamedId {
+export interface NamedId extends TrackedOption {
   id: string;
-  name: string;
+}
+
+/** What a pick lists of one, without the id. */
+export function optionOf({ name, fullName }: NamedId): TrackedOption {
+  return fullName === undefined ? { name } : { name, fullName };
 }
 
 /** The ids of what a host names, by those names; GraphQL sets labels and people by id alone. Refuses a
@@ -440,11 +445,15 @@ export function valueHandler<Target>(write: (target: Target, value: TrackedField
 }
 
 /** What a pick field can be set to, by the names `TrackedField.value` uses. */
-export async function optionsOf<Target>(handler: FieldHandler<Target>, context: FieldContext<Target>, fieldId: string): Promise<string[]> {
+export async function optionsOf<Target>(
+  handler: FieldHandler<Target>,
+  context: FieldContext<Target>,
+  fieldId: string,
+): Promise<TrackedOption[]> {
   if (!handler.pick) {
     throw new Error(`${fieldId} is no field to choose from`);
   }
-  return (await handler.pick.choices(context)).map((entry) => entry.name);
+  return (await handler.pick.choices(context)).map(optionOf);
 }
 
 /** The mutation that sets a field to `value`; a pick's names are looked up in its choices. */

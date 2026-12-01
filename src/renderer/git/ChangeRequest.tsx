@@ -12,6 +12,7 @@ import {
   type ChangeRequestPeople,
   type ChangeRequestPeopleResult,
   type ChangeRequestTargetResult,
+  type TrackedOption,
 } from "../../shared/types/providers";
 import { filled, prompt, type PromptFields } from "../ui/Dialog";
 import { Dropdown } from "../ui/Dropdown";
@@ -133,7 +134,7 @@ function PersonField({
 }: {
   label: string;
   error?: string;
-  people: string[];
+  people: TrackedOption[];
   picked: string | undefined;
   onChange: (picked: string | undefined) => void;
 }) {
@@ -168,7 +169,7 @@ function applicable(value: ChangeRequestInput): ChangeRequestInput {
 function withRead({ input }: ChangeRequestDraft, read: SourceRead): ChangeRequestDraft {
   const { target, people } = read;
   const kept = (login: string | undefined): string | undefined =>
-    people.ok && login !== undefined && people.people.includes(login) ? login : undefined;
+    people.ok && login !== undefined && people.people.some((person) => person.name === login) ? login : undefined;
   return {
     input: {
       ...input,

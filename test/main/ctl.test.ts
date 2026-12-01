@@ -455,7 +455,7 @@ function deps(): ControlDeps {
         calls.issueCalls.push(`latest:${projectId}:${JSON.stringify(filter)}`);
         return { total: 1, updatedAt: "2026-11-06T09:00:00Z" };
       },
-      filterOptions: async () => ({ labels: ["bug"], people: ["mira"] }),
+      filterOptions: async () => ({ labels: ["bug"], people: [{ name: "mira", fullName: "Mira Berg" }] }),
       create: async (projectId, title, body) => {
         calls.issueCalls.push(`create:${projectId}:${title}:${body}`);
         return 51;
@@ -516,7 +516,7 @@ function deps(): ControlDeps {
           return { detail, markdown: "" };
         },
         image: async (_projectId, source) => (source === "missing.png" ? null : `data:image/png;base64,${source}`),
-        fieldOptions: async (_projectId, number, fieldId) => [`${number}:${fieldId}`],
+        fieldOptions: async (_projectId, number, fieldId) => [{ name: `${number}:${fieldId}` }],
         setField: async (_projectId, number, fieldId, value) => {
           calls.issueCalls.push(`field:${number}:${fieldId}:${JSON.stringify(value)}`);
         },
@@ -1181,7 +1181,10 @@ describe("tet-ctl against the control server", () => {
     ]);
     assert.deepEqual((await tetCtl(["issues-latest"])).result, { total: 1, updatedAt: "2026-11-06T09:00:00Z" });
     assertUsage(await tetCtl(["issues-list", "--state", "done"]), /unknown state: done \(one of open, closed, all\)/);
-    assert.deepEqual((await tetCtl(["issues-filter-options"])).result, { labels: ["bug"], people: ["mira"] });
+    assert.deepEqual((await tetCtl(["issues-filter-options"])).result, {
+      labels: ["bug"],
+      people: [{ name: "mira", fullName: "Mira Berg" }],
+    });
   });
 
   it("reads an issue with its comments and fields, and an image of its text", async () => {
@@ -1193,7 +1196,7 @@ describe("tet-ctl against the control server", () => {
     assertUsage(await tetCtl(["issues-read", "404"]), /404 Not Found/);
     assert.deepEqual((await tetCtl(["issues-image", "abc"])).result, { dataUrl: "data:image/png;base64,abc" });
     assert.deepEqual((await tetCtl(["issues-image", "missing.png"])).result, { dataUrl: null });
-    assert.deepEqual((await tetCtl(["issues-field-options", "7", "labels"])).result, { options: ["7:labels"] });
+    assert.deepEqual((await tetCtl(["issues-field-options", "7", "labels"])).result, { options: [{ name: "7:labels" }] });
   });
 
   it("sets a field as its kind takes it, and refuses what it does not", async () => {

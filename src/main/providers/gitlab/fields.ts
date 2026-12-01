@@ -225,7 +225,7 @@ export interface MergeRequestTarget {
 
 /** People by login alone: a merge request's mutations name them so. */
 export async function peopleByLogin(send: GraphqlSend, path: string): Promise<NamedId[]> {
-  return (await allPeople(send, path)).map((person) => ({ id: person.name, name: person.name }));
+  return (await allPeople(send, path)).map((person) => ({ ...person, id: person.name }));
 }
 
 /** The fields of a merge request, by the id `toMergeRequestFields` gives them. */

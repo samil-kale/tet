@@ -1,5 +1,11 @@
 import { useState, useRef } from "react";
-import { linkedIssueNumber, type TrackedDetail, type TrackedField, type TrackedFieldValue } from "../../../shared/types/providers";
+import {
+  linkedIssueNumber,
+  type TrackedDetail,
+  type TrackedField,
+  type TrackedFieldValue,
+  type TrackedOption,
+} from "../../../shared/types/providers";
 import type { TrackedSession } from "../../../shared/types/terminals";
 import { AgentIcon } from "../../ui/agent-icons";
 import { IconButton } from "../../ui/IconButton";
@@ -79,11 +85,11 @@ export function PickSection({
   picked: string[];
   several: boolean;
   editable: boolean;
-  load: () => Promise<string[] | undefined>;
+  load: () => Promise<TrackedOption[] | undefined>;
   onChange: (picked: string[]) => void;
   children: React.ReactNode;
 }) {
-  const [options, setOptions] = useState<string[]>();
+  const [options, setOptions] = useState<TrackedOption[]>();
   // One request however many times the menu is opened; a failed one is asked again.
   const asked = useRef<Promise<void> | undefined>(undefined);
   return (
@@ -95,7 +101,9 @@ export function PickSection({
             className="icon-button"
             title={`Change ${title}`}
             maxWidth={SIDE_MENU_MAX_WIDTH}
-            options={options && [...new Set([...options, ...picked])]}
+            options={
+              options && [...options, ...picked.filter((name) => !options.some((option) => option.name === name)).map((name) => ({ name }))]
+            }
             isPicked={(option) => picked.includes(option)}
             onPick={(option) => {
               const rest = picked.filter((entry) => entry !== option);

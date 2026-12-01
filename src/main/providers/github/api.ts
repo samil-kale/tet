@@ -86,9 +86,16 @@ export function allLabels(send: GraphqlSend, path: string): Promise<NamedId[]> {
   return repositoryNodes(send, path, "labels", "id name");
 }
 
-/** Who can be assigned, by login, with their ids. */
-export function allAssignable(send: GraphqlSend, path: string): Promise<NamedId[]> {
-  return repositoryNodes(send, path, "assignableUsers", "id name: login");
+/** Who can be assigned, by login, with their ids and the names their profiles give. */
+export async function allAssignable(send: GraphqlSend, path: string): Promise<NamedId[]> {
+  const users = await repositoryNodes<{ id: string; name: string; fullName: string | null }>(
+    send,
+    path,
+    "assignableUsers",
+    "id name: login fullName: name",
+  );
+  // A profile without a name answers null, or "" where it was taken off.
+  return users.map(({ fullName, ...user }) => (fullName ? { ...user, fullName } : user));
 }
 
 /** A pull request of a repository by its number, as far as `selection` reads it beside its node id. */

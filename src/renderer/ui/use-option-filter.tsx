@@ -5,18 +5,20 @@ import { FilterField } from "./FilterField";
 const FILTER_FROM = 10;
 
 /**
- * What a list's filter field leaves of its options: `field` is that field where the list is long
- * enough for one, the header of its menu, `reset` empties it as the list opens. Enter takes the first
- * match and empties it, for a list that stays up for the next.
+ * What a list's filter field leaves of its options: those one of whose `textsOf` holds what was typed
+ * (its label, and what else names it). `field` is that field where the list is long enough for one,
+ * the header of its menu, `reset` empties it as the list opens. Enter takes the first match and
+ * empties it, for a list that stays up for the next.
  */
 export function useOptionFilter<T>(
   options: T[],
-  labelOf: (option: T) => string,
+  textsOf: (option: T) => string[],
   take: (option: T) => void,
 ): { matching: T[]; filtering: boolean; field: ReactNode; reset: () => void } {
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
-  const matching = needle === "" ? options : options.filter((option) => labelOf(option).toLowerCase().includes(needle));
+  const matching =
+    needle === "" ? options : options.filter((option) => textsOf(option).some((text) => text.toLowerCase().includes(needle)));
   const field = options.length >= FILTER_FROM && (
     <FilterField
       placeholder="Filter"

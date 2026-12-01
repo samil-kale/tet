@@ -18,6 +18,7 @@ import {
   type TrackedDetail,
   type TrackedFieldValue,
   type TrackedLatest,
+  type TrackedOption,
 } from "./types/providers";
 import type { SbxProblems, SbxProjectSettings, SbxSkillsSettings, SbxStatus } from "./types/sbx";
 import { COLOR_SCHEMES, GIT_SETTING_IDS, NOTIFICATION_IDS, PROMPT_IDS, type AppSettings } from "./types/settings";
@@ -689,7 +690,8 @@ const VERBS = [
     verb: "issues-filter-options",
     group: "Projects",
     usage: "issues-filter-options [--project <id>]",
-    summary: "What the Issues section's filters offer: the labels, and the people for --author and --assignee.",
+    summary:
+      "What the Issues section's filters offer: the labels, and the people for --author and --assignee (each its login as name, and fullName where the host has one).",
     positionals: [],
     sandbox: "ownProject",
   },
@@ -715,7 +717,8 @@ const VERBS = [
     verb: "issues-field-options",
     group: "Projects",
     usage: "issues-field-options <number> <field> [--project <id>]",
-    summary: "What a pick field of the issue (its id from issues-read) can be set to.",
+    summary:
+      "What a pick field of the issue (its id from issues-read) can be set to: each its name, and a person's fullName where the host has one.",
     positionals: ["number", "field"],
     sandbox: "ownProject",
   },
@@ -724,7 +727,7 @@ const VERBS = [
     group: "Projects",
     usage: "issues-set-field <number> <field> [<value>...] [--date <YYYY-MM-DD>] [--summary <text>] [--remove <id>] [--project <id>]",
     summary:
-      "Set a field of the issue (its id and kind from issues-read), as its kind takes it: a pick the values from issues-field-options (none empties it), a text, date or duration one value (none takes it off), a number, a flag on or off, a timelog a booking <time spent> [--date] [--summary] or --remove <id of a booking>.",
+      "Set a field of the issue (its id and kind from issues-read), as its kind takes it: a pick the names from issues-field-options (none empties it), a text, date or duration one value (none takes it off), a number, a flag on or off, a timelog a booking <time spent> [--date] [--summary] or --remove <id of a booking>.",
     positionals: ["number", "field", "value"],
     variadic: true,
     sandbox: "ownProject",
@@ -808,7 +811,8 @@ const VERBS = [
     verb: "change-requests-filter-options",
     group: "Projects",
     usage: "change-requests-filter-options [--project <id>]",
-    summary: "What the section's filters offer: the labels, and the people for --author, --assignee and --reviewer.",
+    summary:
+      "What the section's filters offer: the labels, and the people for --author, --assignee and --reviewer (each its login as name, and fullName where the host has one).",
     positionals: [],
     sandbox: "ownProject",
   },
@@ -843,7 +847,8 @@ const VERBS = [
     verb: "change-requests-field-options",
     group: "Projects",
     usage: "change-requests-field-options <number> <field> [--project <id>]",
-    summary: "What a pick field of the pull or merge request (its id from change-requests-read) can be set to.",
+    summary:
+      "What a pick field of the pull or merge request (its id from change-requests-read) can be set to: each its name, and a person's fullName where the host has one.",
     positionals: ["number", "field"],
     sandbox: "ownProject",
   },
@@ -1132,7 +1137,7 @@ export type ControlResults = EveryVerb<{
     { status: string; path: string; files: string[]; next: string } | { status: string; base: string; branch: string };
   "issues-read": Omit<TrackedDetail, "avatars">;
   "issues-mark-seen": { seen: number | "all" };
-  "issues-field-options": { options: string[] };
+  "issues-field-options": { options: TrackedOption[] };
   "issues-set-field": { set: string; value: TrackedFieldValue };
   "issues-update": { updated: number };
   "issues-edit-comment": { edited: string };
@@ -1147,7 +1152,7 @@ export type ControlResults = EveryVerb<{
   "issues-unread": Pick<Issue, "number" | "title" | "url" | "updatedAt">[];
   "issues-list": Omit<Issue, "avatars">[];
   "issues-latest": TrackedLatest;
-  "issues-filter-options": { labels: string[]; people: string[] };
+  "issues-filter-options": { labels: string[]; people: TrackedOption[] };
   "issues-image": { dataUrl: string | null };
   "issues-create": { created: number };
   "issues-delete": { deleted: number };
@@ -1155,7 +1160,7 @@ export type ControlResults = EveryVerb<{
   "issues-upload": { markdown: string };
   "change-requests-read": Omit<TrackedDetail, "avatars">;
   "change-requests-mark-seen": { seen: number | "all" };
-  "change-requests-field-options": { options: string[] };
+  "change-requests-field-options": { options: TrackedOption[] };
   "change-requests-set-field": { set: string; value: TrackedFieldValue };
   "change-requests-update": { updated: number };
   "change-requests-edit-comment": { edited: string };
@@ -1167,7 +1172,7 @@ export type ControlResults = EveryVerb<{
   "change-requests-session": ControlTrackedSession;
   "change-requests-list": Omit<ChangeRequestRow, "avatars">[];
   "change-requests-latest": ChangeRequestsLatest;
-  "change-requests-filter-options": { labels: string[]; people: string[] };
+  "change-requests-filter-options": { labels: string[]; people: TrackedOption[] };
   "change-requests-unread": (Pick<ChangeRequestRow, "number" | "title" | "url" | "updatedAt"> & { checks: ChecksState | undefined })[];
   "change-requests-comment": { commented: number };
   "change-requests-approve": { approved: number };

@@ -22,7 +22,7 @@ import {
   type TrackerAccounts,
   type TrackerRepository,
 } from "./providers/tracker";
-import type { IssueTrackerInfo } from "../shared/types/providers";
+import type { IssueTrackerInfo, TrackedOption } from "../shared/types/providers";
 import { PROVIDERS } from "./providers/index";
 import type { ListPage } from "./providers/provider";
 import { forgetAllSessionLinks, forgetLinkedSession } from "./store/session-links";
@@ -234,7 +234,7 @@ export async function saveIssueUpload(
 }
 
 /** What a pick field of the issue can be set to. */
-export function issueFieldOptions(deps: TrackerDeps, projectId: string, number: number, fieldId: string): Promise<string[]> {
+export function issueFieldOptions(deps: TrackerDeps, projectId: string, number: number, fieldId: string): Promise<TrackedOption[]> {
   return onTracker(deps.accounts, trackerRepository(deps, projectId), (provider, tracker) =>
     provider.issues.listOptions(tracker, number, fieldId),
   );

@@ -1,5 +1,5 @@
 import type { AgentId } from "../../../shared/types/agents";
-import type { ProviderId, TrackedChange, TrackedFieldValue } from "../../../shared/types/providers";
+import type { ProviderId, TrackedChange, TrackedFieldValue, TrackedOption } from "../../../shared/types/providers";
 
 export type LoadImage = (source: string) => Promise<string | undefined>;
 
@@ -21,7 +21,7 @@ export interface TrackedActions {
   /** The title changed; what the tracker refused, for the dialog that asked (`askName`). */
   rename: (title: string) => Promise<string | undefined>;
   /** What a pick field can be set to; undefined, with a notice, when the tracker cannot say. */
-  fieldOptions: (fieldId: string) => Promise<string[] | undefined>;
+  fieldOptions: (fieldId: string) => Promise<TrackedOption[] | undefined>;
   setField: (fieldId: string, value: TrackedFieldValue) => void;
   /** A field set; what the tracker refused, for the dialog that asked (`askFieldValue`). */
   editField: (fieldId: string, value: TrackedFieldValue) => Promise<string | undefined>;

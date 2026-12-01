@@ -1,4 +1,4 @@
-import { type GitProviderRepository, fetchImageOk } from "../provider";
+import { type GitProviderRepository, fetchImageOk, optionOf } from "../provider";
 import { allLabels, sender, allPeople, uploadOf, projectUrl, headers, mutate } from "./api";
 
 export const gitlabRepository: GitProviderRepository = {
@@ -7,7 +7,7 @@ export const gitlabRepository: GitProviderRepository = {
   },
 
   async listPeople({ host, token, path }) {
-    return (await allPeople(sender(host, token), path)).map((entry) => entry.name);
+    return (await allPeople(sender(host, token), path)).map(optionOf);
   },
 
   async readImage({ host, token, path }, source) {

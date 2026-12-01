@@ -316,11 +316,18 @@ export interface IssueLatestResult {
   error?: string;
 }
 
+/** One value a pick or a filter offers: its name as `TrackedField.value` shows it, a person's login,
+ *  and a person's full name where the host has one, which a list's filter matches too. */
+export interface TrackedOption {
+  name: string;
+  fullName?: string;
+}
+
 /** What the filters of the Issues or change requests section offer. */
 export interface TrackedFilterOptions {
   labels?: string[];
   /** Offered for both author and assignee. */
-  people?: string[];
+  people?: TrackedOption[];
   error?: string;
 }
 
@@ -427,7 +434,7 @@ export function isTimeRemoval(value: TrackedFieldValue): value is IssueTimeRemov
 
 export interface TrackedFieldOptionsResult {
   /** What a pick field can be set to, by the names `TrackedField.value` uses. */
-  options?: string[];
+  options?: TrackedOption[];
   error?: string;
 }
 
@@ -510,7 +517,7 @@ export interface ChangeRequestPeople {
 
 /** Who can be assigned to a local branch's pull or merge request or review it, by login, and the
  *  project's last picks among them (`Project.changeRequestPeople`). */
-export type ChangeRequestPeopleResult = (ActionDone & ChangeRequestPeople & { people: string[] }) | ActionRefused;
+export type ChangeRequestPeopleResult = (ActionDone & ChangeRequestPeople & { people: TrackedOption[] }) | ActionRefused;
 
 /** What the dialog asks for: its text, whom it goes to, and what is done with it once it is open. */
 export interface ChangeRequestInput extends ChangeRequestPeople {

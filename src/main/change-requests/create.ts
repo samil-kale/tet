@@ -166,8 +166,8 @@ export async function changeRequestPeople(
     return {
       ok: true,
       people,
-      ...(assignee !== undefined && people.includes(assignee) && { assignee }),
-      ...(reviewer !== undefined && people.includes(reviewer) && { reviewer }),
+      ...(assignee !== undefined && people.some((person) => person.name === assignee) && { assignee }),
+      ...(reviewer !== undefined && people.some((person) => person.name === reviewer) && { reviewer }),
     };
   } catch (error) {
     return failure(error);
