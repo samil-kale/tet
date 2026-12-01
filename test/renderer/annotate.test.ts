@@ -102,12 +102,7 @@ describe("formatFeedback", () => {
     ]);
     assert.equal(
       text,
-      [
-        "Annotations on your output",
-        "",
-        '1 (comment) "3 attempts": Make it configurable.',
-        '2 (delete) "use axios"',
-      ].join("\n"),
+      ["Annotations on your output", "", '1 (comment) "3 attempts": Make it configurable.', '2 (delete) "use axios"'].join("\n"),
     );
   });
 });
