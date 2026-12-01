@@ -3,6 +3,13 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.29.5 (2026-12-01)
+
+- **Pull or merge requests from any branch.** The dialog opens one from any local branch, the checked-out one first, and pushes that branch beforehand without checking it out. The Pull Requests section has a button to open one too.
+- **Ayu themes.** Ayu joins the dark and the light themes.
+- **Copy Link.** An issue's or change request's tab, and the notice of a change request just opened, copy its link with a button.
+- **Annotate marks.** An annotation is a delete or a comment; the looks good mark is gone.
+
 ## 0.29.4 (2026-11-29)
 
 - **Annotate from the keyboard.** Shift+A starts annotating in an agent tab, Enter sends the annotations and Escape ends.
