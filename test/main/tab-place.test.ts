@@ -22,6 +22,7 @@ function resolvedRef(folder: string, worktree?: string): ResolvedRef {
 /** A provider recording its calls as "<operation>:<arguments>". */
 function recordingProvider(calls: string[], overrides: Partial<SessionProvider> = {}): SessionProvider {
   return {
+    homeEnv: "CLAUDE_CONFIG_DIR",
     list: (cwd) => {
       calls.push(`list:${cwd}`);
       return Promise.resolve([SESSION]);

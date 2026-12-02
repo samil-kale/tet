@@ -14,7 +14,7 @@ import type { HandoverResult, TrackedLinkResult, TabDescriptor, InspectedTab } f
 import type { ResolvedRef } from "../store/resolved-ref";
 import type { HostSetups } from "./host-setup";
 import type { TrackedLinks } from "./tracked-links";
-import { forgetSessionLinks, linkedOfSession, pruneSessionLinks } from "../store/session-links";
+import { forgetSessionLinks, linkedOfSession } from "../store/session-links";
 import { dropsDir } from "../store/project-dirs";
 import { readSbxSettings } from "../store/tet-json";
 import type { SbxLocalStore } from "../sbx/sbx-local";
@@ -227,7 +227,6 @@ export class TabSessionManager {
       await Promise.all(AGENTS.map((agent) => this.runtimeFor(agent.id).ready));
       await this.windowRestored;
       this.openFirstAgentTab();
-      this.pruneArchive();
     } finally {
       this.indicators.release();
     }
@@ -248,24 +247,6 @@ export class TabSessionManager {
       this.addTab("shell", this.tabOf(tabId) ? {} : { tabId });
     }
     this.resolveWindowRestored();
-  }
-
-  /** Drops archive.json ids and issue and change request links no agent recognizes, once every agent
-   *  with sessions was listed (bringUp): skipped where one wasn't (not installed, sbx not ready yet),
-   *  so a session merely unreachable right now is never mistaken for one that is gone. */
-  private pruneArchive(): void {
-    if (this.disposed) {
-      return;
-    }
-    const sessionAgents = AGENTS.filter((agent) => agent.sessions);
-    if (!sessionAgents.every((agent) => this.runtimes.get(agent.id)?.startable)) {
-      return;
-    }
-    const present = new Set(
-      [...this.tabs, ...this.archived.all()].map((tab) => tab.sessionId).filter((id): id is string => id !== undefined),
-    );
-    this.archived.prune(present);
-    pruneSessionLinks(this.dataRoot, this.at.ref, present);
   }
 
   /**

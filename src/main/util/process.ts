@@ -197,6 +197,8 @@ export function killProcessTree(child: ChildProcess): void {
 
 export interface RunProcessOptions {
   cwd?: string;
+  /** In place of this process's own. */
+  env?: NodeJS.ProcessEnv;
   /** Written to stdin, then closed. Without it stdin is closed from the start, so a command waiting
    *  on it fails rather than waits for input nobody sends. */
   stdin?: string;
@@ -274,6 +276,7 @@ export function runProcess(executable: string, args: string[], options: RunProce
     const output = options.ignoreOutput ? "ignore" : "pipe";
     const child = spawn(resolved.command, resolved.args, {
       cwd: options.cwd,
+      env: options.env,
       windowsHide: true,
       windowsVerbatimArguments: resolved.windowsVerbatimArguments,
       stdio: [options.stdin === undefined ? "ignore" : "pipe", output, output],

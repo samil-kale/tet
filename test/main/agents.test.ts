@@ -4,7 +4,7 @@ import * as http from "node:http";
 import { createRequire } from "node:module";
 import * as os from "node:os";
 import * as path from "node:path";
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import { HOST_SIDE, SANDBOX_SIDE } from "../../src/shared/ctl-side";
 import * as esbuild from "esbuild";
 import { PLATFORM } from "../../src/main/util/host-platform";
@@ -26,7 +26,8 @@ import {
   shellInvocation,
   win32AgentDirs,
 } from "../../src/main/agents/agent-path";
-import { listAskModels } from "../../src/main/agents";
+import { homeEnvOf, homesOf, listAskModels, SANDBOXED_AGENTS, withAgentHomes } from "../../src/main/agents";
+import { setAgentHomes } from "../../src/main/agents/homes";
 import type { AgentDefinition, AgentPaths } from "../../src/main/agents/agent";
 import { askAgent } from "../../src/main/agents/ask";
 import { claudeAgent } from "../../src/main/agents/claude";
@@ -388,7 +389,45 @@ describe("the agent PATH", () => {
   );
 });
 
+describe("the agents' homes kept in TET", () => {
+  afterEach(() => setAgentHomes({}));
+
+  it("are told from the other variables by the agent's own name, in any case where names ignore it", () => {
+    for (const name of ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR"]) {
+      assert.equal(homeEnvOf(name), name);
+      assert.equal(homeEnvOf(name.toLowerCase()), PLATFORM.envNamesIgnoreCase ? name : undefined);
+    }
+    assert.equal(homeEnvOf("GITLAB_TOKEN"), undefined);
+  });
+
+  it("are absolute paths, the home folder's ~ expanded, and none where the value is blank", () => {
+    assert.deepEqual(
+      homesOf({ CLAUDE_CONFIG_DIR: " ~/.claude-work ", CODEX_HOME: "relative", PI_CODING_AGENT_DIR: " ", GITLAB_TOKEN: "t" }),
+      { CLAUDE_CONFIG_DIR: path.join(os.homedir(), ".claude-work"), CODEX_HOME: path.resolve("relative") },
+    );
+  });
+
+  it("reach a tab as TET started with them, whatever was saved or removed since", () => {
+    setAgentHomes({ CODEX_HOME: "/started" });
+    assert.deepEqual(withAgentHomes({ GITLAB_TOKEN: "t", CODEX_HOME: "/saved", CLAUDE_CONFIG_DIR: "/saved" }), {
+      GITLAB_TOKEN: "t",
+      CODEX_HOME: "/started",
+    });
+    assert.deepEqual(withAgentHomes({}), { CODEX_HOME: "/started" });
+  });
+
+  it("hold the skills a sandbox gets", () => {
+    const home = tempDir("tet-home-");
+    setAgentHomes(homesOf({ CLAUDE_CONFIG_DIR: home, CODEX_HOME: home, PI_CODING_AGENT_DIR: home }));
+    for (const agent of SANDBOXED_AGENTS) {
+      assert.equal(agent.sandbox.skills().skills[0].host, path.join(home, "skills"), agent.id);
+    }
+  });
+});
+
 describe("a background agent question", () => {
+  afterEach(() => setAgentHomes({}));
+
   it("arrives on stdin and returns trimmed stdout", async () => {
     const script = [
       "let input = '';",
@@ -397,6 +436,17 @@ describe("a background agent question", () => {
       "process.stdin.on('end', () => process.stdout.write('  ' + input.toUpperCase() + '  '));",
     ].join(" ");
     assert.equal(await askAgent(os.tmpdir(), process.execPath, ["-e", script], "first\nsecond"), "FIRST\nSECOND");
+  });
+
+  it("is asked in the home kept in TET, over the machine's", async () => {
+    const asked = (): Promise<string> =>
+      askAgent(os.tmpdir(), process.execPath, ["-e", "process.stdout.write(process.env.CLAUDE_CONFIG_DIR)"], "question");
+    await withEnvAsync({ CLAUDE_CONFIG_DIR: "/machine" }, async () => {
+      setAgentHomes({ CLAUDE_CONFIG_DIR: "/kept" });
+      assert.equal(await asked(), "/kept");
+      setAgentHomes({});
+      assert.equal(await asked(), "/machine");
+    });
   });
 
   it("refuses what a failing CLI printed, as a usage limit says it on stdout", async () => {

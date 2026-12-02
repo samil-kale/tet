@@ -45,6 +45,7 @@ function archive(options: { filesOf?: (id: string) => string[]; refusal?: string
   const removals = new SessionRemovals();
   const fail = (): Promise<void> => (options.refusal === undefined ? Promise.resolve() : Promise.reject(new Error(options.refusal)));
   const sessions: SessionProvider = {
+    homeEnv: "CLAUDE_CONFIG_DIR",
     list: () => Promise.resolve([]),
     resumeArgs: (id) => ["--resume", id],
     remove: (_executable, _cwd, id) => {

@@ -160,15 +160,3 @@ export function forgetLinkedSession(dataRoot: string, projectId: string, kind: T
 export function forgetAllSessionLinks(dataRoot: string, projectId: string, kind: TrackedKind): void {
   logFailure(`forget the sessions of the project's ${kind}s`, () => write(dataRoot, projectId, kind, {}));
 }
-
-/** Drops the repository's or worktree's links to sessions not among `present`, of both kinds, as
- *  pruneArchived does: a session deleted outside TET left only this file's note of it behind. Left
- *  behind it is only unused, so a failure is logged. */
-export function pruneSessionLinks(dataRoot: string, ref: ProjectRef, present: ReadonlySet<string>): void {
-  const key = entryKeyOf(ref);
-  for (const kind of TRACKED_KINDS) {
-    logFailure(`prune the ${kind} links of a repository or worktree`, () =>
-      dropLinks(dataRoot, ref.projectId, kind, (_number, link) => link.at === key && !present.has(link.sessionId)),
-    );
-  }
-}

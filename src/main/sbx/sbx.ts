@@ -17,7 +17,7 @@ import { refKeyOf } from "../../shared/types/project";
 import type { AgentId } from "../../shared/types/agents";
 import type { ProjectRef } from "../../shared/types/project";
 import type { SbxAccess, SbxSkillsSettings, SbxOption, SbxPort, SbxProblems, SbxProjectSettings } from "../../shared/types/sbx";
-import { SANDBOXED_AGENTS } from "../agents";
+import { homeEnvOf, SANDBOXED_AGENTS } from "../agents";
 import { canBind } from "../util/can-bind";
 import { inTurn } from "../util/async";
 import type { SandboxedAgent } from "../agents/agent";
@@ -764,7 +764,8 @@ interface SbxCheck {
  * - paths and skills: must exist, and sbx's filesystem rules allow the mount with its access
  *   (sbx-policy.ts's prediction: sbx has no `policy check` for them).
  * - ports: the host port is free, unless one of the project's sandboxes holds it.
- * - environment: a value here.
+ * - environment: a value here, and no agent's home: its sessions and skills are mounted at the
+ *   default one (AgentSandbox).
  * - mcp: a server sbx has registered is the row's, by its URL; one it has not needs a URL to be
  *   registered from (registerMcp). What sbx then refuses is told when it is.
  * The policy questions are sbx processes, asked together. Rejects where sbx cannot say: a row it
@@ -811,7 +812,9 @@ export async function readSbxProblems(check: SbxCheck): Promise<SbxProblems> {
   }
   settings.hosts.forEach((host, index) => hostsAllowed[index] || add("hosts", host, forbidden));
   for (const variable of settings.environment) {
-    if (!values.environment.has(variable)) {
+    if (homeEnvOf(variable) !== undefined) {
+      add("environment", variable, SBX_PROBLEM.agentHome);
+    } else if (!values.environment.has(variable)) {
       add("environment", variable, SBX_PROBLEM.noValue);
     }
   }

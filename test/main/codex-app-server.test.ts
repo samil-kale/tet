@@ -1,7 +1,8 @@
 import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
+import { setAgentHomes } from "../../src/main/agents/homes";
 import { listModels, renameThread } from "../../src/main/agents/codex/app-server-client";
 import { eventually, fakeCommand, processAlive, tempDir, withCommandOn } from "../helpers";
 
@@ -26,7 +27,7 @@ async function withCodex<T>(behavior: Behavior, action: (executable: string) => 
 const readline = require("node:readline");
 const behavior = ${JSON.stringify(behavior)};
 const log = (entry) => fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(entry) + "\\n");
-log({ open: process.argv.slice(2), pid: process.pid });
+log({ open: process.argv.slice(2), pid: process.pid, home: process.env.CODEX_HOME });
 if (behavior.exitEarly) {
   process.stderr.write(behavior.exitEarly);
   process.exit(3);
@@ -71,7 +72,10 @@ async function settledLog(file: string): Promise<string[]> {
 }
 
 describe("codex app-server's models", () => {
-  it("lists the models its picker offers, page by page, by their ids", async () => {
+  after(() => setAgentHomes({}));
+
+  it("lists the models its picker offers, page by page, by their ids, in the home kept in TET", async () => {
+    setAgentHomes({ CODEX_HOME: "/kept" });
     const { result, log } = await withCodex({}, (executable) => listModels(executable, process.cwd()));
     assert.deepEqual(result, [{ id: "gpt-a" }, { id: "gpt-b" }, { id: "gpt-c" }]);
     const methods = log.flatMap((line) => (JSON.parse(line) as { method?: string }).method ?? []);
@@ -82,6 +86,10 @@ describe("codex app-server's models", () => {
         ["app-server", "--stdio"],
         ["app-server", "--stdio"],
       ],
+    );
+    assert.deepEqual(
+      log.flatMap((line) => (JSON.parse(line) as { home?: string }).home ?? []),
+      ["/kept", "/kept"],
     );
   });
 });

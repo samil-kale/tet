@@ -12,7 +12,7 @@ import { HOST_TAB, type TabSide } from "./tab-side";
 export interface TerminalEnv {
   control(): ControlChannel | undefined;
   /** The variables the user keeps in TET (environment.ts), read before each start, so a restarted
-   *  tab sees what was saved meanwhile. */
+   *  tab sees what was saved meanwhile — but the agents' homes (withAgentHomes). */
   stored(): Promise<Record<string, string>>;
   /** What a tab of the project gets of its host's account (account-env.ts), read before each start
    *  like `stored`; empty without one. */

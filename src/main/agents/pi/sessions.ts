@@ -1,6 +1,5 @@
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 import type { AgentSessionInfo, SandboxSessions, SessionProvider, SessionWatch } from "../agent";
 import {
@@ -16,8 +15,11 @@ import {
   truncateTitle,
   watchTranscriptDir,
 } from "../transcript";
+import { agentHome } from "../homes";
 import { SANDBOX_HOME } from "../hook-target";
 import { openInside, removeInside } from "../../util/path-inside";
+
+const HOME_ENV = "PI_CODING_AGENT_DIR";
 
 /**
  * pi keeps one JSONL transcript per session, `<ISO timestamp, ":" and "." as "-">_<uuid>.jsonl`,
@@ -33,6 +35,8 @@ import { openInside, removeInside } from "../../util/path-inside";
  *   one clearing it; without one pi shows the first user message
  */
 export const piSessionProvider: SessionProvider = {
+  homeEnv: HOME_ENV,
+
   list(cwd: string): Promise<AgentSessionInfo[]> {
     return listIn(sessionsRoot(), cwd);
   },
@@ -172,9 +176,9 @@ function sessionsRoot(): string {
   return path.join(piAgentDir(), "sessions");
 }
 
-/** pi's agent dir, where its sessions and skills live; TET never sets it. */
+/** pi's agent dir, where its sessions and skills live. */
 export function piAgentDir(): string {
-  return process.env.PI_CODING_AGENT_DIR ?? path.join(os.homedir(), ".pi", "agent");
+  return agentHome(HOME_ENV, ".pi", "agent");
 }
 
 /**

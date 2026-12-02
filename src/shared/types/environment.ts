@@ -1,7 +1,7 @@
 import type { ProjectRef } from "./project";
 
 /** An environment variable TET sets in every tab it starts, a sandboxed one excepted, over the
- *  machine's own. Its value is kept main-side and reaches only a tab's environment. */
+ *  machine's own. Its value is kept main-side (environment.ts). */
 export interface EnvVarInfo {
   name: string;
   /** The environment TET was started with has it too — set on this machine (setx, a shell

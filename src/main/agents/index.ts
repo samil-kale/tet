@@ -1,4 +1,5 @@
 import * as os from "node:os";
+import * as path from "node:path";
 import { checkAgentInstalled, isAgentInstalled } from "./install-check";
 import { errorMessage } from "../../shared/errors";
 import type { AgentId, AgentInfo, AskModelsResult } from "../../shared/types/agents";
@@ -6,9 +7,12 @@ import { hasSandbox } from "./agent";
 import type { AgentDefinition, SandboxedAgent } from "./agent";
 import { claudeAgent } from "./claude";
 import { codexAgent } from "./codex";
+import { agentHomes } from "./homes";
 import { piAgent } from "./pi";
 import { shellAgent } from "./shell";
+import { machineName } from "../store/env-names";
 import { logError } from "../util/error-log";
+import { normalizeHostPath } from "../util/path-inside";
 
 /** Also the order of the "new terminal" menu. */
 export const AGENTS: AgentDefinition[] = [claudeAgent, codexAgent, piAgent, shellAgent];
@@ -59,6 +63,31 @@ export function getAgent(id: AgentId): AgentDefinition {
   return agent;
 }
 
+/** The variable of an agent's home (SessionProvider.homeEnv) that `name` is on this machine, spelled
+ *  as the agent does; undefined for any other. */
+export function homeEnvOf(name: string): string | undefined {
+  return AGENTS.map((agent) => agent.sessions?.homeEnv).find(
+    (homeEnv) => homeEnv !== undefined && machineName(homeEnv) === machineName(name),
+  );
+}
+
+/** The agents' homes among the variables kept in TET (EnvStore.values), for setAgentHomes. Absolute: no
+ *  shell expands a `~` there, and an agent takes a relative one from where it starts. */
+export function homesOf(stored: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(stored).flatMap(([name, value]): [string, string][] => {
+      const homeEnv = homeEnvOf(name);
+      return homeEnv === undefined || value.trim() === "" ? [] : [[homeEnv, path.resolve(normalizeHostPath(value))]];
+    }),
+  );
+}
+
+/** The variables kept in TET as a tab takes them: the agents' homes as TET started with them. */
+export function withAgentHomes(stored: Record<string, string>): Record<string, string> {
+  const others = Object.entries(stored).filter(([name]) => homeEnvOf(name) === undefined);
+  return { ...Object.fromEntries(others), ...agentHomes() };
+}
+
 /** Deletes every session the agents keep on this machine for `cwd`: a worktree TET deleted, whose
  *  sandboxes' sessions went with its folder in `~/.tet`. What fails is logged — the worktree is
  *  gone either way. */
@@ -96,5 +125,6 @@ export function listAgents(): AgentInfo[] {
     labelsDrops: agent.terminal?.labelsDrops === true,
     clearable: agent.clearable === true,
     sandboxed: hasSandbox(agent),
+    homeEnv: agent.sessions?.homeEnv,
   }));
 }

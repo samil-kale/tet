@@ -95,6 +95,7 @@ export function sbxNeedsRestart(
 export const SBX_PROBLEM = {
   missing: "Does not exist on this machine",
   noValue: "No value on this machine",
+  agentHome: "Names an agent's folder, which is fixed in a sandbox",
   portInUse: "In use on this machine",
   refused: "Refused by sbx",
   notStarted: "Its sandbox could not be started",

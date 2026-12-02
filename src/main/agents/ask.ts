@@ -1,3 +1,4 @@
+import { agentEnv } from "./homes";
 import { runProcess, type RunProcessOptions } from "../util/process";
 
 /** How much of a failed agent's output goes into a notice. */
@@ -16,7 +17,7 @@ export async function askAgent(
   question: string,
   onSpawn?: RunProcessOptions["onSpawn"],
 ): Promise<string> {
-  const result = await runProcess(executable, args, { cwd: root, stdin: question, timeoutMs: ASK_TIMEOUT_MS, onSpawn });
+  const result = await runProcess(executable, args, { cwd: root, env: agentEnv(), stdin: question, timeoutMs: ASK_TIMEOUT_MS, onSpawn });
   const reply = result.stdout.trim();
   // The exit code, not the text: a CLI refusing (a usage limit) or cut off says so on stdout too,
   // and that is no answer.
@@ -35,7 +36,7 @@ export async function askAgent(
  * timeout.
  */
 export async function runAgent(name: string, executable: string, cwd: string, args: string[], timeoutMs: number): Promise<string> {
-  const result = await runProcess(executable, args, { cwd, timeoutMs });
+  const result = await runProcess(executable, args, { cwd, env: agentEnv(), timeoutMs });
   if (result.error) {
     throw result.error;
   }

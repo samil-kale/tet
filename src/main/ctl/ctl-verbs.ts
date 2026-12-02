@@ -10,6 +10,7 @@ import { COLOR_SCHEMES, GIT_SETTING_IDS, NOTIFICATION_IDS, PROMPT_IDS } from "..
 import { isWorking, TERMINAL_STATUSES } from "../../shared/types/terminals";
 import type { InspectedTab } from "../../shared/types/terminals";
 import { isEnvName, reservedRefusal } from "../../shared/env-rules";
+import { homeEnvOf } from "../agents";
 import { machineName } from "../store/env-names";
 import { repositoryRelative } from "../util/path-inside";
 import { issueVerbs } from "./ctl-issue-verbs";
@@ -256,7 +257,12 @@ export function verbs(deps: ControlDeps): Handlers {
       // Once per variable as the machine counts them: on win32 `a` and `A` are one.
       const unique = names.filter((name, index) => names.findIndex((other) => machineName(other) === machineName(name)) === index);
       const saved = await deps.envRequests.ask({ ref: callerRef(caller), tabId: caller.tabId, names: unique }, gone);
-      return { result: saved === undefined ? { cancelled: true } : { saved, restartRequired: true } };
+      return {
+        result:
+          saved === undefined
+            ? { cancelled: true }
+            : { saved, restartRequired: true, appRestartRequired: saved.some((name) => homeEnvOf(name) !== undefined) },
+      };
     },
 
     "env-list": () => ({ result: deps.environment.list() }),

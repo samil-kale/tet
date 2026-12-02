@@ -468,7 +468,7 @@ const VERBS = [
     group: "Environment",
     usage: "env-request <NAME> [NAME...]",
     summary:
-      "Open TET's dialog for the user to type environment variables into; waits for the answer. Every missing one in one request. Saved values reach only tabs started afterwards: the asking tab keeps running as it is, so tell the user to restart it (restartRequired).",
+      "Open TET's dialog for the user to type environment variables into; waits for the answer. Every missing one in one request. Saved values reach only tabs started afterwards: the asking tab keeps running as it is, so tell the user to restart it (restartRequired). One naming an agent's folder (CLAUDE_CONFIG_DIR) applies once TET is restarted (appRestartRequired).",
     positionals: ["names"],
     variadic: true,
   },
@@ -484,7 +484,7 @@ const VERBS = [
     verb: "env-remove",
     group: "Environment",
     usage: "env-remove <NAME>",
-    summary: "Delete an environment variable TET keeps.",
+    summary: "Delete an environment variable TET keeps; one naming an agent's folder stays in use until TET is restarted.",
     positionals: ["name"],
   },
   {
@@ -1089,7 +1089,7 @@ export type ControlResults = EveryVerb<{
   "repository-get": RepositoryState;
   "projects-add": Project;
   "projects-remove": { removed: string };
-  "env-request": { cancelled: true } | { saved: string[]; restartRequired: boolean };
+  "env-request": { cancelled: true } | { saved: string[]; restartRequired: boolean; appRestartRequired: boolean };
   "env-list": EnvVarInfo[];
   "env-remove": { removed: string };
   "tabs-list": InspectedTab[];

@@ -1,5 +1,4 @@
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 import type { AgentSessionInfo, SandboxSessions, SessionProvider, SessionWatch } from "../agent";
 import {
@@ -15,14 +14,19 @@ import {
   truncateTitle,
   watchTranscriptDir,
 } from "../transcript";
+import { agentHome } from "../homes";
 import { SANDBOX_HOME } from "../hook-target";
 import { appendInside, removeInside } from "../../util/path-inside";
+
+const HOME_ENV = "CLAUDE_CONFIG_DIR";
 
 /** Claude Code has no session CLI: sessions are the `<uuid>.jsonl` transcripts in
  *  ~/.claude/projects/<cwd with non-alphanumerics as "-">; deleting one deletes its transcript.
  *  A sandboxed session is the same file, so operations take the root and cwd as parameters
  *  (claudeSandboxSessions). */
 export const claudeSessionProvider: SessionProvider = {
+  homeEnv: HOME_ENV,
+
   list(cwd: string): Promise<AgentSessionInfo[]> {
     return listIn(projectsRoot(), cwd);
   },
@@ -147,9 +151,9 @@ async function renameIn(root: string, cwd: string, sessionId: string, title: str
   }
 }
 
-/** Claude Code's config root, where its sessions and skills live; TET never overrides it. */
+/** Claude Code's config root, where its sessions and skills live. */
 export function claudeConfigDir(): string {
-  return process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), ".claude");
+  return agentHome(HOME_ENV, ".claude");
 }
 
 function projectsRoot(): string {

@@ -563,7 +563,7 @@ if ((answers.fail ?? []).some((prefix) => args.join(" ").startsWith(prefix))) {
     });
   }
 
-  it("finds what cannot be applied here: under governance a host its policy refuses, a missing or refused path, a variable without a value", async () => {
+  it("finds what cannot be applied here: under governance a host its policy refuses, a missing or refused path, a variable without a value or naming an agent's home", async () => {
     const { dir, repoFolder } = fakeSbx({ published: [], allowedHosts: ["open.example.com"] });
     const missing = path.join(dir, "gone");
     const problems = await withSbx(dir, () =>
@@ -578,10 +578,10 @@ if ((answers.fail ?? []).some((prefix) => args.join(" ").startsWith(prefix))) {
             { path: missing, access: "ro" },
             { path: repoFolder, access: "rw" },
           ],
-          environment: ["SET", "UNSET"],
+          environment: ["SET", "UNSET", "CLAUDE_CONFIG_DIR"],
         },
         skills: EMPTY_SBX_SKILLS,
-        values: { environment: new Set(["SET"]) },
+        values: { environment: new Set(["SET", "CLAUDE_CONFIG_DIR"]) },
         agents: [claudeAgent],
         organization: "acme",
         ports: false,
@@ -590,7 +590,7 @@ if ((answers.fail ?? []).some((prefix) => args.join(" ").startsWith(prefix))) {
     assert.deepEqual(problems.result, {
       hosts: { "closed.example.com": "Forbidden by governance" },
       paths: { [missing]: "Does not exist on this machine", [repoFolder]: "Forbidden by governance" },
-      environment: { UNSET: "No value on this machine" },
+      environment: { UNSET: "No value on this machine", CLAUDE_CONFIG_DIR: "Names an agent's folder, which is fixed in a sandbox" },
     });
   });
 

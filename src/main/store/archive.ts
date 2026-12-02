@@ -33,7 +33,7 @@ function write(dataRoot: string, projectId: string, stored: Record<string, strin
 
 /** The sessions kept archived in the repository or worktree, in the Archive lane's own order
  *  (newest archived, or dragged, first): kept by the agent, shown by TET as an archived tab until
- *  reopened or deleted. */
+ *  reopened or deleted. One no agent lists stays: it may lie in another home of its agent. */
 export function archivedIds(dataRoot: string, ref: ProjectRef): string[] {
   return read(dataRoot, ref.projectId)[entryKeyOf(ref)] ?? [];
 }
@@ -52,12 +52,14 @@ export function setArchived(dataRoot: string, ref: ProjectRef, sessionId: string
 }
 
 /** A drag in the Archive lane: `order` becomes the stored order, any id no longer archived
- *  dropped. Throws when the file cannot be written, nothing changed. */
+ *  dropped, the ones the lane does not show behind it. Throws when the file cannot be written,
+ *  nothing changed. */
 export function setArchivedOrder(dataRoot: string, ref: ProjectRef, order: string[]): void {
   const stored = read(dataRoot, ref.projectId);
   const key = entryKeyOf(ref);
-  const current = new Set(stored[key]);
-  write(dataRoot, ref.projectId, { ...stored, [key]: order.filter((id) => current.has(id)) });
+  const current = stored[key] ?? [];
+  const next = [...order.filter((id) => current.includes(id)), ...current.filter((id) => !order.includes(id))];
+  write(dataRoot, ref.projectId, { ...stored, [key]: next });
 }
 
 /** A deleted worktree's entries. Left behind they are only unused, so a failure is logged. */
@@ -66,21 +68,6 @@ export function forgetArchived(dataRoot: string, ref: ProjectRef): void {
     const stored = read(dataRoot, ref.projectId);
     if (entryKeyOf(ref) in stored) {
       write(dataRoot, ref.projectId, { ...stored, [entryKeyOf(ref)]: [] });
-    }
-  });
-}
-
-/** Drops ids not among `present` (TabSessionManager.bootstrap, once every agent with sessions
- *  could be listed): a session deleted outside TET left only this file's note of it behind. Left
- *  behind it is only unused, so a failure is logged. */
-export function pruneArchived(dataRoot: string, ref: ProjectRef, present: ReadonlySet<string>): void {
-  logFailure("prune the archived sessions of a repository or worktree", () => {
-    const stored = read(dataRoot, ref.projectId);
-    const key = entryKeyOf(ref);
-    const ids = stored[key];
-    const kept = ids?.filter((id) => present.has(id)) ?? [];
-    if (kept.length !== (ids?.length ?? 0)) {
-      write(dataRoot, ref.projectId, { ...stored, [key]: kept });
     }
   });
 }

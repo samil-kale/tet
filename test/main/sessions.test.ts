@@ -2,10 +2,11 @@ import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import { PLATFORM } from "../../src/main/util/host-platform";
 import { claudeSandboxSessions, claudeSessionProvider } from "../../src/main/agents/claude/sessions";
 import { codexSandboxSessions, codexSessionProvider } from "../../src/main/agents/codex/sessions";
+import { setAgentHomes } from "../../src/main/agents/homes";
 import { encodeCwd, piSandboxSessions, piSessionProvider } from "../../src/main/agents/pi/sessions";
 import { watchTranscriptDir } from "../../src/main/agents/transcript";
 import { eventually, keepEnv, tempDir } from "../helpers";
@@ -19,6 +20,8 @@ const AT = "2026-03-04T10:00:00.000Z";
 const LATER = "2026-03-04T10:05:00.000Z";
 const ms = (iso: string): number => Date.parse(iso);
 const line = (entry: unknown): string => (typeof entry === "string" ? entry : JSON.stringify(entry)) + "\n";
+
+afterEach(() => setAgentHomes({}));
 
 describe("Claude Code's transcripts", () => {
   keepEnv("CLAUDE_CONFIG_DIR");
@@ -44,6 +47,16 @@ describe("Claude Code's transcripts", () => {
     message: { content: text },
   });
   const toolResult = { type: "user", message: { content: "tool output, not a prompt" } };
+
+  it("are those of the home kept in TET, over the machine's", async () => {
+    transcripts({ kept: [prompt("p")] });
+    setAgentHomes({ CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR! });
+    transcripts({ machine: [prompt("p")] });
+    const ids = async (): Promise<string[]> => (await claudeSessionProvider.list(cwd)).map((session) => session.id);
+    assert.deepEqual(await ids(), ["kept"]);
+    setAgentHomes({});
+    assert.deepEqual(await ids(), ["machine"]);
+  });
 
   it("labels a session by its first typed prompt until Claude names it", async () => {
     transcripts({ s1: [toolResult, prompt("Fix the build"), prompt("and the tests")] });
@@ -213,6 +226,16 @@ describe("Codex's rollouts", () => {
   const typed = (text: string): unknown => ({ type: "event_msg", payload: { type: "user_message", message: text } });
   const end = (type: string, at = LATER): unknown => ({ type: "event_msg", timestamp: at, payload: { type } });
 
+  it("are those of the home kept in TET, over the machine's", async () => {
+    rollouts({ one: [meta("kept"), typed("p")] });
+    setAgentHomes({ CODEX_HOME: process.env.CODEX_HOME! });
+    rollouts({ one: [meta("machine"), typed("p")] });
+    const ids = async (): Promise<string[]> => (await codexSessionProvider.list(cwd)).map((session) => session.id);
+    assert.deepEqual(await ids(), ["kept"]);
+    setAgentHomes({});
+    assert.deepEqual(await ids(), ["machine"]);
+  });
+
   it("lists this repository's interactive sessions only, titled by the index or the first prompt", async () => {
     rollouts(
       {
@@ -301,6 +324,16 @@ describe("pi's transcripts", () => {
     message: { role: "toolResult", content: [{ type: "text", text: "user output" }] },
   };
   const info = (name: string, id: string): unknown => ({ type: "session_info", id, parentId: "a1", timestamp: LATER, name });
+
+  it("are those of the home kept in TET, over the machine's", async () => {
+    transcripts({ kept: [header("kept"), modelChange, user("p"), assistant("stop")] });
+    setAgentHomes({ PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR! });
+    transcripts({ machine: [header("machine"), modelChange, user("p"), assistant("stop")] });
+    const ids = async (): Promise<string[]> => (await piSessionProvider.list(cwd)).map((session) => session.id);
+    assert.deepEqual(await ids(), ["kept"]);
+    setAgentHomes({});
+    assert.deepEqual(await ids(), ["machine"]);
+  });
 
   it("titles a session by the last session_info in file order, else by the first prompt", async () => {
     transcripts({

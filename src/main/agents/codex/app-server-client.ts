@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import * as readline from "node:readline";
 import { killProcessTree, resolveCommand } from "../../util/process";
+import { agentEnv } from "../homes";
 import type { AskModel } from "../../../shared/types/agents";
 
 /**
@@ -33,6 +34,7 @@ async function callAppServerNow(executable: string, cwd: string, request: RpcReq
   const resolved = resolveCommand(executable, ["app-server", "--stdio"]);
   const child = spawn(resolved.command, resolved.args, {
     cwd,
+    env: agentEnv(),
     windowsHide: true,
     windowsVerbatimArguments: resolved.windowsVerbatimArguments,
     stdio: ["pipe", "pipe", "pipe"],

@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import { app, BrowserWindow, Menu } from "electron";
-import { AGENTS, listAskModels, listInstalledAgents } from "./agents";
+import { AGENTS, homesOf, listAskModels, listInstalledAgents, withAgentHomes } from "./agents";
+import { setAgentHomes } from "./agents/homes";
 import { AccountStore } from "./providers/accounts";
 import { RepoCache } from "./providers/repo-cache";
 import { GitLoginStore } from "./git/git-logins";
@@ -195,7 +196,7 @@ const repositories = new RepositoryManager(dataRoot, logins, {
 });
 const terminalEnv: TerminalEnv = {
   control: () => controlChannel,
-  stored: () => environment.values(),
+  stored: async () => withAgentHomes(await environment.values()),
   account: async (projectId) => {
     const account = await projectAccount(projectId);
     return account ? accountEnv(account, await ensureAskpass(logins.askpassDir), await environment.values()) : {};
@@ -268,10 +269,12 @@ let workspaceOpened: Promise<void> | undefined;
 
 /**
  * Opens the stored projects once the requirements check passes (openStoredProjects). Idempotent:
- * the check reruns. First each project's id as its repository says (resolveStoredIds).
+ * the check reruns. First the agents' homes, then each project's id as its repository says
+ * (resolveStoredIds).
  */
 function openWorkspace(): Promise<void> {
   workspaceOpened ??= (async () => {
+    setAgentHomes(homesOf(await environment.values()));
     await resolveStoredIds(projectDeps);
     await openStoredProjects(projectDeps);
     void startControl();

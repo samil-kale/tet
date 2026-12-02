@@ -3,7 +3,7 @@ import { errorMessage } from "../../shared/errors";
 import type { ActionResult } from "../../shared/types/action";
 import type { ProjectRef } from "../../shared/types/project";
 import type { TabDescriptor } from "../../shared/types/terminals";
-import { archivedIds, pruneArchived, setArchived, setArchivedOrder } from "../store/archive";
+import { archivedIds, setArchived, setArchivedOrder } from "../store/archive";
 import { forgetSessionLinks } from "../store/session-links";
 import { logError } from "../util/error-log";
 import type { TabPlace } from "./tab-place";
@@ -75,11 +75,6 @@ export class ArchivedTabs {
     this.target.onChanged(this.snapshot());
   }
 
-  /** Drops archive.json ids not among `present` (TabSessionManager.pruneArchive). */
-  prune(present: Set<string>): void {
-    pruneArchived(this.dataRoot, this.ref, present);
-  }
-
   /**
    * Takes a tab off the strip and stops its process, keeping its session (`sessionId`, its own).
    * Written down before anything changes, so a refused write leaves the tab as it is. Answers what
@@ -114,8 +109,8 @@ export class ArchivedTabs {
   }
 
   /** Brings an archived tab back at the end of the strip; its session resumes at its first resize,
-   *  as a restored tab's does. Checked first, as pruneArchive could not from here: a session
-   *  deleted outside TET is dropped instead, answered rather than left to fail at that resize. */
+   *  as a restored tab's does. Checked first: a session deleted outside TET is dropped instead,
+   *  answered rather than left to fail at that resize. */
   async reopen(tabId: string): Promise<ActionResult> {
     const tab = this.tabOf(tabId);
     if (!tab?.sessionId) {

@@ -2163,10 +2163,20 @@ describe("tet-ctl against the control server", () => {
   it("asks for several variables at once with the caller's tab, and answers what the dialog did", async () => {
     dialogAnswer = ["AUTOCONTRACT_USER", "AUTOCONTRACT_PASSWORD"];
     const saved = await tetCtl(["env-request", "AUTOCONTRACT_USER", "AUTOCONTRACT_PASSWORD", "AUTOCONTRACT_USER"]);
-    assert.deepEqual(saved.result, { saved: ["AUTOCONTRACT_USER", "AUTOCONTRACT_PASSWORD"], restartRequired: true });
+    assert.deepEqual(saved.result, {
+      saved: ["AUTOCONTRACT_USER", "AUTOCONTRACT_PASSWORD"],
+      restartRequired: true,
+      appRestartRequired: false,
+    });
     assert.deepEqual(calls.envAsks, [
       { ref: { projectId: PROJECT.id }, tabId: OWN_TAB, names: ["AUTOCONTRACT_USER", "AUTOCONTRACT_PASSWORD"] },
     ]);
+    dialogAnswer = ["CLAUDE_CONFIG_DIR"];
+    assert.deepEqual(
+      (await tetCtl(["env-request", "CLAUDE_CONFIG_DIR"])).result,
+      { saved: ["CLAUDE_CONFIG_DIR"], restartRequired: true, appRestartRequired: true },
+      "an agent's home is read at TET's start",
+    );
     dialogAnswer = undefined;
     assert.deepEqual((await tetCtl(["env-request", "GITHUB_TOKEN"])).result, { cancelled: true });
     assert.equal((await tetCtl(["env-request"])).status, EXIT_CODES.usage, "no name");

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { envRowRefusal } from "../../shared/env-rules";
+import { envNameKey, envRowRefusal } from "../../shared/env-rules";
 import { errorMessage } from "../../shared/errors";
 import { KEYBINDING_PRESETS } from "../../shared/keybinding-presets";
 import { DEFAULT_PROMPTS, effectivePrompt } from "../../shared/prompts";
@@ -16,6 +16,7 @@ import { Dropdown } from "../ui/Dropdown";
 import { Checkbox, DialogError, Field, FieldColumn, FieldGroup } from "../ui/Field";
 import { RadioGroup } from "../ui/RadioGroup";
 import { RestartNote } from "../ui/RestartNote";
+import { useAgents } from "../ui/use-agents";
 import { useBusy } from "../ui/use-busy";
 import { useTextContextMenu } from "../ui/use-text-context-menu";
 import { PLATFORM } from "../platform";
@@ -70,14 +71,13 @@ function envEdit(row: EnvRow): EnvEdit | undefined {
   return { name: row.name.trim(), from: row.from, value: row.value === "" ? undefined : row.value };
 }
 
-/** Whether the rows differ from the variables `loaded` — a value typed, a name changed, a row added
- *  or removed — which a running tab takes up only once it restarts (pty.ts's buildEnv). */
-function envChanged(rows: EnvRow[], loaded: readonly string[]): boolean {
+/** The names the rows change of the variables `loaded`: a value typed, a name changed (the old one
+ *  too), a row added or removed. */
+function changedVariables(rows: EnvRow[], loaded: readonly string[]): string[] {
   const edits = rows.flatMap((row) => envEdit(row) ?? []);
-  return (
-    edits.some((edit) => edit.value !== undefined || edit.name !== edit.from) ||
-    loaded.some((name) => !edits.some((edit) => edit.from === name))
-  );
+  const changed = edits.filter((edit) => edit.value !== undefined || edit.name !== edit.from);
+  const removed = loaded.filter((name) => !edits.some((edit) => edit.from === name));
+  return [...new Set([...changed.flatMap(({ name, from }) => [from ?? name, name]), ...removed])];
 }
 
 /** Each row's mark by id — the rule the store refuses by (env-rules.ts), so Save never meets it. */
@@ -189,6 +189,7 @@ export function SettingsDialog({ tab: openedOn, onClose }: SettingsDialogProps) 
   /** How many of the Prompts tab's model listings are underway, on the header's bar
    *  (`SuggesterList`'s `hold`): one per agent. */
   const [listingModels, setListingModels] = useState(0);
+  const agents = useAgents();
   const holdListing = useCallback((held: boolean): void => setListingModels((count) => count + (held ? 1 : -1)), []);
 
   /** The settings as opened, on the header's bar; what could not be read stands in their place
@@ -296,7 +297,16 @@ export function SettingsDialog({ tab: openedOn, onClose }: SettingsDialogProps) 
   // Live within one kind only: an agent gets light or dark when its tab starts (settings-access.ts's
   // applyTheme).
   const kindSwitched = settings !== null && chosenKind !== shownKind;
-  const envRestart = envChanged(variables, loadedVariables);
+  // A running tab takes a variable up once it restarts (pty.ts's buildEnv), all but an agent's home,
+  // which TET reads at its start (setAgentHomes).
+  const nameKey = (name: string): string => envNameKey(name, PLATFORM.envNamesIgnoreCase);
+  const homeKeys = agents.flatMap(({ homeEnv }) => (homeEnv === undefined ? [] : [nameKey(homeEnv)]));
+  const changed = changedVariables(variables, loadedVariables);
+  const changedHomes = changed.filter((name) => homeKeys.includes(nameKey(name)));
+  const envRestart = changed.length > changedHomes.length;
+  const tetRestart = [...(kindSwitched ? ["Switching between light and dark"] : []), ...changedHomes].map(
+    (what) => `${what} applies after TET is restarted.`,
+  );
 
   return (
     <DialogFrame
@@ -306,10 +316,10 @@ export function SettingsDialog({ tab: openedOn, onClose }: SettingsDialogProps) 
       locked={saving || addingAccount}
       error={refused}
       message={
-        (kindSwitched || envRestart) && (
+        (tetRestart.length > 0 || envRestart) && (
           <>
-            {kindSwitched && <span className="restart-note">Switching between light and dark applies after TET is restarted.</span>}
-            {kindSwitched && envRestart && " "}
+            {tetRestart.length > 0 && <span className="restart-note">{tetRestart.join(" ")}</span>}
+            {tetRestart.length > 0 && envRestart && " "}
             {envRestart && <RestartNote />}
           </>
         )

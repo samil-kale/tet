@@ -19,14 +19,17 @@ import {
 } from "../transcript";
 import { renameThread } from "./app-server-client";
 import { runAgent } from "../ask";
+import { agentHome } from "../homes";
 import { SANDBOX_HOME } from "../hook-target";
 import { mapLimited } from "../../util/async";
 import { PLATFORM } from "../../util/host-platform";
 import { appendInside, removeInside } from "../../util/path-inside";
 
-/** Codex's config root; TET never overrides it. */
+const HOME_ENV = "CODEX_HOME";
+
+/** Codex's config root. */
 export function codexHome(): string {
-  return process.env.CODEX_HOME ?? path.join(os.homedir(), ".codex");
+  return agentHome(HOME_ENV, ".codex");
 }
 
 function sessionsRoot(home: string): string {
@@ -234,6 +237,8 @@ function samePath(a: string, b: string): boolean {
 const DELETE_TIMEOUT_MS = 15_000;
 
 export const codexSessionProvider: SessionProvider = {
+  homeEnv: HOME_ENV,
+
   list(cwd: string): Promise<AgentSessionInfo[]> {
     return listIn(codexHome(), cwd);
   },

@@ -67,6 +67,9 @@ export interface SandboxSessionStore {
 
 /** Agent-specific session enumeration/resume/deletion, on this machine. */
 export interface SessionProvider {
+  /** The variable its CLI takes its home from (agentHome): the folder its sessions lie in, its skills
+   *  and login beside them. */
+  homeEnv: string;
   /** All sessions of this repository or worktree, oldest first. Must resolve [] on any failure. */
   list(cwd: string): Promise<AgentSessionInfo[]>;
   resumeArgs(sessionId: string): string[];

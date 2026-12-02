@@ -62,6 +62,7 @@ async function withLifecycle(use: (lifecycle: Lifecycle) => Promise<void>): Prom
   let launchGate: Promise<void> | undefined;
   let removesFail = false;
   const sessions: SessionProvider = {
+    homeEnv: "CLAUDE_CONFIG_DIR",
     list: () => Promise.resolve([{ id: TAB, title: "session", updatedAt: 1, createdAt: 1 }]),
     resumeArgs: (id) => ["--resume", id],
     remove: async (_executable, _cwd, id) => {

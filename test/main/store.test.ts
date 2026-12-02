@@ -11,7 +11,7 @@ import type { EnvRequest } from "../../src/shared/types/environment";
 import { ProjectStore } from "../../src/main/store/project-store";
 import { agentConfigDir, prepareDataRoot } from "../../src/main/store/data-root";
 import { writeJson } from "../../src/main/util/json-file";
-import { archivedIds, forgetArchived, pruneArchived, setArchived, setArchivedOrder } from "../../src/main/store/archive";
+import { archivedIds, forgetArchived, setArchived, setArchivedOrder } from "../../src/main/store/archive";
 import {
   dropCachedLinks,
   forgetAllSessionLinks,
@@ -21,7 +21,6 @@ import {
   linkedOfSession,
   sessionLinks,
   linkSession,
-  pruneSessionLinks,
   unlinkSession,
 } from "../../src/main/store/session-links";
 import { forgetAllSeen, forgetSeen, markAllSeen, readSeen, setSeen } from "../../src/main/store/tracked-seen";
@@ -109,20 +108,6 @@ describe("the archived sessions", () => {
     forgetArchived(root, worktree);
   });
 
-  it("drop a session no agent recognizes anymore, and keep the rest", () => {
-    const root = tempDir("tet-archive-");
-    setArchived(root, repository, "s1", true);
-    setArchived(root, repository, "s2", true);
-    setArchived(root, worktree, "s3", true);
-    pruneArchived(root, repository, new Set(["s1"]));
-    assert.deepEqual([...archivedIds(root, repository)], ["s1"], "s2 is gone");
-    assert.deepEqual([...archivedIds(root, worktree)], ["s3"], "another ref's untouched");
-    pruneArchived(root, repository, new Set());
-    assert.deepEqual([...archivedIds(root, repository)], []);
-    pruneArchived(root, worktree, new Set(["s3"]));
-    assert.deepEqual([...archivedIds(root, worktree)], ["s3"], "nothing dropped: no write, no error");
-  });
-
   it("are read field by field from a hand-edited file", () => {
     const root = tempDir("tet-archive-");
     fs.mkdirSync(path.dirname(archiveFile(root, "p")), { recursive: true });
@@ -147,6 +132,9 @@ describe("the archived sessions", () => {
     setArchived(root, repository, "s2", false);
     setArchivedOrder(root, repository, ["s2", "s1", "s9", "s3"]);
     assert.deepEqual([...archivedIds(root, repository)], ["s1", "s3"]);
+    // Not shown, as one in another home of its agent: kept behind what the lane shows.
+    setArchivedOrder(root, repository, ["s3"]);
+    assert.deepEqual([...archivedIds(root, repository)], ["s3", "s1"]);
   });
 });
 
@@ -271,15 +259,6 @@ describe("the session linked to an issue", () => {
     forgetLinkedSession(root, "p", "issue", 8);
     assert.equal(fs.existsSync(sessionLinksFile(root, "p", "issue")), false);
     forgetLinkedSession(root, "p", "issue", 8);
-  });
-
-  it("drops a session no agent recognizes anymore, and keeps the rest", () => {
-    const root = tempDir("tet-issue-sessions-");
-    linkSession(root, repository, "issue", 3, "s1");
-    linkSession(root, repository, "issue", 4, "s2");
-    linkSession(root, worktree, "issue", 5, "s3");
-    pruneSessionLinks(root, repository, new Set(["s1"]));
-    assert.deepEqual([sessionOf(root, 3), sessionOf(root, 4), sessionOf(root, 5)], ["repository:s1", undefined, "k1:s3"]);
   });
 
   it("is forgotten whole, as when the tracker changes", () => {
