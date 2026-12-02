@@ -74,7 +74,7 @@ project's tabs.
   0. Flat helpers of no view (`platform.ts`, `paths.ts`, `identity.ts`, `resolved-ref.ts`,
      `ref-lifetime.ts`, `shortcuts.ts`) and `themes/` (the stylesheets and the colors built from them).
   1. `ui/`: views and hooks of no feature — dialogs' frame, fields, menus, the tree row and the
-     tree it lists, icons.
+     tree it lists, icons — and, in `annotate/`, what a terminal's and an editor's annotations share.
   2. `editor/`: the editor tab — monaco + shiki, the tab's model and opening a file in one; in
      `tracked/` an issue's or change request's tab, and what the Issues and change requests sections
      share of them.

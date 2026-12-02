@@ -1,6 +1,6 @@
-/** What the annotate mode keeps and says, apart from xterm: pure, so a test needs no terminal. */
+import { feedbackLine, type AnnotationKind } from "../ui/annotate/annotation";
 
-export type AnnotationKind = "comment" | "delete";
+/** What the annotate mode keeps and says, apart from xterm: pure, so a test needs no terminal. */
 
 /**
  * Buffer coordinates as xterm's `getSelectionPosition` gives them: rows absolute (scrollback
@@ -109,21 +109,9 @@ export function relocateRange(source: RangeSource, length: number, range: CellRa
   return undefined;
 }
 
-/** What marking the selection is called, in the menu and on the island's buttons. */
-export const ACTION_LABELS: Record<AnnotationKind, string> = { comment: "Comment", delete: "Delete" };
-
-/** Asks for the comment, as a question does. */
-export const COMMENT_ACTION = `${ACTION_LABELS.comment}...`;
-
-/** The feedback's word for an annotation of each kind. */
-const KIND_WORDS: Record<AnnotationKind, string> = { comment: "comment", delete: "delete" };
-
 /** The feedback typed into the agent's prompt: one numbered line per annotation, in the order made. */
 export function formatFeedback(annotations: readonly Annotation[]): string {
-  const lines = annotations.map((annotation, index) => {
-    const head = `${index + 1} (${KIND_WORDS[annotation.kind]}) "${annotation.text}"`;
-    return annotation.comment === undefined ? head : `${head}: ${annotation.comment}`;
-  });
+  const lines = annotations.map((annotation, index) => feedbackLine(index, annotation, `"${annotation.text}"`));
   return `Annotations on your output\n\n${lines.join("\n")}`;
 }
 

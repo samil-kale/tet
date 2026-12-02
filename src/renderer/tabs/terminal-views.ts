@@ -10,7 +10,6 @@ import { CONTROL_START_SIZE } from "../../shared/ctl";
 import { errorMessage } from "../../shared/errors";
 import { refKeyOf } from "../../shared/types/project";
 import type { ProjectRef } from "../../shared/types/project";
-import { editComment } from "./annotate-comment";
 import { dropAnnotating, isAnnotating, startAnnotating, stopAnnotating } from "./annotate-views";
 import { createFileLinkProvider } from "./links/file-links";
 import { endLinkHover } from "./links/link-provider";
@@ -634,12 +633,15 @@ export function setAnnotating(ref: ProjectRef, tabId: string, on: boolean): void
   }
   const view = views.get(key);
   if (view) {
-    startAnnotating(
-      key,
-      view.term,
-      (annotationId) => void editComment(key, annotationId),
-      (text) => typeText(view, text),
-    );
+    startAnnotating(key, view.term, (text) => typeText(view, text));
+  }
+}
+
+/** Types text into the tab's prompt, without Enter (`typeText`). */
+export function typeIntoTerminal(ref: ProjectRef, tabId: string, text: string): void {
+  const view = views.get(viewKey(ref, tabId));
+  if (view) {
+    typeText(view, text);
   }
 }
 

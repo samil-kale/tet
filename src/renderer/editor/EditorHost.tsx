@@ -6,6 +6,7 @@ import { TrackedView } from "./tracked/TrackedView";
 import { numberOf } from "./tracked/tracked-words";
 import { trackedNoun } from "./tracked/tracked-words";
 import type { TrackedActions } from "./tracked/tracked-actions";
+import { AnnotateMarks, annotationEntries, SendAnnotationsButton } from "./AnnotateEditor";
 import { isMarkdown } from "./diff-highlight";
 import {
   attachEditor,
@@ -48,6 +49,7 @@ import { openTrackedLink } from "./tracked/tracked-views";
 import { loadTrackedImage } from "./tracked/tracked-views";
 import { isEditorTabId } from "./editor-tab";
 import { useTrackedSessions } from "./tracked/use-tracked-sessions";
+import { BAR_MENU_DROP, BAR_MENU_EDGE, useAnchoredMenu } from "../ui/ContextMenu";
 import { IconButton } from "../ui/IconButton";
 import {
   BookOpenIcon,
@@ -99,6 +101,7 @@ export function useEditorBusy(ref: ProjectRef, tabs: readonly { tabId: string }[
 }
 
 interface EditorHostProps {
+  at: ProjectRef;
   tabId: string;
   /** On screen in its pane; otherwise hidden but laid out. */
   active: boolean;
@@ -114,7 +117,7 @@ interface EditorHostProps {
  * the preview live outside React in `editor-views.ts`, each attached to a childless frame; on a pane
  * move React removes a frame with it inside, and the next host's attach takes it out again.
  */
-export const EditorHost = memo(function EditorHost({ tabId, active, visible, focused }: EditorHostProps) {
+export const EditorHost = memo(function EditorHost({ at, tabId, active, visible, focused }: EditorHostProps) {
   const snapshot = useEditorStore(tabId, whole);
   const { path, tracked, trackedDetail, file, building, saving, dirty, diff, markdownPreview, sideBySide, unchangedCollapsed } = snapshot;
   const frame = useRef<HTMLDivElement>(null);
@@ -207,6 +210,9 @@ export const EditorHost = memo(function EditorHost({ tabId, active, visible, foc
     [tabId],
   );
 
+  // As an issue's bar opens its own (`TrackedBar`).
+  const sendMenu = useAnchoredMenu((rect) => ({ x: rect.left - 6, y: rect.bottom + BAR_MENU_DROP, edgeGap: BAR_MENU_EDGE }), true);
+
   if (tracked !== undefined) {
     return (
       <div className={`editor-tab${active ? "" : " hidden"}`}>
@@ -277,6 +283,7 @@ export const EditorHost = memo(function EditorHost({ tabId, active, visible, foc
               </IconButton>
             </>
           )}
+          <SendAnnotationsButton at={at} onOpen={sendMenu.open} />
         </div>
         {dirty && <span className="editor-dirty">●</span>}
         <span className="editor-bar-title">{path}</span>
@@ -324,6 +331,8 @@ export const EditorHost = memo(function EditorHost({ tabId, active, visible, foc
           )}
         </div>
       </div>
+      <AnnotateMarks at={at} tabId={tabId} />
+      {sendMenu.render(() => annotationEntries(at), "new-tab-menu")}
     </div>
   );
 });

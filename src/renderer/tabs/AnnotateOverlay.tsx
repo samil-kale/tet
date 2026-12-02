@@ -1,17 +1,19 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProjectRef } from "../../shared/types/project";
+import { COMMENT_ACTION, DELETE_ACTION, type AnnotateHover } from "../ui/annotate/annotation";
+import { AnnotatePopup } from "../ui/annotate/AnnotatePopup";
+import { AnnotationPills } from "../ui/annotate/AnnotationPills";
 import { ContextMenu, SEPARATOR, type ContextMenuEntry } from "../ui/ContextMenu";
 import { CLOSE_MS } from "../ui/use-closing";
 import { AnnotateIsland } from "./AnnotateIsland";
-import { AnnotationPills } from "./AnnotationPills";
-import { commentOnSelection } from "./annotate-comment";
-import { ACTION_LABELS, COMMENT_ACTION, type AnnotationKind } from "./annotate-feedback";
 import {
   clearAnnotations,
   closeMenu,
+  commentOnSelection,
   markSelection,
   removeAnnotation,
   sendAnnotations,
+  setHover,
   stopAnnotating,
   useAnnotate,
   type AnnotateMenu,
@@ -19,15 +21,11 @@ import {
 } from "./annotate-views";
 import { viewKey } from "./terminal-views";
 
-/** How far the popup stands off the pointer. */
-const POPUP_OFFSET = 14;
-
 function menuEntries(key: string, menu: AnnotateMenu, count: number, waiting: boolean): ContextMenuEntry[] {
-  const mark = (kind: AnnotationKind) => (menu.selected ? () => markSelection(key, kind) : undefined);
   const { annotationId } = menu;
   return [
     { label: COMMENT_ACTION, run: menu.selected ? () => void commentOnSelection(key) : undefined },
-    { label: ACTION_LABELS.delete, run: mark("delete") },
+    { label: DELETE_ACTION, run: menu.selected ? () => markSelection(key, "delete") : undefined },
     SEPARATOR,
     { label: "Remove Annotation", run: annotationId === undefined ? undefined : () => removeAnnotation(key, annotationId) },
     { label: "Remove All Annotations", run: count > 0 ? () => clearAnnotations(key) : undefined },
@@ -35,28 +33,6 @@ function menuEntries(key: string, menu: AnnotateMenu, count: number, waiting: bo
     { label: "Send to Agent", run: count > 0 && !waiting ? () => sendAnnotations(key) : undefined },
     { label: "Cancel", run: () => stopAnnotating(key) },
   ];
-}
-
-/** Below and right of the pointer, on its other side where the window has no room: placed on the
- *  node before it paints, as `ContextMenu` places itself. */
-function AnnotatePopup({ x, y, children }: { x: number; y: number; children: ReactNode }) {
-  const popup = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const element = popup.current;
-    if (!element) {
-      return;
-    }
-    const { width, height } = element.getBoundingClientRect();
-    const left = x + POPUP_OFFSET + width > window.innerWidth ? x - POPUP_OFFSET - width : x + POPUP_OFFSET;
-    const top = y + POPUP_OFFSET + height > window.innerHeight ? y - POPUP_OFFSET - height : y + POPUP_OFFSET;
-    element.style.left = `${Math.max(0, left)}px`;
-    element.style.top = `${Math.max(0, top)}px`;
-  });
-  return (
-    <div ref={popup} className="annotate-popup">
-      {children}
-    </div>
-  );
 }
 
 interface AnnotateOverlayProps {
@@ -134,6 +110,8 @@ export function AnnotateOverlay({ at, tabId, shown, waiting }: AnnotateOverlayPr
     document.addEventListener("keydown", onKeyDown, true);
     return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [live, terminal, sends, key]);
+  const hoverPill = useCallback((over: AnnotateHover | undefined) => setHover(key, over), [key]);
+  const remove = useCallback((annotationId: number) => removeAnnotation(key, annotationId), [key]);
   if (!view) {
     return null;
   }
@@ -142,7 +120,7 @@ export function AnnotateOverlay({ at, tabId, shown, waiting }: AnnotateOverlayPr
   return (
     <>
       <AnnotateIsland viewKey={key} selected={selected} count={count} waiting={waiting} closing={closing} shown={shown} />
-      {live && layer && <AnnotationPills viewKey={key} pills={pills} layer={layer} />}
+      {live && layer && <AnnotationPills pills={pills} layer={layer} onHover={hoverPill} onRemove={remove} />}
       {live && menu && (
         <ContextMenu x={menu.x} y={menu.y} entries={menuEntries(key, menu, count, waiting)} onClose={() => closeMenu(key)} />
       )}

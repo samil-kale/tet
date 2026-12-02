@@ -50,7 +50,9 @@ import { NO_TABS } from "./tabs/layout-state";
 import { useProjectLayouts } from "./tabs/use-project-layouts";
 import { openTrackedTab, trackedNumberOf, workingTreePathOf, type EditorTab } from "./editor/editor-tab";
 import { editorLabel, kindOf, terminalLabel, type PaneTab } from "./tabs/pane-tab";
+import { commentOnSelection } from "./editor/annotate-views";
 import { canDiscardRefEdits } from "./editor/editor-views";
+import { useAnnotateTargets } from "./tabs/use-annotate-targets";
 import { useEditorOpening } from "./tabs/use-editor-opening";
 import { useTabRestore } from "./tabs/use-tab-restore";
 import { useEditorSync } from "./tabs/use-editor-sync";
@@ -350,11 +352,15 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   }, [activeRef, openShellTab]);
 
   /** The `annotate` shortcut: the focused pane's active tab, where it is a terminal of an agent with
-   *  a prompt and shown. */
+   *  a prompt and shown; an editor's has its selection commented on, no mode to put it in. */
   const annotate = useCallback(() => {
     const tab = activeResolved && activeTabId ? activeStripTabs?.find((candidate) => candidate.tabId === activeTabId) : undefined;
     const kinded = tab && kindOf(tab);
-    if (!activeResolved || kinded?.kind !== "terminal") {
+    if (!activeResolved || !kinded) {
+      return;
+    }
+    if (kinded.kind === "editor") {
+      void commentOnSelection(kinded.tab.tabId);
       return;
     }
     const { tabId, agentId } = kinded.tab;
@@ -436,6 +442,8 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   const closeSbxSettings = useCallback(() => setSbxSettingsProject(null), []);
   /** Opening and closing editor tabs (use-editor-opening.ts). */
   const { openEditor, openActiveDiff, closeEditors } = useEditorOpening(editorTabsRef, setEditorTabs, activateTab, activateRef, activeRef);
+  /** The agents' tabs an editor's annotations can be sent to (use-annotate-targets.ts). */
+  useAnnotateTargets(useLatest(tabs), useLatest(agents), activateTab);
   /** A notice's issue or change request, in its tab in the project's repository. */
   const openNoticeTracked = useCallback(
     (projectId: string, tracked: TrackedRef) => {

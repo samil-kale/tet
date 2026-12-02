@@ -6,9 +6,9 @@ import type { IPty } from "node-pty";
 import { spawnAgentProcess } from "../src/main/terminals/pty";
 import { ROOT, tempDir } from "./helpers";
 
-/** The private fields of dependencies TET reaches into (pty.ts's guardPtyInput, terminal-views.ts's
- *  releaseWebgl): both degrade quietly when a field is renamed, so an upgrade that renames one fails
- *  here instead. */
+/** The private parts of dependencies TET reaches into (pty.ts's guardPtyInput, terminal-views.ts's
+ *  releaseWebgl, diff-menu.ts's extendDiffMenu): each degrades quietly when one is renamed, so an
+ *  upgrade that renames one fails here instead. */
 
 function installed(...parts: string[]): string {
   return fs.readFileSync(path.join(ROOT, "node_modules", ...parts), "utf8");
@@ -48,4 +48,25 @@ describe("the xterm WebGL addon's renderer", () => {
       assert.match(source, /this\._canvas=/);
     });
   }
+});
+
+describe("monaco's lightbulb beside the lines a diff removed", () => {
+  const zones = ["monaco-editor", "esm", "vs", "editor", "browser", "widget", "diffEditor", "components", "diffEditorViewZones"];
+
+  it("still shows its menu through the service extendMonacoMenu wraps, with the entry it knows it by", () => {
+    const source = installed(...zones, "inlineDiffDeletedCodeMargin.js");
+    assert.match(source, /_contextMenuService\.showContextMenu\(/);
+    assert.match(source, /'diff\.clipboard\.copyDeletedContent'/);
+  });
+
+  it("still has the classes and the place hideCoveredSigns finds it and the sign of its line by", () => {
+    const lightbulb = installed(...zones, "inlineDiffDeletedCodeMargin.js");
+    assert.match(lightbulb, /' lightbulb-glyph'/);
+    assert.match(lightbulb, /_diffActions\.style\.top = /);
+    assert.match(lightbulb, /_diffActions\.style\.visibility = /);
+    const source = installed(...zones, "diffEditorViewZones.js");
+    assert.match(source, /'inline-deleted-margin-view-zone'/);
+    assert.match(source, /`delete-sign \$\{/);
+    assert.match(source, /marginElement\.setAttribute\('style', `position:absolute;top:/);
+  });
 });

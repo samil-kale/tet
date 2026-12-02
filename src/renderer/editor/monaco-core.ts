@@ -5,6 +5,8 @@
  * language provider (hover, suggestions, format, rename, go-to-definition, ...). Not a public API:
  * re-diff against `node_modules/monaco-editor/esm/vs/editor/editor.main.js` on a monaco upgrade.
  */
+import { StandaloneServices } from "monaco-editor/editor/standalone/browser/standaloneServices.js";
+import { IContextMenuService } from "monaco-editor/platform/contextview/browser/contextView.js";
 import "monaco-editor/editor/contrib/anchorSelect/browser/anchorSelect.js";
 import "monaco-editor/editor/contrib/bracketMatching/browser/bracketMatching.js";
 import "monaco-editor/editor/contrib/caretOperations/browser/transpose.js";
@@ -52,3 +54,7 @@ import "monaco-editor/editor/common/standaloneStrings.js";
 import "../../../node_modules/monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon-modifiers.css";
 
 export * from "monaco-editor/editor/editor.api.js";
+
+/** For `diff-menu.ts`: what shows every menu of monaco's, and what the entries of one are. */
+export const contextMenus = StandaloneServices.get(IContextMenuService);
+export { Separator, toAction } from "monaco-editor/base/common/actions.js";

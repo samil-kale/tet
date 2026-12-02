@@ -1,10 +1,9 @@
 import { memo, useRef, type CSSProperties, type PointerEvent } from "react";
+import { COMMENT_ACTION, DELETE_ACTION } from "../ui/annotate/annotation";
 import { IconButton } from "../ui/IconButton";
 import { CloseIcon, EraserIcon, GripIcon, MessageIcon, SendIcon } from "../ui/icons";
 import { useStoredShare } from "../ui/layout-storage";
-import { commentOnSelection } from "./annotate-comment";
-import { ACTION_LABELS, COMMENT_ACTION } from "./annotate-feedback";
-import { markSelection, sendAnnotations, stopAnnotating } from "./annotate-views";
+import { commentOnSelection, markSelection, sendAnnotations, stopAnnotating } from "./annotate-views";
 
 /** Where the island stands across the terminal, in layout storage, one for every tab: 0 at its left
  *  edge flush with the terminal's left, 1 flush with its right. */
@@ -79,7 +78,7 @@ export const AnnotateIsland = memo(function AnnotateIsland({ viewKey, selected, 
           <IconButton title={COMMENT_ACTION} disabled={!selected} onClick={() => void commentOnSelection(viewKey)}>
             <MessageIcon />
           </IconButton>
-          <IconButton title={ACTION_LABELS.delete} disabled={!selected} onClick={() => markSelection(viewKey, "delete")}>
+          <IconButton title={DELETE_ACTION} disabled={!selected} onClick={() => markSelection(viewKey, "delete")}>
             <EraserIcon />
           </IconButton>
           <IconButton

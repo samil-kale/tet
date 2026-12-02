@@ -8,6 +8,7 @@ import { confirmed, confirmedFollowUp } from "../ui/Dialog";
 import { layoutChoice, layoutFlag } from "../ui/layout-storage";
 import { named } from "../ui/named";
 import { notify } from "../ui/Notices";
+import { annotateEditor, dropAnnotatedTab, hideAnnotations, showAnnotations } from "./annotate-views";
 import { isMarkdown, languageForPath, subscribeHighlightTheme } from "./diff-highlight";
 import { diffEditorOptions, editorOptions, ensureLanguage, loadMonaco, type Monaco } from "./editor";
 import { parseKeyCombo, resolveKeybindings } from "./keybindings";
@@ -425,6 +426,11 @@ export function getEditorSnapshot(tabId: string): EditorSnapshot {
 export function previewWithheldAt(ref: ProjectRef, path: string, diff: boolean): boolean {
   const open = refViews(ref).find((view) => view.snapshot.path === path && inWorkingTree(view.snapshot));
   return diff || (open ? previewWithheld(open.snapshot) : false);
+}
+
+/** Whether a tab of the repository or worktree holds unsaved edits to one of the working tree's files. */
+export function hasUnsaved(ref: ProjectRef, paths: readonly string[]): boolean {
+  return refViews(ref).some(({ snapshot }) => snapshot.dirty && inWorkingTree(snapshot) && paths.includes(snapshot.path));
 }
 
 function refViews(ref: ProjectRef): EditorView[] {
@@ -902,6 +908,7 @@ export function disposeEditor(tabId: string): void {
   clearMarkdownPreview(view);
   view.diffEditor?.dispose();
   view.plainEditor?.dispose();
+  dropAnnotatedTab(tabId);
   view.host.remove();
   view.plainHost.remove();
   view.markdownView?.scroller.remove();
@@ -930,6 +937,7 @@ function clearModels(view: EditorView): void {
   if (!view.models) {
     return;
   }
+  hideAnnotations(view.tabId);
   setModels(view, null);
   view.models.original.dispose();
   view.models.modified.dispose();
@@ -986,6 +994,9 @@ async function showText(view: EditorView, seq: number, file: FileContent): Promi
   setReadOnly(view, isReadOnly(file));
   setModels(view, models);
   view.models = models;
+  if (inWorkingTree(view.snapshot)) {
+    showAnnotations(view.tabId, file.path, models.modified);
+  }
   applyMode(view);
   applyViewState(view);
   applyReveal(view);
@@ -1228,6 +1239,7 @@ function configureEditor(view: EditorView, setup: EditorSetup, editor: MonacoEdi
  */
 function adoptEditor(view: EditorView, setup: EditorSetup, code: MonacoEditor.IStandaloneCodeEditor): void {
   configureEditor(view, setup, code);
+  annotateEditor(view.ref, view.tabId, setup.monaco, code, () => activeEditor(view) === code);
   setReadOnly(view, isReadOnly(view.snapshot.file));
   setModels(view, view.models);
 }

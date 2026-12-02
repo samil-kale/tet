@@ -1,5 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { Terminal } from "@xterm/xterm";
+import { onPill, PILL_ROOM, samePills, type AnnotateHover, type AnnotationKind, type AnnotationPill } from "../ui/annotate/annotation";
+import { askComment } from "../ui/annotate/ask-comment";
 import {
   annotationAt,
   formatFeedback,
@@ -9,7 +11,6 @@ import {
   rowSegments,
   textOfRange,
   type Annotation,
-  type AnnotationKind,
   type CellRange,
   type MouseTracking,
 } from "./annotate-feedback";
@@ -30,23 +31,6 @@ export interface AnnotateMenu {
   annotationId?: number;
 }
 
-/** The annotation under the pointer, and where it rested. */
-export interface AnnotateHover {
-  id: number;
-  x: number;
-  y: number;
-}
-
-/** Where an annotation's pill stands in the layer, in pixels: `top` is its row's middle, which the
- *  pill centres on, so its height is its own. */
-export interface AnnotationPill {
-  id: number;
-  number: number;
-  kind: AnnotationKind;
-  left: number;
-  top: number;
-}
-
 export interface AnnotateSnapshot {
   active: boolean;
   annotations: readonly Annotation[];
@@ -62,12 +46,6 @@ export interface AnnotateSnapshot {
 
 /** A tab not in the mode — one instance, so it compares equal. */
 const OFF: AnnotateSnapshot = { active: false, annotations: [], pills: [], selected: false };
-
-/** The room a pill keeps at the screen's right edge, wide enough for its number and button. */
-const PILL_ROOM = 72;
-
-/** What a pill is, for a pointer to tell it from the text under it. */
-const PILL_SELECTOR = ".annotation-pill";
 
 /** How soon a text that was looked for in vain is looked for again: the search reads the whole
  *  buffer, and a program that is printing redraws all the time. */
@@ -147,13 +125,9 @@ function clearHover(session: Session): void {
   }
 }
 
-function onPill(event: Event): boolean {
-  return event.target instanceof Element && event.target.closest(PILL_SELECTOR) !== null;
-}
-
 /** The pills only move the store when they differ: a redraw follows every write of the program. */
 function setPills(session: Session, pills: readonly AnnotationPill[]): void {
-  if (JSON.stringify(session.snapshot.pills) === JSON.stringify(pills)) {
+  if (samePills(session.snapshot.pills, pills)) {
     return;
   }
   session.snapshot = { ...session.snapshot, pills };
@@ -337,10 +311,9 @@ function draw(session: Session): void {
  * is taken from it: the press is held back, and once the pointer has moved the reporting goes off in
  * xterm alone (the pty is told nothing) and the press is made again, which xterm then selects by;
  * the reporting comes back with the release. A press that does not move is a click: it is the
- * program's, made again for it after the release. The wheel is never touched. `edit` is asked for a
- * click on a comment.
+ * program's, made again for it after the release. The wheel is never touched.
  */
-export function startAnnotating(key: string, term: Terminal, edit: (annotationId: number) => void, type: (text: string) => void): void {
+export function startAnnotating(key: string, term: Terminal, type: (text: string) => void): void {
   const element = term.element;
   if (sessions.has(key) || !element) {
     return;
@@ -382,7 +355,7 @@ export function startAnnotating(key: string, term: Terminal, edit: (annotationId
     if (clicked?.kind !== "comment") {
       return false;
     }
-    edit(clicked.id);
+    void editComment(session, clicked);
     return true;
   };
 
@@ -613,7 +586,7 @@ export function dropAnnotating(key: string): void {
 
 /** What the selection covers, read before a question for the mark made after it: the program may
  *  have switched screens meanwhile. */
-export type SelectedText = Pick<Annotation, "range" | "text" | "buffer">;
+type SelectedText = Pick<Annotation, "range" | "text" | "buffer">;
 
 function selectionOf(term: Terminal): SelectedText | undefined {
   const position = term.getSelectionPosition();
@@ -626,24 +599,26 @@ function selectionOf(term: Terminal): SelectedText | undefined {
   return text === "" ? undefined : { range, text, buffer: term.buffer.active.type };
 }
 
-export function readSelection(key: string): SelectedText | undefined {
-  const term = sessions.get(key)?.term;
-  return term && selectionOf(term);
-}
-
 /** Marks what is selected. */
 export function markSelection(key: string, kind: AnnotationKind): void {
-  const selected = readSelection(key);
+  const session = sessions.get(key);
+  const selected = session && selectionOf(session.term);
   if (selected) {
-    addAnnotation(key, kind, selected);
+    addAnnotation(session, kind, selected);
   }
 }
 
-export function addAnnotation(key: string, kind: AnnotationKind, selected: SelectedText, comment?: string): void {
+/** Asks for the comment before marking, so the selection is read while it still stands. */
+export async function commentOnSelection(key: string): Promise<void> {
   const session = sessions.get(key);
-  if (!session) {
-    return;
+  const selected = session && selectionOf(session.term);
+  const comment = selected ? await askComment(selected.text) : null;
+  if (selected && comment !== null && isLive(session)) {
+    addAnnotation(session, "comment", selected, comment);
   }
+}
+
+function addAnnotation(session: Session, kind: AnnotationKind, selected: SelectedText, comment?: string): void {
   const annotation: Annotation = { ...selected, id: session.nextId++, kind, comment };
   session.term.clearSelection();
   change(session, { annotations: [...session.snapshot.annotations, annotation] });
@@ -651,16 +626,17 @@ export function addAnnotation(key: string, kind: AnnotationKind, selected: Selec
   session.term.focus();
 }
 
-export function annotationOf(key: string, annotationId: number): Annotation | undefined {
-  return sessions.get(key)?.snapshot.annotations.find((annotation) => annotation.id === annotationId);
-}
-
-export function setComment(key: string, annotationId: number, comment: string): void {
-  const session = sessions.get(key);
-  if (session) {
-    change(session, { annotations: session.snapshot.annotations.map((a) => (a.id === annotationId ? { ...a, comment } : a)) });
+async function editComment(session: Session, { id, text, comment: current }: Annotation): Promise<void> {
+  const comment = await askComment(text, current ?? "");
+  if (comment !== null && isLive(session)) {
+    change(session, { annotations: session.snapshot.annotations.map((a) => (a.id === id ? { ...a, comment } : a)) });
     session.term.focus();
   }
+}
+
+/** The mode may have ended while the comment was asked for. */
+function isLive(session: Session): boolean {
+  return sessions.get(session.key) === session;
 }
 
 export function removeAnnotation(key: string, annotationId: number): void {

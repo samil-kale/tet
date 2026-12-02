@@ -2492,8 +2492,8 @@ button.change-request-check:hover {
   --annotation-color: var(--tet-terminal-ansiBlue);
 }
 
-/* The marks the mode draws over a terminal's screen (`annotate-views.ts`). Tinted, for the text to
-   show through. */
+/* The marks drawn over a terminal's screen and under an editor's text (the `annotate-views.ts` of
+   each). Tinted, for the text to show through. */
 .annotation-mark {
   position: absolute;
   pointer-events: none;
@@ -2516,13 +2516,36 @@ button.change-request-check:hover {
   border-top: 2px solid var(--annotation-color);
 }
 
-/* Over the whole terminal, for the pills: they stand above xterm's scrollable element, which the
-   pointer would otherwise meet first. Only the pills take it. */
+/* Over the whole terminal or editor, for the pills: they stand above xterm's scrollable element,
+   which the pointer would otherwise meet first. Only the pills take it. */
 .annotation-layer {
   position: absolute;
   inset: 0;
   z-index: 10;
   pointer-events: none;
+}
+
+/* An editor's reaches past its own edge, as no terminal's does: the pill of a line half scrolled out. */
+.editor-host .annotation-layer {
+  overflow: hidden;
+}
+
+/* The lightbulbs of a diff's changes, that of `diff-menu.ts` and monaco's own, as one: both stand in
+   the place of their line's sign, sized for its lane. */
+.monaco-editor .margin-view-overlays .diff-lightbulb,
+.monaco-editor .inline-deleted-margin-view-zone > .lightbulb-glyph {
+  width: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1 !important;
+  cursor: pointer;
+}
+
+.monaco-editor .margin-view-overlays :has(> .diff-lightbulb) > .insert-sign,
+.monaco-editor .inline-deleted-margin-view-zone > .delete-sign.covered {
+  display: none !important;
 }
 
 /* An annotation's pill, right after its text: floats as the menus do, so it reads against the

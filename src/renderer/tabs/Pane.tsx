@@ -657,7 +657,7 @@ export const Pane = memo(function Pane({
           const active = tab.tabId === activeTabId;
           switch (kinded.kind) {
             case "editor":
-              return <EditorHost key={tab.tabId} tabId={tab.tabId} active={active} visible={visible} focused={focused} />;
+              return <EditorHost key={tab.tabId} at={at} tabId={tab.tabId} active={active} visible={visible} focused={focused} />;
             case "terminal":
               return (
                 <TerminalHost

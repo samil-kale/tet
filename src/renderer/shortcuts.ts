@@ -56,7 +56,7 @@ export const SHORTCUT_DEFS: readonly ShortcutDef[] = [
   { id: "nextTab", description: "Next tab", shift: true, key: ".", code: "Period", label: "." },
   { id: "previousTab", description: "Previous tab", shift: true, key: ",", code: "Comma", label: "," },
   { id: "newShellTab", description: "New shell tab", shift: true, key: "s", label: "S" },
-  { id: "annotate", description: "Annotate the active terminal", shift: true, key: "a", label: "A" },
+  { id: "annotate", description: "Annotate the active terminal, or comment on the editor's selection", shift: true, key: "a", label: "A" },
 ];
 
 /** A key press as both a DOM `KeyboardEvent` and electron's `Input` can say it. */
