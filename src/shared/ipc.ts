@@ -48,6 +48,7 @@ export interface InvokeChannels {
   "projects:add-worktree": TETApi["projects"]["addWorktree"];
   "projects:delete-worktree": TETApi["projects"]["deleteWorktree"];
   "projects:reorder": TETApi["projects"]["reorder"];
+  "projects:set-env-profile": TETApi["projects"]["setEnvProfile"];
   "providers:accounts": TETApi["providers"]["accounts"];
   "providers:add-account": TETApi["providers"]["addAccount"];
   "providers:remove-account": TETApi["providers"]["removeAccount"];

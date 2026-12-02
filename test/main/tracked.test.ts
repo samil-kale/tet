@@ -19,6 +19,7 @@ const PROJECT: Project = {
   path: "/repo",
   name: "repo",
   worktrees: [{ path: "/worktrees/k1", branch: "topic", key: "k1" }],
+  envProfile: "standard",
 };
 
 /** A tab of `agentId` linked to what `linked` names. */

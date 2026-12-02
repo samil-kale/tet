@@ -77,17 +77,16 @@ export function AnnotateOverlay({ at, tabId, shown, waiting }: AnnotateOverlayPr
   // The pills, the menu and the popup only where the island is on screen and not on its way out.
   const live = shown && !closing;
   const terminal = view?.layer?.parentElement;
-  // Enter in the terminal sends, as the island's button does, and Escape ends the mode; with a dialog
-  // open the focus is not in the terminal, so the dialog's own keys answer.
+  // Enter in the terminal sends, as the island's button does; with a dialog open the focus is not in
+  // the terminal, so the dialog's own keys answer. Every other key is the agent's.
   const sends = count > 0 && !waiting;
   useEffect(() => {
-    if (!live || !terminal) {
+    if (!live || !terminal || !sends) {
       return;
     }
     const onKeyDown = (event: KeyboardEvent): void => {
-      const enter = event.key === "Enter" && sends;
       if (
-        !(enter || event.key === "Escape") ||
+        event.key !== "Enter" ||
         event.shiftKey ||
         event.ctrlKey ||
         event.altKey ||
@@ -100,11 +99,7 @@ export function AnnotateOverlay({ at, tabId, shown, waiting }: AnnotateOverlayPr
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) {
-        if (enter) {
-          sendAnnotations(key);
-        } else {
-          stopAnnotating(key);
-        }
+        sendAnnotations(key);
       }
     };
     document.addEventListener("keydown", onKeyDown, true);

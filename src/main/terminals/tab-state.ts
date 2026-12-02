@@ -23,7 +23,8 @@ export interface TabState extends TabDescriptor {
   provisionalTitle?: boolean;
   /** Mirrors AgentSessionInfo.sandbox. */
   sandbox?: string;
-  /** Where its latest start ran it (resolvePlace); until then where its session lives (placeOf). */
+  /** Where its latest start ran it (resolvePlace); until then where its session was listed. None for a
+   *  tab not started yet that has no session. */
   place?: TabPlace;
   /** Opened by `tet-ctl` from a sandbox: runs in the sandbox or not at all (resolvePlace), or the
    *  sandbox could disable SBX in tet.json and open itself a tab on this machine. */
@@ -112,11 +113,6 @@ export function endTurnQuietly(tab: TabState): void {
   tab.inTurn = false;
   // A question can only stand within a turn, as in setTurn.
   tab.waitingAt = undefined;
-}
-
-/** A turn stands on this tab, or a question within one: what `endTurnQuietly` clears. */
-export function turnMarked(tab: TabState): boolean {
-  return tab.inTurn === true || tab.waitingAt !== undefined;
 }
 
 /**

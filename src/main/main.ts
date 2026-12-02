@@ -1,7 +1,7 @@
 import * as path from "node:path";
 import { app, BrowserWindow, Menu } from "electron";
 import { AGENTS, homesOf, listAskModels, listInstalledAgents, withAgentHomes } from "./agents";
-import { setAgentHomes } from "./agents/homes";
+import { agentEnv, agentHomes } from "./agents/homes";
 import { AccountStore } from "./providers/accounts";
 import { RepoCache } from "./providers/repo-cache";
 import { GitLoginStore } from "./git/git-logins";
@@ -140,18 +140,25 @@ const settings = new SettingsStore(dataRoot);
 const accounts = new AccountStore(dataRoot);
 const repoCache = new RepoCache(dataRoot);
 const logins = new GitLoginStore(dataRoot);
-const environment = new EnvStore(dataRoot, () => settings.get().environment.encryptValues);
+const environment = new EnvStore(
+  dataRoot,
+  () => settings.get().environment.encryptValues,
+  (profileId) => store.inEnvProfile(profileId),
+);
 const sbxLocal = new SbxLocalStore(dataRoot, async (projectId) =>
-  sandboxTetValues(await projectAccount(projectId), await environment.values()),
+  sandboxTetValues(await projectAccount(projectId), await profileValues(projectId)),
 );
 const sbxAccounts = new SbxAccountStore(dataRoot);
 // Held until the window listens (send), like any notice this early.
-const overriding = environment
-  .list()
-  .filter((variable) => variable.overridesMachine)
-  .map((variable) => variable.name);
-if (overriding.length > 0) {
-  notice("info", overridesMachineNote(overriding));
+const overriding = new Set(
+  environment
+    .profiles()
+    .flatMap((profile) => profile.variables)
+    .filter((variable) => variable.overridesMachine)
+    .map((variable) => variable.name),
+);
+if (overriding.size > 0) {
+  notice("info", overridesMachineNote([...overriding]));
 }
 // Asked only once App listens (AppWindow.listening), which is also when the dialog can show.
 const envRequests = new EnvRequests(
@@ -196,12 +203,26 @@ const repositories = new RepositoryManager(dataRoot, logins, {
 });
 const terminalEnv: TerminalEnv = {
   control: () => controlChannel,
-  stored: async () => withAgentHomes(await environment.values()),
+  stored: keptVariables,
   account: async (projectId) => {
     const account = await projectAccount(projectId);
-    return account ? accountEnv(account, await ensureAskpass(logins.askpassDir), await environment.values()) : {};
+    return account ? accountEnv(account, await ensureAskpass(logins.askpassDir), await profileValues(projectId)) : {};
   },
 };
+
+/** The values of the project's environment profile; the default's without a project. */
+function profileValues(projectId?: string): Promise<Record<string, string>> {
+  return environment.values(projectId === undefined ? undefined : store.get(projectId)?.envProfile);
+}
+
+/** The variables kept in TET as the project's tabs take them (TerminalEnv.stored). */
+async function keptVariables(projectId?: string): Promise<Record<string, string>> {
+  const values = await profileValues(projectId);
+  return withAgentHomes(projectId === undefined ? homesOf(values) : agentHomes(projectId), values);
+}
+
+/** IpcDeps.agentEnv. */
+const projectAgentEnv = async (projectId?: string): Promise<NodeJS.ProcessEnv> => agentEnv(await keptVariables(projectId));
 
 /** The account a tab of the project acts as (trackerAccount); a tab starts without one it cannot
  *  read, as without an account. */
@@ -247,6 +268,7 @@ const projectDeps: ProjectDeps = {
   tabManagers,
   records,
   sbxLocal,
+  environment,
   openProjectRef,
   dataRoot,
   projectsChanged: (change) => send("projects:changed", { projects: store.list(), ...change }),
@@ -269,12 +291,10 @@ let workspaceOpened: Promise<void> | undefined;
 
 /**
  * Opens the stored projects once the requirements check passes (openStoredProjects). Idempotent:
- * the check reruns. First the agents' homes, then each project's id as its repository says
- * (resolveStoredIds).
+ * the check reruns. First each project's id as its repository says (resolveStoredIds).
  */
 function openWorkspace(): Promise<void> {
   workspaceOpened ??= (async () => {
-    setAgentHomes(homesOf(await environment.values()));
     await resolveStoredIds(projectDeps);
     await openStoredProjects(projectDeps);
     void startControl();
@@ -339,7 +359,7 @@ async function startControl(): Promise<void> {
         repositories,
         listAgents: listInstalledAgents,
         agents: AGENTS,
-        askModels: listAskModels,
+        askModels: async (agent, cwd, projectId) => listAskModels(agent, cwd, await projectAgentEnv(projectId)),
         addProject: (directory) => addProject(projectDeps, directory),
         removeProject: (projectId) => removeProject(projectDeps, projectId),
         addWorktree: (projectId, branch) => addWorktree(projectDeps, projectId, branch),
@@ -412,6 +432,7 @@ if (!app.requestSingleInstanceLock()) {
     // check uses this preparation even when it finishes before the window loads.
     const pathReady = augmentAgentPath();
     sweepDropFiles(dataRoot);
+    store.storeEnvProfiles();
     void environment.applyEncryption();
     try {
       controlChannel = await prepareControl(dataRoot, __dirname, installed, (userDataArg && process.env[CONTROL_ENV.token]) || undefined);
@@ -433,6 +454,7 @@ if (!app.requestSingleInstanceLock()) {
       sbxAccounts,
       sandboxChannel,
       environment,
+      agentEnv: projectAgentEnv,
       envRequests,
       repositories,
       tabManagers,

@@ -4,9 +4,12 @@ import { describe, it, mock } from "node:test";
 import type { IPty } from "node-pty";
 import type { SessionProvider } from "../../src/main/agents/agent";
 import { claudeAgent } from "../../src/main/agents/claude";
+import { setAgentHomes, type AgentHomes } from "../../src/main/agents/homes";
 import { HOST_CALLER } from "../../src/main/ctl/caller-side";
+import { PlaceResolver, type AgentPlaces } from "../../src/main/terminals/place-resolver";
 import type { TabSessionManager } from "../../src/main/terminals/session-manager";
 import { HostPlace, type LaunchInput } from "../../src/main/terminals/tab-place";
+import type { TabState } from "../../src/main/terminals/tab-state";
 import { PLATFORM } from "../../src/main/util/host-platform";
 import type { TabDescriptor } from "../../src/shared/types/terminals";
 import { deferred, eventually, sleep } from "../helpers";
@@ -18,6 +21,11 @@ import { FakeProcess, withEmptyPath } from "../helpers/session-manager";
 
 /** The tab of the one session listed: a restored tab goes by its session's id. */
 const TAB = "s1";
+/** The tab of the one session listed in another home (`WORK`). */
+const WORK_TAB = "w1";
+const WORK = { CLAUDE_CONFIG_DIR: "work" };
+/** A home without sessions. */
+const EMPTY = { CLAUDE_CONFIG_DIR: "empty" };
 /** Long enough for what a start still has underway to have spawned, were it going to. */
 const SETTLE_MS = 100;
 /** Past TerminalSession's whole stop, which a process that outlives it is waited out for. */
@@ -39,6 +47,10 @@ interface Lifecycle {
   runningTab: () => Promise<string>;
   /** `TAB`, fitted, its start held until `open`. */
   heldTab: () => Promise<{ tabId: string; open: () => void }>;
+  /** Holds every listing of sessions until `open`. */
+  holdLists: () => { open: () => void };
+  /** The tabs on the strip and those archived, by id. */
+  ids: () => { strip: string[]; archived: string[] };
   /** Waits for the `count`th process. */
   spawned: (count: number, ms?: number) => Promise<void>;
   tab: (tabId: string) => TabDescriptor | undefined;
@@ -60,19 +72,27 @@ async function withLifecycle(use: (lifecycle: Lifecycle) => Promise<void>): Prom
   const starts: string[][] = [];
   let hanging = false;
   let launchGate: Promise<void> | undefined;
+  let listGate: Promise<void> | undefined;
   let removesFail = false;
   const sessions: SessionProvider = {
     homeEnv: "CLAUDE_CONFIG_DIR",
-    list: () => Promise.resolve([{ id: TAB, title: "session", updatedAt: 1, createdAt: 1 }]),
+    home: (homes) => homes.CLAUDE_CONFIG_DIR ?? "default",
     resumeArgs: (id) => ["--resume", id],
-    remove: async (_executable, _cwd, id) => {
-      log.push(`removed ${id}`);
-      if (removesFail) {
-        throw new Error("locked");
-      }
-    },
-    rename: () => Promise.resolve(),
-    files: () => Promise.resolve(["session.jsonl"]),
+    at: (home) => ({
+      list: async () => {
+        await listGate;
+        const id = home === WORK.CLAUDE_CONFIG_DIR ? WORK_TAB : TAB;
+        return home === EMPTY.CLAUDE_CONFIG_DIR ? [] : [{ id, title: "session", updatedAt: 1, createdAt: 1 }];
+      },
+      remove: async (id) => {
+        log.push(`removed ${id}`);
+        if (removesFail) {
+          throw new Error("locked");
+        }
+      },
+      rename: () => Promise.resolve(),
+      files: () => Promise.resolve(["session.jsonl"]),
+    }),
   };
 
   const { install, sandbox, sessions: ownSessions } = claudeAgent;
@@ -117,6 +137,15 @@ async function withLifecycle(use: (lifecycle: Lifecycle) => Promise<void>): Prom
               await sleep(SETTLE_MS);
               return { tabId: TAB, open: gate.resolve };
             },
+            holdLists: () => {
+              const gate = deferred();
+              listGate = gate.promise;
+              return { open: gate.resolve };
+            },
+            ids: () => ({
+              strip: manager.snapshot().map(({ tabId }) => tabId),
+              archived: manager.archivedSnapshot().map(({ tabId }) => tabId),
+            }),
             spawned: (count, ms) => eventually(`process ${count}`, () => processes.length === count, ms),
             tab,
             live: () => processes.filter((candidate) => !candidate.exited).length,
@@ -136,6 +165,7 @@ async function withLifecycle(use: (lifecycle: Lifecycle) => Promise<void>): Prom
       },
     );
   } finally {
+    setAgentHomes("p", {});
     terminals.mock.restore();
     launches.mock.restore();
     Object.assign(claudeAgent, { install, sandbox, sessions: ownSessions });
@@ -146,8 +176,8 @@ describe("a restart clicked twice", () => {
   it("of a running tab starts one process", async () => {
     await withLifecycle(async ({ manager, processes, runningTab, spawned, tab, live }) => {
       const tabId = await runningTab();
-      assert.equal(manager.restartTab(tabId, true), true);
-      assert.equal(manager.restartTab(tabId, true), false);
+      assert.ok(manager.restartTab(tabId, true));
+      assert.equal(manager.restartTab(tabId, true), undefined);
       await spawned(2);
       await sleep(SETTLE_MS);
       assert.equal(processes.length, 2);
@@ -161,8 +191,8 @@ describe("a restart clicked twice", () => {
       const tabId = await runningTab();
       processes[0]?.exit();
       assert.equal(tab(tabId)?.status, "stopped");
-      manager.restartTab(tabId);
-      manager.restartTab(tabId);
+      void manager.restartTab(tabId);
+      void manager.restartTab(tabId);
       await spawned(2);
       await sleep(SETTLE_MS);
       assert.equal(processes.length, 2);
@@ -223,7 +253,7 @@ describe("a tab acted on while a restart's process quits", () => {
   it("closed, starts nothing more", async () => {
     await withLifecycle(async ({ manager, processes, runningTab, live }) => {
       const tabId = await runningTab();
-      manager.restartTab(tabId, true);
+      void manager.restartTab(tabId, true);
       await manager.closeTabs([tabId]);
       await sleep(SETTLE_MS);
       assert.equal(processes.length, 1);
@@ -235,7 +265,7 @@ describe("a tab acted on while a restart's process quits", () => {
   it("archived, starts nothing more", async () => {
     await withLifecycle(async ({ manager, processes, runningTab, live }) => {
       const tabId = await runningTab();
-      manager.restartTab(tabId, true);
+      void manager.restartTab(tabId, true);
       await manager.closeKeepingSessions([tabId]);
       await eventually("the process quits", () => live() === 0);
       await sleep(SETTLE_MS);
@@ -273,7 +303,7 @@ describe("a tab opened on a file", () => {
       assert.ok(file !== undefined, prompt);
       assert.equal(fs.readFileSync(file, "utf8"), "The text");
 
-      assert.equal(manager.restartTab(tabId, true), true);
+      assert.ok(manager.restartTab(tabId, true));
       await spawned(2);
       assert.ok(!starts[1].some((arg) => arg.includes("Read it:")), "a restart resumes, the prompt is not given again");
     });
@@ -311,7 +341,7 @@ describe("a tab whose session could not be deleted", () => {
       await sleep(SETTLE_MS);
       assert.equal(processes.length, 1);
 
-      assert.equal(manager.restartTab(tabId, true), true);
+      assert.ok(manager.restartTab(tabId, true));
       await spawned(2);
       assert.equal(tab(tabId)?.openedInTerminal, undefined);
     });
@@ -378,7 +408,7 @@ describe("a tab opened in a terminal", () => {
 
       processes[0]?.exit();
       assert.equal(tab(tabId)?.status, "stopped");
-      assert.equal(manager.restartTab(tabId), true);
+      assert.ok(manager.restartTab(tabId));
       await spawned(2);
     });
   });
@@ -389,7 +419,7 @@ describe("a turn across a restart", () => {
     await withLifecycle(async ({ manager, runningTab, spawned, tab }) => {
       const tabId = await runningTab();
       manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', Date.now(), HOST_CALLER);
-      manager.restartTab(tabId, true);
+      void manager.restartTab(tabId, true);
       await spawned(2);
       assert.equal(tab(tabId)?.inTurn, false);
     });
@@ -400,7 +430,7 @@ describe("a turn across a restart", () => {
       hangNext();
       const tabId = await runningTab();
       manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', Date.now(), HOST_CALLER);
-      assert.equal(manager.restartTab(tabId, true), true);
+      assert.ok(manager.restartTab(tabId, true));
       await eventually("the notice", () => notices.length === 1, OUTLIVED_STOP_MS);
       assert.equal(processes.length, 1, "two processes must not write one session");
       assert.equal(tab(tabId)?.status, "running");
@@ -409,7 +439,7 @@ describe("a turn across a restart", () => {
       processes[0]?.exit();
       assert.equal(tab(tabId)?.status, "stopped");
       assert.equal(tab(tabId)?.inTurn, false);
-      assert.equal(manager.restartTab(tabId), true);
+      assert.ok(manager.restartTab(tabId));
       await spawned(2);
     });
   });
@@ -431,10 +461,187 @@ describe("a turn across a restart", () => {
   it("starts anew with what the new process reports", async () => {
     await withLifecycle(async ({ manager, runningTab, spawned, tab }) => {
       const tabId = await runningTab();
-      manager.restartTab(tabId, true);
+      void manager.restartTab(tabId, true);
       await spawned(2);
       manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', Date.now(), HOST_CALLER);
       assert.equal(tab(tabId)?.inTurn, true);
+    });
+  });
+});
+
+describe("the project's environment profile changed", () => {
+  /** Applies a profile whose home of Claude Code is the one of `homes`. */
+  const moveTo = (manager: TabSessionManager, homes: AgentHomes): Promise<void> => {
+    setAgentHomes("p", homes);
+    return manager.profileChanged(["claude"]);
+  };
+
+  it("restarts what runs, its session resumed, and leaves what does not", async () => {
+    await withLifecycle(async ({ manager, processes, log, runningTab, spawned, tab, starts }) => {
+      const tabId = await runningTab();
+      const shell = manager.createTab("shell").tabId;
+      manager.handleResize(shell, 80, 24);
+      await spawned(2);
+      const fresh = manager.createTab("claude").tabId;
+      await manager.profileChanged([]);
+      assert.deepEqual(
+        processes.slice(0, 2).map((process) => process.exited),
+        [true, true],
+        "the old processes are gone by then",
+      );
+      await spawned(4);
+      await sleep(SETTLE_MS);
+      assert.equal(processes.length, 4);
+      assert.equal(starts.filter((args) => args.join(" ") === `--resume ${tabId}`).length, 2);
+      assert.deepEqual([tab(tabId)?.status, tab(shell)?.status, tab(fresh)?.status], ["running", "running", "ready"]);
+      assert.deepEqual(log, []);
+    });
+  });
+
+  it("shows the sessions of the agent's new home, deletes none, and has the others back with the old one", async () => {
+    await withLifecycle(async ({ manager, processes, log, runningTab, ids, spawned, tab }) => {
+      await runningTab();
+      const shell = manager.createTab("shell").tabId;
+      manager.handleResize(shell, 80, 24);
+      await spawned(2);
+      await moveTo(manager, WORK);
+      assert.deepEqual(ids().strip.sort(), [shell, WORK_TAB].sort());
+      assert.equal(processes[0]?.exited, true);
+      await spawned(3);
+      assert.equal(tab(shell)?.status, "running", "restarted for the variables");
+      await moveTo(manager, {});
+      assert.deepEqual(ids().strip.sort(), [shell, TAB].sort());
+      assert.deepEqual(log, []);
+    });
+  });
+
+  it("keeps the old home's sessions archived, out of the list until it is the project's again", async () => {
+    await withLifecycle(async ({ manager, runningTab, ids }) => {
+      await manager.closeKeepingSessions([await runningTab()]);
+      assert.deepEqual(ids(), { strip: [], archived: [TAB] });
+      await moveTo(manager, WORK);
+      assert.deepEqual(ids(), { strip: [WORK_TAB], archived: [] });
+      await moveTo(manager, {});
+      assert.deepEqual(ids().archived, [TAB]);
+      assert.ok(!ids().strip.includes(WORK_TAB));
+    });
+  });
+
+  it("keeps the old home's session linked, shown again with it", async () => {
+    await withLifecycle(async ({ manager, runningTab, tab }) => {
+      const tabId = await runningTab();
+      manager.link(tabId, { kind: "issue", number: 7 });
+      await moveTo(manager, WORK);
+      assert.equal(tab(WORK_TAB)?.linked, undefined);
+      await moveTo(manager, {});
+      assert.deepEqual(tab(TAB)?.linked, { issue: 7 });
+    });
+  });
+
+  it("restarts a tab in the sandbox, whose session is in no home", async () => {
+    const resolves = mock.method(PlaceResolver.prototype, "resolvePlace", (_tab: TabState, { host }: AgentPlaces) =>
+      Promise.resolve(Object.create(host, { sandbox: { value: "claude-p" } }) as HostPlace),
+    );
+    try {
+      await withLifecycle(async ({ manager, processes, spawned, ids, tab }) => {
+        const { tabId } = manager.createTab("claude");
+        manager.handleResize(tabId, 80, 24);
+        await spawned(1);
+        await moveTo(manager, WORK);
+        await spawned(2);
+        assert.equal(processes[0]?.exited, true);
+        assert.deepEqual(ids().strip.sort(), [tabId, WORK_TAB].sort());
+        assert.equal(tab(tabId)?.status, "running");
+      });
+    } finally {
+      resolves.mock.restore();
+    }
+  });
+
+  it("leaves the tabs of an agent whose home did not move", async () => {
+    await withLifecycle(async ({ manager, runningTab, ids, spawned }) => {
+      await runningTab();
+      setAgentHomes("p", { CODEX_HOME: "work" });
+      await manager.profileChanged(["codex"]);
+      await spawned(2);
+      assert.deepEqual(ids().strip, [TAB]);
+    });
+  });
+
+  it("opens a first tab where the new home has no session of its own", async () => {
+    await withLifecycle(async ({ manager, runningTab, ids }) => {
+      await runningTab();
+      await moveTo(manager, EMPTY);
+      assert.equal(ids().strip.length, 1);
+      assert.notEqual(ids().strip[0], TAB);
+    });
+  });
+
+  it("begins a start underway again", async () => {
+    await withLifecycle(async ({ manager, processes, heldTab, spawned, starts, tab }) => {
+      const { tabId, open } = await heldTab();
+      await manager.profileChanged([]);
+      open();
+      await spawned(1);
+      await sleep(SETTLE_MS);
+      assert.equal(starts.length, 2);
+      assert.equal(processes.length, 1);
+      assert.equal(tab(tabId)?.status, "running");
+    });
+  });
+
+  it("spawns nothing for a start underway whose agent's home moved", async () => {
+    await withLifecycle(async ({ manager, processes, heldTab, ids }) => {
+      const { open } = await heldTab();
+      await moveTo(manager, WORK);
+      open();
+      await sleep(SETTLE_MS);
+      assert.equal(processes.length, 0);
+      assert.deepEqual(ids().strip, [WORK_TAB]);
+    });
+  });
+
+  it("starts a tab made meanwhile once the new home's sessions are listed", async () => {
+    await withLifecycle(async ({ manager, processes, runningTab, holdLists, spawned, ids }) => {
+      await runningTab();
+      const { open } = holdLists();
+      const moved = moveTo(manager, WORK);
+      const { tabId } = manager.createTab("claude");
+      manager.handleResize(tabId, 80, 24);
+      await eventually("the old process quits", () => processes[0]?.exited);
+      await sleep(SETTLE_MS);
+      assert.equal(processes.length, 1, "not before");
+      open();
+      await moved;
+      await spawned(2);
+      assert.deepEqual(ids().strip.sort(), [tabId, WORK_TAB].sort());
+    });
+  });
+
+  it("leaves a session opened in a terminal there, its tab gone with the home alone", async () => {
+    await withLifecycle(async ({ manager, processes, log, ids, tab }) => {
+      await manager.openInTerminal(TAB);
+      assert.deepEqual(log, ["terminal opened"]);
+      await manager.profileChanged([]);
+      await sleep(SETTLE_MS);
+      assert.equal(tab(TAB)?.openedInTerminal, true);
+      assert.equal(processes.length, 0);
+      await moveTo(manager, WORK);
+      assert.deepEqual(ids().strip, [WORK_TAB]);
+    });
+  });
+
+  it("says a process outlived its tab, and keeps the tab where the home stayed", async () => {
+    await withLifecycle(async ({ manager, processes, notices, runningTab, hangNext, ids }) => {
+      hangNext();
+      await runningTab();
+      await manager.profileChanged([]);
+      assert.match(notices.join(), /still running/);
+      assert.deepEqual(ids().strip, [TAB]);
+      assert.equal(processes.length, 1);
+      await moveTo(manager, WORK);
+      assert.deepEqual(ids().strip, [WORK_TAB]);
+      assert.equal(notices.length, 2);
     });
   });
 });

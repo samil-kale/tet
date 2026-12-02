@@ -4,7 +4,7 @@ import * as http from "node:http";
 import { createRequire } from "node:module";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import { HOST_SIDE, SANDBOX_SIDE } from "../../src/shared/ctl-side";
 import * as esbuild from "esbuild";
 import { PLATFORM } from "../../src/main/util/host-platform";
@@ -26,8 +26,8 @@ import {
   shellInvocation,
   win32AgentDirs,
 } from "../../src/main/agents/agent-path";
-import { homeEnvOf, homesOf, listAskModels, SANDBOXED_AGENTS, withAgentHomes } from "../../src/main/agents";
-import { setAgentHomes } from "../../src/main/agents/homes";
+import { agentsMoved, homeEnvOf, homesOf, listAskModels, removeAllSessions, SANDBOXED_AGENTS, withAgentHomes } from "../../src/main/agents";
+import { agentEnv, agentHomes, setAgentHomes } from "../../src/main/agents/homes";
 import type { AgentDefinition, AgentPaths } from "../../src/main/agents/agent";
 import { askAgent } from "../../src/main/agents/ask";
 import { claudeAgent } from "../../src/main/agents/claude";
@@ -390,8 +390,6 @@ describe("the agent PATH", () => {
 });
 
 describe("the agents' homes kept in TET", () => {
-  afterEach(() => setAgentHomes({}));
-
   it("are told from the other variables by the agent's own name, in any case where names ignore it", () => {
     for (const name of ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR"]) {
       assert.equal(homeEnvOf(name), name);
@@ -407,27 +405,68 @@ describe("the agents' homes kept in TET", () => {
     );
   });
 
-  it("reach a tab as TET started with them, whatever was saved or removed since", () => {
-    setAgentHomes({ CODEX_HOME: "/started" });
-    assert.deepEqual(withAgentHomes({ GITLAB_TOKEN: "t", CODEX_HOME: "/saved", CLAUDE_CONFIG_DIR: "/saved" }), {
+  it("are each project's own", () => {
+    setAgentHomes("work", { CODEX_HOME: "/work" });
+    setAgentHomes("private", { CODEX_HOME: "/private" });
+    assert.deepEqual(agentHomes("work"), { CODEX_HOME: "/work" });
+    assert.deepEqual(agentHomes("private"), { CODEX_HOME: "/private" });
+    assert.deepEqual(agentHomes("another"), {});
+  });
+
+  it("reach a tab as its project opened with them, whatever was saved or removed since", () => {
+    const homes = { CODEX_HOME: "/opened" };
+    assert.deepEqual(withAgentHomes(homes, { GITLAB_TOKEN: "t", CODEX_HOME: "/saved", CLAUDE_CONFIG_DIR: "/saved" }), {
       GITLAB_TOKEN: "t",
-      CODEX_HOME: "/started",
+      CODEX_HOME: "/opened",
     });
-    assert.deepEqual(withAgentHomes({}), { CODEX_HOME: "/started" });
+    assert.deepEqual(withAgentHomes(homes, {}), { CODEX_HOME: "/opened" });
+  });
+
+  it("move an agent by the folder, one no longer set to the machine's or the agent's default", async () => {
+    const home = tempDir("tet-home-");
+    const own = path.join(os.homedir(), ".codex");
+    await withEnvAsync({ CLAUDE_CONFIG_DIR: undefined, CODEX_HOME: undefined, PI_CODING_AGENT_DIR: undefined }, async () => {
+      assert.deepEqual(agentsMoved({}, {}), []);
+      assert.deepEqual(agentsMoved({}, { CODEX_HOME: home }), ["codex"]);
+      assert.deepEqual(agentsMoved({ CODEX_HOME: home, CLAUDE_CONFIG_DIR: home }, { CLAUDE_CONFIG_DIR: home }), ["codex"]);
+      assert.deepEqual(agentsMoved({ CODEX_HOME: home }, { CODEX_HOME: path.join(home, "x", "..") }), [], "another spelling");
+      assert.deepEqual(agentsMoved({ CODEX_HOME: own }, {}), [], "the default spelled out");
+    });
+    await withEnvAsync({ CODEX_HOME: home }, async () => {
+      assert.deepEqual(agentsMoved({ CODEX_HOME: home }, {}), [], "the machine's");
+    });
+  });
+
+  it("are all gone through for a deleted worktree's sessions, each folder once", async () => {
+    const homes = [tempDir("tet-home-"), tempDir("tet-home-")];
+    const cwd = tempDir("tet-worktree-");
+    const transcripts = homes.map((home, index) => {
+      const dir = path.join(home, "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"));
+      fs.mkdirSync(dir, { recursive: true });
+      const file = path.join(dir, `s${index}.jsonl`);
+      fs.writeFileSync(file, `${JSON.stringify({ type: "user", origin: { kind: "human" }, message: { content: "p" } })}\n`);
+      return file;
+    });
+    const none = tempDir("tet-home-");
+    await withEnvAsync({ CLAUDE_CONFIG_DIR: none, CODEX_HOME: none, PI_CODING_AGENT_DIR: none }, () =>
+      removeAllSessions(cwd, [{}, ...[...homes, homes[0]].map((home) => ({ CLAUDE_CONFIG_DIR: home }))]),
+    );
+    assert.deepEqual(
+      transcripts.map((file) => fs.existsSync(file)),
+      [false, false],
+    );
   });
 
   it("hold the skills a sandbox gets", () => {
     const home = tempDir("tet-home-");
-    setAgentHomes(homesOf({ CLAUDE_CONFIG_DIR: home, CODEX_HOME: home, PI_CODING_AGENT_DIR: home }));
+    const homes = homesOf({ CLAUDE_CONFIG_DIR: home, CODEX_HOME: home, PI_CODING_AGENT_DIR: home });
     for (const agent of SANDBOXED_AGENTS) {
-      assert.equal(agent.sandbox.skills().skills[0].host, path.join(home, "skills"), agent.id);
+      assert.equal(agent.sandbox.skills(homes).skills[0].host, path.join(home, "skills"), agent.id);
     }
   });
 });
 
 describe("a background agent question", () => {
-  afterEach(() => setAgentHomes({}));
-
   it("arrives on stdin and returns trimmed stdout", async () => {
     const script = [
       "let input = '';",
@@ -435,23 +474,23 @@ describe("a background agent question", () => {
       "process.stdin.on('data', chunk => input += chunk);",
       "process.stdin.on('end', () => process.stdout.write('  ' + input.toUpperCase() + '  '));",
     ].join(" ");
-    assert.equal(await askAgent(os.tmpdir(), process.execPath, ["-e", script], "first\nsecond"), "FIRST\nSECOND");
+    assert.equal(await askAgent(os.tmpdir(), process.execPath, process.env, ["-e", script], "first\nsecond"), "FIRST\nSECOND");
   });
 
-  it("is asked in the home kept in TET, over the machine's", async () => {
-    const asked = (): Promise<string> =>
-      askAgent(os.tmpdir(), process.execPath, ["-e", "process.stdout.write(process.env.CLAUDE_CONFIG_DIR)"], "question");
-    await withEnvAsync({ CLAUDE_CONFIG_DIR: "/machine" }, async () => {
-      setAgentHomes({ CLAUDE_CONFIG_DIR: "/kept" });
-      assert.equal(await asked(), "/kept");
-      setAgentHomes({});
-      assert.equal(await asked(), "/machine");
+  it("is asked with the variables kept in TET, over the machine's", async () => {
+    const asked = (variables: Record<string, string>): Promise<string> =>
+      askAgent(os.tmpdir(), process.execPath, agentEnv(variables), ["-e", "process.stdout.write(process.env.TET_TEST_ASKED)"], "question");
+    await withEnvAsync({ TET_TEST_ASKED: "machine" }, async () => {
+      assert.equal(await asked({ TET_TEST_ASKED: "kept" }), "kept");
+      assert.equal(await asked({}), "machine");
+      const otherCase = await asked({ tet_test_asked: "kept" });
+      assert.equal(otherCase, PLATFORM.envNamesIgnoreCase ? "kept" : "machine", "as the machine compares names");
     });
   });
 
   it("refuses what a failing CLI printed, as a usage limit says it on stdout", async () => {
     const script = 'process.stdout.write("You\'ve hit your limit"); process.exitCode = 1;';
-    await assert.rejects(askAgent(os.tmpdir(), process.execPath, ["-e", script], "question"), /You've hit your limit/);
+    await assert.rejects(askAgent(os.tmpdir(), process.execPath, process.env, ["-e", script], "question"), /You've hit your limit/);
   });
 });
 
@@ -529,6 +568,7 @@ describe("the models the commit prompt offers", () => {
       await listAskModels(
         asking(process.execPath, async () => models),
         os.tmpdir(),
+        process.env,
       ),
       { models },
     );
@@ -539,6 +579,7 @@ describe("the models the commit prompt offers", () => {
     const result = await listAskModels(
       asking(missing, async () => [{ id: "m1" }]),
       os.tmpdir(),
+      process.env,
     );
     assert.deepEqual(result.models, []);
     assert.match(result.error ?? "", /Fake is not installed/);
@@ -548,12 +589,13 @@ describe("the models the commit prompt offers", () => {
     const result = await listAskModels(
       asking(process.execPath, () => Promise.reject(new Error("catalog down"))),
       os.tmpdir(),
+      process.env,
     );
     assert.deepEqual(result.models, []);
     assert.match(result.error ?? "", /Could not list Fake's models: catalog down/);
   });
 
   it("are none, without an error, from an agent that cannot ask", async () => {
-    assert.deepEqual(await listAskModels(asking(process.execPath), os.tmpdir()), { models: [] });
+    assert.deepEqual(await listAskModels(asking(process.execPath), os.tmpdir(), process.env), { models: [] });
   });
 });

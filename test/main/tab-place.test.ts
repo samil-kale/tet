@@ -1,7 +1,14 @@
 import * as assert from "node:assert/strict";
 import * as path from "node:path";
 import { describe, it } from "node:test";
-import type { AgentDefinition, AgentSessionInfo, SandboxedAgent, SessionProvider, SpawnPreparation } from "../../src/main/agents/agent";
+import type {
+  AgentDefinition,
+  AgentSessionInfo,
+  HostSessionStore,
+  SandboxedAgent,
+  SessionProvider,
+  SpawnPreparation,
+} from "../../src/main/agents/agent";
 import { claudeAgent } from "../../src/main/agents/claude";
 import { toContainerPath } from "../../src/main/agents/hook-target";
 import { sandboxName } from "../../src/main/sbx/sbx";
@@ -20,27 +27,30 @@ function resolvedRef(folder: string, worktree?: string): ResolvedRef {
 }
 
 /** A provider recording its calls as "<operation>:<arguments>". */
-function recordingProvider(calls: string[], overrides: Partial<SessionProvider> = {}): SessionProvider {
+function recordingProvider(calls: string[], overrides: Partial<HostSessionStore> = {}): SessionProvider {
   return {
     homeEnv: "CLAUDE_CONFIG_DIR",
-    list: (cwd) => {
-      calls.push(`list:${cwd}`);
-      return Promise.resolve([SESSION]);
-    },
+    home: (homes) => homes.CLAUDE_CONFIG_DIR ?? "default",
     resumeArgs: (id) => ["--resume", id],
-    remove: (executable, cwd, id) => {
-      calls.push(`remove:${executable}:${cwd}:${id}`);
-      return Promise.resolve();
-    },
-    rename: (executable, cwd, id, title) => {
-      calls.push(`rename:${executable}:${cwd}:${id}:${title}`);
-      return Promise.resolve();
-    },
-    files: (cwd, id) => {
-      calls.push(`files:${cwd}:${id}`);
-      return Promise.resolve([`${cwd}/${id}.jsonl`]);
-    },
-    ...overrides,
+    at: (home, cwd, executable) => ({
+      list: () => {
+        calls.push(`list:${home}:${cwd}`);
+        return Promise.resolve([SESSION]);
+      },
+      remove: (id) => {
+        calls.push(`remove:${executable}:${cwd}:${id}`);
+        return Promise.resolve();
+      },
+      rename: (id, title) => {
+        calls.push(`rename:${executable}:${cwd}:${id}:${title}`);
+        return Promise.resolve();
+      },
+      files: (id) => {
+        calls.push(`files:${cwd}:${id}`);
+        return Promise.resolve([`${cwd}/${id}.jsonl`]);
+      },
+      ...overrides,
+    }),
   };
 }
 
@@ -53,7 +63,7 @@ function hostContext(root: string, sessions?: SessionProvider): PlaceContext {
 describe("a host place", () => {
   it("is this machine's side, keeps drops in the project's folder and hands paths as they are", async () => {
     const root = tempDir("tet-place-");
-    const place = new HostPlace(hostContext(root), () => undefined);
+    const place = new HostPlace(hostContext(root), {}, () => undefined);
     assert.equal(place.side, HOST_TAB);
     assert.equal(place.dropsDir(), dropsDir(root, "p"));
     assert.deepEqual(await place.handPaths(["/a/b", "/c"]), ["/a/b", "/c"]);
@@ -61,19 +71,19 @@ describe("a host place", () => {
 
   it("lists no sessions for an agent that keeps none, and the agent's own for its folder", async () => {
     const root = tempDir("tet-place-");
-    assert.deepEqual(await new HostPlace(hostContext(root), () => undefined).listSessions(), []);
+    assert.deepEqual(await new HostPlace(hostContext(root), {}, () => undefined).listSessions(), []);
     const calls: string[] = [];
-    const place = new HostPlace(hostContext(root, recordingProvider(calls)), () => undefined);
+    const place = new HostPlace(hostContext(root, recordingProvider(calls)), { CLAUDE_CONFIG_DIR: "work" }, () => undefined);
     assert.deepEqual(await place.listSessions(), [SESSION]);
-    assert.deepEqual(calls, [`list:${path.join(root, "repo")}`]);
+    assert.deepEqual(calls, [`list:work:${path.join(root, "repo")}`], "in the home it was made with");
   });
 
   it("offers session operations only for an agent with sessions, run against its folder and executable", async () => {
     const root = tempDir("tet-place-");
     const repo = path.join(root, "repo");
-    assert.equal(new HostPlace(hostContext(root), () => undefined).sessionActions(), undefined);
+    assert.equal(new HostPlace(hostContext(root), {}, () => undefined).sessionActions(), undefined);
     const calls: string[] = [];
-    const actions = new HostPlace(hostContext(root, recordingProvider(calls)), () => undefined).sessionActions();
+    const actions = new HostPlace(hostContext(root, recordingProvider(calls)), {}, () => undefined).sessionActions();
     assert.ok(actions);
     assert.equal(actions.root, undefined);
     await actions.remove("s1");
@@ -84,7 +94,7 @@ describe("a host place", () => {
 
   it("watches only where the agent can, and says whether the watch is armed until it is stopped", () => {
     const root = tempDir("tet-place-");
-    const none = new HostPlace(hostContext(root, recordingProvider([])), () => undefined);
+    const none = new HostPlace(hostContext(root, recordingProvider([])), {}, () => undefined);
     assert.equal(
       none.watchSessions(() => undefined),
       undefined,
@@ -105,6 +115,7 @@ describe("a host place", () => {
           }),
         }),
       ),
+      {},
       () => undefined,
     );
     const stop = place.watchSessions(() => undefined);
@@ -120,7 +131,7 @@ describe("a host place", () => {
   it("launches the agent's executable with its setup's arguments first, and reads the setup at each launch", async () => {
     const root = tempDir("tet-place-");
     let preparation: SpawnPreparation | undefined = { args: ["--settings", "x.json"], env: { A: "1" } };
-    const place = new HostPlace(hostContext(root), () => preparation);
+    const place = new HostPlace(hostContext(root), {}, () => preparation);
     const seen: (string[] | undefined)[] = [];
     const input = {
       agentArgs: (files: string[] | undefined) => {

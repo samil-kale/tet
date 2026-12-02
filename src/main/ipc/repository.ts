@@ -42,12 +42,13 @@ import type { IpcDeps } from "./deps";
 
 /** Everything the git lane and the editor ask of one repository. */
 export function registerRepositoryIpc({
+  agentEnv,
   settings,
   store,
   repositories,
   accounts,
-}: Pick<IpcDeps, "settings" | "store" | "repositories" | "accounts">): void {
-  const changeRequests: ChangeRequestDeps = { accounts, repositories, settings, store };
+}: Pick<IpcDeps, "agentEnv" | "settings" | "store" | "repositories" | "accounts">): void {
+  const changeRequests: ChangeRequestDeps = { accounts, agentEnv, repositories, settings, store };
   handle("repository:state", (_event, ref: ProjectRef): RepositoryState => {
     return repositories.get(ref)?.getState() ?? { ...EMPTY_REPOSITORY_STATE, error: notOpenMessage(store, ref) };
   });
@@ -167,7 +168,7 @@ export function registerRepositoryIpc({
     const cwd = repository.at.path;
     const { commitSuggesters, texts } = settings.get().prompts;
     // The commit's own paths, a rename's old one included.
-    return suggestCommitMessage(commitSuggesters, cwd, effectivePrompt(texts, "commitMessage"), () =>
+    return suggestCommitMessage(commitSuggesters, cwd, await agentEnv(ref.projectId), effectivePrompt(texts, "commitMessage"), () =>
       git.readCommitContext(cwd, paths && repository.pathspec(paths)),
     );
   });

@@ -191,12 +191,12 @@ export class TerminalSession {
    *  TET as they are now (`stored`), once the old process is gone: `start`'s handler clears
    *  `this.process`, and firing late it would clobber an immediate respawn. No-op before the first
    *  `ensureStarted`. */
-  restart(stored: Record<string, string>): void {
+  async restart(kept: Pick<SpawnOptions, "stored" | "account">): Promise<void> {
     const size = this.lastSize;
     if (size === undefined || this.restartQueued) {
       return;
     }
-    this.spawn = { ...this.spawn, stored };
+    this.spawn = { ...this.spawn, ...kept };
     const respawn = (): void => {
       this.restartQueued = false;
       // A `stop()` meanwhile wins: a process spawned now would never be killed.
@@ -210,14 +210,12 @@ export class TerminalSession {
       this.restartQueued = true;
       const stopped = this.stop();
       this.restartCancelled = false;
-      void stopped.then((gone) => {
-        if (gone) {
-          respawn();
-        } else {
-          // It outlived the kill: a second process beside it would be worse than none.
-          this.restartQueued = false;
-        }
-      });
+      if (await stopped) {
+        respawn();
+      } else {
+        // It outlived the kill: a second process beside it would be worse than none.
+        this.restartQueued = false;
+      }
     } else {
       this.restartCancelled = false;
       respawn();

@@ -4,7 +4,7 @@
  * `ignoreCase` is the machine's: win32 takes `a` and `A` for one variable.
  */
 
-import type { EnvEdit } from "./types/environment";
+import type { EnvEdit, EnvProfileEdit } from "./types/environment";
 
 /** A name a shell can export: letters, digits, underscores, not starting with a digit. */
 export function isEnvName(name: string): boolean {
@@ -47,10 +47,31 @@ export function envRowRefusal(row: EnvEdit, before: EnvEdit[], ignoreCase: boole
   return undefined;
 }
 
-/** The first row's refusal, or undefined when all of them can be saved. */
-export function envEditRefusal(rows: EnvEdit[], ignoreCase: boolean): string | undefined {
-  for (const [index, row] of rows.entries()) {
-    const refusal = envRowRefusal(row, rows.slice(0, index), ignoreCase);
+/** A profile's name as two are compared: told apart by more than case, as `tet-ctl` takes it typed. */
+export function profileNameKey(name: string): string {
+  return name.trim().toLowerCase();
+}
+
+/** Why a profile cannot have the name beside those before it, or undefined. */
+export function profileNameRefusal(name: string, before: string[]): string | undefined {
+  if (profileNameKey(name) === "") {
+    return "A profile needs a name";
+  }
+  return before.some((other) => profileNameKey(other) === profileNameKey(name)) ? `There are two profiles named ${name.trim()}` : undefined;
+}
+
+/** Why a profile stays, as its remove button and the store say it. */
+export function usedBy(projects: string[]): string {
+  return `${projects.join(", ")} ${projects.length === 1 ? "uses" : "use"} it`;
+}
+
+/** The first refusal among the profiles' names and their rows, or undefined when all can be saved. */
+export function envEditRefusal(profiles: EnvProfileEdit[], ignoreCase: boolean): string | undefined {
+  for (const [index, { name, variables }] of profiles.entries()) {
+    const before = profiles.slice(0, index).map((other) => other.name);
+    const refusal =
+      profileNameRefusal(name, before) ??
+      variables.map((row, at) => envRowRefusal(row, variables.slice(0, at), ignoreCase)).find((found) => found !== undefined);
     if (refusal) {
       return refusal;
     }

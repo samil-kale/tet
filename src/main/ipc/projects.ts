@@ -12,7 +12,7 @@ import { urlOrigin } from "../../shared/git-url";
 import { git } from "../git/git-client";
 import { logFailure } from "../util/json-file";
 import { onDisk } from "../util/path-inside";
-import { addProject, addWorktree, deleteWorktree, removeProject } from "../projects";
+import { addProject, addWorktree, deleteWorktree, removeProject, setProjectEnvProfile } from "../projects";
 import { PROVIDERS } from "../providers";
 import type { IpcDeps } from "./deps";
 
@@ -177,6 +177,10 @@ export function registerProjectsIpc({
   // The projects lane's order, kept for the next start: not kept, only the order is lost.
   handle("projects:reorder", (_event, projectIds: string[]): void =>
     logFailure("keep the projects' order", () => store.reorder(projectIds)),
+  );
+
+  handle("projects:set-env-profile", (_event, projectId: string, profileId: string): Promise<ActionResult> =>
+    setProjectEnvProfile(projectDeps, projectId, profileId),
   );
 
   handle("projects:remove", (_event, projectId: string): Promise<GitCommandResult> => removeProject(projectDeps, projectId));

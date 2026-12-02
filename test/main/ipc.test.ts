@@ -38,6 +38,7 @@ describe("the startup gate", () => {
       on: () => undefined,
     });
     registerAppIpc({
+      agentEnv: async () => ({}),
       initialRequirements,
       settings: {
         get: () => {

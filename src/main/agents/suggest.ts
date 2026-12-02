@@ -52,11 +52,13 @@ const suggestion = stoppable();
  * the ones switched off are not asked. The first to answer wins, and the last one's failure is the
  * one told. A Cancel (`cancelSuggestion`) ends the chain: the agent it killed failed like any other,
  * and the next must not be asked in its place. `prompt` (`effectivePrompt`) and `context` (read only
- * once an agent can answer) are handed in: the git process and the settings are not this layer's.
+ * once an agent can answer) are handed in, as is the agents' environment (agentEnv): the git process
+ * and the settings are not this layer's.
  */
 async function suggest(
   saved: readonly SuggesterEntry[],
   root: string,
+  env: NodeJS.ProcessEnv,
   prompt: string,
   context: () => Promise<string>,
   { tag, missing, failed, none, empty }: SuggestionKind,
@@ -88,7 +90,7 @@ async function suggest(
     // "" leaves the model to the agent's own configuration.
     const args = [...ask.args, ...(model === "" ? [] : ask.modelArgs(model))];
     try {
-      const reply = await suggestion.run((onSpawn) => askAgent(root, agent.executable(), args, `${prompt}\n\n${read}`, onSpawn));
+      const reply = await suggestion.run((onSpawn) => askAgent(root, agent.executable(), env, args, `${prompt}\n\n${read}`, onSpawn));
       const answer = answerFrom(reply, tag);
       if (answer.length > 0) {
         return { value: answer };
@@ -105,10 +107,11 @@ async function suggest(
 export function suggestCommitMessage(
   saved: readonly SuggesterEntry[],
   root: string,
+  env: NodeJS.ProcessEnv,
   prompt: string,
   context: () => Promise<string>,
 ): Promise<SuggestionResult> {
-  return suggest(saved, root, prompt, context, COMMIT_MESSAGE);
+  return suggest(saved, root, env, prompt, context, COMMIT_MESSAGE);
 }
 
 /** The pull or merge request prompt's; `context` is `readRangeContext`, which is empty where the
@@ -116,11 +119,12 @@ export function suggestCommitMessage(
 export function suggestChangeRequest(
   saved: readonly SuggesterEntry[],
   root: string,
+  env: NodeJS.ProcessEnv,
   prompt: string,
   context: () => Promise<string>,
   empty: string,
 ): Promise<SuggestionResult> {
-  return suggest(saved, root, prompt, context, { ...CHANGE_REQUEST, empty });
+  return suggest(saved, root, env, prompt, context, { ...CHANGE_REQUEST, empty });
 }
 
 /** For a suggesting prompt's Cancel. */

@@ -70,8 +70,8 @@ export function EnvDialog({ request, onClose }: EnvDialogProps) {
         )}
       />
       <p className="dialog-detail">
-        Stored in <span className="dialog-emphasis">~/.tet/environment.json</span> and set in every tab TET starts, except in a sandboxed
-        one.
+        Stored in the profile <span className="dialog-emphasis">{request.profile}</span> and set in every tab TET starts in a project with
+        it, except in a sandboxed one.
       </p>
     </DialogFrame>
   );

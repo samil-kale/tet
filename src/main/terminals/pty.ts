@@ -3,7 +3,7 @@ import * as pty from "node-pty";
 import type { IPty } from "node-pty";
 import { CONTROL_ENV } from "../../shared/ctl";
 import { tabControlToken } from "./ctl-token";
-import { KEPT_ENV_NAME, machineName } from "../store/env-names";
+import { KEPT_ENV_NAME, withoutNames } from "../store/env-names";
 import { pathKey, resolveCommand } from "../util/process";
 import type { ControlChannel } from "../util/control-channel";
 import { HOST_TAB, type TabSide } from "./tab-side";
@@ -11,9 +11,10 @@ import { HOST_TAB, type TabSide } from "./tab-side";
 /** What every terminal's environment takes of TET, read at each spawn. */
 export interface TerminalEnv {
   control(): ControlChannel | undefined;
-  /** The variables the user keeps in TET (environment.ts), read before each start, so a restarted
-   *  tab sees what was saved meanwhile — but the agents' homes (withAgentHomes). */
-  stored(): Promise<Record<string, string>>;
+  /** The variables the user keeps in TET in the project's environment profile (environment.ts), read
+   *  before each start, so a restarted tab sees what was saved meanwhile — but the agents' homes
+   *  (withAgentHomes). */
+  stored(projectId: string): Promise<Record<string, string>>;
   /** What a tab of the project gets of its host's account (account-env.ts), read before each start
    *  like `stored`; empty without one. */
   account(projectId: string): Promise<Record<string, string>>;
@@ -53,17 +54,6 @@ export function storedEnvOf(
   const kept = side.storedEnv ? { ...account, ...stored } : {};
   const names = Object.keys(kept);
   return names.length > 0 ? { ...kept, [KEPT_ENV_NAME]: names.join(",") } : kept;
-}
-
-/** Deletes from `env` the variables `names` replace, and returns it: on win32 names ignore case, a
- *  name in another case would be a second variable, and of the two the child sees the inherited one
- *  — so a replacement removes its name in any spelling. */
-function withoutNames(env: Record<string, string>, names: string[]): Record<string, string> {
-  const replaced = new Set(names.map(machineName));
-  for (const name of Object.keys(env).filter((key) => replaced.has(machineName(key)))) {
-    delete env[name];
-  }
-  return env;
 }
 
 /** A terminal's env: options.env as defaults under the machine's (the user's value wins), the

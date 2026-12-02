@@ -19,17 +19,16 @@ import {
 } from "../transcript";
 import { renameThread } from "./app-server-client";
 import { runAgent } from "../ask";
-import { agentHome } from "../homes";
+import { agentEnv, agentHome, type AgentHomes } from "../homes";
 import { SANDBOX_HOME } from "../hook-target";
 import { mapLimited } from "../../util/async";
-import { PLATFORM } from "../../util/host-platform";
-import { appendInside, removeInside } from "../../util/path-inside";
+import { appendInside, removeInside, samePath } from "../../util/path-inside";
 
 const HOME_ENV = "CODEX_HOME";
 
 /** Codex's config root. */
-export function codexHome(): string {
-  return agentHome(HOME_ENV, ".codex");
+export function codexHome(homes: AgentHomes): string {
+  return agentHome(homes, HOME_ENV, ".codex");
 }
 
 function sessionsRoot(home: string): string {
@@ -227,126 +226,120 @@ async function safeReaddir(dir: string): Promise<string[]> {
   }
 }
 
-/** Where paths ignore case, so does the match; Codex lower-cases them for its own `cwd` matching. */
-function samePath(a: string, b: string): boolean {
-  return PLATFORM.pathsIgnoreCase ? a.toLowerCase() === b.toLowerCase() : a === b;
-}
-
 /** As generous as the app-server call for the same one-offs (app-server-client.ts). Unlike the
  *  app-server, parallel runs of `codex delete` are fine. */
 const DELETE_TIMEOUT_MS = 15_000;
 
 export const codexSessionProvider: SessionProvider = {
   homeEnv: HOME_ENV,
-
-  list(cwd: string): Promise<AgentSessionInfo[]> {
-    return listIn(codexHome(), cwd);
-  },
-
-  resumeArgs(sessionId: string): string[] {
-    return ["resume", sessionId];
-  },
-
-  /** `codex delete` drops the rollout, the index lines and the db rows; `--force` asks nothing,
-   *  taking only a UUID. An unknown id fails like any other failure, so the rollout files say
-   *  whether it is gone: a thread without a rollout resolves (SessionProvider.remove). Run from
-   *  the home folder where `cwd` is gone: the id alone names the thread. */
-  async remove(executable: string, cwd: string, sessionId: string): Promise<void> {
-    try {
-      await runAgent("codex", executable, fs.existsSync(cwd) ? cwd : os.homedir(), ["delete", "--force", sessionId], DELETE_TIMEOUT_MS);
-    } catch (error) {
-      if ((await rolloutFilesOf(codexHome(), sessionId)).length > 0) {
-        throw error;
-      }
-    }
-  },
-
-  /** Only the app-server RPC writes a thread's name — no CLI command, no rollout entry. */
-  rename(executable: string, cwd: string, sessionId: string, title: string): Promise<void> {
-    return renameThread(executable, cwd, sessionId, requireTitle(title));
-  },
-
-  /** Every rollout of the thread: a resumed one may continue in a file of its own. */
-  files(_cwd: string, sessionId: string): Promise<string[]> {
-    return rolloutFilesOf(codexHome(), sessionId);
-  },
-
-  /**
-   * Watches today's rollout folder and the name index. Its ancestors are watched too, since the
-   * day's folder may not exist yet and `fs.watch` throws on one. The folders are the machine's,
-   * not the repository's: a write to a rollout already read for another cwd is dropped — every
-   * open project's listing would read the whole tree again.
-   */
-  watch(cwd: string, onChange: () => void): SessionWatch {
-    let stopped = false;
-    const watchers: fs.FSWatcher[] = [];
-    const armed = new Set<string>();
-
-    const closeAll = (): void => {
-      for (const watcher of watchers) {
-        watcher.close();
-      }
-      watchers.length = 0;
-      armed.clear();
-    };
-
-    const arm = (dir: string, onEvent: (filename: string | null) => void): void => {
-      if (stopped || armed.has(dir)) {
-        return;
-      }
-      try {
-        // Its deletion may come as an error instead (EPERM on Windows), which unheard would throw.
-        const watcher = fs.watch(dir, (_type, filename) => onEvent(filename)).on("error", () => rearm());
-        watchers.push(watcher);
-        armed.add(dir);
-      } catch {
-        // Doesn't exist yet — the parent's watch re-arms once it does.
-      }
-    };
-
-    // Re-resolved on every event, so midnight needs no timer.
-    const rearm = (): void => {
-      if (stopped) {
-        return;
-      }
-      closeAll();
-      const root = sessionsRoot(codexHome());
-      const now = new Date();
-      const year = String(now.getFullYear());
-      const month = String(now.getMonth() + 1).padStart(2, "0");
-      const day = String(now.getDate()).padStart(2, "0");
-      const dayDir = path.join(root, year, month, day);
-      arm(root, () => rearm());
-      arm(path.join(root, year), () => rearm());
-      arm(path.join(root, year, month), () => rearm());
-      arm(dayDir, (filename) => {
-        if (filename === null) {
-          onChange();
-        } else if (filename.endsWith(".jsonl")) {
-          const meta = metaCache.get(path.join(dayDir, filename));
-          if (!meta || samePath(meta.cwd, cwd)) {
-            onChange();
-          }
-        }
-      });
-      arm(codexHome(), (filename) => {
-        if (filename === "session_index.jsonl") {
-          onChange();
-        }
-      });
-    };
-    rearm();
-
-    return {
-      stop: () => {
-        stopped = true;
-        closeAll();
-      },
-      // Never: rollouts are watched in today's day folder alone, and a resumed session writes to its own.
-      watching: () => false,
-    };
-  },
+  home: codexHome,
+  resumeArgs: (sessionId) => ["resume", sessionId],
+  at: (home, cwd, executable) => ({
+    list: () => listIn(home, cwd),
+    remove: (sessionId) => deleteThread(executable, home, cwd, sessionId),
+    // Only the app-server RPC writes a thread's name — no CLI command, no rollout entry.
+    rename: async (sessionId, title) => renameThread(executable, cwd, homeProcessEnv(home), sessionId, requireTitle(title)),
+    // Every rollout of the thread: a resumed one may continue in a file of its own.
+    files: (sessionId) => rolloutFilesOf(home, sessionId),
+    watch: (onChange) => watchIn(home, cwd, onChange),
+  }),
 };
+
+/** The environment of a Codex run on the threads of `home`. */
+function homeProcessEnv(home: string): NodeJS.ProcessEnv {
+  return agentEnv({ [HOME_ENV]: home });
+}
+
+/** `codex delete` drops the rollout, the index lines and the db rows; `--force` asks nothing,
+ *  taking only a UUID. An unknown id fails like any other failure, so the rollout files say
+ *  whether it is gone: a thread without a rollout resolves (SessionStore.remove). Run from
+ *  the home folder where `cwd` is gone: the id alone names the thread. */
+async function deleteThread(executable: string, home: string, cwd: string, sessionId: string): Promise<void> {
+  const from = fs.existsSync(cwd) ? cwd : os.homedir();
+  try {
+    await runAgent("codex", executable, from, homeProcessEnv(home), ["delete", "--force", sessionId], DELETE_TIMEOUT_MS);
+  } catch (error) {
+    if ((await rolloutFilesOf(home, sessionId)).length > 0) {
+      throw error;
+    }
+  }
+}
+
+/**
+ * Watches today's rollout folder and the name index. Its ancestors are watched too, since the
+ * day's folder may not exist yet and `fs.watch` throws on one. The folders are the home's,
+ * not the repository's: a write to a rollout already read for another cwd is dropped — every
+ * open project's listing would read the whole tree again.
+ */
+function watchIn(home: string, cwd: string, onChange: () => void): SessionWatch {
+  let stopped = false;
+  const watchers: fs.FSWatcher[] = [];
+  const armed = new Set<string>();
+
+  const closeAll = (): void => {
+    for (const watcher of watchers) {
+      watcher.close();
+    }
+    watchers.length = 0;
+    armed.clear();
+  };
+
+  const arm = (dir: string, onEvent: (filename: string | null) => void): void => {
+    if (stopped || armed.has(dir)) {
+      return;
+    }
+    try {
+      // Its deletion may come as an error instead (EPERM on Windows), which unheard would throw.
+      const watcher = fs.watch(dir, (_type, filename) => onEvent(filename)).on("error", () => rearm());
+      watchers.push(watcher);
+      armed.add(dir);
+    } catch {
+      // Doesn't exist yet — the parent's watch re-arms once it does.
+    }
+  };
+
+  // Re-resolved on every event, so midnight needs no timer.
+  const rearm = (): void => {
+    if (stopped) {
+      return;
+    }
+    closeAll();
+    const root = sessionsRoot(home);
+    const now = new Date();
+    const year = String(now.getFullYear());
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    const dayDir = path.join(root, year, month, day);
+    arm(root, () => rearm());
+    arm(path.join(root, year), () => rearm());
+    arm(path.join(root, year, month), () => rearm());
+    arm(dayDir, (filename) => {
+      if (filename === null) {
+        onChange();
+      } else if (filename.endsWith(".jsonl")) {
+        const meta = metaCache.get(path.join(dayDir, filename));
+        if (!meta || samePath(meta.cwd, cwd)) {
+          onChange();
+        }
+      }
+    });
+    arm(home, (filename) => {
+      if (filename === "session_index.jsonl") {
+        onChange();
+      }
+    });
+  };
+  rearm();
+
+  return {
+    stop: () => {
+      stopped = true;
+      closeAll();
+    },
+    // Never: rollouts are watched in today's day folder alone, and a resumed session writes to its own.
+    watching: () => false,
+  };
+}
 
 /**
  * The sandbox's `~/.codex/sessions` plus `session_index.jsonl`, where names live outside the
@@ -392,7 +385,7 @@ function listIn(home: string, cwd: string): Promise<AgentSessionInfo[]> {
 
 /**
  * `codex delete` on the files alone: the rollout goes, and Codex inside the sandbox no longer lists
- * or resumes the thread; an unknown id resolves (SessionProvider.remove). The index lines stay:
+ * or resumes the thread; an unknown id resolves (SessionStore.remove). The index lines stay:
  * listIn names only rollouts it finds, and rewriting the index while Codex inside appends to it
  * through the mount loses lines.
  */

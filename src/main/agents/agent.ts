@@ -3,6 +3,7 @@ import type { HookEvent } from "../../shared/ctl";
 import type { ControlSide } from "../../shared/ctl-side";
 import type { AgentIcon, AgentId, AskModel } from "../../shared/types/agents";
 import type { SbxSkillsEntry, SbxSkillsKind } from "../../shared/types/sbx";
+import type { AgentHomes } from "./homes";
 
 export interface AgentSessionInfo {
   /** Agent-native session id (Claude: transcript uuid). */
@@ -52,42 +53,45 @@ export interface SandboxSessions {
   /** The operations on one sandbox's sessions, bound to the mounted `root` and the sandbox's `cwd`
    *  (`toContainerPath`), since the CLI records container paths. A file they read or change must
    *  not lead out of `within` (openInside), the folder the sandbox cannot replace by a link. */
-  at(root: string, cwd: string, within: string): SandboxSessionStore;
+  at(root: string, cwd: string, within: string): SessionStore;
 }
 
-/** One sandbox's sessions (SandboxSessions.at). */
-export interface SandboxSessionStore {
-  /** SessionProvider.list against the mounted root; SandboxPlace names the sandbox on the result. */
+/** The sessions of one repository or worktree in one place: a home's on this machine
+ *  (SessionProvider.at), or a sandbox's (SandboxSessions.at), its files as host paths. */
+export interface SessionStore {
+  /** All of them, oldest first. Must resolve [] on any failure. */
   list(): Promise<AgentSessionInfo[]>;
+  /** Deletes the session; rejects on failure. An already-gone session must resolve: a tab whose
+   *  removal rejects is put back (TabSessionManager.destroyTab) and could never be closed. The folder
+   *  may be gone: a deleted worktree's sessions go after it (`removeAllSessions`). */
   remove(sessionId: string): Promise<void>;
+  /** Renames the persisted title; rejects on failure. */
   rename(sessionId: string, title: string): Promise<void>;
-  /** SessionProvider.files against the mounted root, as host paths. */
+  /** The files holding the session's transcript, as the agent keeps them, for another agent to
+   *  read (a handover). [] where there are none. */
   files(sessionId: string): Promise<string[]>;
+}
+
+/** A home's sessions on this machine (SessionProvider.at). */
+export interface HostSessionStore extends SessionStore {
+  /** Calls `onChange` when they change, so the manager re-lists without waiting for a tab's output. */
+  watch?(onChange: () => void): SessionWatch;
 }
 
 /** Agent-specific session enumeration/resume/deletion, on this machine. */
 export interface SessionProvider {
-  /** The variable its CLI takes its home from (agentHome): the folder its sessions lie in, its skills
-   *  and login beside them. */
+  /** The variable its CLI takes its home from: the folder its sessions lie in, its skills and login
+   *  beside them. */
   homeEnv: string;
-  /** All sessions of this repository or worktree, oldest first. Must resolve [] on any failure. */
-  list(cwd: string): Promise<AgentSessionInfo[]>;
+  /** Its home where `homes` are kept in TET (agentHome). */
+  home(homes: AgentHomes): string;
   resumeArgs(sessionId: string): string[];
-  /** Deletes the session; rejects on failure. An already-gone session must resolve: a tab whose
-   *  removal rejects is put back (TabSessionManager.destroyTab) and could never be closed. `cwd`
-   *  may be gone: a deleted worktree's sessions go after its folder (`removeAllSessions`). */
-  remove(executable: string, cwd: string, sessionId: string): Promise<void>;
-  /** Renames the persisted title; rejects on failure. */
-  rename(executable: string, cwd: string, sessionId: string, title: string): Promise<void>;
-  /** The files holding the session's transcript, as the agent keeps them, for another agent to
-   *  read (a handover). [] where there are none. */
-  files(cwd: string, sessionId: string): Promise<string[]>;
-  /** Calls `onChange` when this repository's or worktree's sessions change, so the manager
-   *  re-lists without waiting for a tab's output. */
-  watch?(cwd: string, onChange: () => void): SessionWatch;
+  /** The sessions `home` holds of the repository or worktree at `cwd`; `executable` for what its CLI
+   *  alone can do with them, run with that home. */
+  at(home: string, cwd: string, executable: string): HostSessionStore;
 }
 
-/** A running SessionProvider.watch. */
+/** A running HostSessionStore.watch. */
 export interface SessionWatch {
   stop(): void;
   /** Whether a watcher is armed now: false while none could be (a store not there yet, `fs.watch`
@@ -175,8 +179,8 @@ export interface AgentAsk {
    *  behind: a background question must not come back as a tab — and one in which the agent can
    *  act on nothing: the question carries text it must not obey (a diff). */
   args: string[];
-  /** The models it can be asked with, as its CLI offers them in `cwd`, in its own order. */
-  models(executable: string, cwd: string): Promise<AskModel[]>;
+  /** The models it can be asked with, as its CLI run with `env` offers them in `cwd`, in its own order. */
+  models(executable: string, cwd: string, env: NodeJS.ProcessEnv): Promise<AskModel[]>;
   /** What picks `model` (an `AskModel.id`) for one question, beside `args`. */
   modelArgs(model: string): string[];
 }
@@ -245,12 +249,13 @@ export interface AgentSandbox {
   /** "KEY=VALUE" for `sbx run -e`, for facts that differ only inside the sandbox. */
   env?: string[];
   /**
-   * The agent's shareable skills on the host, per `SbxSkillsKind` — never its config
-   * directory (sbx-mounts.ts's fixedMountSpecs). Targets under `SANDBOX_HOME`; a chosen skills
-   * folder goes at the `skills` targets. sbx-mounts.ts drops paths that do not exist, and all of it
-   * while the agent is not installed on this host.
+   * The agent's shareable skills on the host, under its home where `homes` are kept in TET
+   * (SessionProvider.home), per `SbxSkillsKind` — never its config directory itself (sbx-mounts.ts's
+   * fixedMountSpecs). Targets under `SANDBOX_HOME`; a chosen skills folder goes at the `skills`
+   * targets. sbx-mounts.ts drops paths that do not exist, and all of it while the agent is not
+   * installed on this host.
    */
-  skills(): Record<SbxSkillsKind, SbxSkillsEntry[]>;
+  skills(homes: AgentHomes): Record<SbxSkillsKind, SbxSkillsEntry[]>;
   /**
    * Absolute container path where the sandboxed CLI reads `~/.agents/skills`, the skills folder no
    * agent owns: mounted whether or not the agent is installed here, unless one of its own skills

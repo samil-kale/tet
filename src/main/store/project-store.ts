@@ -1,8 +1,9 @@
 import * as path from "node:path";
 import type { Project, ProjectWorktree } from "../../shared/types/project";
 import type { ChangeRequestPeople } from "../../shared/types/providers";
-import { isRecord, readRows, writeJson } from "../util/json-file";
+import { isRecord, logFailure, readRows, writeJson } from "../util/json-file";
 import { readHeadBranch } from "../util/linked-git-dir";
+import { START_PROFILE } from "./environment";
 import { ownedWorktreeKeys, worktreeDir } from "./project-dirs";
 
 /** The picks a row holds, each kept only as a string: a broken one is never picked, nor drops its
@@ -25,6 +26,15 @@ function changeRequestPeopleOf(value: unknown): { changeRequestPeople?: ChangeRe
 export interface ProjectLookup {
   list(): Project[];
   get(projectId: string): Project | undefined;
+}
+
+/** A row of the file, its other fields unchecked. */
+interface StoredProject {
+  id: string;
+  path: string;
+  name: string;
+  changeRequestPeople?: unknown;
+  envProfile?: unknown;
 }
 
 /** The open repositories, persisted so the window comes back with the same projects. */
@@ -53,6 +63,11 @@ export class ProjectStore implements ProjectLookup {
     return this.projects;
   }
 
+  /** The names of those running in the environment profile, held ones too. */
+  inEnvProfile(profileId: string): string[] {
+    return this.projects.filter((project) => project.envProfile === profileId).map((project) => project.name);
+  }
+
   hold(projectId: string): void {
     this.held.add(projectId);
   }
@@ -67,11 +82,24 @@ export class ProjectStore implements ProjectLookup {
   }
 
   /** Adds the repository at `repositoryPath` (in on-disk spelling) under `id`, with the worktrees TET
-   *  made for it. */
-  add(repositoryPath: string, id: string): Project {
-    const project: Project = { id, path: repositoryPath, name: path.basename(repositoryPath), worktrees: this.ownWorktrees(id) };
+   *  made for it, in the environment profile `envProfile`. */
+  add(repositoryPath: string, id: string, envProfile: string): Project {
+    const project: Project = {
+      id,
+      path: repositoryPath,
+      name: path.basename(repositoryPath),
+      worktrees: this.ownWorktrees(id),
+      envProfile,
+    };
     this.save([...this.projects, project]);
     return project;
+  }
+
+  /** Stores the profile `load` gave the projects from before the profiles. Goes on 2027-06-01. */
+  storeEnvProfiles(): void {
+    if (this.rows().some(({ envProfile }) => typeof envProfile !== "string")) {
+      logFailure("store the projects' environment profiles", () => this.save(this.projects));
+    }
   }
 
   /** The project's id as its repository now says (resolveStoredIds); its worktrees read for that id. */
@@ -95,9 +123,18 @@ export class ProjectStore implements ProjectLookup {
 
   /** Remembers whom the project's pull or merge request just opened went to, for the next one. */
   setChangeRequestPeople(projectId: string, changeRequestPeople: ChangeRequestPeople): void {
+    this.change(projectId, { changeRequestPeople });
+  }
+
+  setEnvProfile(projectId: string, envProfile: string): void {
+    this.change(projectId, { envProfile });
+  }
+
+  /** Throws when it cannot be written, the project unchanged. */
+  private change(projectId: string, changed: Partial<Pick<Project, "changeRequestPeople" | "envProfile">>): void {
     const project = this.get(projectId);
     if (project) {
-      this.save(this.projects.map((entry) => (entry === project ? { ...project, changeRequestPeople } : entry)));
+      this.save(this.projects.map((entry) => (entry === project ? { ...project, ...changed } : entry)));
     }
   }
 
@@ -123,17 +160,18 @@ export class ProjectStore implements ProjectLookup {
   }
 
   private load(): void {
-    this.projects = readRows<{ id: string; path: string; name: string; changeRequestPeople?: unknown }>(this.file, [
-      "id",
-      "path",
-      "name",
-    ]).map(({ id, path: repositoryPath, name, changeRequestPeople }) => ({
+    this.projects = this.rows().map(({ id, path: repositoryPath, name, changeRequestPeople, envProfile }) => ({
       id,
       path: repositoryPath,
       name,
       worktrees: this.ownWorktrees(id),
       ...changeRequestPeopleOf(changeRequestPeople),
+      envProfile: typeof envProfile === "string" ? envProfile : START_PROFILE,
     }));
+  }
+
+  private rows(): StoredProject[] {
+    return readRows<StoredProject>(this.file, ["id", "path", "name"]);
   }
 
   /** Throws when the file cannot be written, the projects unchanged. */
@@ -141,7 +179,13 @@ export class ProjectStore implements ProjectLookup {
     // Renamed into place: `load` reads a half-written file as none, and the next save would keep that.
     writeJson(
       this.file,
-      projects.map(({ id, path: repositoryPath, name, changeRequestPeople }) => ({ id, path: repositoryPath, name, changeRequestPeople })),
+      projects.map(({ id, path: repositoryPath, name, changeRequestPeople, envProfile }) => ({
+        id,
+        path: repositoryPath,
+        name,
+        changeRequestPeople,
+        envProfile,
+      })),
     );
     this.projects = projects;
   }

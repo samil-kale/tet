@@ -153,6 +153,8 @@ export function PathField({ label, ...input }: PathInputProps & { label: string 
 
 interface TextFieldProps {
   label: ReactNode;
+  /** See `Field`. */
+  action?: ReactNode;
   value: string;
   onChange: (value: string) => void;
   /** `password` for a secret entered once and never shown again; `date` for one picked or typed as
@@ -168,10 +170,10 @@ interface TextFieldProps {
 }
 
 /** A `Field` holding the one-line input the dialogs' fields are built from. */
-export function TextField({ label, value, onChange, type = "text", placeholder, maxLength, disabled, ref, error }: TextFieldProps) {
+export function TextField({ label, action, value, onChange, type = "text", placeholder, maxLength, disabled, ref, error }: TextFieldProps) {
   const textMenu = useTextContextMenu(onChange);
   return (
-    <Field label={label} error={error}>
+    <Field label={label} action={action} error={error}>
       <input
         type={type}
         value={value}

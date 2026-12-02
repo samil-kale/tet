@@ -86,7 +86,7 @@ export function registerSbxIpc({
   // The Environment rows holding a value on this machine, never the values; the skills.
   handle("sbx:stored", (_event, projectId: string): Promise<SbxStoredLocal> => sbxLocal.stored(projectId));
   // The Skills tab's agents; asked fresh, as agents are installed outside TET.
-  handle("sbx:skills-sources", (): Promise<SbxSkillsSource[]> => readSkillsSources());
+  handle("sbx:skills-sources", (_event, projectId: string): Promise<SbxSkillsSource[]> => readSkillsSources(projectId));
   // The MCP tab's picker; asked fresh, as servers are registered outside TET.
   handle("sbx:mcp-registered", (): Promise<SbxRegisteredMcp[] | undefined> => readRegisteredMcp());
   handle("sbx:mcp-sign-in", (_event, name: string): Promise<ActionResult> => signInMcp(name));

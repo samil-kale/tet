@@ -94,6 +94,7 @@ export async function saveSbxSettings(
   settings: SbxProjectSettings;
   skills: SbxSkillsSettings;
 }> {
+  const { projectId } = project.ref;
   const previous = await readSbxSettings(project.path);
   const settings = { ...request, paths: request.paths.map((entry) => ({ ...entry, path: contractHome(entry.path) })) };
   const targets = [project, ...worktrees];
@@ -237,8 +238,8 @@ export async function saveSbxSettings(
       const unrevokedBy = await Promise.all(
         kept.map(async ({ agent, name }) => {
           const own: SbxProblems = {};
-          const current = new Set((await grantsOf(agent, skills.current, applied.paths)).map((grant) => grant.mount));
-          const stale = (await grantsOf(agent, skills.previous, previous.paths)).filter((grant) => !current.has(grant.mount));
+          const current = new Set((await grantsOf(projectId, agent, skills.current, applied.paths)).map((grant) => grant.mount));
+          const stale = (await grantsOf(projectId, agent, skills.previous, previous.paths)).filter((grant) => !current.has(grant.mount));
           if (stale.length > 0) {
             await revokeMounts(name, stale, own);
           }

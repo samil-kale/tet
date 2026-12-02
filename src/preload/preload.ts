@@ -47,7 +47,7 @@ const api: TETApi = {
     cancelSetup: () => send("sbx:cancel-setup"),
     getSettings: (projectId) => invoke("sbx:get-settings", projectId),
     stored: (projectId) => invoke("sbx:stored", projectId),
-    skillsSources: () => invoke("sbx:skills-sources"),
+    skillsSources: (projectId) => invoke("sbx:skills-sources", projectId),
     mcpRegistered: () => invoke("sbx:mcp-registered"),
     mcpSignIn: (name) => invoke("sbx:mcp-sign-in", name),
     saveSettings: (projectId, request, local) => invoke("sbx:save-settings", projectId, request, local),
@@ -69,6 +69,7 @@ const api: TETApi = {
     addWorktree: (projectId, branch) => invoke("projects:add-worktree", projectId, branch),
     deleteWorktree: (worktree, options) => invoke("projects:delete-worktree", worktree, options),
     reorder: (projectIds) => invoke("projects:reorder", projectIds),
+    setEnvProfile: (projectId, profileId) => invoke("projects:set-env-profile", projectId, profileId),
     onChanged: (listener) => subscribe("projects:changed", listener),
   },
   providers: {
@@ -113,7 +114,7 @@ const api: TETApi = {
   },
   env: {
     list: () => invoke("env:list"),
-    save: (rows, encryptValues) => invoke("env:save", rows, encryptValues),
+    save: (profiles, encryptValues) => invoke("env:save", profiles, encryptValues),
     answer: (id, answer) => invoke("env:answer", id, answer),
     onRequest: (listener) => subscribe("env:request", listener),
     onWithdrawn: (listener) => subscribe("env:withdrawn", listener),

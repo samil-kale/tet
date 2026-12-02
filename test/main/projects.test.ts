@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { after, describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import { resolveProjectRef } from "../../src/main/store/resolved-ref";
 import { GitLoginStore } from "../../src/main/git/git-logins";
 import { RepositoryManager } from "../../src/main/git/repository";
@@ -13,21 +13,28 @@ import {
   addProject,
   addWorktree,
   deleteWorktree,
+  homesToApply,
   openStoredProjects,
   projectFileChanged,
   readProjectId,
   removeMissingProject,
   removeProject,
   resolveStoredIds,
+  setProjectEnvProfile,
   syncWorktrees,
   type ProjectDeps,
 } from "../../src/main/projects";
 import { ProjectStore } from "../../src/main/store/project-store";
 import { SbxLocalStore } from "../../src/main/sbx/sbx-local";
 import { readCommands, readSbxSettings, writeCommands } from "../../src/main/store/tet-json";
+import { agentHomes } from "../../src/main/agents/homes";
+import { EnvStore, START_PROFILE } from "../../src/main/store/environment";
+import type { TabSessionManager } from "../../src/main/terminals/session-manager";
+import type { AgentId } from "../../src/shared/types/agents";
+import type { EnvProfileEdit } from "../../src/shared/types/environment";
 import type { AddRepositoryResult, ProjectRef, ProjectsChange } from "../../src/shared/types/project";
 import type { NoticeSeverity } from "../../src/shared/types/app";
-import { eventually, forkUtilitiesInProcess, git, initBare, initRepository, isolateGitConfig, tempDir } from "../helpers";
+import { eventually, forkUtilitiesInProcess, git, initBare, initRepository, isolateGitConfig, keepEnv, tempDir } from "../helpers";
 import { readLocalConfig } from "../../src/main/util/linked-git-dir";
 
 /**
@@ -90,12 +97,21 @@ function open(onClose: (ref: ProjectRef) => void = () => undefined) {
   });
   managers.push(repositories);
   const changes: ProjectsChange[] = [];
+  const environment = new EnvStore(
+    dataRoot,
+    () => false,
+    (profileId) => store.inEnvProfile(profileId),
+  );
+  /** Per change of a project's profile, the agents whose home moved. */
+  const switches: (readonly AgentId[])[] = [];
+  const tabs = { profileChanged: async (moved: readonly AgentId[]) => void switches.push(moved) } as TabSessionManager;
   const deps: ProjectDeps = {
     store,
     repositories,
-    tabManagers: { close: async (ref) => onClose(ref), forProject: () => [] },
+    tabManagers: { close: async (ref) => onClose(ref), forProject: () => [tabs] },
     records: { forget: () => undefined },
     sbxLocal: new SbxLocalStore(dataRoot, async () => ({})),
+    environment,
     openProjectRef: (ref) => void repositories.open(resolveProjectRef(dataRoot, store, ref)),
     dataRoot,
     projectsChanged: (change) => changes.push(change),
@@ -108,7 +124,7 @@ function open(onClose: (ref: ProjectRef) => void = () => undefined) {
     await repositories.get({ projectId: added.project.id })!.refresh();
     return added.project.id;
   };
-  return { deps, store, repositories, changes, told, notices, dataRoot, add };
+  return { deps, store, repositories, environment, switches, changes, told, notices, dataRoot, add };
 }
 
 /** What an add answered, failing the test where it was refused. */
@@ -179,9 +195,9 @@ describe("a project added", () => {
     const { store } = open();
     const held = randomUUID();
     git(repo.main, "config", "tet.id", held);
-    store.add(repo.main, randomUUID());
+    store.add(repo.main, randomUUID(), START_PROFILE);
     const gone = path.join(os.tmpdir(), `tet-projects-gone-${randomUUID()}`);
-    const kept = store.add(gone, randomUUID()).id;
+    const kept = store.add(gone, randomUUID(), START_PROFILE).id;
     await resolveStoredIds({ store, notice: () => undefined });
     assert.deepEqual(
       store.list().map((project) => project.id),
@@ -236,6 +252,128 @@ describe("a project added", () => {
     const id = added.project.id;
     syncWorktrees(deps, id, await repositories.get({ projectId: id })!.refresh());
     assert.deepEqual(store.get(id)?.worktrees, [{ path: repo.at("picked"), branch: "picked", key: undefined }]);
+  });
+});
+
+describe("a project's environment profile", () => {
+  const START: EnvProfileEdit = { id: START_PROFILE, name: "Standard", isDefault: true, variables: [] };
+  const work = (home: string): EnvProfileEdit => ({
+    name: "Work",
+    isDefault: false,
+    variables: [
+      { name: "CODEX_HOME", value: home },
+      { name: "STRIPE_KEY", value: "sk" },
+    ],
+  });
+  /** Agents' homes the machine may set, out of the way. */
+  keepEnv("CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR");
+  before(() => {
+    for (const name of ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR"]) {
+      delete process.env[name];
+    }
+  });
+
+  it("is the default when it is added, and no later default changes it", async () => {
+    const { deps, store, environment, add } = open();
+    const home = tempDir("tet-home-");
+    const first = await add(repository().main);
+    assert.equal(store.get(first)?.envProfile, START_PROFILE);
+    await environment.edit(
+      [
+        { ...START, isDefault: false },
+        { ...work(home), isDefault: true },
+      ],
+      false,
+    );
+    const workId = environment.profile().id;
+    const second = await add(repository().main);
+    assert.deepEqual(
+      [first, second].map((id) => store.get(id)?.envProfile),
+      [START_PROFILE, workId],
+    );
+    assert.deepEqual([agentHomes(first), agentHomes(second)], [{}, { CODEX_HOME: home }]);
+    // One stored before profiles names none.
+    const file = path.join(deps.dataRoot, "projects.json");
+    const rows = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>[];
+    fs.writeFileSync(file, JSON.stringify(rows.map((row) => ({ ...row, envProfile: undefined }))));
+    assert.deepEqual(
+      new ProjectStore(deps.dataRoot).list().map(({ envProfile }) => envProfile),
+      [START_PROFILE, START_PROFILE],
+    );
+  });
+
+  it("is switched with its homes, telling the tabs which agents moved, back to the default folder too", async () => {
+    const { deps, store, environment, switches, changes, add } = open();
+    const home = tempDir("tet-home-");
+    const id = await add(repository().main);
+    await environment.edit(
+      [START, work(home), { name: "Token", isDefault: false, variables: [{ name: "STRIPE_KEY", value: "t" }] }],
+      false,
+    );
+    const [, workId, tokenId] = environment.profiles().map((profile) => profile.id);
+
+    assert.deepEqual(await setProjectEnvProfile(deps, id, workId), { ok: true });
+    assert.equal(store.get(id)?.envProfile, workId);
+    assert.deepEqual(agentHomes(id), { CODEX_HOME: home });
+    assert.deepEqual(changes.at(-1), {}, "the window reads the project anew");
+    await setProjectEnvProfile(deps, id, tokenId);
+    assert.deepEqual(agentHomes(id), {});
+    await setProjectEnvProfile(deps, id, START_PROFILE);
+    assert.deepEqual(switches, [["codex"], ["codex"], []]);
+  });
+
+  it("stays, with everything else, where the switch is refused", async () => {
+    const { deps, store, environment, switches, dataRoot, add } = open();
+    const id = await add(repository().main);
+    await environment.edit([START, work(tempDir("tet-home-"))], false);
+    const workId = environment.profiles()[1].id;
+    assert.deepEqual(await setProjectEnvProfile(deps, id, "gone"), { ok: false, error: "The profile was deleted meanwhile" });
+    assert.equal((await setProjectEnvProfile(deps, "gone", workId)).ok, false);
+    const file = path.join(dataRoot, "projects.json");
+    fs.rmSync(file);
+    // A folder where the file goes: no platform renames a file over it.
+    fs.mkdirSync(file);
+    const refusal = await setProjectEnvProfile(deps, id, workId);
+    assert.ok(!refusal.ok);
+    assert.match(refusal.error, /profile could not be changed/);
+    assert.deepEqual([store.get(id)?.envProfile, agentHomes(id), switches], [START_PROFILE, {}, []]);
+  });
+
+  it("is not deleted under a project, one held at the start counting too", async () => {
+    const { deps, store, environment, add } = open();
+    const id = await add(repository().main);
+    await environment.edit([START, work(tempDir("tet-home-"))], false);
+    const workId = environment.profiles()[1].id;
+    await setProjectEnvProfile(deps, id, workId);
+    store.hold(id);
+    await assert.rejects(environment.edit([START], false), /Work cannot be deleted: .* uses it/);
+  });
+
+  it("whose home is edited waits to be applied, to the projects running in it alone", async () => {
+    const { deps, environment, switches, add } = open();
+    const first = tempDir("tet-home-");
+    const second = tempDir("tet-home-");
+    const id = await add(repository().main);
+    await add(repository().main);
+    await environment.edit([START, work(first)], false);
+    const workId = environment.profiles()[1].id;
+    await setProjectEnvProfile(deps, id, workId);
+    assert.deepEqual(await homesToApply(deps), []);
+
+    const variables = [
+      { name: "CODEX_HOME", from: "CODEX_HOME", value: second },
+      { name: "STRIPE_KEY", from: "STRIPE_KEY" },
+    ];
+    await environment.edit([START, { ...work(second), id: workId, variables }], false);
+    assert.deepEqual(agentHomes(id), { CODEX_HOME: first }, "until applied");
+    assert.deepEqual(
+      (await homesToApply(deps)).map(({ projectId, profileId }) => ({ projectId, profileId })),
+      [{ projectId: id, profileId: workId }],
+    );
+    await setProjectEnvProfile(deps, id, workId);
+    assert.deepEqual(agentHomes(id), { CODEX_HOME: second });
+    assert.deepEqual(switches.at(-1), ["codex"]);
+    assert.deepEqual(await homesToApply(deps), []);
   });
 });
 

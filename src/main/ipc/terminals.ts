@@ -93,7 +93,7 @@ export function registerTerminalsIpc({ store, tabManagers, records }: Pick<IpcDe
 
   // The window's restart (the tab menu, the environment dialog): a running tab quits first.
   handle("tabs:restart", (_event, ref: ProjectRef, tabId: string): void => {
-    tabManagers.get(ref)?.restartTab(tabId, true);
+    void tabManagers.get(ref)?.restartTab(tabId, true);
   });
 
   handle("tabs:open-in-terminal", async (_event, ref: ProjectRef, tabId: string): Promise<void> => {

@@ -1,7 +1,7 @@
 import type { ActionResult } from "./types/action";
 import type { AgentId, AgentInfo, AskModelsResult, Requirements, SuggestionResult } from "./types/agents";
 import type { AppInfo, EditorReport, Notice, NoticeProgress, NoticeReport } from "./types/app";
-import type { EnvAnswer, EnvEdit, EnvRequest, EnvVarInfo } from "./types/environment";
+import type { EnvAnswer, EnvProfile, EnvProfileEdit, EnvRequest, EnvSaveResult } from "./types/environment";
 import type { CommitFileContent, ExplorerListing, FileContent, FileSearchQuery, FileSearchResult, FileWriteResult } from "./types/files";
 import type {
   CheckoutTarget,
@@ -120,7 +120,7 @@ export interface TETApi {
     /** What the dialog keeps on this machine — never a value. */
     stored: (projectId: string) => Promise<SbxStoredLocal>;
     /** The agents installed here and what each brings of its own skills. */
-    skillsSources: () => Promise<SbxSkillsSource[]>;
+    skillsSources: (projectId: string) => Promise<SbxSkillsSource[]>;
     /** The MCP servers sbx has registered, for the MCP tab's picker; undefined when sbx cannot say. */
     mcpRegistered: () => Promise<SbxRegisteredMcp[] | undefined>;
     /** Opens the browser for a registered MCP server's OAuth and waits; answers what sbx said on
@@ -178,6 +178,10 @@ export interface TETApi {
     deleteWorktree: (worktree: ProjectRef, options: { force: boolean; onRemote: boolean }) => Promise<GitActionResult>;
     /** The full dragged order of ids. */
     reorder: (projectIds: string[]) => Promise<void>;
+    /** The project and its worktrees run in the environment profile from here on: every running tab of
+     *  theirs is restarted, and an agent whose home is another folder there shows that one's sessions.
+     *  Resolves once the old processes are gone. */
+    setEnvProfile: (projectId: string, profileId: string) => Promise<ActionResult>;
     /** A project or worktree was opened or closed, or a worktree's branch changed. `show` is what the
      *  user (or tet-ctl) just opened, to make active. */
     onChanged: (listener: (payload: ProjectsChange & { projects: Project[] }) => void) => Unsubscribe;
@@ -261,9 +265,9 @@ export interface TETApi {
   };
   env: {
     /** Never the values. */
-    list: () => Promise<EnvVarInfo[]>;
-    /** The Settings' Environment tab, whole, its checkbox with it: why it could not be saved, else nothing. */
-    save: (rows: EnvEdit[], encryptValues: boolean) => Promise<ActionResult>;
+    list: () => Promise<EnvProfile[]>;
+    /** The Settings' Environment tab, whole, its checkbox with it. */
+    save: (profiles: EnvProfileEdit[], encryptValues: boolean) => Promise<EnvSaveResult>;
     /** The dialog's Save (a row per variable) or Cancel (null): why it could not be saved, else nothing. */
     answer: (id: number, answer: EnvAnswer[] | null) => Promise<ActionResult>;
     /** An agent asked through `tet-ctl env-request`; one at a time. */

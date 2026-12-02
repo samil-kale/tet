@@ -15,6 +15,8 @@ import { startControlServer } from "../../src/main/ctl/ctl-server";
 import { verbs } from "../../src/main/ctl/ctl-verbs";
 import { ControlError, type ControlDeps, type ControlTerminals } from "../../src/main/ctl/ctl-verb";
 import type { EnvAsk } from "../../src/main/ctl/env-requests";
+import type { EnvProfile } from "../../src/shared/types/environment";
+import { START_PROFILE } from "../../src/main/store/environment";
 import { tabControlToken } from "../../src/main/terminals/ctl-token";
 import { CONTROL_ENV, CONTROL_VERBS, EXIT_CODES } from "../../src/shared/ctl";
 import { EMPTY_REPOSITORY_STATE, refName, type FileChange, type GitActionResult, type WorktreeInfo } from "../../src/shared/types/git";
@@ -52,9 +54,10 @@ const PROJECT: Project = {
     { path: "/wt/four", branch: "four", key: "k4" },
     { path: "/elsewhere/five", branch: "five" },
   ],
+  envProfile: START_PROFILE,
 };
 
-const OTHER: Project = { id: "p2", path: "", name: "two", worktrees: [] };
+const OTHER: Project = { id: "p2", path: "", name: "two", worktrees: [], envProfile: "work" };
 
 /** PROJECT's worktree TET made. */
 const WORKTREE: ProjectRef = { projectId: PROJECT.id, worktree: "k4" };
@@ -179,8 +182,17 @@ let refuseRename: string | undefined;
 
 let calls: Calls;
 
-/** The faked store: the names it keeps. */
+/** The faked store: the names it keeps in its start profile, the default, and in another. */
 let envNames: string[];
+const WORK_NAMES = ["STRIPE_KEY"];
+
+function envProfiles(): EnvProfile[] {
+  const variables = (names: string[]) => names.map((name) => ({ name, overridesMachine: name === "PATH" }));
+  return [
+    { id: START_PROFILE, name: "Standard", isDefault: true, variables: variables(envNames), projects: [PROJECT.name] },
+    { id: "work", name: "Work", isDefault: false, variables: variables(WORK_NAMES), projects: [OTHER.name] },
+  ];
+}
 
 /** What the faked dialog answers: the names saved, undefined for Cancel, or DIALOG_STAYS_OPEN to stay
  *  up until the caller leaves. */
@@ -370,12 +382,12 @@ function deps(): ControlDeps {
     listAgents: async () => [{ id: "shell", name: "Shell", installed: true }],
     agents: [claudeAgent, shellAgent],
     // Installed wherever asked: the list is the agent's own.
-    askModels: async (agent) => ({ models: await agent.ask!.models(agent.executable(), "") }),
+    askModels: async (agent) => ({ models: await agent.ask!.models(agent.executable(), "", {}) }),
     addProject: async (directory) => {
       calls.added.push(directory);
       return directory === "/nowhere"
         ? { ok: false, error: "/nowhere is not a folder" }
-        : { ok: true, project: { id: "p3", path: directory, name: "three", worktrees: [] } };
+        : { ok: true, project: { id: "p3", path: directory, name: "three", worktrees: [], envProfile: START_PROFILE } };
     },
     removeProject: async (id) => {
       calls.removed.push(id);
@@ -578,8 +590,12 @@ function deps(): ControlDeps {
       calls.notices.push([severity, message, title, target]);
     },
     environment: {
-      list: () => envNames.map((name) => ({ name, overridesMachine: name === "PATH" })),
-      remove: async (name) => {
+      profiles: envProfiles,
+      profile: (id) => envProfiles().find((profile) => profile.id === id) ?? envProfiles()[0],
+      remove: async (profileId, name) => {
+        if (profileId !== START_PROFILE) {
+          return false;
+        }
         const kept = envNames.filter((entry) => entry !== name);
         const removed = kept.length < envNames.length;
         envNames = kept;
@@ -1533,6 +1549,7 @@ describe("tet-ctl against the control server", () => {
       ["app-restart", "--confirm"],
       ["env-request", "GITLAB_TOKEN"],
       ["env-list"],
+      ["env-profiles"],
       ["env-remove", "GITLAB_TOKEN"],
       ["sbx-accounts"],
       ["sbx-sign-in", "work"],
@@ -2169,13 +2186,18 @@ describe("tet-ctl against the control server", () => {
       appRestartRequired: false,
     });
     assert.deepEqual(calls.envAsks, [
-      { ref: { projectId: PROJECT.id }, tabId: OWN_TAB, names: ["AUTOCONTRACT_USER", "AUTOCONTRACT_PASSWORD"] },
+      {
+        ref: { projectId: PROJECT.id },
+        tabId: OWN_TAB,
+        profileId: START_PROFILE,
+        names: ["AUTOCONTRACT_USER", "AUTOCONTRACT_PASSWORD"],
+      },
     ]);
     dialogAnswer = ["CLAUDE_CONFIG_DIR"];
     assert.deepEqual(
       (await tetCtl(["env-request", "CLAUDE_CONFIG_DIR"])).result,
       { saved: ["CLAUDE_CONFIG_DIR"], restartRequired: true, appRestartRequired: true },
-      "an agent's home is read at TET's start",
+      "an agent's home is read when its project opens",
     );
     dialogAnswer = undefined;
     assert.deepEqual((await tetCtl(["env-request", "GITHUB_TOKEN"])).result, { cancelled: true });
@@ -2188,6 +2210,33 @@ describe("tet-ctl against the control server", () => {
     calls.envAsks.length = 0;
     await tetCtl(["env-request", "GITHUB_TOKEN", "github_token"]);
     assert.deepEqual(calls.envAsks[0].names, PLATFORM.envNamesIgnoreCase ? ["GITHUB_TOKEN"] : ["GITHUB_TOKEN", "github_token"]);
+  });
+
+  it("reads and changes the environment profile the caller's project runs in, or the one named", async () => {
+    const inWork = { [CONTROL_ENV.projectId]: OTHER.id };
+    const own = { name: "GITLAB_TOKEN", overridesMachine: false };
+    const works = { name: "STRIPE_KEY", overridesMachine: false };
+    assert.deepEqual((await tetCtl(["env-list"])).result, [own]);
+    assert.deepEqual((await tetCtl(["env-list"], inWork)).result, [works]);
+    assert.deepEqual((await tetCtl(["env-list", "--profile", "work"])).result, [works], "a name in any case");
+    const outside = { [CONTROL_ENV.projectId]: undefined, [CONTROL_ENV.tabId]: undefined };
+    assert.deepEqual((await tetCtl(["env-list"], outside)).result, [own], "the default without a project");
+    assertUsage(await tetCtl(["env-list", "--profile", "Private"]), /unknown environment profile: Private \(one of Standard, Work\)/);
+
+    assert.deepEqual((await tetCtl(["env-profiles"], inWork)).result, [
+      { name: "Standard", variables: ["GITLAB_TOKEN"], default: true, applied: false },
+      { name: "Work", variables: ["STRIPE_KEY"], default: false, applied: true },
+    ]);
+
+    await tetCtl(["env-request", "STRIPE_KEY"], inWork);
+    await tetCtl(["env-request", "STRIPE_KEY", "--profile", "Work"]);
+    await tetCtl(["env-request", "STRIPE_KEY", "--profile", "Standard"], inWork);
+    assert.deepEqual(
+      calls.envAsks.map((ask) => ask.profileId),
+      ["work", "work", START_PROFILE],
+    );
+    assert.equal((await tetCtl(["env-remove", "GITLAB_TOKEN"], inWork)).status, EXIT_CODES.usage, "not in its profile");
+    assert.deepEqual((await tetCtl(["env-remove", "GITLAB_TOKEN", "--profile", "Standard"], inWork)).result, { removed: "GITLAB_TOKEN" });
   });
 
   it("takes the environment dialog down once the asking CLI is gone", async () => {

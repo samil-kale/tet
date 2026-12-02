@@ -305,8 +305,8 @@ export interface ControlDeps {
   listAgents(): Promise<{ id: AgentId; name: string; installed: boolean }[]>;
   /** `AGENTS`, so a new agent needs nothing here. */
   agents: readonly AgentDefinition[];
-  /** agents/index.ts's listAskModels, the commit prompt's list. */
-  askModels(agent: AgentDefinition, cwd: string): Promise<AskModelsResult>;
+  /** agents/index.ts's listAskModels, the commit prompt's list, in the project's environment. */
+  askModels(agent: AgentDefinition, cwd: string, projectId: string): Promise<AskModelsResult>;
   /** projects.ts's, which tell the window their outcome themselves (projectsChanged). */
   addProject(directory: string): Promise<AddRepositoryResult>;
   removeProject(projectId: string): Promise<GitCommandResult>;
@@ -338,7 +338,7 @@ export interface ControlDeps {
    *  `target`. */
   notice(severity: NoticeSeverity, message: string, title?: string, target?: TabRef): void;
   /** main.ts's, shared with ipc/environment.ts. */
-  environment: Pick<EnvStore, "list" | "remove">;
+  environment: Pick<EnvStore, "profile" | "profiles" | "remove">;
   envRequests: Pick<EnvRequests, "ask">;
   /** sbx-access.ts's, built in main.ts. */
   sbx: SbxAccess;

@@ -43,7 +43,7 @@ function resolver(reads: PlaceReads, { sbxOnly = false, sandboxed = true } = {})
     agent: claudeAgent,
     executable: "claude-bin",
     sbxOnly,
-    host: new HostPlace(context, () => undefined),
+    host: new HostPlace(context, {}, () => undefined),
     ...(sandboxed && { sandbox: new SandboxPlace(context) }),
   };
   const resolving = new PlaceResolver(

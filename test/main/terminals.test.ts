@@ -590,7 +590,7 @@ describe("a terminal's environment", () => {
 
   it("respawns in place with the variables kept in TET as they are at the restart, the old one asked to quit", async () => {
     const { session, spawned, writes } = restartable();
-    session.restart({ TET_TEST_STORED: "second" });
+    void session.restart({ stored: { TET_TEST_STORED: "second" } });
     // The fake leaves a moment after its Ctrl+C.
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepEqual(writes, ["\x03"], "asked to quit before any kill");
@@ -599,7 +599,7 @@ describe("a terminal's environment", () => {
 
   it("respawns nothing when stopped while a restart stops it", async () => {
     const { session, spawned } = restartable();
-    session.restart({ TET_TEST_STORED: "second" });
+    void session.restart({ stored: { TET_TEST_STORED: "second" } });
     await session.stop();
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepEqual(spawned, [{ TET_TEST_STORED: "first" }]);

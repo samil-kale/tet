@@ -97,6 +97,11 @@ export function isWorking(tab: TabDescriptor): boolean {
   return tab.inTurn === true && tab.waitingAt === undefined;
 }
 
+/** A turn stands on this tab, or a question within one. */
+export function turnMarked(tab: TabDescriptor): boolean {
+  return tab.inTurn === true || tab.waitingAt !== undefined;
+}
+
 /** A `tabs-list` entry: the window's descriptor plus what only the session manager knows. */
 export interface InspectedTab extends TabDescriptor {
   /** The session this tab's hooks named, claimed or not. */

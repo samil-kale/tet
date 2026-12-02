@@ -3,6 +3,12 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { PLATFORM } from "./host-platform";
 
+/** Whether two paths are one, as this machine compares them; a `.`, a `..` or a trailing separator is
+ *  the caller's to resolve. */
+export function samePath(a: string, b: string): boolean {
+  return PLATFORM.pathsIgnoreCase ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
 /**
  * A path in on-disk spelling, as `readWorktrees` and `readRepositoryPath` give it: a project's path
  * is stored so, or string comparisons with theirs miss — a Windows 8.3 name, macOS's `/var`, a

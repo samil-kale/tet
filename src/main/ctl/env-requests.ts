@@ -2,13 +2,14 @@ import { failure } from "../../shared/errors";
 import type { ActionResult } from "../../shared/types/action";
 import type { EnvAnswer, EnvRequest } from "../../shared/types/environment";
 import type { ProjectRef } from "../../shared/types/project";
-import { machineSets } from "../store/env-names";
+import { machineName, machineSets } from "../store/env-names";
 import type { EnvStore } from "../store/environment";
 
-/** What `env-request` passes on: the asking tab and the names. */
+/** What `env-request` passes on: the asking tab, the profile the answer is kept in, and the names. */
 export interface EnvAsk {
   ref?: ProjectRef;
   tabId?: string;
+  profileId: string;
   names: string[];
 }
 
@@ -20,7 +21,7 @@ export interface EnvAsk {
 export class EnvRequests {
   private lastId = 0;
   private queue: Promise<unknown> = Promise.resolve();
-  private open: { request: EnvRequest; settle: (saved: string[] | undefined) => void } | undefined;
+  private open: { request: EnvRequest; profileId: string; settle: (saved: string[] | undefined) => void } | undefined;
 
   /**
    * @param show puts a request in front of the user; false when no window listens yet.
@@ -57,7 +58,10 @@ export class EnvRequests {
       return { ok: false, error: "Every variable needs a value" };
     }
     try {
-      await this.store.set(rows.map((row) => ({ name: row!.name, value: row!.value })));
+      await this.store.set(
+        open.profileId,
+        rows.map((row) => ({ name: row!.name, value: row!.value })),
+      );
     } catch (error) {
       return failure(error);
     }
@@ -78,15 +82,15 @@ export class EnvRequests {
       return Promise.resolve(undefined);
     }
     this.lastId += 1;
+    const profile = this.store.profile(ask.profileId);
+    const stored = new Set(profile.variables.map((variable) => machineName(variable.name)));
     const request: EnvRequest = {
       id: this.lastId,
       ref: ask.ref,
       tabId: ask.tabId,
-      variables: ask.names.map((name) => {
-        const stored = this.store.info(name);
-        // The spelling stored stands: Save replaces it (EnvStore.set).
-        return { name, overridesMachine: machineSets(name), stored: stored !== undefined };
-      }),
+      profile: profile.name,
+      // One stored in another spelling counts: Save replaces it (EnvStore.set).
+      variables: ask.names.map((name) => ({ name, overridesMachine: machineSets(name), stored: stored.has(machineName(name)) })),
     };
     if (!this.show(request)) {
       throw new Error("TET's window is not ready to ask; try again once it shows the workspace");
@@ -102,7 +106,7 @@ export class EnvRequests {
         resolve(saved);
       };
       gone.addEventListener("abort", cancel, { once: true });
-      this.open = { request, settle };
+      this.open = { request, profileId: profile.id, settle };
     });
   }
 }

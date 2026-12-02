@@ -7,8 +7,14 @@ import type { GraphCommit } from "../../src/shared/types/git";
 import type { Project } from "../../src/shared/types/project";
 import { fakeLocalStorage, keepGlobals } from "../helpers";
 
-const main: Project = { id: "main", path: "/repo", name: "repo", worktrees: [{ path: "/wt/feature", branch: "feature", key: "k1" }] };
-const other: Project = { id: "other", path: "/other", name: "other", worktrees: [] };
+const main: Project = {
+  id: "main",
+  path: "/repo",
+  name: "repo",
+  worktrees: [{ path: "/wt/feature", branch: "feature", key: "k1" }],
+  envProfile: "standard",
+};
+const other: Project = { id: "other", path: "/other", name: "other", worktrees: [], envProfile: "standard" };
 /** A worktree of `main` TET made. */
 const worktree = { projectId: "main", worktree: "k1" };
 const worktreeKey = "main-k1";

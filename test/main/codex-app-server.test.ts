@@ -1,8 +1,8 @@
 import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { after, describe, it } from "node:test";
-import { setAgentHomes } from "../../src/main/agents/homes";
+import { describe, it } from "node:test";
+import { agentEnv } from "../../src/main/agents/homes";
 import { listModels, renameThread } from "../../src/main/agents/codex/app-server-client";
 import { eventually, fakeCommand, processAlive, tempDir, withCommandOn } from "../helpers";
 
@@ -72,11 +72,8 @@ async function settledLog(file: string): Promise<string[]> {
 }
 
 describe("codex app-server's models", () => {
-  after(() => setAgentHomes({}));
-
-  it("lists the models its picker offers, page by page, by their ids, in the home kept in TET", async () => {
-    setAgentHomes({ CODEX_HOME: "/kept" });
-    const { result, log } = await withCodex({}, (executable) => listModels(executable, process.cwd()));
+  it("lists the models its picker offers, page by page, by their ids, in the environment given", async () => {
+    const { result, log } = await withCodex({}, (executable) => listModels(executable, process.cwd(), agentEnv({ CODEX_HOME: "/kept" })));
     assert.deepEqual(result, [{ id: "gpt-a" }, { id: "gpt-b" }, { id: "gpt-c" }]);
     const methods = log.flatMap((line) => (JSON.parse(line) as { method?: string }).method ?? []);
     assert.deepEqual(methods, ["initialize", "model/list", "initialize", "model/list"], "a server of its own per page, initialized first");
@@ -96,30 +93,33 @@ describe("codex app-server's models", () => {
 
 describe("codex app-server's requests", () => {
   it("renames a thread by its id, and leaves no server running after", async () => {
-    const { log } = await withCodex({}, (executable) => renameThread(executable, process.cwd(), "thread-1", "New name"));
+    const { log } = await withCodex({}, (executable) => renameThread(executable, process.cwd(), process.env, "thread-1", "New name"));
     const requests = log.map((line) => JSON.parse(line) as { method?: string; params?: unknown });
     assert.deepEqual(requests.find((entry) => entry.method === "thread/name/set")?.params, { threadId: "thread-1", name: "New name" });
   });
 
   it("rejects with the server's own message for an error reply", async () => {
     await withCodex({ error: "no such thread" }, async (executable) => {
-      await assert.rejects(renameThread(executable, process.cwd(), "missing", "x"), /no such thread/);
+      await assert.rejects(renameThread(executable, process.cwd(), process.env, "missing", "x"), /no such thread/);
     });
   });
 
   it("rejects with what a server that exited early said", async () => {
     await withCodex({ exitEarly: "database is locked" }, async (executable) => {
-      await assert.rejects(listModels(executable, process.cwd()), /exited \(3\): database is locked/);
+      await assert.rejects(listModels(executable, process.cwd(), process.env), /exited \(3\): database is locked/);
     });
   });
 
   it("rejects where the executable cannot be started", async () => {
-    await assert.rejects(listModels(path.join(tempDir("tet-codex-missing-"), "codex"), process.cwd()));
+    await assert.rejects(listModels(path.join(tempDir("tet-codex-missing-"), "codex"), process.cwd(), process.env));
   });
 
   it("serves one request at a time across callers: the cold start races when two begin together", async () => {
     const { log } = await withCodex({}, (executable) =>
-      Promise.all([renameThread(executable, process.cwd(), "a", "A"), renameThread(executable, process.cwd(), "b", "B")]),
+      Promise.all([
+        renameThread(executable, process.cwd(), process.env, "a", "A"),
+        renameThread(executable, process.cwd(), process.env, "b", "B"),
+      ]),
     );
     const steps = log.map((line) => {
       const entry = JSON.parse(line) as { open?: unknown; method?: string };

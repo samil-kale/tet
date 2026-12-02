@@ -23,6 +23,6 @@ export function piModelsFrom(output: string): AskModel[] {
   });
 }
 
-export async function listPiModels(executable: string, cwd: string): Promise<AskModel[]> {
-  return piModelsFrom(await runAgent("pi", executable, cwd, ["--list-models"], LIST_TIMEOUT_MS));
+export async function listPiModels(executable: string, cwd: string, env: NodeJS.ProcessEnv): Promise<AskModel[]> {
+  return piModelsFrom(await runAgent("pi", executable, cwd, env, ["--list-models"], LIST_TIMEOUT_MS));
 }

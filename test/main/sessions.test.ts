@@ -2,11 +2,12 @@ import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import { PLATFORM } from "../../src/main/util/host-platform";
 import { claudeSandboxSessions, claudeSessionProvider } from "../../src/main/agents/claude/sessions";
 import { codexSandboxSessions, codexSessionProvider } from "../../src/main/agents/codex/sessions";
-import { setAgentHomes } from "../../src/main/agents/homes";
+import type { HostSessionStore, SessionProvider } from "../../src/main/agents/agent";
+import type { AgentHomes } from "../../src/main/agents/homes";
 import { encodeCwd, piSandboxSessions, piSessionProvider } from "../../src/main/agents/pi/sessions";
 import { watchTranscriptDir } from "../../src/main/agents/transcript";
 import { eventually, keepEnv, tempDir } from "../helpers";
@@ -21,7 +22,14 @@ const LATER = "2026-03-04T10:05:00.000Z";
 const ms = (iso: string): number => Date.parse(iso);
 const line = (entry: unknown): string => (typeof entry === "string" ? entry : JSON.stringify(entry)) + "\n";
 
-afterEach(() => setAgentHomes({}));
+/** The agent's sessions on this machine at `cwd`, in its home of `homes`, else the machine's. */
+function at(provider: SessionProvider, cwd: string, homes: AgentHomes = {}): HostSessionStore {
+  return provider.at(provider.home(homes), cwd, "not-run");
+}
+
+async function idsOf(store: HostSessionStore): Promise<string[]> {
+  return (await store.list()).map((session) => session.id);
+}
 
 describe("Claude Code's transcripts", () => {
   keepEnv("CLAUDE_CONFIG_DIR");
@@ -48,19 +56,17 @@ describe("Claude Code's transcripts", () => {
   });
   const toolResult = { type: "user", message: { content: "tool output, not a prompt" } };
 
-  it("are those of the home kept in TET, over the machine's", async () => {
+  it("are those of the project's home, else the machine's", async () => {
     transcripts({ kept: [prompt("p")] });
-    setAgentHomes({ CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR! });
+    const homes = { CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR! };
     transcripts({ machine: [prompt("p")] });
-    const ids = async (): Promise<string[]> => (await claudeSessionProvider.list(cwd)).map((session) => session.id);
-    assert.deepEqual(await ids(), ["kept"]);
-    setAgentHomes({});
-    assert.deepEqual(await ids(), ["machine"]);
+    assert.deepEqual(await idsOf(at(claudeSessionProvider, cwd, homes)), ["kept"]);
+    assert.deepEqual(await idsOf(at(claudeSessionProvider, cwd)), ["machine"]);
   });
 
   it("labels a session by its first typed prompt until Claude names it", async () => {
     transcripts({ s1: [toolResult, prompt("Fix the build"), prompt("and the tests")] });
-    const [session] = await claudeSessionProvider.list(cwd);
+    const [session] = await at(claudeSessionProvider, cwd).list();
     assert.equal(session.id, "s1");
     assert.equal(session.title, "Fix the build");
     assert.equal(session.provisionalTitle, true);
@@ -89,7 +95,7 @@ describe("Claude Code's transcripts", () => {
       ],
       other: [{ type: "custom-title", customTitle: "Not mine", sessionId: "someone-else" }, prompt("p")],
     });
-    const titles = Object.fromEntries((await claudeSessionProvider.list(cwd)).map((s) => [s.id, s]));
+    const titles = Object.fromEntries((await at(claudeSessionProvider, cwd).list()).map((s) => [s.id, s]));
     assert.equal(titles.named.title, "Agent");
     assert.equal(titles.named.provisionalTitle, false);
     assert.equal(titles.titled.title, "Second", "the later ai-title supersedes");
@@ -100,31 +106,31 @@ describe("Claude Code's transcripts", () => {
 
   it("collapses whitespace and cuts a long title at sixty characters", async () => {
     transcripts({ s: [prompt("  a\n\n   long   " + "x".repeat(80))] });
-    const [session] = await claudeSessionProvider.list(cwd);
+    const [session] = await at(claudeSessionProvider, cwd).list();
     assert.equal(session.title.length, 60);
     assert.ok(session.title.startsWith("a long xxx") && session.title.endsWith("…"));
   });
 
   it("appends a rename the way Claude's own /rename does, and deletes a session with its sidecar", async () => {
     const dir = transcripts({ s: [prompt("p")] });
-    await claudeSessionProvider.rename("claude", cwd, "s", "  Renamed  ");
-    assert.equal((await claudeSessionProvider.list(cwd))[0].title, "Renamed");
+    await at(claudeSessionProvider, cwd).rename("s", "  Renamed  ");
+    assert.equal((await at(claudeSessionProvider, cwd).list())[0].title, "Renamed");
     fs.mkdirSync(path.join(dir, "s", "subagents"), { recursive: true });
-    await claudeSessionProvider.remove("claude", cwd, "s");
+    await at(claudeSessionProvider, cwd).remove("s");
     assert.deepEqual(fs.readdirSync(dir), []);
-    // A session that is already gone resolves — see SessionProvider.remove.
-    await claudeSessionProvider.remove("claude", cwd, "s");
-    await assert.rejects(claudeSessionProvider.rename("claude", cwd, "s", "  "), /non-empty/);
+    // A session that is already gone resolves — see SessionStore.remove.
+    await at(claudeSessionProvider, cwd).remove("s");
+    await assert.rejects(at(claudeSessionProvider, cwd).rename("s", "  "), /non-empty/);
     // Gone, it is not written back as a session of one title line.
-    await assert.rejects(claudeSessionProvider.rename("claude", cwd, "s", "Renamed"), /Claude Code session not found/);
+    await assert.rejects(at(claudeSessionProvider, cwd).rename("s", "Renamed"), /Claude Code session not found/);
     assert.deepEqual(fs.readdirSync(dir), []);
   });
 
   it("hands over a session's transcript alone, not its sidecar", async () => {
     const dir = transcripts({ s: [prompt("p")] });
     fs.mkdirSync(path.join(dir, "s", "subagents"), { recursive: true });
-    assert.deepEqual(await claudeSessionProvider.files(cwd, "s"), [path.join(dir, "s.jsonl")]);
-    assert.deepEqual(await claudeSessionProvider.files(cwd, "gone"), []);
+    assert.deepEqual(await at(claudeSessionProvider, cwd).files("s"), [path.join(dir, "s.jsonl")]);
+    assert.deepEqual(await at(claudeSessionProvider, cwd).files("gone"), []);
   });
 
   it("reports when a turn ended without its Stop hooks, and only then", async () => {
@@ -169,7 +175,7 @@ describe("Claude Code's transcripts", () => {
       ],
       escapedInSidechain: [prompt("p"), interrupt("[Request interrupted by user]", LATER, { isSidechain: true })],
     });
-    const ends = Object.fromEntries((await claudeSessionProvider.list(cwd)).map((s) => [s.id, s.turnEndedAt]));
+    const ends = Object.fromEntries((await at(claudeSessionProvider, cwd).list()).map((s) => [s.id, s.turnEndedAt]));
     assert.equal(ends.hooked, undefined, "the hooks ran — the marker is authoritative");
     assert.equal(ends.cut, ms(LATER), "no summary beneath it: interrupted");
     assert.equal(ends.cutAfterEarlier, ms(LATER), "an earlier turn's own summary is not this one's");
@@ -186,14 +192,14 @@ describe("Claude Code's transcripts", () => {
       older: [prompt("first", AT)],
       broken: ["{ not json", prompt("still listed", AT)],
     });
-    const sessions = await claudeSessionProvider.list(cwd);
+    const sessions = await at(claudeSessionProvider, cwd).list();
     assert.equal(sessions.at(-1)?.id, "newer");
     assert.equal(sessions.find((s) => s.id === "broken")?.title, "still listed");
   });
 
   it("lists nothing where Claude has never run", async () => {
     process.env.CLAUDE_CONFIG_DIR = path.join(os.tmpdir(), "tet-claude-never");
-    assert.deepEqual(await claudeSessionProvider.list(cwd), []);
+    assert.deepEqual(await at(claudeSessionProvider, cwd).list(), []);
   });
 });
 
@@ -226,14 +232,12 @@ describe("Codex's rollouts", () => {
   const typed = (text: string): unknown => ({ type: "event_msg", payload: { type: "user_message", message: text } });
   const end = (type: string, at = LATER): unknown => ({ type: "event_msg", timestamp: at, payload: { type } });
 
-  it("are those of the home kept in TET, over the machine's", async () => {
+  it("are those of the project's home, else the machine's", async () => {
     rollouts({ one: [meta("kept"), typed("p")] });
-    setAgentHomes({ CODEX_HOME: process.env.CODEX_HOME! });
+    const homes = { CODEX_HOME: process.env.CODEX_HOME! };
     rollouts({ one: [meta("machine"), typed("p")] });
-    const ids = async (): Promise<string[]> => (await codexSessionProvider.list(cwd)).map((session) => session.id);
-    assert.deepEqual(await ids(), ["kept"]);
-    setAgentHomes({});
-    assert.deepEqual(await ids(), ["machine"]);
+    assert.deepEqual(await idsOf(at(codexSessionProvider, cwd, homes)), ["kept"]);
+    assert.deepEqual(await idsOf(at(codexSessionProvider, cwd)), ["machine"]);
   });
 
   it("lists this repository's interactive sessions only, titled by the index or the first prompt", async () => {
@@ -255,7 +259,7 @@ describe("Codex's rollouts", () => {
         { id: "s2", thread_name: "" },
       ],
     );
-    const sessions = await codexSessionProvider.list(cwd);
+    const sessions = await at(codexSessionProvider, cwd).list();
     assert.deepEqual(
       sessions.map((s) => [s.id, s.title, s.turnEndedAt, s.createdAt]),
       [
@@ -267,19 +271,19 @@ describe("Codex's rollouts", () => {
 
   it("takes an aborted turn as an end too, and the last one", async () => {
     rollouts({ one: [meta("s1"), typed("p"), end("task_complete", AT), end("turn_aborted", LATER)] });
-    assert.equal((await codexSessionProvider.list(cwd))[0].turnEndedAt, ms(LATER));
+    assert.equal((await at(codexSessionProvider, cwd).list())[0].turnEndedAt, ms(LATER));
   });
 
   it("hands over every rollout of a session", async () => {
     rollouts({ one: [meta("s1"), typed("p")], resumed: [meta("s1", "cli", LATER), typed("more")], other: [meta("s2"), typed("q")] });
-    const files = await codexSessionProvider.files(cwd, "s1");
+    const files = await at(codexSessionProvider, cwd).files("s1");
     assert.deepEqual(files.map((file) => path.basename(file)).sort(), ["rollout-one.jsonl", "rollout-resumed.jsonl"]);
-    assert.deepEqual(await codexSessionProvider.files(cwd, "gone"), []);
+    assert.deepEqual(await at(codexSessionProvider, cwd).files("gone"), []);
   });
 
   it("lists nothing where Codex has never run", async () => {
     process.env.CODEX_HOME = path.join(os.tmpdir(), "tet-codex-never");
-    assert.deepEqual(await codexSessionProvider.list(cwd), []);
+    assert.deepEqual(await at(codexSessionProvider, cwd).list(), []);
   });
 });
 
@@ -325,14 +329,12 @@ describe("pi's transcripts", () => {
   };
   const info = (name: string, id: string): unknown => ({ type: "session_info", id, parentId: "a1", timestamp: LATER, name });
 
-  it("are those of the home kept in TET, over the machine's", async () => {
+  it("are those of the project's home, else the machine's", async () => {
     transcripts({ kept: [header("kept"), modelChange, user("p"), assistant("stop")] });
-    setAgentHomes({ PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR! });
+    const homes = { PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR! };
     transcripts({ machine: [header("machine"), modelChange, user("p"), assistant("stop")] });
-    const ids = async (): Promise<string[]> => (await piSessionProvider.list(cwd)).map((session) => session.id);
-    assert.deepEqual(await ids(), ["kept"]);
-    setAgentHomes({});
-    assert.deepEqual(await ids(), ["machine"]);
+    assert.deepEqual(await idsOf(at(piSessionProvider, cwd, homes)), ["kept"]);
+    assert.deepEqual(await idsOf(at(piSessionProvider, cwd)), ["machine"]);
   });
 
   it("titles a session by the last session_info in file order, else by the first prompt", async () => {
@@ -350,7 +352,7 @@ describe("pi's transcripts", () => {
       ],
       s3: [header("s3", LATER), modelChange, user("Fix the tests"), assistant("stop"), info("Mine", "n1"), info("  ", "n2")],
     });
-    const sessions = await piSessionProvider.list(cwd);
+    const sessions = await at(piSessionProvider, cwd).list();
     assert.deepEqual(
       sessions.map((s) => [s.id, s.title, s.createdAt, s.provisionalTitle]),
       [
@@ -367,7 +369,7 @@ describe("pi's transcripts", () => {
       s1: [header("s1"), modelChange, user("p"), assistant("stop", AT), user("q", "u2"), assistant("aborted", LATER, "a2")],
       s2: [header("s2", LATER), modelChange, user("p")],
     });
-    const sessions = await piSessionProvider.list(cwd);
+    const sessions = await at(piSessionProvider, cwd).list();
     assert.deepEqual(
       sessions.map((s) => [s.id, s.turnEndedAt]),
       [
@@ -381,7 +383,7 @@ describe("pi's transcripts", () => {
     transcripts({
       s1: [header("s1"), modelChange, user("p"), assistant("stop", AT), user("q", "u2"), assistant("toolUse", LATER, "a2"), toolResult],
     });
-    const sessions = await piSessionProvider.list(cwd);
+    const sessions = await at(piSessionProvider, cwd).list();
     assert.deepEqual(
       sessions.map((s) => [s.id, s.turnEndedAt]),
       [["s1", ms(AT)]],
@@ -390,8 +392,8 @@ describe("pi's transcripts", () => {
 
   it("renames by appending a session_info parented to the last entry, and removes by deleting the file", async () => {
     const dir = transcripts({ s1: [header("s1"), modelChange, user("p"), assistant("stop")] });
-    await piSessionProvider.rename("pi", cwd, "s1", "  Renamed  ");
-    assert.equal((await piSessionProvider.list(cwd))[0].title, "Renamed");
+    await at(piSessionProvider, cwd).rename("s1", "  Renamed  ");
+    assert.equal((await at(piSessionProvider, cwd).list())[0].title, "Renamed");
     const lines = fs
       .readFileSync(path.join(dir, fileName("s1")), "utf8")
       .trim()
@@ -402,18 +404,18 @@ describe("pi's transcripts", () => {
     assert.equal(appended.parentId, "a1");
     assert.match(String(appended.id), /^[0-9a-f]{8}$/);
     assert.ok(!["m1", "u1", "a1"].includes(String(appended.id)));
-    await assert.rejects(piSessionProvider.rename("pi", cwd, "s1", "  "), /non-empty/);
-    await piSessionProvider.remove("pi", cwd, "s1");
+    await assert.rejects(at(piSessionProvider, cwd).rename("s1", "  "), /non-empty/);
+    await at(piSessionProvider, cwd).remove("s1");
     assert.deepEqual(fs.readdirSync(dir), []);
-    // A session that is already gone resolves — see SessionProvider.remove.
-    await piSessionProvider.remove("pi", cwd, "s1");
+    // A session that is already gone resolves — see SessionStore.remove.
+    await at(piSessionProvider, cwd).remove("s1");
   });
 
   it("hands over a session's transcript, found by its header where pi renamed the file", async () => {
     const dir = transcripts({ s1: [header("s1"), user("p")], forked: [header("s2"), user("q")] });
-    assert.deepEqual(await piSessionProvider.files(cwd, "s1"), [path.join(dir, fileName("s1"))]);
-    assert.deepEqual(await piSessionProvider.files(cwd, "s2"), [path.join(dir, fileName("forked"))]);
-    assert.deepEqual(await piSessionProvider.files(cwd, "gone"), []);
+    assert.deepEqual(await at(piSessionProvider, cwd).files("s1"), [path.join(dir, fileName("s1"))]);
+    assert.deepEqual(await at(piSessionProvider, cwd).files("s2"), [path.join(dir, fileName("forked"))]);
+    assert.deepEqual(await at(piSessionProvider, cwd).files("gone"), []);
   });
 
   it("skips a .jsonl that is no pi transcript, and reads past a broken line", async () => {
@@ -421,7 +423,7 @@ describe("pi's transcripts", () => {
       other: [{ type: "message", id: "x" }],
       s1: [header("s1"), "{ not json", user("Still listed"), assistant("stop")],
     });
-    const sessions = await piSessionProvider.list(cwd);
+    const sessions = await at(piSessionProvider, cwd).list();
     assert.deepEqual(
       sessions.map((s) => [s.id, s.title]),
       [["s1", "Still listed"]],
@@ -433,13 +435,13 @@ describe("pi's transcripts", () => {
     { skip: !PLATFORM.pathsIgnoreCase && "where paths ignore case" },
     async () => {
       transcripts({ s1: [header("s1"), modelChange, user("p"), assistant("stop")] }, encodeCwd(cwd).toLowerCase());
-      assert.equal((await piSessionProvider.list(cwd))[0]?.id, "s1");
+      assert.equal((await at(piSessionProvider, cwd).list())[0]?.id, "s1");
     },
   );
 
   it("lists nothing where pi has never run", async () => {
     process.env.PI_CODING_AGENT_DIR = path.join(os.tmpdir(), "tet-pi-never");
-    assert.deepEqual(await piSessionProvider.list(cwd), []);
+    assert.deepEqual(await at(piSessionProvider, cwd).list(), []);
   });
 });
 
@@ -517,7 +519,7 @@ describe("sessions written inside a sandbox", () => {
     assert.deepEqual(fs.readdirSync(day), ["rollout-s2.jsonl"]);
     assert.equal(fs.readFileSync(index, "utf8"), indexBefore, "the index is left as it is");
     assert.deepEqual(await titles(), [["s2", "Renamed"]], "a name without its rollout lists nothing");
-    // A session that is already gone resolves, as SessionProvider.remove does.
+    // A session that is already gone resolves, as SessionStore.remove does.
     await sandbox.remove("s1");
   });
 
@@ -585,7 +587,7 @@ describe("the watch on an agent's transcripts", () => {
     const dir = path.join(root, "project");
     let changes = 0;
     const watch = watchTranscriptDir(
-      () => root,
+      root,
       async () => (fs.existsSync(dir) ? dir : undefined),
       () => false,
       () => changes++,
@@ -604,7 +606,7 @@ describe("the watch on an agent's transcripts", () => {
   it("says it watches nothing where the agent never ran, and once stopped", async () => {
     const root = tempDir("tet-watch-");
     const missing = watchTranscriptDir(
-      () => path.join(root, "absent"),
+      path.join(root, "absent"),
       async () => undefined,
       () => true,
       () => undefined,
@@ -615,7 +617,7 @@ describe("the watch on an agent's transcripts", () => {
     missing.stop();
 
     const present = watchTranscriptDir(
-      () => root,
+      root,
       async () => undefined,
       () => true,
       () => undefined,

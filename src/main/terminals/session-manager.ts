@@ -2,6 +2,7 @@ import * as path from "node:path";
 import { AGENTS, agentInstalled, getAgent } from "../agents";
 
 import type { AgentDefinition, AgentSessionInfo } from "../agents/agent";
+import { agentHomes } from "../agents/homes";
 import { errorMessage } from "../../shared/errors";
 import type { ControlEvent, HookEvent } from "../../shared/ctl";
 import type { ControlSide } from "../../shared/ctl-side";
@@ -279,7 +280,7 @@ export class TabSessionManager {
       // An agent without a version check (the shell) is always there.
       startable: agent.install === undefined,
       sbxOnly: false,
-      host: new HostPlace(context, () => this.hostSetups.preparation(agentId)),
+      host: this.hostPlace(context),
       ...(hasSandbox(agent) && { sandbox: new SandboxPlace({ ...context, agent }) }),
       ready: Promise.resolve(),
     };
@@ -304,6 +305,11 @@ export class TabSessionManager {
     // In parallel: the bootstrap listing, and every reconcile.
     const listed = await Promise.all([host, ...(sandbox ? [sandbox] : [])].map((place) => place.listSessions()));
     return listed.flat();
+  }
+
+  /** The agent's place on this machine, with the home the project has now (agentHomes). */
+  private hostPlace(context: PlaceContext): HostPlace {
+    return new HostPlace(context, agentHomes(this.at.ref.projectId), () => this.hostSetups.preparation(context.agent.id));
   }
 
   /** What a place of this agent's tabs is built from. */
@@ -363,6 +369,7 @@ export class TabSessionManager {
       return;
     }
 
+    const { host, sandbox } = runtime;
     const infos = await this.listSessions(runtime);
     // Closed while listing: the watcher started below would outlive `dispose`.
     if (this.disposed) {
@@ -377,7 +384,13 @@ export class TabSessionManager {
     ]);
     const fresh = infos.filter((candidate) => !known.has(candidate.id));
     const archived = this.archived.storedIds();
-    const asTab = (info: AgentSessionInfo): TabState => ({ tabId: info.id, agentId: agent.id, ...sessionFieldsOf(info), status: "ready" });
+    const asTab = (info: AgentSessionInfo): TabState => ({
+      tabId: info.id,
+      agentId: agent.id,
+      ...sessionFieldsOf(info),
+      place: info.sandbox === undefined ? host : sandbox,
+      status: "ready",
+    });
     const opened = fresh.filter((info) => !archived.has(info.id)).map(asTab);
     const kept = fresh.filter((info) => archived.has(info.id)).map(asTab);
     if (opened.length > 0) {
@@ -435,6 +448,63 @@ export class TabSessionManager {
     }
     // Only when something became startable; otherwise a tab the user closed stays closed.
     this.openFirstAgentTab();
+  }
+
+  /**
+   * The project's environment profile changed, its homes with it (agentHomes): every running tab is
+   * restarted, so it takes the new variables, and the agents in `moved`, whose home is another folder
+   * now, show that one's sessions instead. Nothing is deleted: the sessions, their archive entries and
+   * links are there again once the project has that home again. Resolves once the old processes are
+   * gone and the new ones' start is underway.
+   */
+  async profileChanged(moved: readonly AgentId[]): Promise<void> {
+    if (this.disposed) {
+      return;
+    }
+    this.runs.profileChanged();
+    const leaving = (tab: TabState): boolean => moved.includes(tab.agentId) && this.placeOf(tab).sandbox === undefined;
+    // A tab that does not run takes it all at its start.
+    const running = this.tabs.filter((tab) => tab.status === "running" && !leaving(tab));
+    const changed = [...this.runtimes.values()].filter((runtime) => moved.includes(runtime.agent.id));
+    for (const runtime of changed) {
+      // At once: a tab made from here on runs there, and waits for the home's sessions (`ready`).
+      runtime.host = this.hostPlace(this.placeContext(runtime.agent, runtime.executable));
+      runtime.ready = this.changeHome(runtime, runtime.ready);
+    }
+    const restarts = running.flatMap((tab) => this.runs.restartTab(tab.tabId, true) ?? []);
+    await Promise.all([...changed.map((runtime) => runtime.ready), ...restarts]);
+    if (changed.length > 0) {
+      this.openFirstAgentTab();
+    }
+  }
+
+  /** One agent's tabs of a home that is not the project's any more leave, and the sessions of its new
+   *  one come up. */
+  private async changeHome(runtime: AgentRuntime, ready: Promise<void>): Promise<void> {
+    const { agent, host } = runtime;
+    // What still lists the old home would bring its sessions back as tabs. Its failure was told.
+    await ready.catch(() => undefined);
+    await runtime.reconciler?.inFlight;
+    runtime.stopWatching?.();
+    runtime.stopWatching = undefined;
+    const elsewhere = ({ agentId, place }: TabState): boolean =>
+      agentId === agent.id && place !== undefined && place.sandbox === undefined && place !== host;
+    const left = new Set([...this.tabs, ...this.archived.all()].filter(elsewhere));
+    const onStrip = this.tabs.filter((tab) => left.has(tab));
+    for (const { tabId, sessionId } of onStrip) {
+      this.record({ tabId, kind: "closed", sessionId });
+    }
+    this.tabs = this.tabs.filter((tab) => !left.has(tab));
+    this.archived.drop(left);
+    if (onStrip.length > 0) {
+      this.postTabs();
+    }
+    const outlived = (): void =>
+      this.callbacks.onNotice("error", `A closed ${agent.displayName} session is still running, in the folder it was started in.`);
+    await Promise.all(onStrip.flatMap((tab) => this.runs.end(tab, outlived) ?? []));
+    if (!this.disposed && runtime.startable) {
+      await this.bringUp(runtime);
+    }
   }
 
   private startWatching(runtime: AgentRuntime): void {
@@ -736,7 +806,7 @@ export class TabSessionManager {
   }
 
   /** TabRuns.restartTab. */
-  restartTab(tabId: string, running = false): boolean {
+  restartTab(tabId: string, running = false): Promise<void> | undefined {
     return this.runs.restartTab(tabId, running);
   }
 

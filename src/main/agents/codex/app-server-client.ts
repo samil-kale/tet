@@ -1,7 +1,6 @@
 import { spawn } from "node:child_process";
 import * as readline from "node:readline";
 import { killProcessTree, resolveCommand } from "../../util/process";
-import { agentEnv } from "../homes";
 import type { AskModel } from "../../../shared/types/agents";
 
 /**
@@ -20,8 +19,8 @@ interface RpcRequest {
 /** One call at a time, across every project — two at once hit the cold-start race above. */
 let queue: Promise<unknown> = Promise.resolve();
 
-function callAppServer(executable: string, cwd: string, request: RpcRequest): Promise<unknown> {
-  const call = queue.then(() => callAppServerNow(executable, cwd, request));
+function callAppServer(executable: string, cwd: string, env: NodeJS.ProcessEnv, request: RpcRequest): Promise<unknown> {
+  const call = queue.then(() => callAppServerNow(executable, cwd, env, request));
   queue = call.catch(() => undefined);
   return call;
 }
@@ -30,11 +29,11 @@ function callAppServer(executable: string, cwd: string, request: RpcRequest): Pr
  * Starts an app-server, runs `initialize`, sends one request and returns its result; rejects on a
  * JSON-RPC error, spawn failure or timeout. Always kills the process.
  */
-async function callAppServerNow(executable: string, cwd: string, request: RpcRequest): Promise<unknown> {
+async function callAppServerNow(executable: string, cwd: string, env: NodeJS.ProcessEnv, request: RpcRequest): Promise<unknown> {
   const resolved = resolveCommand(executable, ["app-server", "--stdio"]);
   const child = spawn(resolved.command, resolved.args, {
     cwd,
-    env: agentEnv(),
+    env,
     windowsHide: true,
     windowsVerbatimArguments: resolved.windowsVerbatimArguments,
     stdio: ["pipe", "pipe", "pipe"],
@@ -123,11 +122,11 @@ interface ModelPage {
 }
 
 /** The models Codex's own picker offers (`model/list` without hidden ones), page by page. */
-export async function listModels(executable: string, cwd: string): Promise<AskModel[]> {
+export async function listModels(executable: string, cwd: string, env: NodeJS.ProcessEnv): Promise<AskModel[]> {
   const models: AskModel[] = [];
   let cursor: string | undefined;
   do {
-    const page = (await callAppServer(executable, cwd, { method: "model/list", params: { cursor } })) as ModelPage;
+    const page = (await callAppServer(executable, cwd, env, { method: "model/list", params: { cursor } })) as ModelPage;
     for (const row of page.data ?? []) {
       if (typeof row.model === "string") {
         models.push({ id: row.model });
@@ -138,6 +137,6 @@ export async function listModels(executable: string, cwd: string): Promise<AskMo
   return models;
 }
 
-export async function renameThread(executable: string, cwd: string, threadId: string, name: string): Promise<void> {
-  await callAppServer(executable, cwd, { method: "thread/name/set", params: { threadId, name } });
+export async function renameThread(executable: string, cwd: string, env: NodeJS.ProcessEnv, threadId: string, name: string): Promise<void> {
+  await callAppServer(executable, cwd, env, { method: "thread/name/set", params: { threadId, name } });
 }

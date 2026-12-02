@@ -7,12 +7,12 @@ import { hasSandbox } from "./agent";
 import type { AgentDefinition, SandboxedAgent } from "./agent";
 import { claudeAgent } from "./claude";
 import { codexAgent } from "./codex";
-import { agentHomes } from "./homes";
+import type { AgentHomes } from "./homes";
 import { piAgent } from "./pi";
 import { shellAgent } from "./shell";
 import { machineName } from "../store/env-names";
 import { logError } from "../util/error-log";
-import { normalizeHostPath } from "../util/path-inside";
+import { normalizeHostPath, samePath } from "../util/path-inside";
 
 /** Also the order of the "new terminal" menu. */
 export const AGENTS: AgentDefinition[] = [claudeAgent, codexAgent, piAgent, shellAgent];
@@ -39,9 +39,9 @@ export async function listAskableAgents(cwd: string): Promise<AgentId[]> {
   return askable.filter((_, index) => installed[index]).map((agent) => agent.id);
 }
 
-/** The models `agent` answers with at `cwd`, for the commit prompt and `tet-ctl`; an agent not
- *  installed there, or one whose listing fails, answers why. */
-export async function listAskModels(agent: AgentDefinition, cwd: string): Promise<AskModelsResult> {
+/** The models `agent` answers with at `cwd`, run with `env` (agentEnv), for the commit prompt and
+ *  `tet-ctl`; an agent not installed there, or one whose listing fails, answers why. */
+export async function listAskModels(agent: AgentDefinition, cwd: string, env: NodeJS.ProcessEnv): Promise<AskModelsResult> {
   if (!agent.ask) {
     return { models: [] };
   }
@@ -49,7 +49,7 @@ export async function listAskModels(agent: AgentDefinition, cwd: string): Promis
     return { models: [], error: `${agent.displayName} is not installed` };
   }
   try {
-    return { models: await agent.ask.models(agent.executable(), cwd) };
+    return { models: await agent.ask.models(agent.executable(), cwd, env) };
   } catch (error) {
     return { models: [], error: `Could not list ${agent.displayName}'s models: ${errorMessage(error)}` };
   }
@@ -73,7 +73,7 @@ export function homeEnvOf(name: string): string | undefined {
 
 /** The agents' homes among the variables kept in TET (EnvStore.values), for setAgentHomes. Absolute: no
  *  shell expands a `~` there, and an agent takes a relative one from where it starts. */
-export function homesOf(stored: Record<string, string>): Record<string, string> {
+export function homesOf(stored: Record<string, string>): AgentHomes {
   return Object.fromEntries(
     Object.entries(stored).flatMap(([name, value]): [string, string][] => {
       const homeEnv = homeEnvOf(name);
@@ -82,26 +82,35 @@ export function homesOf(stored: Record<string, string>): Record<string, string> 
   );
 }
 
-/** The variables kept in TET as a tab takes them: the agents' homes as TET started with them. */
-export function withAgentHomes(stored: Record<string, string>): Record<string, string> {
+/** The variables kept in TET as a tab takes them: the agents' homes as the project opened with them
+ *  (agentHomes), whatever was saved since. */
+export function withAgentHomes(homes: AgentHomes, stored: Record<string, string>): Record<string, string> {
   const others = Object.entries(stored).filter(([name]) => homeEnvOf(name) === undefined);
-  return { ...Object.fromEntries(others), ...agentHomes() };
+  return { ...Object.fromEntries(others), ...homes };
 }
 
-/** Deletes every session the agents keep on this machine for `cwd`: a worktree TET deleted, whose
- *  sandboxes' sessions went with its folder in `~/.tet`. What fails is logged — the worktree is
- *  gone either way. */
-export async function removeAllSessions(cwd: string): Promise<void> {
+/** The agents `to` gives another home than `from`. */
+export function agentsMoved(from: AgentHomes, to: AgentHomes): AgentId[] {
+  return AGENTS.filter(({ sessions }) => sessions && !samePath(sessions.home(from), sessions.home(to))).map(({ id }) => id);
+}
+
+/** Deletes every session the agents keep on this machine for `cwd`, under any of `homes`: a worktree
+ *  TET deleted, whose sandboxes' sessions went with its folder in `~/.tet`. What fails is logged — the
+ *  worktree is gone either way. */
+export async function removeAllSessions(cwd: string, homes: AgentHomes[]): Promise<void> {
   await Promise.all(
     AGENTS.map(async (agent) => {
-      const sessions = agent.sessions;
+      const { sessions } = agent;
       if (!sessions) {
         return;
       }
-      for (const { id } of await sessions.list(cwd)) {
-        await sessions
-          .remove(agent.executable(), cwd, id)
-          .catch((error: unknown) => logError(`could not delete ${agent.displayName} session ${id}`, error));
+      const folders = homes.map((kept) => sessions.home(kept));
+      // Each folder once, and one after another: an agent may start its CLI to delete a session.
+      for (const home of folders.filter((folder, index) => folders.findIndex((other) => samePath(other, folder)) === index)) {
+        const store = sessions.at(home, cwd, agent.executable());
+        for (const { id } of await store.list()) {
+          await store.remove(id).catch((error: unknown) => logError(`could not delete ${agent.displayName} session ${id}`, error));
+        }
       }
     }),
   );

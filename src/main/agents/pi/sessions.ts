@@ -1,7 +1,7 @@
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import type { AgentSessionInfo, SandboxSessions, SessionProvider, SessionWatch } from "../agent";
+import type { AgentSessionInfo, SandboxSessions, SessionProvider } from "../agent";
 import {
   findEncodedDir,
   listTranscriptDir,
@@ -15,7 +15,7 @@ import {
   truncateTitle,
   watchTranscriptDir,
 } from "../transcript";
-import { agentHome } from "../homes";
+import { agentHome, type AgentHomes } from "../homes";
 import { SANDBOX_HOME } from "../hook-target";
 import { openInside, removeInside } from "../../util/path-inside";
 
@@ -36,35 +36,24 @@ const HOME_ENV = "PI_CODING_AGENT_DIR";
  */
 export const piSessionProvider: SessionProvider = {
   homeEnv: HOME_ENV,
-
-  list(cwd: string): Promise<AgentSessionInfo[]> {
-    return listIn(sessionsRoot(), cwd);
-  },
-
-  resumeArgs(sessionId: string): string[] {
-    return ["--session", sessionId];
-  },
-
-  remove(_executable: string, cwd: string, sessionId: string): Promise<void> {
-    return removeIn(sessionsRoot(), cwd, sessionId);
-  },
-
-  rename(_executable: string, cwd: string, sessionId: string, title: string): Promise<void> {
-    return renameIn(sessionsRoot(), cwd, sessionId, title);
-  },
-
-  files(cwd: string, sessionId: string): Promise<string[]> {
-    return filesIn(sessionsRoot(), cwd, sessionId);
-  },
-
-  /** The session directory may not exist yet — watchTranscriptDir handles that. */
-  watch(cwd: string, onChange: () => void): SessionWatch {
-    return watchTranscriptDir(
-      sessionsRoot,
-      () => findSessionDir(sessionsRoot(), cwd),
-      (filename) => filename.endsWith(".jsonl"),
-      onChange,
-    );
+  home: piAgentDir,
+  resumeArgs: (sessionId) => ["--session", sessionId],
+  at: (home, cwd) => {
+    const sessions = path.join(home, "sessions");
+    return {
+      list: () => listIn(sessions, cwd),
+      remove: (sessionId) => removeIn(sessions, cwd, sessionId),
+      rename: (sessionId, title) => renameIn(sessions, cwd, sessionId, title),
+      files: (sessionId) => filesIn(sessions, cwd, sessionId),
+      // The session directory may not exist yet — watchTranscriptDir handles that.
+      watch: (onChange) =>
+        watchTranscriptDir(
+          sessions,
+          () => findSessionDir(sessions, cwd),
+          (filename) => filename.endsWith(".jsonl"),
+          onChange,
+        ),
+    };
   },
 };
 
@@ -114,7 +103,7 @@ function listIn(root: string, cwd: string, paths = path): Promise<AgentSessionIn
   );
 }
 
-/** A missing session directory or transcript resolves (SessionProvider.remove): already gone.
+/** A missing session directory or transcript resolves (SessionStore.remove): already gone.
  *  Nothing outside `within` is removed. */
 async function removeIn(root: string, cwd: string, sessionId: string, paths = path, within = root): Promise<void> {
   const dir = await findSessionDir(root, cwd, paths);
@@ -169,16 +158,12 @@ async function renameIn(root: string, cwd: string, sessionId: string, title: str
 }
 
 /**
- * `PI_CODING_AGENT_DIR` is the documented override (the tests set it). `PI_CODING_AGENT_SESSION_DIR`
- * and settings.json's `sessionDir` are not honoured: the latter means reading the user's config.
+ * pi's agent dir, where its sessions and skills live. `PI_CODING_AGENT_DIR` is the documented override
+ * (the tests set it). `PI_CODING_AGENT_SESSION_DIR` and settings.json's `sessionDir` are not honoured:
+ * the latter means reading the user's config.
  */
-function sessionsRoot(): string {
-  return path.join(piAgentDir(), "sessions");
-}
-
-/** pi's agent dir, where its sessions and skills live. */
-export function piAgentDir(): string {
-  return agentHome(HOME_ENV, ".pi", "agent");
+export function piAgentDir(homes: AgentHomes): string {
+  return agentHome(homes, HOME_ENV, ".pi", "agent");
 }
 
 /**

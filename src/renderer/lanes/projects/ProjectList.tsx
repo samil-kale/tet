@@ -1,4 +1,5 @@
 import { memo, useState, type ReactNode } from "react";
+import { profileOf, type EnvProfile } from "../../../shared/types/environment";
 import { projectRef, refKeyOf, worktreeName } from "../../../shared/types/project";
 import { WORKTREES_NEED_GIT } from "../../../shared/types/git";
 import type { Project, ProjectWorktree } from "../../../shared/types/project";
@@ -15,7 +16,7 @@ import { setDragName } from "../../ui/row-drag";
 import { Section } from "../../ui/Section";
 import { TabMark } from "../../ui/TabMark";
 import { IconButton } from "../../ui/IconButton";
-import { ChangesIcon, PlusIcon, ShieldIcon } from "../../ui/icons";
+import { ChangesIcon, CheckIcon, PlusIcon, ShieldIcon } from "../../ui/icons";
 import type { RefMarks } from "../../tabs/tab-marks";
 
 /** This list's own type: no other list takes the drop. */
@@ -78,6 +79,9 @@ interface ProjectListProps {
   onShowChanges: (refKey: string) => void;
   /** Opens the sbx-settings dialog, which runs every check itself. */
   onSbxSettings: (projectId: string) => void;
+  envProfiles: EnvProfile[];
+  /** Runs the project in another profile (use-env-profiles.ts). */
+  onSetEnvProfile: (project: Project, profile: EnvProfile) => void;
   /** `useBranchActions`'s `runIn`: how a command runs in one of these repositories and worktrees,
    *  `run` on this list's bar and failing as a notice, `ask` on the bar of the question that asked
    *  for it. */
@@ -130,6 +134,8 @@ export const ProjectList = memo(function ProjectList({
   onShowWaiting,
   onShowChanges,
   onSbxSettings,
+  envProfiles,
+  onSetEnvProfile,
   runIn,
   busy,
   worktreesSupported,
@@ -204,6 +210,21 @@ export const ProjectList = memo(function ProjectList({
     void askDeleteWorktree(resolved.ref, worktreeName(resolved.worktree), upstream, runIn(resolved.refKey));
   };
 
+  /** The profiles, the one the project runs in marked. */
+  const profileEntries = (projectId: string): ContextMenuEntry[] => {
+    const project = projects.find((entry) => entry.id === projectId);
+    const applied = profileOf(envProfiles, project?.envProfile);
+    return envProfiles.map((profile) => ({
+      label: profile.name,
+      icon: profile === applied ? <CheckIcon className="line-icon" /> : <span className="line-icon" />,
+      run: () => {
+        if (project && profile !== applied) {
+          onSetEnvProfile(project, profile);
+        }
+      },
+    }));
+  };
+
   /** Repository-wide actions. Nothing here touches the working tree; that belongs to the git
    *  lane, where its target is on screen — but for a worktree's own row, which is that tree, and
    *  its merge into the base, run where the base is checked out. */
@@ -257,15 +278,21 @@ export const ProjectList = memo(function ProjectList({
             defaultBranch ? () => void askNewWorktree(projectId, runIn(resolved.refKey), defaultBranch) : undefined,
           ),
         ];
-    // A worktree takes its project's (tet-json.ts's configRoot).
-    const sbx: ContextMenuEntry[] = worktree ? [] : [{ label: "SBX Settings...", run: () => onSbxSettings(projectId) }, SEPARATOR];
+    // A worktree takes its project's (Project.envProfile, tet-json.ts's configRoot).
+    const settings: ContextMenuEntry[] = worktree
+      ? []
+      : [
+          { label: "Environment profile", entries: profileEntries(projectId) },
+          { label: "SBX Settings...", run: () => onSbxSettings(projectId) },
+          SEPARATOR,
+        ];
     return [
       { label: PLATFORM.revealLabel, run: () => void window.tet.shell.openProject(resolved.ref) },
       SEPARATOR,
       ...repository,
       ...own,
       SEPARATOR,
-      ...sbx,
+      ...settings,
       { label: worktree ? "Delete worktree..." : "Remove project", run: () => close(resolved) },
     ];
   };

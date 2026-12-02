@@ -46,20 +46,23 @@ function archive(options: { filesOf?: (id: string) => string[]; refusal?: string
   const fail = (): Promise<void> => (options.refusal === undefined ? Promise.resolve() : Promise.reject(new Error(options.refusal)));
   const sessions: SessionProvider = {
     homeEnv: "CLAUDE_CONFIG_DIR",
-    list: () => Promise.resolve([]),
+    home: () => "home",
     resumeArgs: (id) => ["--resume", id],
-    remove: (_executable, _cwd, id) => {
-      calls.push(`remove:${id}${removals.has(id) ? " (deleting)" : ""}`);
-      return fail();
-    },
-    rename: (_executable, _cwd, id, title) => {
-      calls.push(`rename:${id}:${title}`);
-      return fail();
-    },
-    files: (_cwd, id) => {
-      calls.push(`files:${id}`);
-      return Promise.resolve(options.filesOf?.(id) ?? [`${id}.jsonl`]);
-    },
+    at: () => ({
+      list: () => Promise.resolve([]),
+      remove: (id) => {
+        calls.push(`remove:${id}${removals.has(id) ? " (deleting)" : ""}`);
+        return fail();
+      },
+      rename: (id, title) => {
+        calls.push(`rename:${id}:${title}`);
+        return fail();
+      },
+      files: (id) => {
+        calls.push(`files:${id}`);
+        return Promise.resolve(options.filesOf?.(id) ?? [`${id}.jsonl`]);
+      },
+    }),
   };
   const agent = { ...claudeAgent, sessions };
   const place = new HostPlace(
@@ -70,6 +73,7 @@ function archive(options: { filesOf?: (id: string) => string[]; refusal?: string
       executable: "claude-bin",
       onNotice: () => undefined,
     },
+    {},
     () => undefined,
   );
   const strip: TabState[] = [];

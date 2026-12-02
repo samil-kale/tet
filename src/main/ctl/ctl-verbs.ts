@@ -5,11 +5,12 @@ import { THEMES, themeKey } from "../../shared/themes";
 import type { SuggesterEntry } from "../../shared/types/agents";
 import { NOTICE_SEVERITIES } from "../../shared/types/app";
 import { EXPLORER_SETTING_IDS, EXPLORER_SORT_ORDERS } from "../../shared/types/files";
+import type { EnvProfile } from "../../shared/types/environment";
 import { projectRefsOf, sameProjectRef, type ProjectRef } from "../../shared/types/project";
 import { COLOR_SCHEMES, GIT_SETTING_IDS, NOTIFICATION_IDS, PROMPT_IDS } from "../../shared/types/settings";
 import { isWorking, TERMINAL_STATUSES } from "../../shared/types/terminals";
 import type { InspectedTab } from "../../shared/types/terminals";
-import { isEnvName, reservedRefusal } from "../../shared/env-rules";
+import { isEnvName, profileNameKey, reservedRefusal } from "../../shared/env-rules";
 import { homeEnvOf } from "../agents";
 import { machineName } from "../store/env-names";
 import { repositoryRelative } from "../util/path-inside";
@@ -27,6 +28,7 @@ import {
   onOff,
   oneOf,
   openableAgent,
+  optionalText,
   projectById,
   refuseUnsaved,
   repositoryOf,
@@ -59,6 +61,25 @@ export function verbs(deps: ControlDeps): Handlers {
   const terminals = (ref: ProjectRef) => terminalsOf(deps, ref);
 
   const repository = (ref: ProjectRef) => repositoryOf(deps, ref);
+
+  /** The environment profile the caller's project runs in; the default for a caller without one. */
+  const appliedProfile = (caller: Caller): EnvProfile =>
+    deps.environment.profile(caller.projectId === undefined ? undefined : store.get(caller.projectId)?.envProfile);
+
+  /** The profile `--profile` names, else the caller's (appliedProfile). */
+  const profileFrom = (args: Record<string, unknown>, caller: Caller): EnvProfile => {
+    const name = optionalText(args, "profile");
+    if (name === undefined) {
+      return appliedProfile(caller);
+    }
+    const profiles = deps.environment.profiles();
+    const profile = profiles.find((candidate) => profileNameKey(candidate.name) === profileNameKey(name));
+    if (!profile) {
+      const known = profiles.map((candidate) => candidate.name).join(", ");
+      throw new ControlError("bad_args", `unknown environment profile: ${name} (one of ${known})`);
+    }
+    return profile;
+  };
 
   /** Whether `tabId` of the repository or worktree is the tab the caller runs in. */
   const isOwnTab = (caller: Caller, ref: ProjectRef, tabId: string): boolean =>
@@ -171,7 +192,8 @@ export function verbs(deps: ControlDeps): Handlers {
       if (picked.length === 0) {
         throw new ControlError("bad_args", "missing suggesters");
       }
-      const cwd = repository(refFrom(args, caller).ref).at.path;
+      const { ref } = refFrom(args, caller);
+      const cwd = repository(ref).at.path;
       const entries: SuggesterEntry[] = [];
       for (const pick of picked) {
         // An agent id has no "=": the first one parts it from the model, which may hold any.
@@ -185,7 +207,7 @@ export function verbs(deps: ControlDeps): Handlers {
           throw new ControlError("bad_args", `agent named twice: ${agent.id}`);
         }
         // Listed where the caller's commit prompt would list them, which also says a missing agent.
-        const { models, error } = await deps.askModels(agent, cwd);
+        const { models, error } = await deps.askModels(agent, cwd, ref.projectId);
         if (error !== undefined) {
           throw new ControlError("bad_args", error);
         }
@@ -256,7 +278,8 @@ export function verbs(deps: ControlDeps): Handlers {
       }
       // Once per variable as the machine counts them: on win32 `a` and `A` are one.
       const unique = names.filter((name, index) => names.findIndex((other) => machineName(other) === machineName(name)) === index);
-      const saved = await deps.envRequests.ask({ ref: callerRef(caller), tabId: caller.tabId, names: unique }, gone);
+      const { id: profileId } = profileFrom(args, caller);
+      const saved = await deps.envRequests.ask({ ref: callerRef(caller), tabId: caller.tabId, profileId, names: unique }, gone);
       return {
         result:
           saved === undefined
@@ -265,12 +288,25 @@ export function verbs(deps: ControlDeps): Handlers {
       };
     },
 
-    "env-list": () => ({ result: deps.environment.list() }),
+    "env-list": (args, caller) => ({ result: profileFrom(args, caller).variables }),
 
-    "env-remove": async (args) => {
+    "env-profiles": (_args, caller) => {
+      const applied = appliedProfile(caller);
+      return {
+        result: deps.environment.profiles().map(({ id, name, isDefault, variables }) => ({
+          name,
+          variables: variables.map((variable) => variable.name),
+          default: isDefault,
+          applied: id === applied.id,
+        })),
+      };
+    },
+
+    "env-remove": async (args, caller) => {
       const name = text(args, "name", "variable name");
-      if (!(await deps.environment.remove(name))) {
-        throw new ControlError("not_found", `TET keeps no environment variable named ${name}`);
+      const profile = profileFrom(args, caller);
+      if (!(await deps.environment.remove(profile.id, name))) {
+        throw new ControlError("not_found", `TET keeps no environment variable named ${name} in the profile ${profile.name}`);
       }
       return { result: { removed: name } };
     },

@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef } from "react";
 import type { AgentId, AgentInfo } from "../../shared/types/agents";
 import type { ProjectRef } from "../../shared/types/project";
-import type { TabDescriptor } from "../../shared/types/terminals";
+import { turnMarked, type TabDescriptor } from "../../shared/types/terminals";
 import { TRACKED_KINDS, type TrackedKind, type TrackedRef } from "../../shared/types/providers";
 import { ARCHIVED_TAB_DRAG_TYPE, PANE_LABELS, PRESET_PANES, SESSION_TAB_DRAG_TYPE, TAB_DRAG_TYPE, TRACKED_DRAG_TYPE } from "./pane-layout";
 import type { PaneId, SplitPreset } from "./pane-layout";
@@ -264,9 +264,8 @@ export const Pane = memo(function Pane({
   /** The tab stops for it, so a turn still running is asked about first. */
   const openInTerminal = useCallback(
     async (tab: TabDescriptor) => {
-      const inTurn = tab.inTurn === true || tab.waitingAt !== undefined;
       const answer =
-        !inTurn ||
+        !turnMarked(tab) ||
         (await confirmed({
           title: "Open in Terminal",
           message: "Open this session in a terminal?",

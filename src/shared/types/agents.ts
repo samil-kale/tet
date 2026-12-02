@@ -33,7 +33,7 @@ export interface AgentInfo {
   clearable: boolean;
   /** Can run in an sbx sandbox (the agent's `sandbox` group). */
   sandboxed: boolean;
-  /** The variable naming its home (SessionProvider.homeEnv), read once at TET's start. */
+  /** The variable naming its home (SessionProvider.homeEnv). */
   homeEnv?: string;
 }
 

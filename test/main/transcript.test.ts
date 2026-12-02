@@ -277,7 +277,7 @@ describe("the watch of a transcript directory", () => {
     const dir = path.join(root, "encoded");
     let changes = 0;
     const watch = watchTranscriptDir(
-      () => root,
+      root,
       () => Promise.resolve(fs.existsSync(dir) ? dir : undefined),
       (name) => name.endsWith(".jsonl"),
       () => changes++,

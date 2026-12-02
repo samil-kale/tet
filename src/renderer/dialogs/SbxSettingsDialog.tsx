@@ -146,7 +146,7 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
         const [settings, local, skillsSources, kept] = await Promise.all([
           window.tet.sbx.getSettings(project.id),
           window.tet.sbx.stored(project.id),
-          window.tet.sbx.skillsSources(),
+          window.tet.sbx.skillsSources(project.id),
           window.tet.sbx.accounts(),
         ]);
         setEnabled(isLocked || settings.enabled);

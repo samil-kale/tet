@@ -245,7 +245,7 @@ function RemoteTab({ onClone, hold, onForm, runHeld, locked, onError }: RemoteTa
         locked={locked}
         onRemoved={accountRemoved}
       >
-        <div className="account-add">
+        <div className="master-add">
           <ActionLink onClick={() => setAdding(true)}>+ Add account...</ActionLink>
         </div>
       </AccountList>

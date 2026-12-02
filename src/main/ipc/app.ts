@@ -12,11 +12,12 @@ import { PLATFORM } from "../util/host-platform";
 
 /** The startup gate, the app's own facts, the settings, and what the agents are. */
 export function registerAppIpc({
+  agentEnv,
   settings,
   initialRequirements,
   openWorkspace,
   shutdown,
-}: Pick<IpcDeps, "settings" | "initialRequirements" | "openWorkspace" | "shutdown">): void {
+}: Pick<IpcDeps, "agentEnv" | "settings" | "initialRequirements" | "openWorkspace" | "shutdown">): void {
   let firstCheck: Promise<Requirements> | undefined = initialRequirements;
   /** The startup gate, asked on every re-check; passing opens the workspace. */
   handle("startup:check", async (): Promise<Requirements> => {
@@ -56,7 +57,9 @@ export function registerAppIpc({
 
   handle("agents:list", () => listAgents());
 
-  // The settings Prompts tab's picker, which belongs to no project.
+  // The settings Prompts tab's picker, which belongs to no project: the default profile's variables.
   handle("agents:askable", (): Promise<AgentId[]> => listAskableAgents(os.tmpdir()));
-  handle("agents:ask-models", (_event, agentId: AgentId): Promise<AskModelsResult> => listAskModels(getAgent(agentId), os.tmpdir()));
+  handle("agents:ask-models", async (_event, agentId: AgentId): Promise<AskModelsResult> =>
+    listAskModels(getAgent(agentId), os.tmpdir(), await agentEnv()),
+  );
 }

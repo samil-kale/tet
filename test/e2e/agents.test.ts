@@ -141,7 +141,8 @@ describe("the agents as installed", { skip: !HOST && "TET_AGENT_TEST=1 only" }, 
   /** The sessions as TET lists them, read here straight from where the CLI keeps them. */
   function listSessions(agent: AgentDefinition): Promise<AgentSessionInfo[]> {
     assert.ok(agent.sessions, `${agent.displayName} has sessions`);
-    return agent.sessions.list(currentProject().path);
+    const { sessions } = agent;
+    return sessions.at(sessions.home({}), currentProject().path, agent.executable()).list();
   }
 
   before(async () => {
@@ -319,7 +320,7 @@ describe("the agents as installed", { skip: !HOST && "TET_AGENT_TEST=1 only" }, 
       it("answers a background question and leaves no session", { timeout: ASK_MS + 60_000 }, async () => {
         assert.ok(agent.ask, "ask arguments");
         const known = (await listSessions(agent)).map((session) => session.id);
-        const reply = await askAgent(AGENT_REPO, agent.executable(), agent.ask.args, "Reply with only the word pong.");
+        const reply = await askAgent(AGENT_REPO, agent.executable(), process.env, agent.ask.args, "Reply with only the word pong.");
         assert.match(reply, /pong/i);
         const left = (await listSessions(agent)).filter((session) => !known.includes(session.id));
         assert.deepEqual(left, [], "no session left for a tab");

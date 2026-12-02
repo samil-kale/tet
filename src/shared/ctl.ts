@@ -148,6 +148,7 @@ export type HookEvent = (typeof HOOK_EVENTS)[number];
 export const CONTROL_FLAGS: Readonly<Record<string, "switch" | "value">> = {
   project: "value",
   worktree: "value",
+  profile: "value",
   agent: "value",
   confirm: "switch",
   prompt: "value",
@@ -466,25 +467,34 @@ const VERBS = [
   {
     verb: "env-request",
     group: "Environment",
-    usage: "env-request <NAME> [NAME...]",
+    usage: "env-request <NAME> [NAME...] [--profile <name>]",
     summary:
-      "Open TET's dialog for the user to type environment variables into; waits for the answer. Every missing one in one request. Saved values reach only tabs started afterwards: the asking tab keeps running as it is, so tell the user to restart it (restartRequired). One naming an agent's folder (CLAUDE_CONFIG_DIR) applies once TET is restarted (appRestartRequired).",
+      "Open TET's dialog for the user to type environment variables into; waits for the answer. Every missing one in one request. Kept in the profile the caller's project runs in, unless another is named. Saved values reach only tabs started afterwards: the asking tab keeps running as it is, so tell the user to restart it (restartRequired). One naming an agent's folder (CLAUDE_CONFIG_DIR) applies once TET is restarted (appRestartRequired).",
     positionals: ["names"],
     variadic: true,
   },
   {
     verb: "env-list",
     group: "Environment",
-    usage: "env-list",
+    usage: "env-list [--profile <name>]",
     summary:
-      "The environment variables TET sets (never their values); overridesMachine: the machine sets it too, and TET's value replaces it.",
+      "The environment variables TET sets (never their values) in the profile the caller's project runs in, or the one named; overridesMachine: the machine sets it too, and TET's value replaces it.",
+    positionals: [],
+  },
+  {
+    verb: "env-profiles",
+    group: "Environment",
+    usage: "env-profiles",
+    summary:
+      "The environment profiles with the names of their variables. applied: the caller's project runs in it; default: a project added from now on gets it.",
     positionals: [],
   },
   {
     verb: "env-remove",
     group: "Environment",
-    usage: "env-remove <NAME>",
-    summary: "Delete an environment variable TET keeps; one naming an agent's folder stays in use until TET is restarted.",
+    usage: "env-remove <NAME> [--profile <name>]",
+    summary:
+      "Delete an environment variable TET keeps, from the profile the caller's project runs in unless another is named; one naming an agent's folder stays in use until TET is restarted.",
     positionals: ["name"],
   },
   {
@@ -1091,6 +1101,7 @@ export type ControlResults = EveryVerb<{
   "projects-remove": { removed: string };
   "env-request": { cancelled: true } | { saved: string[]; restartRequired: boolean; appRestartRequired: boolean };
   "env-list": EnvVarInfo[];
+  "env-profiles": { name: string; variables: string[]; default: boolean; applied: boolean }[];
   "env-remove": { removed: string };
   "tabs-list": InspectedTab[];
   "tabs-start": { started: string };

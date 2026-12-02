@@ -714,7 +714,13 @@ if ((answers.fail ?? []).some((prefix) => args.join(" ").startsWith(prefix))) {
       environment: { values: variables, from: {} },
       skills: EMPTY_SBX_SKILLS,
     });
-    const projectOf = (repoFolder: string): Project => ({ id: projectId, path: repoFolder, name: "repo", worktrees: [] });
+    const projectOf = (repoFolder: string): Project => ({
+      id: projectId,
+      path: repoFolder,
+      name: "repo",
+      worktrees: [],
+      envProfile: "standard",
+    });
     const saveProject = (dir: string, repoFolder: string, request: SbxProjectSettings, local: SbxLocalSave, sbxLocal: SbxLocalStore) =>
       withSbx(dir, () => saveProjectSbx({ sbxLocal, notice: () => undefined }, projectOf(repoFolder), request, local));
 

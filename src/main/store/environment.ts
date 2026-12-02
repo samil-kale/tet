@@ -1,13 +1,18 @@
+import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { errorMessage } from "../../shared/errors";
-import type { EnvAnswer, EnvEdit, EnvVarInfo } from "../../shared/types/environment";
-import { envEditRefusal } from "../../shared/env-rules";
+import { profileOf } from "../../shared/types/environment";
+import type { EnvAnswer, EnvEdit, EnvProfile, EnvProfileEdit, EnvVarInfo } from "../../shared/types/environment";
+import { envEditRefusal, usedBy } from "../../shared/env-rules";
 import { machineName, machineSets } from "./env-names";
 import { hasStrings, writeJson } from "../util/json-file";
 import { PLATFORM } from "../util/host-platform";
 import { logError } from "../util/error-log";
 import { seal, unseal } from "../util/sealed";
+
+/** The profile there is from the start. */
+export const START_PROFILE = "standard";
 
 /** What the file holds: the variable plus its value, in the clear (`text`) or encrypted by the OS and
  *  base64-wrapped (`sealed`). */
@@ -59,20 +64,101 @@ function stored(variables: StoredVar[], encryptValues: boolean): Promise<StoredV
   return Promise.all(variables.map(encryptValues ? sealed : inTheClear));
 }
 
-/** The file as read: the rows understood, and the rest kept verbatim for the next write. */
-interface Contents {
+/** A profile as read: its rows understood, and the rest kept verbatim for the next write. */
+interface StoredProfile {
+  id: string;
+  name: string;
+  isDefault: boolean;
   variables: StoredVar[];
   others: unknown[];
 }
 
+/** The file as read: its profiles, exactly one the default, and the rest kept verbatim. */
+interface Contents {
+  profiles: StoredProfile[];
+  others: unknown[];
+}
+
+function newProfile(id: string, name: string): StoredProfile {
+  return { id, name, isDefault: false, variables: [], others: [] };
+}
+
+function isStoredProfile(entry: unknown): entry is { id: string; name: string; default?: unknown; variables: unknown[] } {
+  return hasStrings(entry, "id", "name") && Array.isArray(entry.variables);
+}
+
+/** `profile` with the variables `added`, which replace those of their names: never two rows. By the
+ *  machine's rule: on win32 `gitlab_token` would be a second GITLAB_TOKEN in every tab. */
+function withVariables(profile: StoredProfile, added: StoredVar[]): StoredProfile {
+  const names = new Set(added.map((variable) => machineName(variable.name)));
+  const kept = profile.variables.filter((variable) => !names.has(machineName(variable.name)));
+  return { ...profile, variables: [...kept, ...added] };
+}
+
+/** The file's list as its profiles. There is always one, and the first is the default where none is
+ *  marked. */
+function contentsOf(parsed: unknown[]): Contents {
+  const profiles = parsed.filter(isStoredProfile).map((entry): StoredProfile => ({
+    id: entry.id,
+    name: entry.name,
+    isDefault: entry.default === true,
+    variables: entry.variables.filter(isStoredVar),
+    others: entry.variables.filter((variable) => !isStoredVar(variable)),
+  }));
+  // A file from before the profiles is a list of variables, taken for the start profile's and kept
+  // there by the next write. Goes on 2027-06-01.
+  const rows = parsed.filter(isStoredVar);
+  if ((rows.length > 0 || profiles.length === 0) && !profiles.some((profile) => profile.id === START_PROFILE)) {
+    profiles.unshift(newProfile(START_PROFILE, "Standard"));
+  }
+  const standing = profiles.find((profile) => profile.isDefault) ?? profiles[0];
+  return {
+    profiles: profiles.map((profile) => ({
+      ...(profile.id === START_PROFILE ? withVariables(profile, rows) : profile),
+      isDefault: profile === standing,
+    })),
+    others: parsed.filter((entry) => !isStoredProfile(entry) && !isStoredVar(entry)),
+  };
+}
+
+/** A change of a profile that is gone. */
+export const PROFILE_DELETED = "The profile was deleted meanwhile";
+
+/** The profile a change is about; throws where it was deleted since, so it never lands in another. */
+function storedProfile({ profiles }: Contents, profileId: string): StoredProfile {
+  const profile = profiles.find((candidate) => candidate.id === profileId);
+  if (!profile) {
+    throw new Error(PROFILE_DELETED);
+  }
+  return profile;
+}
+
+function withProfile(contents: Contents, changed: StoredProfile): Contents {
+  return { ...contents, profiles: contents.profiles.map((profile) => (profile.id === changed.id ? changed : profile)) };
+}
+
+/** A row of the Settings' tab as the profile then holds it. */
+function editedRow(row: EnvEdit, { variables }: StoredProfile): StoredVar {
+  if (row.value !== undefined) {
+    return { name: row.name, text: row.value };
+  }
+  const kept = variables.find((variable) => variable.name === row.from);
+  if (!kept) {
+    throw new Error(`${row.name} has no value: it was deleted meanwhile`);
+  }
+  return { ...kept, name: row.name };
+}
+
 /**
- * The environment variables TET sets in the tabs it starts (pty.ts's `TerminalEnv.stored`), global to
- * every project: encrypted or in the clear as the Environment tab says (`encryptValues`), and set over
- * what the machine sets itself, said in a notice. A value leaves this class only into a tab's
- * environment, an agent's home (homes.ts) also to what reads its sessions and to the agents TET asks
- * itself; the renderer and `tet-ctl` never see one. A running tab takes them up only when restarted,
- * the asking one too (`restartRequired`), and a home only a TET restarted (`appRestartRequired`). None
- * in a sandbox, whose side neither admits the verbs nor mentions them (`ControlSide.admits`).
+ * The environment variables TET sets in the tabs it starts (pty.ts's `TerminalEnv.stored`), in
+ * profiles (`EnvProfile`), a project's tabs taking its own (`Project.envProfile`): encrypted or in the clear
+ * as the Environment tab says (`encryptValues`), and set over what the machine sets itself, said in a
+ * notice. A value leaves this class only into a tab's environment and the agents TET asks itself, an
+ * agent's home (homes.ts) also to what reads its sessions; the renderer and `tet-ctl` never see one. A
+ * running tab takes them up only when restarted, the asking one too (`restartRequired`), and a home
+ * only where its project's profile is applied (`setProjectEnvProfile`) or TET restarted
+ * (`appRestartRequired`). None in a sandbox, whose side neither admits the verbs nor mentions them
+ * (`ControlSide.admits`).
  *
  * Read from the file on every call, never held: the file is small, and what changed it from outside
  * is neither hidden nor overwritten. A file that cannot be read is written over by nothing — every
@@ -87,76 +173,92 @@ export class EnvStore {
     dataRoot: string,
     /** The Environment tab's checkbox (EnvironmentSettings), read at each change. */
     private readonly encryptValues: () => boolean,
+    /** The names of the projects running in the profile, read at each use. */
+    private readonly projectsOf: (profileId: string) => string[],
   ) {
     this.file = path.join(dataRoot, "environment.json");
   }
 
-  /** Nothing when the file cannot be read; every change says why. */
-  list(): EnvVarInfo[] {
-    return this.readable()?.variables.map(toInfo) ?? [];
+  /** The start profile alone when the file cannot be read; every change says why. */
+  profiles(): EnvProfile[] {
+    return this.readable().profiles.map(({ id, name, isDefault, variables }) => ({
+      id,
+      name,
+      isDefault,
+      variables: variables.map(toInfo),
+      projects: this.projectsOf(id),
+    }));
   }
 
-  info(name: string): EnvVarInfo | undefined {
-    const entry = this.readable()?.variables.find((variable) => machineName(variable.name) === machineName(name));
-    return entry && toInfo(entry);
+  /** There always is one (`profileOf`). */
+  profile(profileId?: string): EnvProfile {
+    return profileOf(this.profiles(), profileId)!;
   }
 
-  /** Every value, for a tab's start; one that cannot be decrypted is left out. */
-  async values(): Promise<Record<string, string>> {
+  /** Every value of the profile (`profile`), for a tab's start; one that cannot be decrypted is left out. */
+  async values(profileId?: string): Promise<Record<string, string>> {
+    const { variables } = profileOf(this.readable().profiles, profileId)!;
     const entries = await Promise.all(
-      (this.readable()?.variables ?? []).map(async (entry): Promise<[string, string | undefined]> => [entry.name, await valueOf(entry)]),
+      variables.map(async (entry): Promise<[string, string | undefined]> => [entry.name, await valueOf(entry)]),
     );
     return Object.fromEntries(entries.filter((entry): entry is [string, string] => entry[1] !== undefined));
   }
 
-  /** Adds the variables, or replaces what is stored under their names — never two rows. */
-  set(variables: EnvAnswer[]): Promise<void> {
+  /** Adds the variables to the profile, or replaces what is stored under their names there. */
+  set(profileId: string, variables: EnvAnswer[]): Promise<void> {
     return this.serial(async () => {
-      const added = variables.map((variable): StoredVar => ({ name: variable.name, text: variable.value }));
-      // By the machine's rule: on win32 `gitlab_token` would be a second GITLAB_TOKEN in every tab.
-      const names = new Set(added.map((variable) => machineName(variable.name)));
       const contents = this.read();
-      const kept = contents.variables.filter((variable) => !names.has(machineName(variable.name)));
-      this.write({ ...contents, variables: await stored([...kept, ...added], this.encryptValues()) });
+      const added = variables.map((variable): StoredVar => ({ name: variable.name, text: variable.value }));
+      const profile = withVariables(storedProfile(contents, profileId), added);
+      this.write(withProfile(contents, { ...profile, variables: await stored(profile.variables, this.encryptValues()) }));
     });
   }
 
   /**
-   * The Settings' Environment tab on Save: every variable there is, as edited — a row without a new
-   * value keeps its stored one, even renamed; one left out is deleted — all kept as `encryptValues`
-   * says. Throws before changing anything, naming the first row it cannot take (envEditRefusal), or
-   * where the OS offers no encryption.
+   * The Settings' Environment tab on Save: every profile there is, as edited, and every variable of
+   * each — a row without a new value keeps its stored one, even renamed; one left out is deleted, as a
+   * profile is — all kept as `encryptValues` says. Throws before changing anything, naming the first
+   * row it cannot take (envEditRefusal), a profile deleted under its projects, or where the OS offers
+   * no encryption.
    */
-  edit(rows: EnvEdit[], encryptValues: boolean): Promise<void> {
+  edit(edits: EnvProfileEdit[], encryptValues: boolean): Promise<void> {
     return this.serial(async () => {
-      const refusal = envEditRefusal(rows, PLATFORM.envNamesIgnoreCase);
+      const refusal = envEditRefusal(edits, PLATFORM.envNamesIgnoreCase);
       if (refusal) {
         throw new Error(refusal);
       }
+      if (edits.filter((edit) => edit.isDefault).length !== 1) {
+        throw new Error("Exactly one profile is the default");
+      }
       const contents = this.read();
-      const variables = rows.map((row): StoredVar => {
-        if (row.value !== undefined) {
-          return { name: row.name, text: row.value };
+      const profiles = await Promise.all(
+        edits.map(async (edit): Promise<StoredProfile> => {
+          const profile = edit.id === undefined ? newProfile(randomUUID(), "") : storedProfile(contents, edit.id);
+          const variables = edit.variables.map((row) => editedRow(row, profile));
+          return { ...profile, name: edit.name.trim(), isDefault: edit.isDefault, variables: await stored(variables, encryptValues) };
+        }),
+      );
+      // Right before the write: a project may have been given one of them meanwhile.
+      for (const { id, name } of contents.profiles.filter((profile) => !profiles.some((kept) => kept.id === profile.id))) {
+        const projects = this.projectsOf(id);
+        if (projects.length > 0) {
+          throw new Error(`${name} cannot be deleted: ${usedBy(projects)}`);
         }
-        const kept = contents.variables.find((variable) => variable.name === row.from);
-        if (!kept) {
-          throw new Error(`${row.name} has no value: it was deleted meanwhile`);
-        }
-        return { ...kept, name: row.name };
-      });
-      this.write({ ...contents, variables: await stored(variables, encryptValues) });
+      }
+      this.write({ ...contents, profiles });
     });
   }
 
-  /** False when there was nothing under the name. */
-  remove(name: string): Promise<boolean> {
+  /** False when there was nothing under the name in the profile. */
+  remove(profileId: string, name: string): Promise<boolean> {
     return this.serial(() => {
       const contents = this.read();
-      const kept = contents.variables.filter((variable) => machineName(variable.name) !== machineName(name));
-      if (kept.length === contents.variables.length) {
+      const profile = storedProfile(contents, profileId);
+      const variables = profile.variables.filter((variable) => machineName(variable.name) !== machineName(name));
+      if (variables.length === profile.variables.length) {
         return false;
       }
-      this.write({ ...contents, variables: kept });
+      this.write(withProfile(contents, { ...profile, variables }));
       return true;
     });
   }
@@ -166,9 +268,14 @@ export class EnvStore {
   applyEncryption(): Promise<void> {
     return this.serial(async () => {
       const contents = this.read();
-      const variables = await stored(contents.variables, this.encryptValues());
-      if (variables.some((variable, index) => variable !== contents.variables[index])) {
-        this.write({ ...contents, variables });
+      const profiles = await Promise.all(
+        contents.profiles.map(async (profile) => ({ ...profile, variables: await stored(profile.variables, this.encryptValues()) })),
+      );
+      const changed = profiles.some((profile, index) =>
+        profile.variables.some((variable, at) => variable !== contents.profiles[index].variables[at]),
+      );
+      if (changed) {
+        this.write({ ...contents, profiles });
       }
     }).catch((error: unknown) => logError("could not apply the environment variables' encryption", error));
   }
@@ -186,7 +293,7 @@ export class EnvStore {
       text = fs.readFileSync(this.file, "utf8");
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        return { variables: [], others: [] };
+        return contentsOf([]);
       }
       throw new Error(`${this.file} cannot be read: ${errorMessage(error)}`, { cause: error });
     }
@@ -199,23 +306,26 @@ export class EnvStore {
     if (!Array.isArray(parsed)) {
       throw new Error(`${this.file} is not a list of environment variables; fix or delete it`);
     }
-    return {
-      variables: parsed.filter(isStoredVar),
-      others: parsed.filter((entry) => !isStoredVar(entry)),
-    };
+    return contentsOf(parsed);
   }
 
-  private readable(): Contents | undefined {
+  private readable(): Contents {
     try {
       return this.read();
     } catch (error) {
       logError("could not read the environment variables", error);
-      return undefined;
+      return contentsOf([]);
     }
   }
 
-  private write({ variables, others }: Contents): void {
+  private write({ profiles, others }: Contents): void {
+    const rows = profiles.map(({ id, name, isDefault, variables, others: kept }) => ({
+      id,
+      name,
+      ...(isDefault && { default: true }),
+      variables: [...kept, ...variables],
+    }));
     // Renamed into place: never half a file for `read` to refuse.
-    writeJson(this.file, [...others, ...variables]);
+    writeJson(this.file, [...others, ...rows]);
   }
 }

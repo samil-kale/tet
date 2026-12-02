@@ -6,7 +6,7 @@ import { Checkbox, TextField } from "./Field";
 import { notify } from "./Notices";
 import { createStore, useStore } from "./store";
 
-interface ConfirmOptions {
+export interface ConfirmOptions {
   title: string;
   /** The question, in one line; a sentence naming what it asks about is `named`, here and below. */
   message: ReactNode;
@@ -19,7 +19,8 @@ interface ConfirmOptions {
   /** Whether that checkbox starts ticked. */
   checkboxChecked?: boolean;
   /** Runs the answer while the question still stands, with the header's bar, as `PromptOptions.submit`
-   *  does; it closes once this settles. For an answer that takes the window with it (a restart). */
+   *  does; it closes once this settles. For an answer that takes the window with it (a restart), or
+   *  the tabs the user would go on typing into meanwhile. */
   submit?: (checked: boolean) => Promise<void>;
 }
 

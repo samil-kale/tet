@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import type { AgentSessionInfo, SandboxSessions, SessionProvider, SessionWatch } from "../agent";
+import type { AgentSessionInfo, SandboxSessions, SessionProvider } from "../agent";
 import {
   findEncodedDir,
   listTranscriptDir,
@@ -14,7 +14,7 @@ import {
   truncateTitle,
   watchTranscriptDir,
 } from "../transcript";
-import { agentHome } from "../homes";
+import { agentHome, type AgentHomes } from "../homes";
 import { SANDBOX_HOME } from "../hook-target";
 import { appendInside, removeInside } from "../../util/path-inside";
 
@@ -26,36 +26,25 @@ const HOME_ENV = "CLAUDE_CONFIG_DIR";
  *  (claudeSandboxSessions). */
 export const claudeSessionProvider: SessionProvider = {
   homeEnv: HOME_ENV,
-
-  list(cwd: string): Promise<AgentSessionInfo[]> {
-    return listIn(projectsRoot(), cwd);
-  },
-
-  resumeArgs(sessionId: string): string[] {
-    return ["--resume", sessionId];
-  },
-
-  remove(_executable: string, cwd: string, sessionId: string): Promise<void> {
-    return removeIn(projectsRoot(), cwd, sessionId);
-  },
-
-  rename(_executable: string, cwd: string, sessionId: string, title: string): Promise<void> {
-    return renameIn(projectsRoot(), cwd, sessionId, title);
-  },
-
-  files(cwd: string, sessionId: string): Promise<string[]> {
-    return filesIn(projectsRoot(), cwd, sessionId);
-  },
-
-  /** watchTranscriptDir handles a project directory that doesn't exist yet and ignores a
-   *  session's `subagents/` subdirectory. */
-  watch(cwd: string, onChange: () => void): SessionWatch {
-    return watchTranscriptDir(
-      projectsRoot,
-      () => findProjectDir(projectsRoot(), cwd),
-      (filename) => filename.endsWith(".jsonl"),
-      onChange,
-    );
+  home: claudeConfigDir,
+  resumeArgs: (sessionId) => ["--resume", sessionId],
+  at: (home, cwd) => {
+    const projects = path.join(home, "projects");
+    return {
+      list: () => listIn(projects, cwd),
+      remove: (sessionId) => removeIn(projects, cwd, sessionId),
+      rename: (sessionId, title) => renameIn(projects, cwd, sessionId, title),
+      files: (sessionId) => filesIn(projects, cwd, sessionId),
+      // Handles a project directory that doesn't exist yet and ignores a session's `subagents/`
+      // subdirectory.
+      watch: (onChange) =>
+        watchTranscriptDir(
+          projects,
+          () => findProjectDir(projects, cwd),
+          (filename) => filename.endsWith(".jsonl"),
+          onChange,
+        ),
+    };
   },
 };
 
@@ -115,7 +104,7 @@ function listIn(root: string, cwd: string): Promise<AgentSessionInfo[]> {
   );
 }
 
-/** A missing project directory or transcript resolves (SessionProvider.remove): the session is
+/** A missing project directory or transcript resolves (SessionStore.remove): the session is
  *  already gone. Nothing outside `within` is removed. */
 async function removeIn(root: string, cwd: string, sessionId: string, within = root): Promise<void> {
   const projectDir = await findProjectDir(root, cwd);
@@ -152,12 +141,8 @@ async function renameIn(root: string, cwd: string, sessionId: string, title: str
 }
 
 /** Claude Code's config root, where its sessions and skills live. */
-export function claudeConfigDir(): string {
-  return agentHome(HOME_ENV, ".claude");
-}
-
-function projectsRoot(): string {
-  return path.join(claudeConfigDir(), "projects");
+export function claudeConfigDir(homes: AgentHomes): string {
+  return agentHome(homes, HOME_ENV, ".claude");
 }
 
 /** Claude Code's folder name for a cwd: every non-alphanumeric as `-`; past PROJECT_DIR_MAX

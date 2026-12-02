@@ -37,6 +37,8 @@ import { logFailure } from "../util/json-file";
  */
 export interface ChangeRequestDeps {
   accounts: TrackerAccounts;
+  /** The environment of an agent asked for its title and description. */
+  agentEnv: (projectId: string) => Promise<NodeJS.ProcessEnv>;
   repositories: { get(ref: ProjectRef): OpenRepository | undefined };
   settings: SettingsAccess;
   store: ProjectStore;
@@ -176,7 +178,7 @@ export async function changeRequestPeople(
 
 /** Its title and description, suggested from the commits `into`, the branch it merges into, lacks. */
 export async function suggestChangeRequest(
-  deps: Pick<ChangeRequestDeps, "repositories" | "settings" | "store">,
+  deps: Pick<ChangeRequestDeps, "agentEnv" | "repositories" | "settings" | "store">,
   ref: ProjectRef,
   from: string,
   into: string,
@@ -191,6 +193,7 @@ export async function suggestChangeRequest(
   return suggestText(
     commitSuggesters,
     cwd,
+    await deps.agentEnv(ref.projectId),
     effectivePrompt(texts, "changeRequest"),
     () => git.readRangeContext(cwd, `${target.remote}/${target.into}`, from),
     `No new commits on ${target.head} to merge into ${target.into}`,

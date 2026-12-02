@@ -52,8 +52,8 @@ export const codexAgent: SandboxedAgent = {
     prepare: () => ({ args: [...BASE_ARGS, ...setupCodexHooks(SANDBOX_TARGET)] }),
     // Skills in `~/.codex/skills` and `~/.agents/skills`; `~/.codex/AGENTS.md`, `AGENTS.override.md`
     // preferred. Under the config root the sessions are read from.
-    skills: () => {
-      const home = codexHome();
+    skills: (homes) => {
+      const home = codexHome(homes);
       const instructionsHost = [path.join(home, "AGENTS.override.md"), path.join(home, "AGENTS.md")].find((file) => fs.existsSync(file));
       return {
         skills: [{ host: path.join(home, "skills"), target: `${SANDBOX_HOME}/.codex/skills` }],

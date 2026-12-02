@@ -381,12 +381,13 @@ on what `ctl-verb.ts` gives them (`ControlDeps`, `ControlTerminals`, `resolveCal
 `src/cli/tet-ctl.ts`.
 
 - **Environment variables** (`src/main/store/environment.ts`): tokens and passwords an agent needs
-  are typed only into TET's dialog (`env-request`), never the chat. One naming an agent's home
-  (`SessionProvider.homeEnv`) is read once, at TET's start (`setAgentHomes`), for the agent's tabs, its
-  sessions and the runs TET makes of it alike. The account of the project's host is kept like them: a
-  host tab gets its token as the host CLI's variables (`tokenEnv`) and as git's login for that host
-  alone, through askpass after the user's helper (`terminals/account-env.ts`); a sandboxed tab only
-  as an Environment row (sbx section).
+  are typed only into TET's dialog (`env-request`), never the chat. They lie in profiles, a project
+  and its worktrees running in one (`Project.envProfile`); the default is only what a new project gets. One
+  naming an agent's home (`SessionProvider.homeEnv`) is read as a project opens and as a profile is
+  applied to it (`setProjectEnvProfile`), for the agent's tabs, its sessions and the runs TET makes of
+  it alike. The account of the project's host is kept like them: a host tab gets its token as the host
+  CLI's variables (`tokenEnv`) and as git's login for that host alone, through askpass after the
+  user's helper (`terminals/account-env.ts`); a sandboxed tab only as an Environment row (sbx section).
 - A caller is a project, a worktree (`TET_WORKTREE`, its key) and a tab; its ids count only with
   the token made for them (`ctl-token.ts`): a terminal gets its tab's token, never the run's.
 - A host caller reaches every project and every one of its tabs; a sandboxed one what runs in a
@@ -412,7 +413,7 @@ the `sbx` CLI.
   paths, skills) and drops are theirs, not TET's.
 - Generated setup targets where it runs, not the host's platform (`HookTarget`).
 - An Environment row takes its value of its own on this machine, else TET's variable of its name —
-  `environment.json`'s, or the project's account (`tokenEnv`) — read at each start
+  the project's profile's, or its account's (`tokenEnv`) — read at each start
   (`SbxLocalStore.environmentValues`): handed over, never copied. An agent's home is none, its
   mounts being at the default one.
 

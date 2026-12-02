@@ -22,6 +22,7 @@ import { ChangeRequestList } from "./lanes/change-requests/ChangeRequestList";
 import { Notices, notify, showProgress, toggleCenter } from "./ui/Notices";
 import { NoticesCenter } from "./ui/NoticesCenter";
 import { ProjectList } from "./lanes/projects/ProjectList";
+import { useEnvProfiles } from "./lanes/projects/use-env-profiles";
 import { useSandboxedProjects } from "./lanes/projects/use-sandboxed-projects";
 import { activeAfterChange, activeAtStart, rememberActive } from "./lanes/projects/active-ref";
 import { SettingsDialog, type SettingsTab } from "./dialogs/SettingsDialog";
@@ -136,6 +137,8 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   const [envRequest, setEnvRequest] = useState<EnvRequest | null>(null);
   /** Each project's SBX enabled state (use-sandboxed-projects.ts). */
   const { sandboxed, forgetSandboxed } = useSandboxedProjects(projects);
+  /** The environment profiles, and what changes a project's (use-env-profiles.ts). */
+  const { envProfiles, loadEnvProfiles, setEnvProfile, applyHomes } = useEnvProfiles(resolvedRefs, tabs);
 
   // Before onNotice, whose subscription tells main the window listens.
   useEffect(() => window.tet.onNoticeProgress(showProgress), []);
@@ -434,7 +437,10 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   const closeAdd = useCallback(() => setAddOpen(false), []);
   const openSettings = useCallback(() => setSettingsOpen({}), []);
   const openAccounts = useCallback(() => setSettingsOpen({ tab: "accounts" }), []);
-  const closeSettings = useCallback(() => setSettingsOpen(null), []);
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(null);
+    loadEnvProfiles();
+  }, [loadEnvProfiles]);
   const openSbxSettings = useCallback(
     (projectId: string) => setSbxSettingsProject(projects.find((candidate) => candidate.id === projectId) ?? null),
     [projects],
@@ -522,6 +528,8 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
                       onShowFinished={showFinished}
                       onShowWaiting={showWaiting}
                       onSbxSettings={openSbxSettings}
+                      envProfiles={envProfiles}
+                      onSetEnvProfile={setEnvProfile}
                       runIn={runIn}
                       busy={projectListBusy}
                       worktreesSupported={worktreesSupported}
@@ -650,7 +658,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
 
       {addOpen && <AddRepositoryDialog onClose={closeAdd} />}
 
-      {settingsOpen && <SettingsDialog tab={settingsOpen.tab} onClose={closeSettings} />}
+      {settingsOpen && <SettingsDialog tab={settingsOpen.tab} onHomesSaved={applyHomes} onClose={closeSettings} />}
       {sbxSettingsProject && <SbxSettingsDialog key={sbxSettingsProject.id} project={sbxSettingsProject} onClose={closeSbxSettings} />}
       {envRequest && <EnvDialog key={envRequest.id} request={envRequest} onClose={closeEnvRequest} />}
 

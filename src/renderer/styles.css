@@ -3616,12 +3616,12 @@ button.change-request-check:hover {
   scrollbar-gutter: stable;
 }
 
-/* The Environment tab fills the body (`FieldColumn`'s `fill`), and only its rows scroll: the text
-   above them stays put, and the body never needs a bar of its own besides theirs. The rows' box is
+/* The Environment tab fills the body (`FieldColumn`'s `fill`), and only its rows scroll: what is above
+   them stays put, and the body never needs a bar of its own besides theirs. The rows' box is
    as tall as its rows, so what comes after the section follows the last one, and shrinks to scroll
    once they outgrow it. The same for the SBX Settings' rows: a tab's one section, and the Docker
    account's tokens. */
-.settings-environment .dialog-field,
+.settings-environment .dialog-field:has(> .row-section-rows),
 .sbx-settings-tab > .dialog-field,
 .sbx-account .dialog-field {
   flex: 1;
@@ -3810,7 +3810,7 @@ button.change-request-check:hover {
 /* Add repository ------------------------------------------------------------------------- */
 
 /* A list beside what its picked row shows, IntelliJ's master-detail: the Add Repository dialog's
-   Remote tab, the Settings' Accounts and Prompts tabs. */
+   Remote tab, the Settings' Accounts, Prompts and Environment tabs. */
 .master-detail {
   display: flex;
   gap: 12px;
@@ -3832,7 +3832,8 @@ button.change-request-check:hover {
   border-right: 1px solid var(--tet-app-border);
 }
 
-.account-add {
+/* What adds a row, under the rows. */
+.master-add {
   padding: 7px;
 }
 

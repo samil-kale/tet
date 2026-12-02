@@ -7,7 +7,7 @@ import { effectivePrompt } from "../../shared/prompts";
 import { writeDropFile } from "../store/drops";
 import type { NoticeSeverity } from "../../shared/types/app";
 import type { ProjectRef } from "../../shared/types/project";
-import type { TerminalStatus } from "../../shared/types/terminals";
+import { turnMarked, type TerminalStatus } from "../../shared/types/terminals";
 import type { ResolvedRef } from "../store/resolved-ref";
 import type { SettingsStore } from "../store/settings";
 import { logError } from "../util/error-log";
@@ -18,7 +18,7 @@ import { spawnAgentProcess, storedEnvOf, type TerminalEnv } from "./pty";
 import { INTERRUPT_RECONCILE_MS } from "./reconcile-scheduler";
 import type { StartIndicators } from "./start-indicators";
 import type { HandoverFiles, Launch, LaunchInput, StartingPlace, TabPlace } from "./tab-place";
-import { answersQuestion, awaitsClaim, endTurnQuietly, isSavedCommandTab, resumeArgsOf, turnMarked, type TabState } from "./tab-state";
+import { answersQuestion, awaitsClaim, endTurnQuietly, isSavedCommandTab, resumeArgsOf, type TabState } from "./tab-state";
 import { TerminalSession } from "./terminal-session";
 
 // How long after a fresh tab's Enter its close waits for the hook naming its session
@@ -95,6 +95,9 @@ export function removeHandoverCopy(dir: string): void {
 export class TabRuns {
   /** By tab id, of the tabs on the strip, archived, or closing. */
   private readonly runs = new Map<string, TabRun>();
+  /** How often the environment profile changed: a start that began before one read the old one's
+   *  variables and home, and is begun again (startTab). */
+  private profileChanges = 0;
 
   constructor(
     private readonly at: ResolvedRef,
@@ -151,7 +154,7 @@ export class TabRuns {
       return false;
     }
     this.runOf(tabId).size ??= CONTROL_START_SIZE;
-    return this.restartTab(tabId);
+    return this.restartTab(tabId) !== undefined;
   }
 
   handleResize(tabId: string, cols: number, rows: number): void {
@@ -187,6 +190,8 @@ export class TabRuns {
       return;
     }
     run.starting = true;
+    const { profileChanges } = this;
+    let outdated = false;
     // Released after `startSession` acquires the next one, or the bar flickers.
     this.target.indicators.acquire(tabId);
     const runtime = this.target.runtimeFor(tab.agentId);
@@ -207,8 +212,11 @@ export class TabRuns {
         const launch = await place.launch(this.launchInput(tab));
         const [stored, account] = await Promise.all([this.storedOf(place.side), this.accountOf(place.side)]);
         const dims = this.runs.get(tabId)?.size;
-        if (!dims || !this.target.onStrip(tab) || this.sessionOf(tabId) || tab.openedInTerminal) {
-          // Closed (or opened in a terminal) while the setup ran: nothing reads a copy it made.
+        // Closed (or opened in a terminal) while the setup ran.
+        const gone = !dims || !this.target.onStrip(tab) || this.sessionOf(tabId) !== undefined || tab.openedInTerminal === true;
+        outdated = !gone && profileChanges !== this.profileChanges;
+        if (gone || outdated) {
+          // Nothing reads a copy it made.
           if (launch.handoverDir !== undefined) {
             removeHandoverCopy(launch.handoverDir);
           }
@@ -224,6 +232,9 @@ export class TabRuns {
       .finally(() => {
         // A leftover entry would make every later resize return as "still starting".
         this.endRun(tabId, "starting");
+        if (outdated) {
+          this.startTab(tab);
+        }
         this.target.indicators.release(tabId);
       });
   }
@@ -243,7 +254,7 @@ export class TabRuns {
 
   /** The variables kept in TET, read for a start on `side`: only where they reach it. */
   private storedOf(side: TabPlace["side"]): Promise<Record<string, string>> {
-    return side.storedEnv ? this.terminalEnv.stored() : Promise.resolve({});
+    return side.storedEnv ? this.terminalEnv.stored(this.at.ref.projectId) : Promise.resolve({});
   }
 
   /** What a tab on `side` gets of the project's account: only where the stored variables reach it. */
@@ -458,44 +469,46 @@ export class TabRuns {
    * its mounts may have changed outside TET, so checks, sandbox and mounts are redone and the
    * session resumed. With `running`, a running one quits first, then takes the same path. Only the
    * window asks that (the tab menu, the environment dialog), never `tabs-restart`, which would let an
-   * agent end another's session or its own. A tab not fitted yet waits for its first fit. False where
-   * there was nothing to restart. One whose process outlives the quit stays as it is, said in a notice.
+   * agent end another's session or its own; and the environment profile's change. A tab not fitted yet
+   * waits for its first fit. Undefined where there was nothing to restart, else resolves once the old
+   * process is gone and the new one's start is underway. One whose process outlives the quit stays as
+   * it is, said in a notice.
    */
-  restartTab(tabId: string, running = false): boolean {
+  restartTab(tabId: string, running = false): Promise<void> | undefined {
     const tab = this.target.tabOf(tabId);
     if (!tab) {
-      return false;
+      return undefined;
     }
     if (isSavedCommandTab(tab)) {
       // Its process ends in `restart()`: a running one only when the window asks.
       if (!running && tab.status === "running") {
-        return false;
+        return undefined;
       }
       const session = this.sessionOf(tabId);
       if (!session) {
-        return false;
+        return undefined;
       }
       tab.restarted = true;
-      void this.storedOf(this.target.placeOf(tab).side).then((stored) => {
+      const { side } = this.target.placeOf(tab);
+      return Promise.all([this.storedOf(side), this.accountOf(side)]).then(([stored, account]) => {
         // Closed, or started by a second click, while the variables were read.
         if (this.sessionOf(tabId) === session && (running || tab.status !== "running")) {
-          session.restart(stored);
+          return session.restart({ stored, account });
         }
       });
-      return true;
     }
     if (!this.runs.get(tabId)?.size) {
-      return false;
+      return undefined;
     }
     if (running && tab.status === "running") {
       // Asked to quit first, so its exit handlers run, then the start path below — as the
       // environment dialog's Save does it, so the tab takes up what was saved meanwhile (pty.ts).
       if (this.runs.get(tabId)?.restarting) {
-        return false;
+        return undefined;
       }
       this.runOf(tabId).restarting = true;
       const session = this.sessionOf(tabId);
-      void this.quit(tab).then((gone) => {
+      return this.quit(tab).then((gone) => {
         this.endRun(tabId, "restarting");
         // Closed meanwhile, or started anew by something else: nothing left to start.
         if (!this.target.onStrip(tab) || this.sessionOf(tabId) !== session) {
@@ -509,10 +522,9 @@ export class TabRuns {
         tab.restarted = true;
         this.startTab(tab);
       });
-      return true;
     }
     if (tab.status !== "stopped" && tab.status !== "error") {
-      return false;
+      return undefined;
     }
     // `startTab` gives up on a tab that already has a session.
     this.endRun(tabId, "session");
@@ -521,7 +533,12 @@ export class TabRuns {
     this.target.postTabs();
     // The status stays until the new process reports, so a start giving up again offers Restart.
     this.startTab(tab);
-    return true;
+    return Promise.resolve();
+  }
+
+  /** The project's environment profile changed: what is starting begins again with it. */
+  profileChanged(): void {
+    this.profileChanges += 1;
   }
 
   /** Its process outlived a stop (TerminalSession.stop): nothing starts beside it, as two processes
@@ -588,15 +605,20 @@ export class TabRuns {
 
   /**
    * A tab leaving the strip, closed or archived: its fit is over, and its process is let go once it
-   * quit or was given up on. Still listed until then, so a dispose meanwhile stops it. What that
-   * resolves on, none where it has no process.
+   * quit or was given up on (`outlived`). Still listed until then, so a dispose meanwhile stops it. What
+   * that resolves on, none where it has no process.
    */
-  end(tab: TabState): Promise<void> | undefined {
+  end(tab: TabState, outlived?: () => void): Promise<void> | undefined {
     this.endRun(tab.tabId, "size");
     if (!this.hasSession(tab.tabId)) {
       return undefined;
     }
-    return this.quit(tab).then(() => this.endRun(tab.tabId, "session"));
+    return this.quit(tab).then((gone) => {
+      this.endRun(tab.tabId, "session");
+      if (gone === false) {
+        outlived?.();
+      }
+    });
   }
 
   /**

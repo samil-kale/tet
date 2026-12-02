@@ -622,7 +622,7 @@ function addAnnotation(session: Session, kind: AnnotationKind, selected: Selecte
   const annotation: Annotation = { ...selected, id: session.nextId++, kind, comment };
   session.term.clearSelection();
   change(session, { annotations: [...session.snapshot.annotations, annotation] });
-  // Back to the terminal, whichever button, menu or dialog it was made from: Enter and Escape are read there.
+  // Back to the terminal, whichever button, menu or dialog it was made from: Enter is read there.
   session.term.focus();
 }
 

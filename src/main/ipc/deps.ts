@@ -31,6 +31,9 @@ export interface IpcDeps {
   /** What a sandboxed tab's checks read of TET, at each read. */
   sandboxChannel: () => SandboxChannel;
   environment: EnvStore;
+  /** The environment of an agent TET runs itself, outside a tab: with the variables kept in TET as the
+   *  project's tabs take them, the default profile's without one. */
+  agentEnv: (projectId?: string) => Promise<NodeJS.ProcessEnv>;
   /** Shared with the control channel's `env-request`. */
   envRequests: EnvRequests;
   repositories: RepositoryManager;

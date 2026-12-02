@@ -6,8 +6,8 @@ import { describe, it } from "node:test";
 import { PLATFORM } from "../../src/main/util/host-platform";
 import { dropOuterKept, machineSets } from "../../src/main/store/env-names";
 import { EnvRequests } from "../../src/main/ctl/env-requests";
-import { EnvStore } from "../../src/main/store/environment";
-import type { EnvRequest } from "../../src/shared/types/environment";
+import { EnvStore, START_PROFILE } from "../../src/main/store/environment";
+import type { EnvEdit, EnvProfileEdit, EnvRequest } from "../../src/shared/types/environment";
 import { ProjectStore } from "../../src/main/store/project-store";
 import { agentConfigDir, prepareDataRoot } from "../../src/main/store/data-root";
 import { writeJson } from "../../src/main/util/json-file";
@@ -303,53 +303,76 @@ describe("the environment variables kept in TET", () => {
   const tempRoot = (): string => tempDir("tet-environment-");
   const row = (name: string, value: string): { name: string; value: string } => ({ name, value });
   /** The checkbox unticked: what these rows are about is not how their values lie. */
-  const clearStore = (root: string): EnvStore => new EnvStore(root, () => false);
+  const clearStore = (root: string): EnvStore =>
+    new EnvStore(
+      root,
+      () => false,
+      () => [],
+    );
   const fileOf = (root: string): string => fs.readFileSync(path.join(root, "environment.json"), "utf8");
+  /** The file's variables of the start profile. */
+  const rowsOf = (root: string): unknown => (JSON.parse(fileOf(root)) as { variables: unknown }[])[0].variables;
+  /** The start profile as the Settings' tab saves it. */
+  const standard = (variables: EnvEdit[]): EnvProfileEdit => ({ id: START_PROFILE, name: "Standard", isDefault: true, variables });
+  /** Saves `store` with a second profile, and answers its id. */
+  const addWork = async (store: EnvStore, variables: EnvEdit[] = []): Promise<string> => {
+    const kept = store.profile(START_PROFILE).variables.map(({ name }) => ({ name, from: name }));
+    await store.edit([standard(kept), { name: "Work", isDefault: false, variables }], false);
+    return store.profiles()[1].id;
+  };
 
   it("keep one row per name, hand out their values, and read the file fresh every time", async () => {
     const root = tempRoot();
     const store = clearStore(root);
-    await store.set([row("GITLAB_TOKEN", "old")]);
-    await store.set([row("GITLAB_TOKEN", "new"), row("STRIPE_KEY", "sk")]);
-    assert.deepEqual(store.list(), [
+    await store.set(START_PROFILE, [row("GITLAB_TOKEN", "old")]);
+    await store.set(START_PROFILE, [row("GITLAB_TOKEN", "new"), row("STRIPE_KEY", "sk")]);
+    assert.deepEqual(store.profile().variables, [
       { name: "GITLAB_TOKEN", overridesMachine: false },
       { name: "STRIPE_KEY", overridesMachine: false },
     ]);
     // Its own name: the first one in process.env may be one a TET this runs in kept (KEPT_ENV_NAME).
     await withEnvAsync({ TET_TEST_MACHINE: "machine" }, async () => {
-      await store.set([row("TET_TEST_MACHINE", "x")]);
-      assert.equal(store.info("TET_TEST_MACHINE")?.overridesMachine, true, "one this machine sets too");
+      await store.set(START_PROFILE, [row("TET_TEST_MACHINE", "x")]);
+      const machines = store.profile().variables.find((variable) => variable.name === "TET_TEST_MACHINE");
+      assert.equal(machines?.overridesMachine, true, "one this machine sets too");
     });
-    await store.remove("TET_TEST_MACHINE");
+    await store.remove(START_PROFILE, "TET_TEST_MACHINE");
     assert.deepEqual(await store.values(), { GITLAB_TOKEN: "new", STRIPE_KEY: "sk" });
     const other = clearStore(root);
-    assert.equal(await other.remove("STRIPE_KEY"), true);
-    assert.equal(await other.remove("STRIPE_KEY"), false);
+    assert.equal(await other.remove(START_PROFILE, "STRIPE_KEY"), true);
+    assert.equal(await other.remove(START_PROFILE, "STRIPE_KEY"), false);
     assert.deepEqual(await store.values(), { GITLAB_TOKEN: "new" }, "a change from outside is seen, not overwritten");
   });
 
   it("take a name in another case for the same variable where the machine does", { skip: !PLATFORM.envNamesIgnoreCase }, async () => {
     const store = clearStore(tempRoot());
-    await store.set([row("gitlab_token", "old")]);
-    await store.set([row("GITLAB_TOKEN", "new")]);
+    await store.set(START_PROFILE, [row("gitlab_token", "old")]);
+    await store.set(START_PROFILE, [row("GITLAB_TOKEN", "new")]);
     assert.deepEqual(await store.values(), { GITLAB_TOKEN: "new" }, "one variable, not two in every tab");
-    assert.equal(store.info("gitlab_token")?.name, "GITLAB_TOKEN");
-    assert.equal(await store.remove("gitlab_token"), true);
+    assert.deepEqual(
+      store.profile().variables.map((variable) => variable.name),
+      ["GITLAB_TOKEN"],
+    );
+    assert.equal(await store.remove(START_PROFILE, "gitlab_token"), true);
     assert.deepEqual(await store.values(), {});
   });
 
   it("lie encrypted while the checkbox is ticked and in the clear once it is not", async () => {
     fakeSafeStorage();
     const root = tempRoot();
-    const store = new EnvStore(root, () => true);
-    await store.set([row("GITLAB_TOKEN", "secret")]);
+    const store = new EnvStore(
+      root,
+      () => true,
+      () => [],
+    );
+    await store.set(START_PROFILE, [row("GITLAB_TOKEN", "secret")]);
     assert.doesNotMatch(fileOf(root), /secret/, "never in the clear");
     assert.deepEqual(await store.values(), { GITLAB_TOKEN: "secret" });
 
-    await store.edit([{ name: "GITLAB_TOKEN", from: "GITLAB_TOKEN" }], false);
-    assert.deepEqual(JSON.parse(fileOf(root)), [{ name: "GITLAB_TOKEN", text: "secret" }]);
+    await store.edit([standard([{ name: "GITLAB_TOKEN", from: "GITLAB_TOKEN" }])], false);
+    assert.deepEqual(rowsOf(root), [{ name: "GITLAB_TOKEN", text: "secret" }]);
 
-    await store.edit([{ name: "GITLAB_API_TOKEN", from: "GITLAB_TOKEN" }], true);
+    await store.edit([standard([{ name: "GITLAB_API_TOKEN", from: "GITLAB_TOKEN" }])], true);
     assert.doesNotMatch(fileOf(root), /secret/, "encrypted again, renamed with its value");
     assert.deepEqual(await store.values(), { GITLAB_API_TOKEN: "secret" });
   });
@@ -357,16 +380,24 @@ describe("the environment variables kept in TET", () => {
   it("bring the file to the checkbox at TET's start, writing only what that changes", async () => {
     fakeSafeStorage();
     const root = tempRoot();
-    await clearStore(root).set([row("GITLAB_TOKEN", "secret")]);
-    await new EnvStore(root, () => true).applyEncryption();
+    await clearStore(root).set(START_PROFILE, [row("GITLAB_TOKEN", "secret")]);
+    await new EnvStore(
+      root,
+      () => true,
+      () => [],
+    ).applyEncryption();
     assert.doesNotMatch(fileOf(root), /secret/);
 
     const written = fileOf(root);
-    await new EnvStore(root, () => true).applyEncryption();
+    await new EnvStore(
+      root,
+      () => true,
+      () => [],
+    ).applyEncryption();
     assert.equal(fileOf(root), written, "nothing to change");
 
     await clearStore(root).applyEncryption();
-    assert.deepEqual(JSON.parse(fileOf(root)), [{ name: "GITLAB_TOKEN", text: "secret" }]);
+    assert.deepEqual(rowsOf(root), [{ name: "GITLAB_TOKEN", text: "secret" }]);
   });
 
   it("keep a value sealed under another keychain, out of the tabs, until it is replaced", async () => {
@@ -378,18 +409,22 @@ describe("the environment variables kept in TET", () => {
     assert.deepEqual(await store.values(), {});
     await store.applyEncryption();
     assert.deepEqual(JSON.parse(fileOf(root)), [lost], "not lost for the checkbox");
-    await store.set([row("LOST", "typed again")]);
+    await store.set(START_PROFILE, [row("LOST", "typed again")]);
     assert.deepEqual(await store.values(), { LOST: "typed again" });
   });
 
   it("refuse to store a value where the OS offers no encryption, and keep serving what is there", async () => {
     fakeSafeStorage(false);
     const root = tempRoot();
-    await clearStore(root).set([row("GITLAB_TOKEN", "secret")]);
+    await clearStore(root).set(START_PROFILE, [row("GITLAB_TOKEN", "secret")]);
     const before = fileOf(root);
-    const store = new EnvStore(root, () => true);
-    await assert.rejects(store.set([row("STRIPE_KEY", "sk")]), /no keyring.*Encrypt stored values/);
-    await assert.rejects(store.edit([{ name: "GITLAB_TOKEN", from: "GITLAB_TOKEN" }], true), /no keyring/);
+    const store = new EnvStore(
+      root,
+      () => true,
+      () => [],
+    );
+    await assert.rejects(store.set(START_PROFILE, [row("STRIPE_KEY", "sk")]), /no keyring.*Encrypt stored values/);
+    await assert.rejects(store.edit([standard([{ name: "GITLAB_TOKEN", from: "GITLAB_TOKEN" }])], true), /no keyring/);
     await store.applyEncryption();
     assert.equal(fileOf(root), before, "left as it was");
     assert.deepEqual(await store.values(), { GITLAB_TOKEN: "secret" });
@@ -418,21 +453,25 @@ describe("the environment variables kept in TET", () => {
     const unreadable = '[{"name": "GITLAB_TOKEN", "value": "c2VhbGVkOng="}, ';
     fs.writeFileSync(file, unreadable);
     const broken = clearStore(root);
-    assert.deepEqual(broken.list(), []);
+    assert.deepEqual(broken.profile().variables, []);
     assert.deepEqual(await broken.values(), {});
-    await assert.rejects(broken.set([row("GITHUB_TOKEN", "token")]), /environment\.json/);
-    await assert.rejects(broken.remove("GITLAB_TOKEN"), /environment\.json/);
+    await assert.rejects(broken.set(START_PROFILE, [row("GITHUB_TOKEN", "token")]), /environment\.json/);
+    await assert.rejects(broken.remove(START_PROFILE, "GITLAB_TOKEN"), /environment\.json/);
     assert.equal(fs.readFileSync(file, "utf8"), unreadable, "left as it was");
 
     fs.writeFileSync(file, JSON.stringify([{ name: "FUTURE", value: 7 }]));
     const store = clearStore(root);
-    await store.set([row("GITHUB_TOKEN", "token")]);
+    await store.set(START_PROFILE, [row("GITHUB_TOKEN", "token")]);
     assert.deepEqual(
       (JSON.parse(fs.readFileSync(file, "utf8")) as { name: string }[]).map((entry) => entry.name),
-      ["FUTURE", "GITHUB_TOKEN"],
+      ["FUTURE", "Standard"],
     );
+    const newer = [{ name: "FUTURE", value: 7 }];
+    fs.writeFileSync(file, JSON.stringify([{ id: START_PROFILE, name: "Standard", default: true, variables: newer }]));
+    await store.set(START_PROFILE, [row("GITHUB_TOKEN", "token")]);
+    assert.deepEqual(rowsOf(root), [...newer, { name: "GITHUB_TOKEN", text: "token" }], "in a profile too");
     assert.deepEqual(
-      store.list().map((entry) => entry.name),
+      store.profile().variables.map((entry) => entry.name),
       ["GITHUB_TOKEN"],
       "listed only when understood",
     );
@@ -440,12 +479,14 @@ describe("the environment variables kept in TET", () => {
 
   it("take the Settings' tab whole: added, renamed with its value, replaced, and the rest deleted", async () => {
     const store = clearStore(tempRoot());
-    await store.set([row("GITLAB_TOKEN", "gl"), row("STRIPE_KEY", "sk"), row("OLD", "o")]);
+    await store.set(START_PROFILE, [row("GITLAB_TOKEN", "gl"), row("STRIPE_KEY", "sk"), row("OLD", "o")]);
     await store.edit(
       [
-        { name: "GITLAB_API_TOKEN", from: "GITLAB_TOKEN" },
-        { name: "STRIPE_KEY", from: "STRIPE_KEY", value: "sk-new" },
-        { name: "SENDGRID_API_KEY", value: "sg" },
+        standard([
+          { name: "GITLAB_API_TOKEN", from: "GITLAB_TOKEN" },
+          { name: "STRIPE_KEY", from: "STRIPE_KEY", value: "sk-new" },
+          { name: "SENDGRID_API_KEY", value: "sg" },
+        ]),
       ],
       false,
     );
@@ -454,7 +495,7 @@ describe("the environment variables kept in TET", () => {
 
   it("refuse the Settings' tab with a row it cannot take, changing nothing", async () => {
     const store = clearStore(tempRoot());
-    await store.set([row("GITLAB_TOKEN", "gl")]);
+    await store.set(START_PROFILE, [row("GITLAB_TOKEN", "gl")]);
     const refusals: [{ name: string; from?: string; value?: string }[], RegExp][] = [
       [[{ name: "1TOKEN", value: "x" }], /not an environment variable name/],
       [[{ name: "Path", value: "x" }], /TET's own to set/],
@@ -468,14 +509,14 @@ describe("the environment variables kept in TET", () => {
       ],
     ];
     for (const [rows, refusal] of refusals) {
-      await assert.rejects(store.edit(rows, false), refusal);
+      await assert.rejects(store.edit([standard(rows)], false), refusal);
     }
     assert.deepEqual(await store.values(), { GITLAB_TOKEN: "gl" }, "left as it was");
   });
 
   it("are asked for one request at a time, several names in one, every one needing a value", async () => {
     const store = clearStore(tempRoot());
-    await store.set([row("AUTOCONTRACT_USER", "old")]);
+    await store.set(START_PROFILE, [row("AUTOCONTRACT_USER", "old")]);
     const shown: EnvRequest[] = [];
     const requests = new EnvRequests(
       store,
@@ -486,8 +527,8 @@ describe("the environment variables kept in TET", () => {
       () => undefined,
     );
     const alive = new AbortController().signal;
-    const first = requests.ask({ names: ["AUTOCONTRACT_USER", "AUTOCONTRACT_PASSWORD"] }, alive);
-    const second = requests.ask({ names: ["GITHUB_TOKEN"] }, alive);
+    const first = requests.ask({ profileId: START_PROFILE, names: ["AUTOCONTRACT_USER", "AUTOCONTRACT_PASSWORD"] }, alive);
+    const second = requests.ask({ profileId: START_PROFILE, names: ["GITHUB_TOKEN"] }, alive);
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(shown.length, 1, "the second waits for the first");
     assert.deepEqual(shown[0].variables, [
@@ -509,6 +550,29 @@ describe("the environment variables kept in TET", () => {
     assert.equal(await second, undefined);
   });
 
+  it("are asked for in the profile named, and kept in that one", async () => {
+    const store = clearStore(tempRoot());
+    await store.set(START_PROFILE, [row("STRIPE_KEY", "own")]);
+    const work = await addWork(store);
+    const shown: EnvRequest[] = [];
+    const requests = new EnvRequests(
+      store,
+      (request) => {
+        shown.push(request);
+        return true;
+      },
+      () => undefined,
+    );
+    const asked = requests.ask({ profileId: work, names: ["STRIPE_KEY"] }, new AbortController().signal);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(shown[0].profile, "Work");
+    assert.deepEqual(shown[0].variables, [{ name: "STRIPE_KEY", overridesMachine: false, stored: false }]);
+    assert.deepEqual(await requests.answer(1, [row("STRIPE_KEY", "work")]), { ok: true });
+    assert.deepEqual(await asked, ["STRIPE_KEY"]);
+    assert.deepEqual(await store.values(work), { STRIPE_KEY: "work" });
+    assert.deepEqual(await store.values(START_PROFILE), { STRIPE_KEY: "own" });
+  });
+
   it("withdraw a request whose caller left, say a late Save saved nothing, and refuse without a window", async () => {
     const withdrawn: number[] = [];
     let listening = true;
@@ -518,7 +582,7 @@ describe("the environment variables kept in TET", () => {
       (id) => withdrawn.push(id),
     );
     const caller = new AbortController();
-    const asked = requests.ask({ names: ["GITHUB_TOKEN"] }, caller.signal);
+    const asked = requests.ask({ profileId: START_PROFILE, names: ["GITHUB_TOKEN"] }, caller.signal);
     await new Promise((resolve) => setImmediate(resolve));
     caller.abort();
     assert.equal(await asked, undefined);
@@ -528,7 +592,114 @@ describe("the environment variables kept in TET", () => {
     assert.match(late.error, /stopped waiting/);
     assert.deepEqual(await requests.answer(1, null), { ok: true }, "a late Cancel needs no words");
     listening = false;
-    await assert.rejects(requests.ask({ names: ["GITHUB_TOKEN"] }, new AbortController().signal), /not ready/);
+    await assert.rejects(requests.ask({ profileId: START_PROFILE, names: ["GITHUB_TOKEN"] }, new AbortController().signal), /not ready/);
+  });
+});
+
+describe("the environment profiles", () => {
+  const tempRoot = (): string => tempDir("tet-profiles-");
+  const profilesOf = (root: string, projectsOf: (profileId: string) => string[] = () => []): EnvStore =>
+    new EnvStore(root, () => false, projectsOf);
+  const fileOf = (root: string): string => fs.readFileSync(path.join(root, "environment.json"), "utf8");
+  const START: EnvProfileEdit = { id: START_PROFILE, name: "Standard", isDefault: true, variables: [] };
+  const WORK: EnvProfileEdit = { name: "Work", isDefault: false, variables: [{ name: "STRIPE_KEY", value: "sk" }] };
+  /** Each profile's name, the default's marked. */
+  const names = (store: EnvStore): string[] => store.profiles().map(({ name, isDefault }) => (isDefault ? `${name}*` : name));
+
+  it("begin with one, empty and the default", () => {
+    assert.deepEqual(profilesOf(tempRoot()).profiles(), [
+      { id: START_PROFILE, name: "Standard", isDefault: true, variables: [], projects: [] },
+    ]);
+  });
+
+  it("take the variables of a file from before them as the start profile's, kept there by the next write", async () => {
+    const root = tempRoot();
+    const before = JSON.stringify([
+      { name: "GITLAB_TOKEN", text: "gl" },
+      { name: "STRIPE_KEY", text: "sk" },
+    ]);
+    fs.writeFileSync(path.join(root, "environment.json"), before);
+    const store = profilesOf(root);
+    assert.deepEqual(names(store), ["Standard*"]);
+    assert.deepEqual(await store.values(), { GITLAB_TOKEN: "gl", STRIPE_KEY: "sk" });
+    assert.equal(fileOf(root), before, "reading writes nothing");
+    await store.set(START_PROFILE, [{ name: "STRIPE_KEY", value: "new" }]);
+    assert.deepEqual(JSON.parse(fileOf(root)), [
+      {
+        id: START_PROFILE,
+        name: "Standard",
+        default: true,
+        variables: [
+          { name: "GITLAB_TOKEN", text: "gl" },
+          { name: "STRIPE_KEY", text: "new" },
+        ],
+      },
+    ]);
+  });
+
+  it("take nothing from each other, and an unknown one reads as the default", async () => {
+    const store = profilesOf(tempRoot());
+    await store.set(START_PROFILE, [{ name: "GITLAB_TOKEN", value: "gl" }]);
+    await store.edit([{ ...START, variables: [{ name: "GITLAB_TOKEN", from: "GITLAB_TOKEN" }] }, WORK], false);
+    const work = store.profiles()[1].id;
+    assert.deepEqual(await store.values(work), { STRIPE_KEY: "sk" });
+    assert.deepEqual(await store.values("gone"), { GITLAB_TOKEN: "gl" });
+    assert.equal(store.profile("gone").id, START_PROFILE);
+    await assert.rejects(store.set("gone", [{ name: "A", value: "x" }]), /deleted meanwhile/, "never into another");
+  });
+
+  it("are encrypted each, whichever was touched", async () => {
+    fakeSafeStorage();
+    const root = tempRoot();
+    await profilesOf(root).edit([{ ...START, variables: [{ name: "GITLAB_TOKEN", value: "gl-secret" }] }, WORK], false);
+    const store = new EnvStore(
+      root,
+      () => true,
+      () => [],
+    );
+    await store.applyEncryption();
+    assert.doesNotMatch(fileOf(root), /gl-secret|"sk"/);
+    assert.deepEqual(await store.values(store.profiles()[1].id), { STRIPE_KEY: "sk" });
+  });
+
+  it("have one default, which a hand-edited file may leave to the first", async () => {
+    const root = tempRoot();
+    const store = profilesOf(root);
+    await store.edit([START, WORK], false);
+    const work = store.profiles()[1].id;
+    await store.edit(
+      [
+        { ...START, isDefault: false },
+        { ...WORK, id: work, isDefault: true, variables: [] },
+      ],
+      false,
+    );
+    assert.deepEqual(names(store), ["Standard", "Work*"]);
+    await assert.rejects(store.edit([START, { ...WORK, id: work, isDefault: true, variables: [] }], false), /Exactly one profile/);
+    await assert.rejects(store.edit([{ ...START, isDefault: false }], false), /Exactly one profile/);
+    const rows = JSON.parse(fileOf(root)) as Record<string, unknown>[];
+    fs.writeFileSync(path.join(root, "environment.json"), JSON.stringify(rows.map((entry) => ({ ...entry, default: undefined }))));
+    assert.deepEqual(names(store), ["Standard*", "Work"]);
+  });
+
+  it("are renamed, told apart by their names whatever the case, and deleted unless a project runs in one", async () => {
+    const root = tempRoot();
+    let used: string[] = [];
+    const store = profilesOf(root, (profileId) => (profileId === START_PROFILE ? [] : used));
+    await store.edit([START, WORK], false);
+    const work = { ...WORK, id: store.profiles()[1].id, variables: [] };
+    await assert.rejects(store.edit([START, { ...work, name: " standard " }], false), /two profiles named standard/);
+    await assert.rejects(store.edit([START, { ...work, name: " " }], false), /needs a name/);
+    await store.edit([START, { ...work, name: " Office " }], false);
+    assert.deepEqual(names(store), ["Standard*", "Office"]);
+    used = ["billing-api", "web"];
+    assert.deepEqual(store.profiles()[1].projects, used);
+    await assert.rejects(store.edit([START], false), /Office cannot be deleted: billing-api, web use it/);
+    assert.deepEqual(names(store), ["Standard*", "Office"], "left as it was");
+    used = [];
+    await store.edit([START], false);
+    assert.deepEqual(names(store), ["Standard*"]);
+    await assert.rejects(store.edit([START, work], false), /deleted meanwhile/);
   });
 });
 
@@ -646,8 +817,8 @@ describe("the stores", () => {
       store.list().map((project) => project.id),
       ["a", "c"],
     );
-    const added = store.add(path.join(dir, "repo"), "r");
-    assert.deepEqual([added.name, added.worktrees], ["repo", []]);
+    const added = store.add(path.join(dir, "repo"), "r", "work");
+    assert.deepEqual([added.name, added.worktrees, added.envProfile], ["repo", [], "work"]);
     store.reorder(["nope", added.id]);
     assert.deepEqual(
       store.list().map((project) => project.id),
@@ -658,7 +829,7 @@ describe("the stores", () => {
     assert.equal(store.setWorktrees("a", [{ path: pathOf("wt"), branch: "feature" }]), false, "unchanged");
     assert.deepEqual(
       (JSON.parse(fs.readFileSync(path.join(dir, "projects.json"), "utf8")) as unknown[])[1],
-      { id: "a", path: pathOf("a"), name: "a" },
+      { id: "a", path: pathOf("a"), name: "a", envProfile: START_PROFILE },
       "worktrees are read off the disk, never stored",
     );
     assert.equal(new ProjectStore(dir).list().length, 3, "persisted");
@@ -682,6 +853,44 @@ describe("the stores", () => {
     assert.deepEqual(new ProjectStore(dir).get("b")?.changeRequestPeople, { assignee: "victor" }, "persisted");
     store.setId("b", "c");
     assert.deepEqual(store.get("c")?.changeRequestPeople, { assignee: "victor" }, "kept with a new id");
+  });
+});
+
+describe("a project's environment profile", () => {
+  it("is the start profile until one is kept, which an unreadable one is not", () => {
+    const dir = tempDir("tet-projects-");
+    const pathOf = (name: string): string => path.resolve(path.sep, name);
+    fs.writeFileSync(
+      path.join(dir, "projects.json"),
+      JSON.stringify([
+        { id: "a", path: pathOf("a"), name: "a" },
+        { id: "b", path: pathOf("b"), name: "b", envProfile: 7 },
+      ]),
+    );
+    const store = new ProjectStore(dir);
+    const profiles = (from: ProjectStore): string[] => from.list().map(({ envProfile }) => envProfile);
+    assert.deepEqual(profiles(store), [START_PROFILE, START_PROFILE]);
+    store.setEnvProfile("b", "work");
+    assert.deepEqual(profiles(new ProjectStore(dir)), [START_PROFILE, "work"], "persisted");
+    store.setId("b", "c");
+    assert.equal(store.get("c")?.envProfile, "work", "kept with a new id");
+  });
+
+  it("is stored for the projects from before the profiles, and only for them", () => {
+    const dir = tempDir("tet-projects-");
+    const file = path.join(dir, "projects.json");
+    const written = (): { envProfile?: string }[] => JSON.parse(fs.readFileSync(file, "utf8")) as { envProfile?: string }[];
+    const row = (name: string): object => ({ id: name, path: path.resolve(path.sep, name), name });
+    fs.writeFileSync(file, JSON.stringify([row("a"), { ...row("b"), envProfile: "work" }]));
+    new ProjectStore(dir).storeEnvProfiles();
+    assert.deepEqual(
+      written().map(({ envProfile }) => envProfile),
+      [START_PROFILE, "work"],
+    );
+    const complete = JSON.stringify(written());
+    fs.writeFileSync(file, complete);
+    new ProjectStore(dir).storeEnvProfiles();
+    assert.equal(fs.readFileSync(file, "utf8"), complete, "not written again");
   });
 });
 

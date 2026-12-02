@@ -1,4 +1,3 @@
-import { agentEnv } from "./homes";
 import { runProcess, type RunProcessOptions } from "../util/process";
 
 /** How much of a failed agent's output goes into a notice. */
@@ -8,16 +7,18 @@ const ASK_TIMEOUT_MS = 5 * 60_000;
 /**
  * Asks an agent one question without a terminal; returns its stdout. The question goes on stdin:
  * on win32 an npm CLI is a `.cmd` shim behind cmd.exe, which mangles a multiline argument.
- * `onSpawn`: handed the process, for a Cancel to kill it.
+ * `env` is the agent's whole environment (agentEnv). `onSpawn`: handed the process, for a Cancel to
+ * kill it.
  */
 export async function askAgent(
   root: string,
   executable: string,
+  env: NodeJS.ProcessEnv,
   args: string[],
   question: string,
   onSpawn?: RunProcessOptions["onSpawn"],
 ): Promise<string> {
-  const result = await runProcess(executable, args, { cwd: root, env: agentEnv(), stdin: question, timeoutMs: ASK_TIMEOUT_MS, onSpawn });
+  const result = await runProcess(executable, args, { cwd: root, env, stdin: question, timeoutMs: ASK_TIMEOUT_MS, onSpawn });
   const reply = result.stdout.trim();
   // The exit code, not the text: a CLI refusing (a usage limit) or cut off says so on stdout too,
   // and that is no answer.
@@ -35,8 +36,15 @@ export async function askAgent(
  * `pi --list-models`). Resolves with stdout on exit 0, rejects with stderr otherwise, or on the
  * timeout.
  */
-export async function runAgent(name: string, executable: string, cwd: string, args: string[], timeoutMs: number): Promise<string> {
-  const result = await runProcess(executable, args, { cwd, env: agentEnv(), timeoutMs });
+export async function runAgent(
+  name: string,
+  executable: string,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+  args: string[],
+  timeoutMs: number,
+): Promise<string> {
+  const result = await runProcess(executable, args, { cwd, env, timeoutMs });
   if (result.error) {
     throw result.error;
   }

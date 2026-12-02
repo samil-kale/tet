@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { errorMessage, failure } from "../shared/errors";
-import { removeAllSessions } from "./agents";
+import { agentsMoved, homesOf, removeAllSessions } from "./agents";
+import { agentHomes, setAgentHomes } from "./agents/homes";
+import type { ActionResult } from "../shared/types/action";
+import type { EnvProfileChange } from "../shared/types/environment";
 import { worktreeBase, WORKTREES_NEED_GIT, worktreesSupported } from "../shared/types/git";
 import { projectRef, projectRefsOf, worktreeOf } from "../shared/types/project";
 import type { NoticeSeverity } from "../shared/types/app";
@@ -21,6 +24,7 @@ import { newWorktreeKey, projectDir, worktreeDir, worktreeFolders, worktreeKeyOf
 import { removeRefSandboxes } from "./sbx/sbx";
 import { releaseDropped } from "./sbx/sbx-mounts";
 import type { SbxLocalStore } from "./sbx/sbx-local";
+import { PROFILE_DELETED, type EnvStore } from "./store/environment";
 import type { ProjectStore } from "./store/project-store";
 import type { SessionManagerRegistry } from "./terminals/session-registry";
 import { notOpenMessage, PROJECT_NOT_FOUND } from "./store/resolved-ref";
@@ -36,6 +40,8 @@ export interface ProjectDeps {
   tabManagers: Pick<SessionManagerRegistry, "close" | "forProject">;
   records: Pick<ControlRecords, "forget">;
   sbxLocal: SbxLocalStore;
+  /** The environment profiles, one of which each project runs in (`Project.envProfile`). */
+  environment: Pick<EnvStore, "profile" | "profiles" | "values">;
   /** Starts the git and terminals of the repository or a worktree; its project is the store's. */
   openProjectRef: (ref: ProjectRef) => void;
   /** TET's data folder (data-root.ts), holding each project's (project-dirs.ts). */
@@ -111,11 +117,12 @@ async function addNow(deps: ProjectDeps, directory: string): Promise<AddReposito
       }
       const id = await resolveProjectId(deps, repositoryPath, stored);
       try {
-        project = store.add(repositoryPath, id);
+        project = store.add(repositoryPath, id, deps.environment.profile().id);
       } catch (error) {
         return { ok: false, error: `${path.basename(repositoryPath)} could not be added: ${errorMessage(error)}` };
       }
     }
+    await applyHomes(deps, project.id);
     added.push(...projectRefsOf(project));
     added.forEach((ref) => deps.openProjectRef(ref));
   }
@@ -194,7 +201,10 @@ export async function resolveStoredIds(deps: Pick<ProjectDeps, "store" | "notice
  */
 export async function openStoredProjects(deps: ProjectDeps): Promise<void> {
   const projects = deps.store.list();
-  const problems = await Promise.all(projects.map((project) => tetJsonProblem(project.path)));
+  const [problems] = await Promise.all([
+    Promise.all(projects.map((project) => tetJsonProblem(project.path))),
+    Promise.all(projects.map((project) => applyHomes(deps, project.id))),
+  ]);
   for (const [index, project] of projects.entries()) {
     if (directoryMissing(project.path)) {
       await removeMissingProject(deps, project.id);
@@ -210,6 +220,60 @@ export async function openStoredProjects(deps: ProjectDeps): Promise<void> {
       deps.openProjectRef(ref);
     }
   }
+}
+
+/** The agents' homes of the project's environment profile, in use from here on (setAgentHomes). */
+async function applyHomes({ store, environment }: Pick<ProjectDeps, "store" | "environment">, projectId: string): Promise<void> {
+  setAgentHomes(projectId, homesOf(await environment.values(store.get(projectId)?.envProfile)));
+}
+
+/** Deletes the sessions of a worktree that is gone (`removeAllSessions`), in every home they may lie in:
+ *  the project's own, the machine's, and those of the profiles it may have run in. */
+async function removeWorktreeSessions({ environment }: Pick<ProjectDeps, "environment">, projectId: string, cwd: string): Promise<void> {
+  const kept = await Promise.all(environment.profiles().map(({ id }) => environment.values(id)));
+  await removeAllSessions(cwd, [agentHomes(projectId), {}, ...kept.map(homesOf)]);
+}
+
+/**
+ * The project and its worktrees run in the environment profile from here on: kept first, so a refused
+ * write changes nothing, then every tab of theirs takes it (`TabSessionManager.profileChanged`). The
+ * one they run in already applies what was saved of its homes since.
+ */
+export function setProjectEnvProfile(deps: ProjectDeps, projectId: string, profileId: string): Promise<ActionResult> {
+  return inTurn(changes, CHANGE, async () => {
+    const homes = homesOf(await deps.environment.values(profileId));
+    const project = deps.store.get(projectId);
+    if (!project) {
+      return { ok: false, error: PROJECT_NOT_FOUND };
+    }
+    // Nothing waits from here to the write: it is deleted under no project that has it (EnvStore.edit).
+    if (deps.environment.profile(profileId).id !== profileId) {
+      return { ok: false, error: PROFILE_DELETED };
+    }
+    try {
+      deps.store.setEnvProfile(projectId, profileId);
+    } catch (error) {
+      return { ok: false, error: `${project.name}'s profile could not be changed: ${errorMessage(error)}` };
+    }
+    const moved = agentsMoved(agentHomes(projectId), homes);
+    setAgentHomes(projectId, homes);
+    deps.projectsChanged({});
+    await Promise.all(deps.tabManagers.forProject(projectId).map((manager) => manager.profileChanged(moved)));
+    return { ok: true };
+  });
+}
+
+/** The open projects whose agents run with another home than their profile now has: what a Save of the
+ *  profiles leaves to apply (`setProjectEnvProfile`). */
+export async function homesToApply({ store, environment }: Pick<ProjectDeps, "store" | "environment">): Promise<EnvProfileChange[]> {
+  const changed = await Promise.all(
+    store.list().map(async (project): Promise<EnvProfileChange | undefined> => {
+      const profileId = environment.profile(project.envProfile).id;
+      const moved = agentsMoved(agentHomes(project.id), homesOf(await environment.values(profileId)));
+      return moved.length > 0 ? { projectId: project.id, project: project.name, profileId } : undefined;
+    }),
+  );
+  return changed.filter((change) => change !== undefined);
 }
 
 /** Stops a repository's or worktree's tabs and git; resolves once its tabs and git
@@ -303,7 +367,7 @@ async function removeNow(deps: ProjectDeps, projectId: string): Promise<GitComma
   if (!there) {
     // Their folders went with TET's; with the repository there, deleteWorktree took them.
     for (const worktree of project.worktrees.filter((entry) => entry.key !== undefined)) {
-      void removeAllSessions(worktree.path);
+      void removeWorktreeSessions(deps, projectId, worktree.path);
     }
   }
   return { ok: true };
@@ -428,7 +492,7 @@ async function deleteNow(
     await deleteWorktreeData(deps.dataRoot, [], ref.projectId, ref.worktree!);
     // Only once it is gone: a worktree that stays keeps its sessions. Not waited on — each may
     // start its agent's CLI, and nothing here needs them gone.
-    void removeAllSessions(worktree.path);
+    void removeWorktreeSessions(deps, ref.projectId, worktree.path);
     const left = deps.store.get(ref.projectId)?.worktrees.filter((entry) => entry.key !== ref.worktree) ?? [];
     deps.store.setWorktrees(ref.projectId, left);
     deps.projectsChanged({ removed: [ref] });
@@ -487,7 +551,7 @@ export function syncWorktrees(deps: ProjectDeps, projectId: string, state: Repos
     const ref = projectRef(projectId, worktree.key);
     void closeProjectRef(deps, ref)
       .then(() => deleteWorktreeData(deps.dataRoot, [ref], projectId, worktree.key!))
-      .then(() => removeAllSessions(worktree.path))
+      .then(() => removeWorktreeSessions(deps, projectId, worktree.path))
       .catch((error: unknown) => logError(`could not clean up after the worktree ${worktree.path}`, error));
   }
   deps.projectsChanged({ removed: gone.map((worktree) => projectRef(projectId, worktree.key)) });

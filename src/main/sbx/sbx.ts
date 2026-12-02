@@ -627,7 +627,7 @@ export async function prepareSbxRun(
       ...worktreeMountSpecs(request.projectRefPath),
       ...(await sessionMountSpecs(request.sessionMounts ?? [])),
     ];
-    const grants = await grantsOf(agent, skills, settings.paths);
+    const grants = await grantsOf(projectId, agent, skills, settings.paths);
     // A dropped path sbx refuses now is left out without a word: its drop said it was mounted.
     const refused = await mountAll(name, [...own, ...grants, ...droppedMountSpecs(name)], onData, created ? undefined : request.warm);
     const ownFailed = own.filter((spec) => refused.has(spec.mount)).map((spec) => spec.mount);
@@ -782,7 +782,7 @@ export async function readSbxProblems(check: SbxCheck): Promise<SbxProblems> {
     organization ? Promise.all(settings.hosts.map(readHostAllowed)) : Promise.resolve(settings.hosts.map(() => true)),
     check.published ??
       (check.ports && settings.ports.length > 0 ? readProjectPorts(check.projectId, check.sandboxes).then(portKeys) : new Set<string>()),
-    Promise.all(check.agents.map((agent) => sandboxSkillsFor(agent, skills.skillsFolder))),
+    Promise.all(check.agents.map((agent) => sandboxSkillsFor(check.projectId, agent, skills.skillsFolder))),
   ]);
   if (rules === undefined) {
     throw new Error("SBX could not list its filesystem rules.");

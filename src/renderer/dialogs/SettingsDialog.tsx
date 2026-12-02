@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { envNameKey, envRowRefusal } from "../../shared/env-rules";
+import { envNameKey } from "../../shared/env-rules";
 import { errorMessage } from "../../shared/errors";
 import { KEYBINDING_PRESETS } from "../../shared/keybinding-presets";
 import { DEFAULT_PROMPTS, effectivePrompt } from "../../shared/prompts";
 import { resolveTheme, schemeKind, themeKey, THEMES } from "../../shared/themes";
 import { COLOR_SCHEMES, DEFAULT_KEYBINDING_PRESET_ID, PROMPT_IDS, withSettings } from "../../shared/types/settings";
 import type { AppInfo } from "../../shared/types/app";
-import type { EnvEdit } from "../../shared/types/environment";
+import type { EnvProfileChange } from "../../shared/types/environment";
 import type { ExplorerSortOrder } from "../../shared/types/files";
 import type { AppSettings, ColorScheme, GitSettings, NotificationSettings, PromptId, SettingsEdits } from "../../shared/types/settings";
 import { ActionLink } from "../ui/ActionLink";
@@ -20,26 +20,17 @@ import { useAgents } from "../ui/use-agents";
 import { useBusy } from "../ui/use-busy";
 import { useTextContextMenu } from "../ui/use-text-context-menu";
 import { PLATFORM } from "../platform";
-import {
-  atLeastOne,
-  EditRow,
-  firstMark,
-  OverridesMachine,
-  patched,
-  RowInput,
-  RowSection,
-  SecretInput,
-  typedRows,
-  withId,
-  type Row,
-} from "../ui/RowSection";
+import { firstMark } from "../ui/RowSection";
 import { SHORTCUTS, shortcutLabel } from "../shortcuts";
+import { changedInUse, EnvProfiles, firstProfileMark, profileEdits, profileMarks, profileRows, type ProfileRow } from "./EnvProfiles";
 import { ProviderAccounts } from "./ProviderAccounts";
 import { SuggesterList } from "./SuggesterList";
 
 interface SettingsDialogProps {
   /** The tab it opens on, where a view sends the user to one; the first otherwise. */
   tab?: SettingsTab;
+  /** The projects whose agents' homes Save changed (`EnvSaveResult`), once the dialog is closed. */
+  onHomesSaved: (changes: EnvProfileChange[]) => void;
   onClose: () => void;
 }
 
@@ -56,46 +47,6 @@ const TABS: { id: SettingsTab; label: string }[] = [
   { id: "environment", label: "Environment" },
   { id: "info", label: "Info" },
 ];
-
-type EnvRow = Row<{ name: string; from?: string; value: string; overridesMachine: boolean }>;
-
-/** A row as "+ Add" makes it, and as one stands in where there are none (`atLeastOne`). */
-const BLANK_ENV_ROW = { name: "", value: "", overridesMachine: false };
-
-/** A row as Save sends it; undefined for one added and left empty, which is no row. A stored one
- *  left empty keeps its value. */
-function envEdit(row: EnvRow): EnvEdit | undefined {
-  if (row.from === undefined && row.name.trim() === "" && row.value === "") {
-    return undefined;
-  }
-  return { name: row.name.trim(), from: row.from, value: row.value === "" ? undefined : row.value };
-}
-
-/** The names the rows change of the variables `loaded`: a value typed, a name changed (the old one
- *  too), a row added or removed. */
-function changedVariables(rows: EnvRow[], loaded: readonly string[]): string[] {
-  const edits = rows.flatMap((row) => envEdit(row) ?? []);
-  const changed = edits.filter((edit) => edit.value !== undefined || edit.name !== edit.from);
-  const removed = loaded.filter((name) => !edits.some((edit) => edit.from === name));
-  return [...new Set([...changed.flatMap(({ name, from }) => [from ?? name, name]), ...removed])];
-}
-
-/** Each row's mark by id — the rule the store refuses by (env-rules.ts), so Save never meets it. */
-function envMarks(rows: EnvRow[]): Map<string, string> {
-  const marks = new Map<string, string>();
-  const before: EnvEdit[] = [];
-  for (const row of rows) {
-    const edit = envEdit(row);
-    if (edit) {
-      const refusal = envRowRefusal(edit, before, PLATFORM.envNamesIgnoreCase);
-      if (refusal) {
-        marks.set(row.id, refusal);
-      }
-      before.push(edit);
-    }
-  }
-  return marks;
-}
 
 const COLOR_SCHEME_LABELS: Record<ColorScheme, string> = {
   system: "System",
@@ -169,7 +120,7 @@ const INFO_ROWS: { key: keyof AppInfo; label: string }[] = [
  * adds and removes an account at once. A setting reaches an agent through `AgentPaths` at `AgentHost.prepare`,
  * once per agent (HostSetups), as does the color theme. Deliberately not in here: the tab marks.
  */
-export function SettingsDialog({ tab: openedOn, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: SettingsDialogProps) {
   const [tab, setTab] = useState<SettingsTab>(openedOn ?? TABS[0].id);
   /** An account is being added or removed (`ProviderAccounts`). */
   const [addingAccount, setAddingAccount] = useState(false);
@@ -179,13 +130,13 @@ export function SettingsDialog({ tab: openedOn, onClose }: SettingsDialogProps) 
   /** What Save writes: the keys the dialog touched, and no others. tet-ctl may set another one
    *  while the dialog stands open, and Save must not take it back (settings.ts's patch). */
   const edits = useRef<SettingsEdits>({});
-  /** The Environment tab's rows: `from` the stored variable a row shows, `value` only what was
-   *  typed since opening — a stored one never reaches the renderer. */
-  const [variables, setVariables] = useState<EnvRow[]>([]);
+  const [profiles, setProfiles] = useState<ProfileRow[]>([]);
+  /** The Environment tab's shown profile, by its row's id. */
+  const [shownProfile, setShownProfile] = useState<string | undefined>(undefined);
   /** Save writes the tab only once it was touched. */
-  const variablesEdited = useRef(false);
-  /** The stored variables' names as opened, for `envChanged`. */
-  const [loadedVariables, setLoadedVariables] = useState<readonly string[]>([]);
+  const profilesEdited = useRef(false);
+  /** What a Save of the profiles left to apply. */
+  const homesToApply = useRef<EnvProfileChange[]>([]);
   /** How many of the Prompts tab's model listings are underway, on the header's bar
    *  (`SuggesterList`'s `hold`): one per agent. */
   const [listingModels, setListingModels] = useState(0);
@@ -202,15 +153,7 @@ export function SettingsDialog({ tab: openedOn, onClose }: SettingsDialogProps) 
         window.tet.settings.get().then(setSettings),
         // Cannot change while the process runs.
         window.tet.app.info().then(setInfo),
-        window.tet.env.list().then((list) => {
-          setVariables(
-            atLeastOne(
-              list.map((variable) => withId({ ...variable, from: variable.name, value: "" })),
-              BLANK_ENV_ROW,
-            ),
-          );
-          setLoadedVariables(list.map((variable) => variable.name));
-        }),
+        window.tet.env.list().then((list) => setProfiles(profileRows(list))),
       ]),
     ).catch((error: unknown) => setLoadFailed(errorMessage(error)));
   }, [load]);
@@ -224,13 +167,13 @@ export function SettingsDialog({ tab: openedOn, onClose }: SettingsDialogProps) 
     changing,
   } = useSubmit(
     async () => {
-      if (variablesEdited.current && settings) {
-        const rows = variables.flatMap((row) => envEdit(row) ?? []);
-        const saved = await window.tet.env.save(rows, settings.environment.encryptValues);
+      if (profilesEdited.current && settings) {
+        const saved = await window.tet.env.save(profileEdits(profiles), settings.environment.encryptValues);
         if (!saved.ok) {
           return saved.error;
         }
-        variablesEdited.current = false;
+        homesToApply.current = saved.homesToApply;
+        profilesEdited.current = false;
       }
       if (Object.keys(edits.current).length > 0) {
         await window.tet.settings.patch(edits.current);
@@ -239,22 +182,29 @@ export function SettingsDialog({ tab: openedOn, onClose }: SettingsDialogProps) 
     },
     () => {
       onClose();
-      // Asked after closing: a kind switch is saved either way, Cancel only waits for the next start.
-      if (chosenKind !== shownKind) {
-        void confirm({
-          title: "Restart TET",
-          message: `Restart TET now to switch to the ${chosenKind} theme?`,
-          detail: "This ends every tab in every project. Otherwise it applies at the next start.",
-          confirmLabel: "Restart",
-          // Never settles: the question stays up, its bar running, until the restart ends the window.
-          submit: () => {
-            window.tet.app.restart();
-            return new Promise(() => {});
-          },
-        });
-      }
+      void askToApply();
     },
   );
+
+  /** Asked after closing: both are saved either way, Cancel only waits for the next start. */
+  const askToApply = async (): Promise<void> => {
+    if (chosenKind !== shownKind) {
+      await confirm({
+        title: "Restart TET",
+        message: `Restart TET now to switch to the ${chosenKind} theme?`,
+        detail: "This ends every tab in every project. Otherwise it applies at the next start.",
+        confirmLabel: "Restart",
+        // Never settles: the question stays up, its bar running, until the restart ends the window.
+        submit: () => {
+          window.tet.app.restart();
+          return new Promise(() => {});
+        },
+      });
+    }
+    if (homesToApply.current.length > 0) {
+      onHomesSaved(homesToApply.current);
+    }
+  };
 
   /** Edits the shown copy and records the change for Save. */
   const edit = changing((change: SettingsEdits): void => {
@@ -277,19 +227,18 @@ export function SettingsDialog({ tab: openedOn, onClose }: SettingsDialogProps) 
     }
   });
 
-  const editVariables = changing((change: (rows: typeof variables) => typeof variables): void => {
-    variablesEdited.current = true;
-    setVariables(change);
+  const editProfiles = changing((change: (rows: ProfileRow[]) => ProfileRow[]): void => {
+    profilesEdited.current = true;
+    setProfiles(change);
   });
-  const envRows = typedRows("variable", BLANK_ENV_ROW, editVariables);
-  /** Saved with the variables, which it rewrites (`env.save`), never through `edits`. */
+  /** Saved with the profiles, whose variables it rewrites (`env.save`), never through `edits`. */
   const editEncryption = changing((encryptValues: boolean): void => {
-    variablesEdited.current = true;
+    profilesEdited.current = true;
     setSettings((current) => (current ? { ...current, environment: { encryptValues } } : current));
   });
 
-  const envRowMarks = useMemo(() => envMarks(variables), [variables]);
-  const blocked = firstMark(envRowMarks.values());
+  const marks = useMemo(() => profileMarks(profiles), [profiles]);
+  const blocked = firstMark([...marks.values()].map(firstProfileMark));
   const tabs = useMemo(() => TABS.map((entry) => (entry.id === "environment" ? { ...entry, mark: blocked } : entry)), [blocked]);
 
   // Nothing of it shown while it could not be read.
@@ -298,15 +247,10 @@ export function SettingsDialog({ tab: openedOn, onClose }: SettingsDialogProps) 
   // applyTheme).
   const kindSwitched = settings !== null && chosenKind !== shownKind;
   // A running tab takes a variable up once it restarts (pty.ts's buildEnv), all but an agent's home,
-  // which TET reads at its start (setAgentHomes).
+  // which is asked about (`askToApply`).
   const nameKey = (name: string): string => envNameKey(name, PLATFORM.envNamesIgnoreCase);
   const homeKeys = agents.flatMap(({ homeEnv }) => (homeEnv === undefined ? [] : [nameKey(homeEnv)]));
-  const changed = changedVariables(variables, loadedVariables);
-  const changedHomes = changed.filter((name) => homeKeys.includes(nameKey(name)));
-  const envRestart = changed.length > changedHomes.length;
-  const tetRestart = [...(kindSwitched ? ["Switching between light and dark"] : []), ...changedHomes].map(
-    (what) => `${what} applies after TET is restarted.`,
-  );
+  const envRestart = changedInUse(profiles).some((name) => !homeKeys.includes(nameKey(name)));
 
   return (
     <DialogFrame
@@ -316,10 +260,10 @@ export function SettingsDialog({ tab: openedOn, onClose }: SettingsDialogProps) 
       locked={saving || addingAccount}
       error={refused}
       message={
-        (tetRestart.length > 0 || envRestart) && (
+        (kindSwitched || envRestart) && (
           <>
-            {tetRestart.length > 0 && <span className="restart-note">{tetRestart.join(" ")}</span>}
-            {tetRestart.length > 0 && envRestart && " "}
+            {kindSwitched && <span className="restart-note">Switching between light and dark applies after TET is restarted.</span>}
+            {kindSwitched && envRestart && " "}
             {envRestart && <RestartNote />}
           </>
         )
@@ -490,31 +434,16 @@ export function SettingsDialog({ tab: openedOn, onClose }: SettingsDialogProps) 
           </FieldColumn>
         </div>
       )}
-      {shown === "environment" && (
-        <FieldColumn fill className="settings-environment">
-          <RowSection
-            label="Environment variables"
-            rows={variables}
-            renderRow={(row) => (
-              <EditRow key={row.id} mark={envRowMarks.get(row.id)} {...envRows.remove(row.id)}>
-                <RowInput
-                  placeholder="GITLAB_TOKEN"
-                  title="The name every tab sees"
-                  value={row.name}
-                  onChange={(name) => editVariables((rows) => patched(rows, row.id, { name }))}
-                />
-                {row.overridesMachine && <OverridesMachine name={row.name} />}
-                <SecretInput
-                  stored={Boolean(row.from)}
-                  value={row.value}
-                  onChange={(value) => editVariables((rows) => patched(rows, row.id, { value }))}
-                />
-              </EditRow>
-            )}
-            add={envRows.add}
-          />
-          {settings && <Checkbox label="Encrypt stored values" checked={settings.environment.encryptValues} onChange={editEncryption} />}
-        </FieldColumn>
+      {shown === "environment" && settings && (
+        <EnvProfiles
+          profiles={profiles}
+          marks={marks}
+          shownId={shownProfile}
+          onShow={setShownProfile}
+          onChange={editProfiles}
+          encryptValues={settings.environment.encryptValues}
+          onEncryptValues={editEncryption}
+        />
       )}
       {shown === "info" && info && (
         <div className="settings-info-columns">

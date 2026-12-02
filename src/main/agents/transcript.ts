@@ -51,7 +51,7 @@ export async function findEncodedDir(root: string, encoded: string): Promise<str
 
 /**
  * A listing's shared frame: the sessions `list` resolves, oldest first, or [] on any failure
- * (SessionProvider.list), logged under `label`. Undefined entries are files that are no session.
+ * (SessionStore.list), logged under `label`. Undefined entries are files that are no session.
  */
 export async function collectSessions(label: string, list: () => Promise<(AgentSessionInfo | undefined)[]>): Promise<AgentSessionInfo[]> {
   try {
@@ -139,7 +139,7 @@ export function timestampOf(value: unknown): number | undefined {
   return Number.isNaN(ms) ? undefined : ms;
 }
 
-/** A title the user typed, or the refusal every `SessionProvider.rename` answers for a blank one. */
+/** A title the user typed, or the refusal every `SessionStore.rename` answers for a blank one. */
 export function requireTitle(title: string): string {
   const trimmed = title.trim();
   if (!trimmed) {
@@ -363,7 +363,7 @@ export async function scanTranscriptTail<T>(
  * (a fresh install), read as "not yet".
  */
 export function watchTranscriptDir(
-  root: () => string,
+  root: string,
   find: () => Promise<string | undefined>,
   wanted: (filename: string) => boolean,
   onChange: () => void,
@@ -420,7 +420,7 @@ export function watchTranscriptDir(
     try {
       // The same for the root: watched again where it still is, else output schedules the listing.
       rootWatcher = fs
-        .watch(root(), () => void armDirWatcher())
+        .watch(root, () => void armDirWatcher())
         .on("error", () => {
           rootWatcher?.close();
           rootWatcher = undefined;

@@ -6,6 +6,7 @@ import { SBX_SKILLS_KINDS, addProblems, forbiddenBy } from "../../shared/sbx-rul
 import type { SbxSkillsSettings, SbxSkillsEntry, SbxSkillsKind, SbxSkillsSource, SbxPath, SbxProblems } from "../../shared/types/sbx";
 import { agentInstalled, SANDBOXED_AGENTS } from "../agents";
 import type { AgentPaths, SandboxedAgent } from "../agents/agent";
+import { agentHomes } from "../agents/homes";
 import { readLinkedGitDir } from "../util/linked-git-dir";
 import { inTurn } from "../util/async";
 import { assertInside, normalizeHostPath, openInside, relativeInside } from "../util/path-inside";
@@ -69,20 +70,21 @@ export function worktreeMountSpecs(projectRefPath: string): MountSpec[] {
 /** An agent's host skills per kind, as sandboxSkillsFor resolves it. */
 type SkillsEntries = Record<SbxSkillsKind, SbxSkillsEntry[]>;
 
-/** Where the sandboxed CLI reads its own skills, whether or not it is installed here. */
+/** Where the sandboxed CLI reads its own skills, whether or not it is installed here: in the same
+ *  place whatever home they come from. */
 function skillsTargets(agent: SandboxedAgent): string[] {
-  return agent.sandbox.skills().skills.map((entry) => entry.target);
+  return agent.sandbox.skills({}).skills.map((entry) => entry.target);
 }
 
 /**
- * What a sandboxed agent may bring from this host, per kind, only what exists: its own skills
- * only while it is installed here — a folder an uninstalled one left is not wanted — and
- * `~/.agents/skills` at its `sharedSkillsTarget` either way, unless its own skills sit there. An
- * agent without a `sharedSkillsTarget` (Claude) never gets it. A `skillsFolder` replaces both, at
- * the agent's own skills targets, installed or not: the user chose it.
+ * What a sandboxed agent of the project may bring from this host, per kind, only what exists: its own
+ * skills, of its home there (agentHomes), only while it is installed here — a folder an uninstalled
+ * one left is not wanted — and `~/.agents/skills` at its `sharedSkillsTarget` either way, unless its
+ * own skills sit there. An agent without a `sharedSkillsTarget` (Claude) never gets it. A
+ * `skillsFolder` replaces both, at the agent's own skills targets, installed or not: the user chose it.
  */
-export async function sandboxSkillsFor(agent: SandboxedAgent, skillsFolder?: string): Promise<SkillsEntries> {
-  const own = (await agentInstalled(agent, os.tmpdir())) ? agent.sandbox.skills() : undefined;
+export async function sandboxSkillsFor(projectId: string, agent: SandboxedAgent, skillsFolder?: string): Promise<SkillsEntries> {
+  const own = (await agentInstalled(agent, os.tmpdir())) ? agent.sandbox.skills(agentHomes(projectId)) : undefined;
   const existing = (entries: SbxSkillsEntry[] = []): SbxSkillsEntry[] => entries.filter((entry) => existsSync(entry.host));
   const rest = { instructions: existing(own?.instructions) };
   if (skillsFolder !== undefined) {
@@ -98,15 +100,15 @@ export async function sandboxSkillsFor(agent: SandboxedAgent, skillsFolder?: str
   return { skills, ...rest };
 }
 
-/** The Skills tab's agents: those installed here, with what each brings of its own. */
-export async function readSkillsSources(): Promise<SbxSkillsSource[]> {
+/** The Skills tab's agents: those installed here, with what each brings of its own into the project. */
+export async function readSkillsSources(projectId: string): Promise<SbxSkillsSource[]> {
   const sources = await Promise.all(
     SANDBOXED_AGENTS.map(async (agent): Promise<SbxSkillsSource | undefined> =>
       (await agentInstalled(agent, os.tmpdir()))
         ? {
             agentId: agent.id,
             displayName: agent.displayName,
-            own: await sandboxSkillsFor(agent),
+            own: await sandboxSkillsFor(projectId, agent),
             skillsTargets: skillsTargets(agent),
           }
         : undefined,
@@ -128,8 +130,8 @@ interface Grant extends MountSpec {
  * Skills is bind-mounted (`HOST:TARGET[:ro]`), not symlinked: sbx cannot follow a link out of
  * its workspace.
  */
-export async function grantsOf(agent: SandboxedAgent, skills: SbxSkillsSettings, paths: SbxPath[]): Promise<Grant[]> {
-  const entries = await sandboxSkillsFor(agent, skills.skillsFolder);
+export async function grantsOf(projectId: string, agent: SandboxedAgent, skills: SbxSkillsSettings, paths: SbxPath[]): Promise<Grant[]> {
+  const entries = await sandboxSkillsFor(projectId, agent, skills.skillsFolder);
   return [
     ...SBX_SKILLS_KINDS.flatMap((kind) => {
       const access = skills[kind];

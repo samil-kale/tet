@@ -5,8 +5,9 @@ import type {
   AgentDefinition,
   AgentPaths,
   AgentSessionInfo,
+  HostSessionStore,
   SandboxedAgent,
-  SandboxSessionStore,
+  SessionStore,
   SessionWatch,
   SpawnPreparation,
 } from "../agents/agent";
@@ -19,21 +20,19 @@ import type { ResolvedRef } from "../store/resolved-ref";
 import { holdsWorkspace, prepareSbxRun, sandboxName } from "../sbx/sbx";
 import { mountDropped, type SbxSessionMount } from "../sbx/sbx-mounts";
 import type { checkSbxReady, SandboxControl } from "../sbx/sbx-status";
+import type { AgentHomes } from "../agents/homes";
 import { openInside, removeInside } from "../util/path-inside";
 import { toContainerPath } from "../agents/hook-target";
 import { HOST_TAB, SANDBOX_TAB, type TabSide } from "./tab-side";
 
 /** A tab's session operations, bound to where its session lives. */
-export interface SessionActions {
-  remove(sessionId: string): Promise<void>;
-  rename(sessionId: string, title: string): Promise<void>;
-  files(sessionId: string): Promise<string[]>;
+export interface SessionActions extends Pick<SessionStore, "remove" | "rename" | "files"> {
   /** The sandbox's mounted agent folder, which a file named here must not lead out of
    *  (openInside); none on this machine. */
   root?: string;
 }
 
-/** Another agent's session a new tab takes over: its transcript on the host (SessionProvider.files). */
+/** Another agent's session a new tab takes over: its transcript on the host (SessionStore.files). */
 export interface HandoverFiles {
   from: AgentId;
   sessionId: string;
@@ -109,13 +108,20 @@ export interface PlaceContext<A extends AgentDefinition = AgentDefinition> {
 /** This machine: paths as they are, the host setup's spawn (HostSetups). */
 export class HostPlace implements StartingPlace {
   readonly side = HOST_TAB;
+  /** Undefined where the agent keeps no sessions. Of one home for good: another home is another place
+   *  (TabSessionManager.profileChanged), and a tab's session is operated on where it lies. */
+  private readonly sessions?: HostSessionStore;
   private watch?: SessionWatch;
 
   constructor(
     protected readonly context: PlaceContext,
+    homes: AgentHomes,
     /** HostSetups.preparation, read at launch: a setup may be redone meanwhile. */
     private readonly preparation: () => SpawnPreparation | undefined,
-  ) {}
+  ) {
+    const { agent, at, executable } = context;
+    this.sessions = agent.sessions?.at(agent.sessions.home(homes), at.path, executable);
+  }
 
   dropsDir(): string {
     return dropsDir(this.context.dataRoot, this.context.at.ref.projectId);
@@ -126,13 +132,11 @@ export class HostPlace implements StartingPlace {
   }
 
   listSessions(): Promise<AgentSessionInfo[]> {
-    const { agent, at } = this.context;
-    return agent.sessions?.list(at.path) ?? Promise.resolve([]);
+    return this.sessions?.list() ?? Promise.resolve([]);
   }
 
   watchSessions(onChange: () => void): (() => void) | undefined {
-    const { agent, at } = this.context;
-    const watch = agent.sessions?.watch?.(at.path, onChange);
+    const watch = this.sessions?.watch?.(onChange);
     if (!watch) {
       return undefined;
     }
@@ -148,16 +152,7 @@ export class HostPlace implements StartingPlace {
   }
 
   sessionActions(): SessionActions | undefined {
-    const { executable, at, agent } = this.context;
-    const sessions = agent.sessions;
-    if (!sessions) {
-      return undefined;
-    }
-    return {
-      remove: (sessionId) => sessions.remove(executable, at.path, sessionId),
-      rename: (sessionId, title) => sessions.rename(executable, at.path, sessionId, title),
-      files: (sessionId) => sessions.files(at.path, sessionId),
-    };
+    return this.sessions;
   }
 
   /** A handover's files are read where the other agent keeps them. */
@@ -191,7 +186,7 @@ export class CommandPlace extends HostPlace {
     context: PlaceContext,
     private readonly command: SavedCommand,
   ) {
-    super(context, () => undefined);
+    super(context, {}, () => undefined);
   }
 
   override launch(): Promise<Launch> {
@@ -228,7 +223,7 @@ export class SandboxPlace implements TabPlace {
   readonly name: string;
   protected readonly agentDir: string;
   /** Undefined where the agent keeps no sessions in a sandbox. */
-  private readonly sessions?: SandboxSessionStore;
+  private readonly sessions?: SessionStore;
 
   constructor(protected readonly context: PlaceContext<SandboxedAgent>) {
     this.name = sandboxName(context.at.ref, context.agent.id);
@@ -264,15 +259,7 @@ export class SandboxPlace implements TabPlace {
   }
 
   sessionActions(): SessionActions | undefined {
-    const { sessions } = this;
-    return (
-      sessions && {
-        remove: (sessionId) => sessions.remove(sessionId),
-        rename: (sessionId, title) => sessions.rename(sessionId, title),
-        files: (sessionId) => sessions.files(sessionId),
-        root: this.agentDir,
-      }
-    );
+    return this.sessions && { ...this.sessions, root: this.agentDir };
   }
 
   /** Nothing: a sandboxed tab's own output schedules the listing (AgentSandbox.sessions). */
