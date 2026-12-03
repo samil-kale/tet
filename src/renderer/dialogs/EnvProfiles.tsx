@@ -281,7 +281,7 @@ export function EnvProfiles({ profiles, marks, shownId, onShow, onChange, encryp
               add={
                 <FieldRow>
                   <button type="button" className="action-link" onMouseDown={(event) => otherMenu.open(event)}>
-                    + Add from other profile…
+                    + Add from…
                   </button>
                   {otherMenu.render(() => otherEntries(shown), "dropdown-menu")}
                   {envRows.add}
