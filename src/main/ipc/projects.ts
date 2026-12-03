@@ -5,6 +5,7 @@ import { dialog } from "electron";
 import { handle } from "./channels";
 import { errorMessage, failure } from "../../shared/errors";
 import type { ActionResult } from "../../shared/types/action";
+import type { AgentId } from "../../shared/types/agents";
 import type { GitActionResult, GitCommandResult, GitLogin } from "../../shared/types/git";
 import type { AddRepositoryResult, Project, ProjectRef } from "../../shared/types/project";
 import type { AddAccountResult, ListRepositoriesResult, ProviderAccount, ProviderId, RemoteRepository } from "../../shared/types/providers";
@@ -12,7 +13,7 @@ import { urlOrigin } from "../../shared/git-url";
 import { git } from "../git/git-client";
 import { logFailure } from "../util/json-file";
 import { onDisk } from "../util/path-inside";
-import { addProject, addWorktree, deleteWorktree, removeProject, setProjectEnvProfile } from "../projects";
+import { addProject, addWorktree, agentsMovedBy, deleteWorktree, removeProject, setProjectEnvProfile } from "../projects";
 import { PROVIDERS } from "../providers";
 import type { IpcDeps } from "./deps";
 
@@ -181,6 +182,10 @@ export function registerProjectsIpc({
 
   handle("projects:set-env-profile", (_event, projectId: string, profileId: string): Promise<ActionResult> =>
     setProjectEnvProfile(projectDeps, projectId, profileId),
+  );
+
+  handle("projects:agents-moved-by", (_event, projectId: string, profileId: string): Promise<AgentId[]> =>
+    agentsMovedBy(projectDeps, projectId, profileId),
   );
 
   handle("projects:remove", (_event, projectId: string): Promise<GitCommandResult> => removeProject(projectDeps, projectId));

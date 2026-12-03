@@ -12,6 +12,7 @@ import { projectDir, worktreeDir, worktreeFolders } from "../../src/main/store/p
 import {
   addProject,
   addWorktree,
+  agentsMovedBy,
   deleteWorktree,
   homesToApply,
   openStoredProjects,
@@ -321,10 +322,15 @@ describe("a project's environment profile", () => {
     );
     const [, workId, tokenId] = environment.profiles().map((profile) => profile.id);
 
+    assert.deepEqual(await agentsMovedBy(deps, id, workId), ["codex"]);
+    assert.deepEqual(await agentsMovedBy(deps, id, tokenId), []);
+    assert.deepEqual(agentHomes(id), {}, "asking moves none");
+
     assert.deepEqual(await setProjectEnvProfile(deps, id, workId), { ok: true });
     assert.equal(store.get(id)?.envProfile, workId);
     assert.deepEqual(agentHomes(id), { CODEX_HOME: home });
     assert.deepEqual(changes.at(-1), {}, "the window reads the project anew");
+    assert.deepEqual(await agentsMovedBy(deps, id, tokenId), ["codex"]);
     await setProjectEnvProfile(deps, id, tokenId);
     assert.deepEqual(agentHomes(id), {});
     await setProjectEnvProfile(deps, id, START_PROFILE);

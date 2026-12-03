@@ -184,6 +184,8 @@ export interface TETApi {
      *  theirs is restarted, and an agent whose home is another folder there shows that one's sessions.
      *  Resolves once the old processes are gone. */
     setEnvProfile: (projectId: string, profileId: string) => Promise<ActionResult>;
+    /** The agents whose home is another folder in that profile: `setEnvProfile` closes their tabs. */
+    agentsMovedBy: (projectId: string, profileId: string) => Promise<AgentId[]>;
     /** A project or worktree was opened or closed, or what `Project` says of one changed. `show` is what the
      *  user (or tet-ctl) just opened, to make active. */
     onChanged: (listener: (payload: ProjectsChange & { projects: Project[] }) => void) => Unsubscribe;

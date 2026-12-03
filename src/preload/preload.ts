@@ -71,6 +71,7 @@ const api: TETApi = {
     deleteWorktree: (worktree, options) => invoke("projects:delete-worktree", worktree, options),
     reorder: (projectIds) => invoke("projects:reorder", projectIds),
     setEnvProfile: (projectId, profileId) => invoke("projects:set-env-profile", projectId, profileId),
+    agentsMovedBy: (projectId, profileId) => invoke("projects:agents-moved-by", projectId, profileId),
     onChanged: (listener) => subscribe("projects:changed", listener),
   },
   providers: {

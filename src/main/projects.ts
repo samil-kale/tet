@@ -303,6 +303,16 @@ export function setProjectEnvProfile(deps: ProjectDeps, projectId: string, profi
   });
 }
 
+/** The agents whose home moves once the project runs in the environment profile
+ *  (`setProjectEnvProfile`). */
+export async function agentsMovedBy(
+  { environment }: Pick<ProjectDeps, "environment">,
+  projectId: string,
+  profileId: string,
+): Promise<AgentId[]> {
+  return agentsMoved(agentHomes(projectId), homesOf(await environment.values(profileId)));
+}
+
 /** The open projects whose agents run with another home than their profile now has: what a Save of the
  *  profiles leaves to apply (`setProjectEnvProfile`). */
 export async function homesToApply(deps: Pick<ProjectDeps, "store" | "environment">): Promise<EnvProfileChange[]> {
