@@ -3224,7 +3224,7 @@ button.change-request-check:hover {
 }
 
 .sbx-port-input {
-  --field-width: 70px;
+  --field-width: 78px;
   width: var(--field-width);
   font-variant-numeric: tabular-nums;
 }
@@ -3239,7 +3239,7 @@ button.change-request-check:hover {
 /* A path's access: one width for either choice, which still holds "Read+Write" once the row's
    mark takes its room. */
 .edit-row > .select-field {
-  --field-width: 120px;
+  --field-width: 126px;
   width: var(--field-width);
 }
 
@@ -3299,10 +3299,10 @@ button.change-request-check:hover {
   padding-left: 4px;
 }
 
-/* EditRow's promise: the field before the mark gives up the mark's room (icon plus the row's gap),
-   so the rest of the row stays where it was. A field without --field-width keeps its own width. */
+/* EditRow's promise: the field before the mark gives up the mark's room (icon, padding and the row's
+   gap), so the rest of the row stays where it was. A field without --field-width keeps its own width. */
 .edit-row > :has(+ .row-mark) {
-  width: calc(var(--field-width) - var(--icon-size) - 4px);
+  width: calc(var(--field-width) - var(--icon-size) - 8px);
 }
 
 .sbx-settings-dialog > .dialog-body > .checkbox-label .dialog-detail {
