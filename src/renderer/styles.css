@@ -355,6 +355,9 @@ textarea:focus,
   --area-min-height: 120px;
   --content-min-width: 320px;
   --list-row-height: 28px;
+  /* What parts the hover and the selection of two rows one below the other, taken from the rows' own
+     height. */
+  --row-gap: 2px;
   /* `.list-row.two-line`'s, two lines of text: the one list row of another height. */
   --two-line-row-height: 52px;
   /* An issue's text box (`TextBox`, the new issue's description) and its preview. */
@@ -1026,6 +1029,19 @@ textarea:focus,
   margin-left: 6px;
 }
 
+/* Rows one below the other: their hover and selection stop short of the row's edges, which a
+   transparent border is, so two never touch. A background of theirs is a `background-color`, as the
+   shorthand would reset the clip. */
+.list-row,
+.tree-header,
+.tree-row,
+.repository-row,
+.status-list-item,
+.change-request-check {
+  border-block: calc(var(--row-gap) / 2) solid transparent;
+  background-clip: padding-box;
+}
+
 /* Every list's rows, one hover and one selection: the lanes', a status bar list's and the
    notification center's. */
 /* `:where` keeps the specificity of the selection rule below, which must win while hovered. */
@@ -1037,7 +1053,7 @@ textarea:focus,
 .repository-row:hover,
 .status-list-item:hover,
 .notices-center .notice.clickable:hover {
-  background: var(--tet-list-hoverBackground);
+  background-color: var(--tet-list-hoverBackground);
 }
 
 /* After the hover rule: a selected row keeps its selection colour while hovered. HEAD gets a
@@ -1046,7 +1062,7 @@ textarea:focus,
 .tree-row.current,
 .tree-row.selected,
 .status-list-item.active {
-  background: var(--tet-list-activeSelectionBackground);
+  background-color: var(--tet-list-activeSelectionBackground);
   color: var(--tet-list-activeSelectionForeground);
 }
 
@@ -1518,7 +1534,7 @@ button.change-request-segment:hover {
 }
 
 button.change-request-check:hover {
-  background: var(--tet-list-hoverBackground);
+  background-color: var(--tet-list-hoverBackground);
 }
 
 .change-request-check-state {
