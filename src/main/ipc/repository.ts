@@ -33,7 +33,6 @@ import {
   createChangeRequest,
   findChangeRequest,
   suggestChangeRequest,
-  type ChangeRequestDeps,
 } from "../change-requests/create";
 import { git } from "../git/git-client";
 import { MISSING_BLOB, type Repository } from "../git/repository";
@@ -46,9 +45,8 @@ export function registerRepositoryIpc({
   settings,
   store,
   repositories,
-  accounts,
-}: Pick<IpcDeps, "agentEnv" | "settings" | "store" | "repositories" | "accounts">): void {
-  const changeRequests: ChangeRequestDeps = { accounts, agentEnv, repositories, settings, store };
+  changeRequestDeps,
+}: Pick<IpcDeps, "agentEnv" | "settings" | "store" | "repositories" | "changeRequestDeps">): void {
   handle("repository:state", (_event, ref: ProjectRef): RepositoryState => {
     return repositories.get(ref)?.getState() ?? { ...EMPTY_REPOSITORY_STATE, error: notOpenMessage(store, ref) };
   });
@@ -173,14 +171,14 @@ export function registerRepositoryIpc({
     );
   });
   on("repository:cancel-suggestion", () => cancelSuggestion());
-  handle("repository:change-request-target", (_event, ref: ProjectRef, from?: string) => changeRequestTarget(changeRequests, ref, from));
-  handle("repository:find-change-request", (_event, ref: ProjectRef, from: string) => findChangeRequest(changeRequests, ref, from));
-  handle("repository:change-request-people", (_event, ref: ProjectRef, from: string) => changeRequestPeople(changeRequests, ref, from));
+  handle("repository:change-request-target", (_event, ref: ProjectRef, from?: string) => changeRequestTarget(changeRequestDeps, ref, from));
+  handle("repository:find-change-request", (_event, ref: ProjectRef, from: string) => findChangeRequest(changeRequestDeps, ref, from));
+  handle("repository:change-request-people", (_event, ref: ProjectRef, from: string) => changeRequestPeople(changeRequestDeps, ref, from));
   handle("repository:suggest-change-request", (_event, ref: ProjectRef, from: string, into: string) =>
-    suggestChangeRequest(changeRequests, ref, from, into),
+    suggestChangeRequest(changeRequestDeps, ref, from, into),
   );
   handle("repository:create-change-request", (_event, ref: ProjectRef, input: ChangeRequestInput, login?: GitLogin) =>
-    createChangeRequest(changeRequests, ref, input, login),
+    createChangeRequest(changeRequestDeps, ref, input, login),
   );
   handle(
     "repository:stash-push",

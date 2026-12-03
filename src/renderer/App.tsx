@@ -135,7 +135,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   /** What an agent asked for with `tet-ctl env-request`; main sends one at a time. */
   const [envRequest, setEnvRequest] = useState<EnvRequest | null>(null);
   /** The environment profiles, and what changes a project's (use-env-profiles.ts). */
-  const { envProfiles, loadEnvProfiles, setEnvProfile, applyHomes } = useEnvProfiles(resolvedRefs, tabs);
+  const { envProfiles, setEnvProfile, applyHomes } = useEnvProfiles(resolvedRefs, tabs);
 
   // Before onNotice, whose subscription tells main the window listens.
   useEffect(() => window.tet.onNoticeProgress(showProgress), []);
@@ -431,10 +431,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   const closeAdd = useCallback(() => setAddOpen(false), []);
   const openSettings = useCallback(() => setSettingsOpen({}), []);
   const openAccounts = useCallback(() => setSettingsOpen({ tab: "accounts" }), []);
-  const closeSettings = useCallback(() => {
-    setSettingsOpen(null);
-    loadEnvProfiles();
-  }, [loadEnvProfiles]);
+  const closeSettings = useCallback(() => setSettingsOpen(null), []);
   const openSbxSettings = useCallback(
     (projectId: string) => setSbxSettingsProject(projects.find((candidate) => candidate.id === projectId) ?? null),
     [projects],

@@ -193,6 +193,7 @@ export interface EventChannels {
   "app:theme": Payload<TETApi["onTheme"]>;
   "app:background-gradient": Payload<TETApi["onBackgroundGradient"]>;
   "projects:changed": Payload<TETApi["projects"]["onChanged"]>;
+  "env:changed": Payload<TETApi["env"]["onChanged"]>;
   "env:request": Payload<TETApi["env"]["onRequest"]>;
   "env:withdrawn": Payload<TETApi["env"]["onWithdrawn"]>;
   "repository:state-changed": Payload<TETApi["repository"]["onState"]>;

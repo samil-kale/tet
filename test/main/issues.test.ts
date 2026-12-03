@@ -2,7 +2,7 @@ import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, it } from "node:test";
-import { changeIssueSource, trackerRepository, unreadIssues, type TrackedDeps } from "../../src/main/issues";
+import { changeIssueSource, commentIssue, createIssue, trackerRepository, unreadIssues, type TrackedDeps } from "../../src/main/issues";
 import { PROVIDERS } from "../../src/main/providers";
 import type { TrackerRepository } from "../../src/main/providers/tracker";
 import type { Tracker } from "../../src/main/providers/provider";
@@ -65,6 +65,29 @@ describe("the issues of a project", () => {
       "2 was shown as it is, 3 is older than `since`",
     );
     assert.deepEqual(asked, [{ state: "open", labels: [] }]);
+  });
+
+  it("are made confidential only where the tracker has such issues, never for everyone instead", async (t) => {
+    const made: [string, boolean][] = [];
+    t.mock.method(PROVIDERS.github.issues, "create", async (_tracker: Tracker, title: string, _body: string, confidential: boolean) => {
+      made.push([title, confidential]);
+      return 51;
+    });
+    const deps = depsAt(tempDir("tet-issues-data-"), tempDir("tet-issues-"));
+    await assert.rejects(() => createIssue(deps, "p1", "Secret", "", true), /github\.com has no confidential issues/);
+    assert.equal(await createIssue(deps, "p1", "Open", "", false), 51);
+    assert.deepEqual(made, [["Open", false]]);
+  });
+
+  it("are commented on internally only where the tracker has such comments, never for everyone instead", async (t) => {
+    const posted: [string, boolean][] = [];
+    t.mock.method(PROVIDERS.github.issues, "comment", async (_tracker: Tracker, _number: number, body: string, internal: boolean) => {
+      posted.push([body, internal]);
+    });
+    const deps = depsAt(tempDir("tet-issues-data-"), tempDir("tet-issues-"));
+    await assert.rejects(() => commentIssue(deps, "p1", 7, "Secret", true), /github\.com has no internal comments/);
+    await commentIssue(deps, "p1", 7, "Open", false);
+    assert.deepEqual(posted, [["Open", false]]);
   });
 
   it("start no count of unread ones while the tracker cannot be reached", async () => {

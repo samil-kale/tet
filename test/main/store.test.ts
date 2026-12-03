@@ -308,6 +308,7 @@ describe("the environment variables kept in TET", () => {
       root,
       () => false,
       () => [],
+      () => undefined,
     );
   const fileOf = (root: string): string => fs.readFileSync(path.join(root, "environment.json"), "utf8");
   /** The file's variables of the start profile. */
@@ -364,6 +365,7 @@ describe("the environment variables kept in TET", () => {
       root,
       () => true,
       () => [],
+      () => undefined,
     );
     await store.set(START_PROFILE, [row("GITLAB_TOKEN", "secret")]);
     assert.doesNotMatch(fileOf(root), /secret/, "never in the clear");
@@ -385,6 +387,7 @@ describe("the environment variables kept in TET", () => {
       root,
       () => true,
       () => [],
+      () => undefined,
     ).applyEncryption();
     assert.doesNotMatch(fileOf(root), /secret/);
 
@@ -393,6 +396,7 @@ describe("the environment variables kept in TET", () => {
       root,
       () => true,
       () => [],
+      () => undefined,
     ).applyEncryption();
     assert.equal(fileOf(root), written, "nothing to change");
 
@@ -422,6 +426,7 @@ describe("the environment variables kept in TET", () => {
       root,
       () => true,
       () => [],
+      () => undefined,
     );
     await assert.rejects(store.set(START_PROFILE, [row("STRIPE_KEY", "sk")]), /no keyring.*Encrypt stored values/);
     await assert.rejects(store.edit([standard([{ name: "GITLAB_TOKEN", from: "GITLAB_TOKEN" }])], true), /no keyring/);
@@ -598,8 +603,11 @@ describe("the environment variables kept in TET", () => {
 
 describe("the environment profiles", () => {
   const tempRoot = (): string => tempDir("tet-profiles-");
-  const profilesOf = (root: string, projectsOf: (profileId: string) => string[] = () => []): EnvStore =>
-    new EnvStore(root, () => false, projectsOf);
+  const profilesOf = (
+    root: string,
+    projectsOf: (profileId: string) => string[] = () => [],
+    changed: () => void = () => undefined,
+  ): EnvStore => new EnvStore(root, () => false, projectsOf, changed);
   const fileOf = (root: string): string => fs.readFileSync(path.join(root, "environment.json"), "utf8");
   const START: EnvProfileEdit = { id: START_PROFILE, name: "Standard", isDefault: true, variables: [] };
   const WORK: EnvProfileEdit = { name: "Work", isDefault: false, variables: [{ name: "STRIPE_KEY", value: "sk" }] };
@@ -679,6 +687,44 @@ describe("the environment profiles", () => {
     assert.deepEqual(names(store), ["Standard*", "Private"], "left as it was");
   });
 
+  it("take one change of them as they stand, keeping the rest and refused as the Settings' tab is", async () => {
+    const root = tempRoot();
+    let told = 0;
+    const store = profilesOf(
+      root,
+      () => [],
+      () => (told += 1),
+    );
+    await store.edit(
+      [
+        { ...START, variables: [{ name: "GITLAB_TOKEN", value: "gl" }] },
+        { ...WORK, color: "red" },
+      ],
+      false,
+    );
+    const work = store.profiles()[1].id;
+    await Promise.all([
+      store.change((profiles) => [...profiles, { name: "Private", isDefault: false, variables: [] }]),
+      store.change((profiles) => profiles.map((profile) => ({ ...profile, isDefault: profile.id === work }))),
+      store.change((profiles) => profiles.map((profile) => (profile.id === work ? { ...profile, name: "Office" } : profile))),
+    ]);
+    assert.deepEqual(names(store), ["Standard", "Office*", "Private"]);
+    assert.equal(store.profiles()[1].color, "red");
+    assert.deepEqual(await store.values(START_PROFILE), { GITLAB_TOKEN: "gl" });
+    assert.deepEqual(await store.values(work), { STRIPE_KEY: "sk" });
+    assert.equal(told, 4, "told of every write");
+    await assert.rejects(
+      store.change((profiles) => [...profiles, { name: "office", isDefault: false, variables: [] }]),
+      /two profiles named office/,
+    );
+    await assert.rejects(
+      store.change((profiles) => profiles.filter(({ id }) => id !== work)),
+      /Exactly one profile/,
+    );
+    assert.deepEqual(names(store), ["Standard", "Office*", "Private"], "left as it was");
+    assert.equal(told, 4, "a refused change writes nothing");
+  });
+
   it("are encrypted each, whichever was touched", async () => {
     fakeSafeStorage();
     const root = tempRoot();
@@ -687,6 +733,7 @@ describe("the environment profiles", () => {
       root,
       () => true,
       () => [],
+      () => undefined,
     );
     await store.applyEncryption();
     assert.doesNotMatch(fileOf(root), /gl-secret|"sk"/);

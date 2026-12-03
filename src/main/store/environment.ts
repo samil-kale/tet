@@ -141,6 +141,11 @@ function withProfile(contents: Contents, changed: StoredProfile): Contents {
   return { ...contents, profiles: contents.profiles.map((profile) => (profile.id === changed.id ? changed : profile)) };
 }
 
+/** The profile as the Settings' tab saves one nothing was edited of. */
+function uneditedProfile({ id, name, color, isDefault, variables }: StoredProfile): EnvProfileEdit {
+  return { id, name, color, isDefault, variables: variables.map((variable) => ({ name: variable.name, from: variable.name })) };
+}
+
 /** A row of the Settings' tab as the profile then holds it. */
 function editedRow(row: EnvEdit, profile: StoredProfile, contents: Contents): StoredVar {
   if (row.value !== undefined) {
@@ -180,6 +185,8 @@ export class EnvStore {
     private readonly encryptValues: () => boolean,
     /** The names of the projects running in the profile, read at each use. */
     private readonly projectsOf: (profileId: string) => string[],
+    /** Told after every write. */
+    private readonly changed: () => void,
   ) {
     this.file = path.join(dataRoot, "environment.json");
   }
@@ -228,36 +235,15 @@ export class EnvStore {
    * profile deleted under its projects, or where the OS offers no encryption.
    */
   edit(edits: EnvProfileEdit[], encryptValues: boolean): Promise<void> {
-    return this.serial(async () => {
-      const refusal = envEditRefusal(edits, PLATFORM.envNamesIgnoreCase);
-      if (refusal) {
-        throw new Error(refusal);
-      }
-      if (edits.filter((edit) => edit.isDefault).length !== 1) {
-        throw new Error("Exactly one profile is the default");
-      }
+    return this.serial(() => this.replace(this.read(), edits, encryptValues));
+  }
+
+  /** One change of the profiles as they stand, refused as `edit` refuses it: `change` gets them as the
+   *  Settings' tab would save them unedited. */
+  change(change: (profiles: EnvProfileEdit[]) => EnvProfileEdit[]): Promise<void> {
+    return this.serial(() => {
       const contents = this.read();
-      const profiles = await Promise.all(
-        edits.map(async (edit): Promise<StoredProfile> => {
-          const profile = edit.id === undefined ? newProfile(randomUUID(), "") : storedProfile(contents, edit.id);
-          const variables = edit.variables.map((row) => editedRow(row, profile, contents));
-          return {
-            ...profile,
-            name: edit.name.trim(),
-            color: edit.color,
-            isDefault: edit.isDefault,
-            variables: await stored(variables, encryptValues),
-          };
-        }),
-      );
-      // Right before the write: a project may have been given one of them meanwhile.
-      for (const { id, name } of contents.profiles.filter((profile) => !profiles.some((kept) => kept.id === profile.id))) {
-        const projects = this.projectsOf(id);
-        if (projects.length > 0) {
-          throw new Error(`${name} cannot be deleted: ${usedBy(projects)}`);
-        }
-      }
-      this.write({ ...contents, profiles });
+      return this.replace(contents, change(contents.profiles.map(uneditedProfile)), this.encryptValues());
     });
   }
 
@@ -290,6 +276,38 @@ export class EnvStore {
         this.write({ ...contents, profiles });
       }
     }).catch((error: unknown) => logError("could not apply the environment variables' encryption", error));
+  }
+
+  /** The profiles of `contents` as edited, kept as `encryptValues` says (`edit`). */
+  private async replace(contents: Contents, edits: EnvProfileEdit[], encryptValues: boolean): Promise<void> {
+    const refusal = envEditRefusal(edits, PLATFORM.envNamesIgnoreCase);
+    if (refusal) {
+      throw new Error(refusal);
+    }
+    if (edits.filter((edit) => edit.isDefault).length !== 1) {
+      throw new Error("Exactly one profile is the default");
+    }
+    const profiles = await Promise.all(
+      edits.map(async (edit): Promise<StoredProfile> => {
+        const profile = edit.id === undefined ? newProfile(randomUUID(), "") : storedProfile(contents, edit.id);
+        const variables = edit.variables.map((row) => editedRow(row, profile, contents));
+        return {
+          ...profile,
+          name: edit.name.trim(),
+          color: edit.color,
+          isDefault: edit.isDefault,
+          variables: await stored(variables, encryptValues),
+        };
+      }),
+    );
+    // Right before the write: a project may have been given one of them meanwhile.
+    for (const { id, name } of contents.profiles.filter((profile) => !profiles.some((kept) => kept.id === profile.id))) {
+      const projects = this.projectsOf(id);
+      if (projects.length > 0) {
+        throw new Error(`${name} cannot be deleted: ${usedBy(projects)}`);
+      }
+    }
+    this.write({ ...contents, profiles });
   }
 
   private serial<T>(change: () => T | Promise<T>): Promise<T> {
@@ -340,5 +358,6 @@ export class EnvStore {
     }));
     // Renamed into place: never half a file for `read` to refuse.
     writeJson(this.file, [...others, ...rows]);
+    this.changed();
   }
 }

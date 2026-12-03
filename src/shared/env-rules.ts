@@ -4,7 +4,7 @@
  * `ignoreCase` is the machine's: win32 takes `a` and `A` for one variable.
  */
 
-import type { EnvEdit, EnvProfileEdit } from "./types/environment";
+import type { EnvEdit, EnvProfile, EnvProfileEdit } from "./types/environment";
 
 /** A name a shell can export: letters, digits, underscores, not starting with a digit. */
 export function isEnvName(name: string): boolean {
@@ -63,6 +63,14 @@ export function profileNameRefusal(name: string, before: string[]): string | und
 /** Why a profile stays, as its remove button and the store say it. */
 export function usedBy(projects: string[]): string {
   return `${projects.join(", ")} ${projects.length === 1 ? "uses" : "use"} it`;
+}
+
+/** Why a profile cannot be removed, for its button and `tet-ctl` to say; undefined where it can. */
+export function profileStaysBecause({ isDefault, projects }: Pick<EnvProfile, "isDefault" | "projects">): string | undefined {
+  if (isDefault) {
+    return "The default profile cannot be removed";
+  }
+  return projects.length > 0 ? `Cannot be removed: ${usedBy(projects)}` : undefined;
 }
 
 /** The first refusal among the profiles' names and their rows, or undefined when all can be saved. */

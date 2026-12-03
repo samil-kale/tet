@@ -1,6 +1,7 @@
 import type { NoticeProgress, NoticeSeverity } from "../../shared/types/app";
 import type { Requirements } from "../../shared/types/agents";
 import type { TrackedKind } from "../../shared/types/providers";
+import type { ChangeRequestDeps } from "../change-requests/create";
 import type { ControlRecords } from "../ctl/ctl-records";
 import type { ChangeRequestOps, IssueOps, TrackedOps } from "../ctl/ctl-verb";
 import type { EnvRequests } from "../ctl/env-requests";
@@ -46,6 +47,8 @@ export interface IpcDeps {
   projectDeps: ProjectDeps;
   /** Shared with the control channel (main.ts). */
   trackedDeps: TrackedDeps;
+  /** Shared with the control channel (main.ts). */
+  changeRequestDeps: ChangeRequestDeps;
   /** issues.ts's `issueOps`, the same the control channel takes. */
   issues: IssueOps;
   /** change-requests/tracker.ts's `changeRequestOps`, the same the control channel takes. */

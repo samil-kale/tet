@@ -1,5 +1,6 @@
 import type { ActionDone, ActionRefused } from "./action";
 import type { GitRefused } from "./git";
+import type { GitSettings } from "./settings";
 
 export type ProviderId = "github" | "gitlab";
 
@@ -538,6 +539,41 @@ export interface ChangeRequestInput extends ChangeRequestPeople {
   /** Its source branch deleted by the host once merged, offered where the host can
    *  (`ChangeRequestKind.deletesSourceBranch`). */
   deleteSourceBranch: boolean;
+}
+
+/** What is done with one once it is open, the dialog's checkboxes. */
+export type ChangeRequestOption = Exclude<keyof ChangeRequestInput, "from" | "into" | "title" | "description" | keyof ChangeRequestPeople>;
+
+/** The options as the settings start them, those the host has. */
+export function startingOptions(kind: ChangeRequestKind, git: GitSettings): Record<ChangeRequestOption, boolean> {
+  return {
+    approve: kind.selfApproval && git.approveChangeRequest,
+    draft: git.draftChangeRequest,
+    autoMerge: git.autoMergeChangeRequest,
+    squash: git.squashChangeRequest,
+    deleteSourceBranch: kind.deletesSourceBranch && git.deleteSourceBranchChangeRequest,
+  };
+}
+
+/** `options` with what cannot apply off: a draft is never set to auto-merge, and only one set to
+ *  auto-merge is squashed. */
+export function applicableOptions<T extends Pick<ChangeRequestInput, "autoMerge" | "squash" | "draft">>(options: T): T {
+  const autoMerge = options.autoMerge && !options.draft;
+  return { ...options, autoMerge, squash: options.squash && autoMerge };
+}
+
+/** Why none can be opened from a branch: it has no target, its host could not be asked, or it has one
+ *  open already. */
+export function changeRequestRefusal(target: ChangeRequestTargetResult, found: ChangeRequestFindResult): string | undefined {
+  if ("refusal" in target) {
+    return target.refusal;
+  }
+  if (!found.ok) {
+    return found.error;
+  }
+  return found.open === undefined
+    ? undefined
+    : `${capitalized(target.kind.noun)} ${changeRequestName(target.kind, found.open.number)} is open already`;
 }
 
 /** Opened, with why what was to follow did not: the request stands either way. Refused as a push of

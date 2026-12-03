@@ -1,4 +1,4 @@
-import { envNameKey, envRowRefusal, profileNameRefusal, usedBy } from "../../shared/env-rules";
+import { envNameKey, envRowRefusal, profileNameRefusal, profileStaysBecause } from "../../shared/env-rules";
 import type { EnvEdit, EnvProfile, EnvProfileEdit } from "../../shared/types/environment";
 import type { LabelColor } from "../../shared/types/project";
 import { PLATFORM } from "../platform";
@@ -146,14 +146,6 @@ export function firstProfileMark({ name, variables }: ProfileMarks): string | un
   return name ?? firstMark(variables.values());
 }
 
-/** Why a profile cannot be removed, for its button to say; undefined where it can. */
-function staysBecause({ isDefault, projects }: ProfileRow): string | undefined {
-  if (isDefault) {
-    return "The default profile cannot be removed";
-  }
-  return projects.length > 0 ? `Cannot be removed: ${usedBy(projects)}` : undefined;
-}
-
 interface EnvProfilesProps {
   profiles: ProfileRow[];
   marks: Map<string, ProfileMarks>;
@@ -215,7 +207,7 @@ export function EnvProfiles({ profiles, marks, shownId, onShow, onChange, encryp
     <div className="master-detail">
       <div className="master-list">
         {profiles.map((profile) => {
-          const stays = staysBecause(profile);
+          const stays = profileStaysBecause(profile);
           const profileMark = marks.get(profile.id);
           return (
             <div

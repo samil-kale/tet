@@ -9,8 +9,6 @@ import { useLatest } from "../../ui/use-latest";
 
 interface EnvProfiles {
   envProfiles: EnvProfile[];
-  /** Read again: the Settings may have changed them. */
-  loadEnvProfiles: () => void;
   /** Runs the project in the profile, asked first where one of its tabs runs. */
   setEnvProfile: (project: Project, profile: EnvProfile) => void;
   /** Applies what the Settings' Save changed of the agents' homes (`EnvSaveResult`), asked as above. */
@@ -43,8 +41,10 @@ export function useEnvProfiles(resolvedRefs: Record<string, ResolvedRef>, tabs: 
   const refsRef = useLatest(resolvedRefs);
   const tabsRef = useLatest(tabs);
 
-  const loadEnvProfiles = useCallback(() => void window.tet.env.list().then(setEnvProfiles), []);
-  useEffect(loadEnvProfiles, [loadEnvProfiles]);
+  useEffect(() => {
+    void window.tet.env.list().then(setEnvProfiles);
+    return window.tet.env.onChanged(setEnvProfiles);
+  }, []);
 
   /** Applies the changes, with `question` first where a tab of the projects runs on this machine: a
    *  sandbox takes nothing of a profile. */
@@ -90,5 +90,5 @@ export function useEnvProfiles(resolvedRefs: Record<string, ResolvedRef>, tabs: 
     [applyAsked],
   );
 
-  return { envProfiles, loadEnvProfiles, setEnvProfile, applyHomes };
+  return { envProfiles, setEnvProfile, applyHomes };
 }

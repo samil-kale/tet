@@ -276,6 +276,16 @@ describe("a tab acted on while a restart's process quits", () => {
 });
 
 describe("a running tab archived", () => {
+  it("by tet-ctl leaves the strip with its session kept, as the window's close does", async () => {
+    await withLifecycle(async ({ manager, runningTab, ids, live }) => {
+      const tabId = await runningTab();
+      assert.equal(manager.archiveRefusal(tabId), undefined);
+      assert.deepEqual(manager.archiveTab(tabId), { ok: true });
+      assert.deepEqual(ids(), { strip: [], archived: [TAB] });
+      await eventually("the process quits", () => live() === 0);
+    });
+  });
+
   it("comes back waiting for its first start, as a tab never started does", async () => {
     await withLifecycle(async ({ manager, runningTab, spawned, tab, live }) => {
       const tabId = await runningTab();

@@ -8,6 +8,8 @@ import type {
   HELP_VERB,
   HookEvent,
 } from "../../shared/ctl";
+import { profileNameKey } from "../../shared/env-rules";
+import type { EnvProfile } from "../../shared/types/environment";
 import { projectRef } from "../../shared/types/project";
 import type { AgentId, AskModelsResult } from "../../shared/types/agents";
 import type { EditorListing, EditorReport, NoticeMark, NoticeReport, NoticeSeverity } from "../../shared/types/app";
@@ -15,10 +17,15 @@ import type { ExplorerListing, ExplorerSettings } from "../../shared/types/files
 import type { CheckoutTarget, GitActionResult, GitCommandResult, RepositoryState } from "../../shared/types/git";
 import type { AddRepositoryResult, Project, ProjectCommand, ProjectRef } from "../../shared/types/project";
 import type {
+  ChangeRequestCreateResult,
   ChangeRequestFilter,
+  ChangeRequestFindResult,
+  ChangeRequestInput,
   ChangeRequestKind,
+  ChangeRequestPeopleResult,
   ChangeRequestRow,
   ChangeRequestsLatest,
+  ChangeRequestTargetResult,
   Issue,
   TrackedChange,
   TrackedFieldValue,
@@ -277,6 +284,7 @@ export interface ControlDeps {
           at: { path: string };
           started(): Promise<void>;
           getState(): RepositoryState;
+          refresh(): Promise<RepositoryState>;
           listExplorer(settings: ExplorerSettings): Promise<ExplorerListing>;
           merge(target: CheckoutTarget, fastForwardOnto?: string): Promise<GitCommandResult>;
           conflictMarkers(base: CheckoutTarget): Promise<string[]>;
@@ -310,6 +318,7 @@ export interface ControlDeps {
   /** projects.ts's, which tell the window their outcome themselves (projectsChanged). */
   addProject(directory: string): Promise<AddRepositoryResult>;
   removeProject(projectId: string): Promise<GitCommandResult>;
+  setProjectEnvProfile(projectId: string, profileId: string): Promise<ActionResult>;
   addWorktree(projectId: string, branch: string): Promise<AddRepositoryResult>;
   deleteWorktree(worktree: ProjectRef, force: boolean): Promise<GitActionResult>;
   readCommands(root: string): Promise<ProjectCommand[]>;
@@ -317,6 +326,11 @@ export interface ControlDeps {
   issues: IssueOps;
   /** change-requests/tracker.ts's, the same the window's IPC takes. */
   changeRequests: ChangeRequestOps;
+  /** change-requests/create.ts's, the same the window's IPC takes. */
+  changeRequestTarget(ref: ProjectRef, from?: string): ChangeRequestTargetResult;
+  findChangeRequest(ref: ProjectRef, from: string): Promise<ChangeRequestFindResult>;
+  changeRequestPeople(ref: ProjectRef, from: string): Promise<ChangeRequestPeopleResult>;
+  createChangeRequest(ref: ProjectRef, input: ChangeRequestInput): Promise<ChangeRequestCreateResult>;
   /** tracked.ts's: what an issue and a change request do alike, by kind. */
   tracked: Record<TrackedKind, TrackedOps>;
   /** Opens the project's issue or change request in the repository's or worktree's preview tab, or a
@@ -338,7 +352,7 @@ export interface ControlDeps {
    *  `target`. */
   notice(severity: NoticeSeverity, message: string, title?: string, target?: TabRef): void;
   /** main.ts's, shared with ipc/environment.ts. */
-  environment: Pick<EnvStore, "profile" | "profiles" | "remove">;
+  environment: Pick<EnvStore, "change" | "profile" | "profiles" | "remove">;
   envRequests: Pick<EnvRequests, "ask">;
   /** sbx-access.ts's, built in main.ts. */
   sbx: SbxAccess;
@@ -361,6 +375,14 @@ export interface ControlTerminals {
   handOver(tabId: string, agentId: AgentId, sandboxOnly: boolean): Promise<HandoverResult>;
   createCommandTab(command: ProjectCommand): TabDescriptor;
   closeTabs(tabIds: string[]): Promise<void>;
+  /** Why the tab cannot be archived, as far as it shows before trying. */
+  archiveRefusal(tabId: string): string | undefined;
+  /** Takes the tab off the strip, keeping its session; answers what refused it. */
+  archiveTab(tabId: string): ActionResult;
+  /** In the archive's own order. */
+  archivedSnapshot(): TabDescriptor[];
+  /** Back at the end of the strip; answers what refused it. */
+  reopenArchived(tabId: string): Promise<ActionResult>;
   /** Host paths where the tab sees them, mounted into its sandbox where it would not; unquoted. */
   seenPaths(tabId: string, hostPaths: string[]): Promise<string[]>;
   /** The agent's refusal, or nothing when it went through. */
@@ -440,6 +462,17 @@ export function projectById(store: ProjectLookup, id: string): Project {
     throw new ControlError("not_found", PROJECT_NOT_FOUND);
   }
   return project;
+}
+
+/** The environment profile of `name`, in any case. */
+export function profileByName(deps: Pick<ControlDeps, "environment">, name: string): EnvProfile {
+  const profiles = deps.environment.profiles();
+  const profile = profiles.find((candidate) => profileNameKey(candidate.name) === profileNameKey(name));
+  if (!profile) {
+    const known = profiles.map((candidate) => candidate.name).join(", ");
+    throw new ControlError("bad_args", `unknown environment profile: ${name} (one of ${known})`);
+  }
+  return profile;
 }
 
 /** The agent of `id`, one TET has. */

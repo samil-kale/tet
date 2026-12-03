@@ -798,6 +798,28 @@ export class TabSessionManager {
     await this.closeTabs(others);
   }
 
+  /** Why the tab cannot be archived, as far as it shows before trying (`archiveTab`). */
+  archiveRefusal(tabId: string): string | undefined {
+    const tab = this.tabOf(tabId);
+    if (!tab) {
+      return "The tab is closed";
+    }
+    const { agent } = this.runtimeFor(tab.agentId);
+    if (!agent.sessions) {
+      return `A ${agent.displayName} tab keeps no session`;
+    }
+    return tab.sessionId === undefined ? `This ${agent.displayName} tab has no session yet` : this.archived.refusal(tab);
+  }
+
+  /** `tet-ctl`'s archive: the tab with its session kept (ArchivedTabs.keep), and none without one closed
+   *  instead. Answers what refused it. */
+  archiveTab(tabId: string): ActionResult {
+    const tab = this.tabOf(tabId);
+    return tab?.sessionId === undefined
+      ? { ok: false, error: this.archiveRefusal(tabId) ?? "The tab is closed" }
+      : this.archived.keep(tab, tab.sessionId);
+  }
+
   /** ArchiveTarget.takeOffStrip: the tab leaves the strip as closed, its process stopping. */
   private takeOffStrip(tab: TabState): Promise<void> | undefined {
     this.record({ tabId: tab.tabId, kind: "closed", sessionId: tab.sessionId });

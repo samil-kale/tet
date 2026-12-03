@@ -116,6 +116,7 @@ const api: TETApi = {
   env: {
     list: () => invoke("env:list"),
     save: (profiles, encryptValues) => invoke("env:save", profiles, encryptValues),
+    onChanged: (listener) => subscribe("env:changed", listener),
     answer: (id, answer) => invoke("env:answer", id, answer),
     onRequest: (listener) => subscribe("env:request", listener),
     onWithdrawn: (listener) => subscribe("env:withdrawn", listener),

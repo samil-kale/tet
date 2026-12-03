@@ -102,7 +102,8 @@ export function issueVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: OwnedT
       const { project } = refFrom(args, caller);
       const title = text(args, "title", "title");
       const body = optionalText(args, "body") ?? "";
-      return refusable(async () => ({ result: { created: await deps.issues.create(project.id, title, body, false) } }));
+      const confidential = args.confidential === true;
+      return refusable(async () => ({ result: { created: await deps.issues.create(project.id, title, body, confidential) } }));
     },
 
     "issues-delete": (args, caller) => {

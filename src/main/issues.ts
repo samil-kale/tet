@@ -240,16 +240,23 @@ export function issueFieldOptions(deps: TrackerDeps, projectId: string, number: 
   );
 }
 
-/** A new issue, answered by its number. */
+/** A new issue, answered by its number; a confidential one is refused where the tracker has none, never
+ *  made for everyone to read. */
 export function createIssue(deps: TrackerDeps, projectId: string, title: string, body: string, confidential: boolean): Promise<number> {
   return writeOnTracker(deps.accounts, trackerRepository(deps, projectId), (provider, tracker) =>
-    provider.issues.create(tracker, title, body, confidential),
+    confidential && !provider.issues.confidential
+      ? Promise.reject(new Error(`${tracker.host} has no confidential issues`))
+      : provider.issues.create(tracker, title, body, confidential),
   );
 }
 
+/** A comment on the issue; an internal one is refused where the tracker has none, never posted for
+ *  everyone to read. */
 export async function commentIssue(deps: TrackerDeps, projectId: string, number: number, body: string, internal: boolean): Promise<void> {
   await writeOnTracker(deps.accounts, trackerRepository(deps, projectId), (provider, tracker) =>
-    provider.issues.comment(tracker, number, body, internal),
+    internal && !provider.issues.internalNotes
+      ? Promise.reject(new Error(`${tracker.host} has no internal comments`))
+      : provider.issues.comment(tracker, number, body, internal),
   );
 }
 

@@ -5,15 +5,12 @@ import { THEMES, themeKey } from "../../shared/themes";
 import type { SuggesterEntry } from "../../shared/types/agents";
 import { NOTICE_SEVERITIES } from "../../shared/types/app";
 import { EXPLORER_SETTING_IDS, EXPLORER_SORT_ORDERS } from "../../shared/types/files";
-import type { EnvProfile } from "../../shared/types/environment";
 import { projectRefsOf, sameProjectRef, type ProjectRef } from "../../shared/types/project";
 import { COLOR_SCHEMES, GIT_SETTING_IDS, NOTIFICATION_IDS, PROMPT_IDS } from "../../shared/types/settings";
 import { isWorking, TERMINAL_STATUSES } from "../../shared/types/terminals";
 import type { InspectedTab } from "../../shared/types/terminals";
-import { isEnvName, profileNameKey, reservedRefusal } from "../../shared/env-rules";
-import { homeEnvOf } from "../agents";
-import { machineName } from "../store/env-names";
 import { repositoryRelative } from "../util/path-inside";
+import { envVerbs } from "./ctl-env-verbs";
 import { issueVerbs } from "./ctl-issue-verbs";
 import { changeRequestVerbs } from "./ctl-change-request-verbs";
 import { sbxVerbs } from "./ctl-sbx-verbs";
@@ -28,7 +25,7 @@ import {
   onOff,
   oneOf,
   openableAgent,
-  optionalText,
+  profileByName,
   projectById,
   refuseUnsaved,
   repositoryOf,
@@ -62,35 +59,16 @@ export function verbs(deps: ControlDeps): Handlers {
 
   const repository = (ref: ProjectRef) => repositoryOf(deps, ref);
 
-  /** The environment profile the caller's project runs in, none while it is sandboxed; the default for a
-   *  caller without a project. */
-  const appliedProfile = (caller: Caller): EnvProfile | undefined => {
-    const project = caller.projectId === undefined ? undefined : store.get(caller.projectId);
-    return project?.sandboxed ? undefined : deps.environment.profile(project?.envProfile);
-  };
-
-  /** The profile `--profile` names, else the caller's (appliedProfile). */
-  const profileFrom = (args: Record<string, unknown>, caller: Caller): EnvProfile => {
-    const name = optionalText(args, "profile");
-    if (name === undefined) {
-      const applied = appliedProfile(caller);
-      if (!applied) {
-        throw new ControlError("bad_args", "the project runs in no environment profile while SBX is enabled: pass --profile <name>");
-      }
-      return applied;
-    }
-    const profiles = deps.environment.profiles();
-    const profile = profiles.find((candidate) => profileNameKey(candidate.name) === profileNameKey(name));
-    if (!profile) {
-      const known = profiles.map((candidate) => candidate.name).join(", ");
-      throw new ControlError("bad_args", `unknown environment profile: ${name} (one of ${known})`);
-    }
-    return profile;
-  };
-
   /** Whether `tabId` of the repository or worktree is the tab the caller runs in. */
   const isOwnTab = (caller: Caller, ref: ProjectRef, tabId: string): boolean =>
     sameProjectRef(ref, callerRef(caller)) && tabId === caller.tabId;
+
+  /** Refuses a tab the caller's side does not reach; `own` is the caller's own. */
+  const requireReached = (caller: Caller, tab: InspectedTab, own: boolean): void => {
+    if (!caller.side.reachesTab(tab, own)) {
+      throw new ControlError("bad_args", `${tab.tabId} runs on this machine, not in the sandbox`);
+    }
+  };
 
   /** A tab id checked to exist, with its repository or worktree and terminals, for a verb acting on
    *  the tab: from a sandbox, only its own tab or one known to run in a sandbox — a host tab is this
@@ -105,14 +83,13 @@ export function verbs(deps: ControlDeps): Handlers {
       throw new ControlError("not_found", `unknown tab: ${tabId} (see tabs-list)`);
     }
     const own = isOwnTab(caller, ref, tabId);
-    if (!caller.side.reachesTab(tab, own)) {
-      throw new ControlError("bad_args", `${tabId} runs on this machine, not in the sandbox`);
-    }
+    requireReached(caller, tab, own);
     return { tabs, tabId, ref, own };
   };
 
   return {
     ...sbxVerbs(deps, refFrom),
+    ...envVerbs(deps),
     ...worktreeVerbs(deps, refFrom),
     ...issueVerbs(deps, refFrom, ownedTab),
     ...changeRequestVerbs(deps, refFrom, ownedTab),
@@ -270,52 +247,35 @@ export function verbs(deps: ControlDeps): Handlers {
       return { result: { removed: id } };
     },
 
-    "env-request": async (args, caller, _at, gone) => {
-      const names = list(args, "names").filter((name) => name !== "");
-      if (names.length === 0) {
-        throw new ControlError("bad_args", "missing variable names: env-request NAME [NAME...]");
+    "projects-set-env-profile": async (args, caller) => {
+      const { project } = refFrom(args, caller);
+      const profile = profileByName(deps, text(args, "profile", "profile name"));
+      // Before the answer, which the caller's own project gets before it is acted on (setProjectEnvProfile).
+      if (project.sandboxed) {
+        throw new ControlError("bad_args", `${project.name} runs in no environment profile while SBX is enabled`);
       }
-      const invalid = names.find((name) => !isEnvName(name));
-      if (invalid) {
-        throw new ControlError("bad_args", `not an environment variable name: ${invalid}`);
+      if (args.confirm !== true) {
+        throw new ControlError(
+          "bad_args",
+          `this restarts every tab of ${project.name} running on this machine, its worktrees' too, and interrupts their agents. Ask the user, then pass --confirm.`,
+        );
       }
-      const reserved = names.map(reservedRefusal).find((refusal) => refusal !== undefined);
-      if (reserved) {
-        throw new ControlError("bad_args", reserved);
+      const apply = () => deps.setProjectEnvProfile(project.id, profile.id);
+      // The caller's own tab is one of them — answer first, so what refuses it is a notice, as the window's.
+      if (caller.projectId === project.id) {
+        const applyNoticed = async (): Promise<void> => {
+          const applied = await apply();
+          if (!applied.ok) {
+            deps.notice("error", applied.error);
+          }
+        };
+        return { result: { applied: profile.name }, after: () => void applyNoticed() };
       }
-      // Once per variable as the machine counts them: on win32 `a` and `A` are one.
-      const unique = names.filter((name, index) => names.findIndex((other) => machineName(other) === machineName(name)) === index);
-      const { id: profileId } = profileFrom(args, caller);
-      const saved = await deps.envRequests.ask({ ref: callerRef(caller), tabId: caller.tabId, profileId, names: unique }, gone);
-      return {
-        result:
-          saved === undefined
-            ? { cancelled: true }
-            : { saved, restartRequired: true, appRestartRequired: saved.some((name) => homeEnvOf(name) !== undefined) },
-      };
-    },
-
-    "env-list": (args, caller) => ({ result: profileFrom(args, caller).variables }),
-
-    "env-profiles": (_args, caller) => {
-      const applied = appliedProfile(caller);
-      return {
-        result: deps.environment.profiles().map(({ id, name, isDefault, variables }) => ({
-          name,
-          variables: variables.map((variable) => variable.name),
-          default: isDefault,
-          applied: id === applied?.id,
-        })),
-      };
-    },
-
-    "env-remove": async (args, caller) => {
-      const name = text(args, "name", "variable name");
-      const profile = profileFrom(args, caller);
-      if (!(await deps.environment.remove(profile.id, name))) {
-        throw new ControlError("not_found", `TET keeps no environment variable named ${name} in the profile ${profile.name}`);
+      const applied = await apply();
+      if (!applied.ok) {
+        throw new ControlError("bad_args", applied.error);
       }
-      return { result: { removed: name } };
+      return { result: { applied: profile.name } };
     },
 
     // From a sandbox, only the tabs it reaches (ownedTab).
@@ -521,6 +481,54 @@ export function verbs(deps: ControlDeps): Handlers {
       }
       close();
       return { result: { closed: tabId } };
+    },
+
+    "tabs-archive": (args, caller) => {
+      const { tabs, tabId, own } = ownedTab(args, caller);
+      const refusal = tabs.archiveRefusal(tabId);
+      if (refusal !== undefined) {
+        throw new ControlError("internal", refusal);
+      }
+      // Archiving the tab the CLI runs in kills the CLI — answer first, so what still refuses it is a
+      // notice, as the window's close.
+      if (own) {
+        const archiveNoticed = (): void => {
+          const archived = tabs.archiveTab(tabId);
+          if (!archived.ok) {
+            deps.notice("error", archived.error);
+          }
+        };
+        return { result: { archived: tabId }, after: archiveNoticed };
+      }
+      const archived = tabs.archiveTab(tabId);
+      if (!archived.ok) {
+        throw new ControlError("internal", archived.error);
+      }
+      return { result: { archived: tabId } };
+    },
+
+    // From a sandbox, only the tabs it reaches, as tabs-list.
+    "archive-list": (args, caller) => ({
+      result: terminals(refFrom(args, caller).ref)
+        .archivedSnapshot()
+        .filter((tab) => caller.side.reachesTab(tab, false)),
+    }),
+
+    "archive-reopen": async (args, caller) => {
+      const { ref } = refFrom(args, caller);
+      const tabId = text(args, "tabId", "tab id");
+      const tabs = terminals(ref);
+      const tab = tabs.archivedSnapshot().find((entry) => entry.tabId === tabId);
+      if (!tab) {
+        throw new ControlError("not_found", `unknown archived tab: ${tabId} (see archive-list)`);
+      }
+      requireReached(caller, tab, false);
+      const reopened = await tabs.reopenArchived(tabId);
+      if (!reopened.ok) {
+        throw new ControlError("internal", reopened.error);
+      }
+      bringToFront(deps, args, ref, tabId);
+      return { result: { reopened: tabId } };
     },
 
     "tabs-rename": async (args, caller) => {

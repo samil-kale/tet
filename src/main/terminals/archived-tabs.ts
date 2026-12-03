@@ -75,21 +75,27 @@ export class ArchivedTabs {
     this.target.onChanged(this.snapshot());
   }
 
+  /** Why a tab's session cannot be kept yet: its tab moved on to one its hooks named (`/clear`) that no
+   *  listing has shown. */
+  refusal(tab: TabState): string | undefined {
+    const { displayName } = this.target.agentOf(tab);
+    return awaitsClaim(tab) ? `The ${displayName} session is not listed yet: try again in a moment` : undefined;
+  }
+
   /**
    * Takes a tab off the strip and stops its process, keeping its session (`sessionId`, its own).
    * Written down before anything changes, so a refused write leaves the tab as it is. Answers what
    * refused it.
    */
   keep(tab: TabState, sessionId: string): ActionResult {
-    const { displayName } = this.target.agentOf(tab);
-    // Moved on to a session its hooks named (`/clear`) that no listing has shown yet.
-    if (awaitsClaim(tab)) {
-      return { ok: false, error: `The ${displayName} session is not listed yet: close the tab again in a moment` };
+    const refusal = this.refusal(tab);
+    if (refusal !== undefined) {
+      return { ok: false, error: refusal };
     }
     try {
       setArchived(this.dataRoot, this.ref, sessionId, true);
     } catch (error) {
-      return { ok: false, error: `Could not keep the ${displayName} session: ${errorMessage(error)}` };
+      return { ok: false, error: `Could not keep the ${this.target.agentOf(tab).displayName} session: ${errorMessage(error)}` };
     }
     const stopped = this.target.takeOffStrip(tab);
     Object.assign(tab, { finishedAt: undefined, openedInTerminal: undefined });

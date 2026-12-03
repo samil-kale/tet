@@ -2,13 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { branchRemote, syncRemote, type GitLogin, type RepositoryState } from "../../shared/types/git";
 import type { ProjectRef } from "../../shared/types/project";
 import {
+  applicableOptions,
   capitalized,
   changeRequestName,
+  changeRequestRefusal,
+  startingOptions,
   type ChangeRequest,
   type ChangeRequestFindResult,
   type ChangeRequestFollowUps,
   type ChangeRequestInput,
   type ChangeRequestKind,
+  type ChangeRequestOption,
   type ChangeRequestPeople,
   type ChangeRequestPeopleResult,
   type ChangeRequestTargetResult,
@@ -97,29 +101,12 @@ async function readSource(ref: ProjectRef, from: string, people?: ChangeRequestP
   return { from, target, found, people: read };
 }
 
-/** Why none can be opened from the branch read: it has no target, its host could not be asked, or it
- *  has one open already. */
-function sourceRefusal({ target, found }: SourceRead): string | undefined {
-  if ("refusal" in target) {
-    return target.refusal;
-  }
-  if (!found.ok) {
-    return found.error;
-  }
-  return found.open === undefined
-    ? undefined
-    : `${capitalized(target.kind.noun)} ${changeRequestName(target.kind, found.open.number)} is open already`;
-}
-
 /** The dialog's value: the answer, and what was read of the branch it is opened from, which says
  *  where it can go and whether it can go at all. Only the answer is sent. */
 interface ChangeRequestDraft {
   input: ChangeRequestInput;
   read: SourceRead;
 }
-
-/** The dialog's checkboxes. */
-type ChangeRequestOption = Exclude<keyof ChangeRequestInput, "from" | "into" | "title" | "description" | keyof ChangeRequestPeople>;
 
 /** The Assignee or Reviewer field: a trigger drawn as a dropdown's, opening the list a tracked tab's
  *  side column picks people from (`PickMenu`), the pick marked and first, picked again to take it
@@ -155,13 +142,6 @@ function PersonField({
       </div>
     </Field>
   );
-}
-
-/** `value` with what cannot apply unchecked: a draft is never set to auto-merge, and only one set to
- *  auto-merge is squashed. */
-function applicable(value: ChangeRequestInput): ChangeRequestInput {
-  const autoMerge = value.autoMerge && !value.draft;
-  return { ...value, autoMerge, squash: value.squash && autoMerge };
 }
 
 /** `draft` with what was read of the branch picked: it merges into the branch that one offers first,
@@ -238,12 +218,13 @@ function ChangeRequestFields({
             (next) => onChange((current) => withRead(current, next)),
           );
   };
-  const tick = (option: ChangeRequestOption) => (checked: boolean) => edit((current) => applicable({ ...current, [option]: checked }));
+  const tick = (option: ChangeRequestOption) => (checked: boolean) =>
+    edit((current) => applicableOptions({ ...current, [option]: checked }));
   const pick = (role: keyof ChangeRequestPeople) => (login: string | undefined) => edit((current) => ({ ...current, [role]: login }));
   const { target, people } = read;
   const kind = "refusal" in target ? dialogKind : target.kind;
   const branches = "refusal" in target ? [] : target.branches;
-  const refusal = sourceRefusal(read);
+  const refusal = changeRequestRefusal(target, read.found);
   return (
     <>
       <div className="change-request-branches">
@@ -380,22 +361,18 @@ async function askChangeRequest(
     value: {
       input:
         typed ??
-        applicable({
+        applicableOptions({
           from,
           into: "refusal" in target ? "" : target.into,
           title: "",
           description: "",
           ...(people.ok && { assignee: people.assignee, reviewer: people.reviewer }),
-          approve: kind.selfApproval && git.approveChangeRequest,
-          draft: git.draftChangeRequest,
-          autoMerge: git.autoMergeChangeRequest,
-          squash: git.squashChangeRequest,
-          deleteSourceBranch: kind.deletesSourceBranch && git.deleteSourceBranchChangeRequest,
+          ...startingOptions(kind, git),
         }),
       read,
     },
     confirmLabel: "Create",
-    ready: (value) => filled(value.input.title) && sourceRefusal(value.read) === undefined,
+    ready: (value) => filled(value.input.title) && changeRequestRefusal(value.read.target, value.read.found) === undefined,
     render: (fields) => <ChangeRequestFields at={ref} state={state} kind={kind} canSuggest={askable.length > 0} {...fields} />,
     className: "change-request-dialog",
     abort: window.tet.repository.cancelSuggestion,

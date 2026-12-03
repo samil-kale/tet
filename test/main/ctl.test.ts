@@ -15,12 +15,12 @@ import { startControlServer } from "../../src/main/ctl/ctl-server";
 import { verbs } from "../../src/main/ctl/ctl-verbs";
 import { ControlError, type ControlDeps, type ControlTerminals } from "../../src/main/ctl/ctl-verb";
 import type { EnvAsk } from "../../src/main/ctl/env-requests";
-import type { EnvProfile } from "../../src/shared/types/environment";
+import type { EnvProfile, EnvProfileEdit } from "../../src/shared/types/environment";
 import { START_PROFILE } from "../../src/main/store/environment";
 import { tabControlToken } from "../../src/main/terminals/ctl-token";
 import { CONTROL_ENV, CONTROL_VERBS, EXIT_CODES } from "../../src/shared/ctl";
 import { EMPTY_REPOSITORY_STATE, refName, type FileChange, type GitActionResult, type WorktreeInfo } from "../../src/shared/types/git";
-import type { IssueDetail } from "../../src/shared/types/providers";
+import type { ChangeRequestInput, ChangeRequestTargetResult, IssueDetail } from "../../src/shared/types/providers";
 import { type Project, type ProjectCommand, type ProjectRef, refKeyOf } from "../../src/shared/types/project";
 import {
   EMPTY_SBX_SETTINGS,
@@ -87,6 +87,8 @@ function tab(tabId: string): TabDescriptor {
 interface Calls {
   shown: [string, string][];
   closed: string[];
+  /** Per tab archived or reopened, `archived:tabId` or `reopened:tabId`. */
+  archived: string[];
   renamed: [string, string][];
   created: string[];
   /** `[tabId, agentId, sandboxOnly]` per handover. */
@@ -103,6 +105,12 @@ interface Calls {
   issueCalls: string[];
   added: string[];
   removed: string[];
+  /** `[projectId, profileId]` per environment profile applied to a project. */
+  profilesApplied: [string, string][];
+  /** The profiles a change of them left. */
+  envChanges: EnvProfileEdit[][];
+  /** Per change request opened. */
+  changeRequestsCreated: ChangeRequestInput[];
   /** `[projectId, branch]` per worktree-add, `[refKey, force]` per worktree-delete. */
   worktreesAdded: [string, string][];
   worktreesDeleted: [string, boolean][];
@@ -181,6 +189,17 @@ let themeWaits = false;
 /** What the faked renameTab answers: an agent's refusal, as a real one can give. */
 let refuseRename: string | undefined;
 
+/** Why the faked archive.json cannot be written, and the project's profile not applied. */
+let refuseArchive: string | undefined;
+let refuseProfile: string | undefined;
+
+/** Where the faked branch's change request goes, its open one, and what the push of it was refused with. */
+let changeRequestTarget: ChangeRequestTargetResult;
+let openChangeRequest: number | undefined;
+let pushRefused: { error: string; loginUrl?: string } | undefined;
+/** The change request people last picked in PROJECT. */
+const LAST_PICKED = { assignee: "mira", reviewer: "jan" };
+
 let calls: Calls;
 
 /** The faked store: the names it keeps in its start profile, the default, and in another. */
@@ -191,7 +210,8 @@ function envProfiles(): EnvProfile[] {
   const variables = (names: string[]) => names.map((name) => ({ name, overridesMachine: name === "PATH" }));
   return [
     { id: START_PROFILE, name: "Standard", isDefault: true, variables: variables(envNames), projects: [PROJECT.name] },
-    { id: "work", name: "Work", isDefault: false, variables: variables(WORK_NAMES), projects: [OTHER.name] },
+    { id: "work", name: "Work", color: "red", isDefault: false, variables: variables(WORK_NAMES), projects: [OTHER.name] },
+    { id: "idle", name: "Idle", isDefault: false, variables: [], projects: [] },
   ];
 }
 
@@ -273,6 +293,24 @@ function terminalsOf(key: string): ControlTerminals {
     },
     closeTabs: async (tabIds) => {
       calls.closed.push(...tabIds);
+    },
+    // As TabSessionManager.archiveRefusal: a shell keeps no session, tab-2 has one once it reports it.
+    archiveRefusal: (tabId) => (tabId === "tab-2" && tab2Session === undefined ? "This Claude Code tab has no session yet" : undefined),
+    archiveTab: (tabId) => {
+      if (refuseArchive !== undefined) {
+        return { ok: false, error: refuseArchive };
+      }
+      calls.archived.push(`archived:${tabId}`);
+      return { ok: true };
+    },
+    // One of this machine, one of the sandbox.
+    archivedSnapshot: () => [tab("s-old"), { ...tab("s-sbx"), sandboxed: true }],
+    reopenArchived: async (tabId) => {
+      if (refuseArchive !== undefined) {
+        return { ok: false, error: refuseArchive };
+      }
+      calls.archived.push(`reopened:${tabId}`);
+      return { ok: true };
     },
     // A sandboxed tab sees the path at its container path, a host tab as it is.
     seenPaths: async (tabId, hostPaths) => {
@@ -373,6 +411,7 @@ function deps(): ControlDeps {
                 }
                 return merging.merge === "error" ? { ok: false, error: "fatal: refusing to merge unrelated histories" } : { ok: true };
               },
+              refresh: async () => ({ ...EMPTY_REPOSITORY_STATE, head: `main-of-${refKeyOf(ref)}` }),
               conflictMarkers: async () => merging.markers,
               listExplorer: async () => ({
                 files: [`${refKeyOf(ref)}.txt`],
@@ -395,6 +434,13 @@ function deps(): ControlDeps {
     },
     removeProject: async (id) => {
       calls.removed.push(id);
+      return { ok: true };
+    },
+    setProjectEnvProfile: async (projectId, profileId) => {
+      if (refuseProfile !== undefined) {
+        return { ok: false, error: refuseProfile };
+      }
+      calls.profilesApplied.push([projectId, profileId]);
       return { ok: true };
     },
     addWorktree: async (projectId, branch) => {
@@ -472,8 +518,8 @@ function deps(): ControlDeps {
         return { total: 1, updatedAt: "2026-11-06T09:00:00Z" };
       },
       filterOptions: async () => ({ labels: ["bug"], people: [{ name: "mira", fullName: "Mira Berg" }] }),
-      create: async (projectId, title, body) => {
-        calls.issueCalls.push(`create:${projectId}:${title}:${body}`);
+      create: async (projectId, title, body, confidential) => {
+        calls.issueCalls.push(`create:${projectId}:${title}:${body}:${confidential}`);
         return 51;
       },
       delete: async (_projectId, number) => {
@@ -493,6 +539,24 @@ function deps(): ControlDeps {
       unread: async () => [],
       approve: async () => undefined,
       merge: async () => undefined,
+    },
+    changeRequestTarget: (_ref, from) => (from === "gone" ? { refusal: "There is no local branch gone" } : changeRequestTarget),
+    findChangeRequest: async () => ({
+      ok: true,
+      open: openChangeRequest === undefined ? undefined : { number: openChangeRequest, url: "https://gitlab.example.com/open" },
+    }),
+    changeRequestPeople: async () => ({ ok: true, people: [], ...LAST_PICKED }),
+    createChangeRequest: async (_ref, input) => {
+      if (pushRefused !== undefined) {
+        return { ok: false, ...pushRefused };
+      }
+      calls.changeRequestsCreated.push(input);
+      return {
+        ok: true,
+        number: 42,
+        url: "https://gitlab.example.com/42",
+        ...(input.reviewer === "nobody" && { reviewError: "unknown user" }),
+      };
     },
     tracked: {
       issue: {
@@ -559,7 +623,13 @@ function deps(): ControlDeps {
         fieldOptions: async () => [],
         setField: async () => undefined,
         update: async () => undefined,
-        comment: async () => undefined,
+        // As tracked.ts: no host keeps an internal one.
+        comment: async (_projectId, number, body, internal) => {
+          if (internal) {
+            throw new Error("A pull or merge request has no internal comments");
+          }
+          calls.issueCalls.push(`change-request-comment:${number}:${body}`);
+        },
         editComment: async () => undefined,
         deleteComment: async () => undefined,
         markSeen: async () => undefined,
@@ -596,6 +666,21 @@ function deps(): ControlDeps {
     environment: {
       profiles: envProfiles,
       profile: (id) => envProfiles().find((profile) => profile.id === id) ?? envProfiles()[0],
+      // Stands in for EnvStore.change, its refusals its own tests'.
+      change: async (change) => {
+        const unedited = envProfiles().map(({ id, name, color, isDefault, variables }) => ({
+          id,
+          name,
+          color,
+          isDefault,
+          variables: variables.map((variable) => ({ name: variable.name, from: variable.name })),
+        }));
+        const changed = change(unedited);
+        if (changed.some(({ name }) => name === "Refused")) {
+          throw new Error("There are two profiles named Refused");
+        }
+        calls.envChanges.push(changed);
+      },
       remove: async (profileId, name) => {
         if (profileId !== START_PROFILE) {
           return false;
@@ -696,6 +781,7 @@ describe("tet-ctl against the control server", () => {
     calls = {
       shown: [],
       closed: [],
+      archived: [],
       renamed: [],
       created: [],
       handedOff: [],
@@ -707,6 +793,9 @@ describe("tet-ctl against the control server", () => {
       issueCalls: [],
       added: [],
       removed: [],
+      profilesApplied: [],
+      envChanges: [],
+      changeRequestsCreated: [],
       worktreesAdded: [],
       worktreesDeleted: [],
       merges: [],
@@ -770,6 +859,15 @@ describe("tet-ctl against the control server", () => {
     merging = { checkedOut: "main", changes: [], markers: [], deleteRefused: { ok: false, needsConfirmation: "uncommitted" } };
     themeWaits = false;
     refuseRename = undefined;
+    refuseArchive = undefined;
+    refuseProfile = undefined;
+    changeRequestTarget = {
+      kind: { noun: "merge request", prefix: "!", checks: "pipeline", selfApproval: true, deletesSourceBranch: true },
+      into: "main",
+      branches: ["main", "next"],
+    };
+    openChangeRequest = undefined;
+    pushRefused = undefined;
     envNames = ["GITLAB_TOKEN"];
     OTHER.sandboxed = false;
     dialogAnswer = undefined;
@@ -1257,6 +1355,7 @@ describe("tet-ctl against the control server", () => {
   it("creates, changes and comments on issues, and deletes them and their comments only when confirmed", async () => {
     assert.deepEqual((await tetCtl(["issues-create", "A title", "The text"])).result, { created: 51 });
     await tetCtl(["issues-create", "Only a title"]);
+    await tetCtl(["issues-create", "Members only", "--confidential"]);
     await tetCtl(["issues-update", "7", "--title", "New", "--state", "closed"]);
     await tetCtl(["issues-update", "7", "--body", ""]);
     await tetCtl(["issues-comment", "7", "A comment"]);
@@ -1265,8 +1364,9 @@ describe("tet-ctl against the control server", () => {
     await tetCtl(["issues-delete", "7", "--confirm"]);
     await tetCtl(["issues-delete-comment", "note-1", "--confirm"]);
     assert.deepEqual(calls.issueCalls, [
-      `create:${PROJECT.id}:A title:The text`,
-      `create:${PROJECT.id}:Only a title:`,
+      `create:${PROJECT.id}:A title:The text:false`,
+      `create:${PROJECT.id}:Only a title::false`,
+      `create:${PROJECT.id}:Members only::true`,
       'update:7:{"title":"New","state":"closed"}',
       'update:7:{"body":""}',
       "comment:7:A comment:false",
@@ -1401,6 +1501,44 @@ describe("tet-ctl against the control server", () => {
   it("refuses to close a tab it does not know", async () => {
     assert.equal((await tetCtl(["tabs-close", "tab-9"])).status, EXIT_CODES.usage);
     assert.deepEqual(calls.closed, []);
+  });
+
+  it("archives a tab with a session, and no other", async () => {
+    const refused = await tetCtl(["tabs-archive", "tab-2"]);
+    assert.equal(refused.status, EXIT_CODES.internal);
+    assert.match(refused.stderr, /no session yet/);
+    tab2Session = "s2";
+    assert.deepEqual((await tetCtl(["tabs-archive", "tab-2"])).result, { archived: "tab-2" });
+    assert.deepEqual(calls.archived, ["archived:tab-2"]);
+    assert.equal((await tetCtl(["tabs-archive", "tab-9"])).status, EXIT_CODES.usage, "unknown");
+    refuseArchive = "Could not keep the Claude Code session: disk full";
+    assert.match((await tetCtl(["tabs-archive", "tab-2"])).stderr, /disk full/);
+    assert.deepEqual([calls.archived, calls.closed, calls.notices], [["archived:tab-2"], [], []]);
+  });
+
+  it("answers before archiving the caller's own tab, and tells the user what refused that", async () => {
+    assert.deepEqual((await tetCtl(["tabs-archive", OWN_TAB])).result, { archived: OWN_TAB });
+    await eventually("what the answer was followed by", () => calls.archived.includes(`archived:${OWN_TAB}`));
+    refuseArchive = "disk full";
+    await tetCtl(["tabs-archive", OWN_TAB]);
+    await eventually("the notice", () => calls.notices.some(([severity, message]) => severity === "error" && message === "disk full"));
+  });
+
+  it("lists the archived tabs and reopens one, in front unless asked otherwise", async () => {
+    const listed = (await tetCtl(["archive-list"])).result as TabDescriptor[];
+    assert.deepEqual(
+      listed.map(({ tabId }) => tabId),
+      ["s-old", "s-sbx"],
+    );
+    assert.deepEqual((await tetCtl(["archive-reopen", "s-old"])).result, { reopened: "s-old" });
+    await tetCtl(["archive-reopen", "s-sbx", "--background"]);
+    assert.deepEqual(calls.archived, ["reopened:s-old", "reopened:s-sbx"]);
+    assert.deepEqual(calls.shown, [[PROJECT.id, "s-old"]]);
+    assertUsage(await tetCtl(["archive-reopen", "tab-2"]), /unknown archived tab: tab-2 \(see archive-list\)/);
+    refuseArchive = "The Claude Code session was deleted outside TET";
+    const refused = await tetCtl(["archive-reopen", "s-old"]);
+    assert.equal(refused.status, EXIT_CODES.internal);
+    assert.match(refused.stderr, /deleted outside TET/);
   });
 
   it("renames a tab", async () => {
@@ -1547,6 +1685,8 @@ describe("tet-ctl against the control server", () => {
       ["commands-list"],
       ["projects-add", workDir],
       ["projects-remove", "--project", OTHER.id],
+      ["projects-set-env-profile", "Work", "--confirm"],
+      ["change-requests-create", "A title"],
       ["settings-set-theme", "dark-modern"],
       ["settings-set-prompt", "commitMessage", "x"],
       ["settings-set-keybindings", "jetbrains"],
@@ -1558,6 +1698,10 @@ describe("tet-ctl against the control server", () => {
       ["env-request", "GITLAB_TOKEN"],
       ["env-list"],
       ["env-profiles"],
+      ["env-profiles-add", "Private"],
+      ["env-profiles-update", "Work", "--default"],
+      ["env-profiles-remove", "Idle", "--confirm"],
+      ["env-copy", "STRIPE_KEY", "--from", "Work", "--confirm"],
       ["env-remove", "GITLAB_TOKEN"],
       ["sbx-accounts"],
       ["sbx-sign-in", "work"],
@@ -1757,7 +1901,9 @@ describe("tet-ctl against the control server", () => {
       ["issues-send-to-agent", "7", "--agent", "claude"],
       ["issues-session", "7"],
     ];
-    for (const args of [["tabs-list"], ["tabs-close", "tab-2"], ["sbx-get"], ["sbx-set-environment", "MODE=1"], ...issueVerbs]) {
+    const tabVerbs = [["tabs-list"], ["tabs-close", "tab-2"], ["tabs-archive", "tab-2"], ["archive-list"], ["archive-reopen", "s-sbx"]];
+    tab2Session = "s2";
+    for (const args of [...tabVerbs, ["sbx-get"], ["sbx-set-environment", "MODE=1"], ...issueVerbs]) {
       assertRefused(await tetCtl([...args, "--project", OTHER.id], FROM_SANDBOX), /own project/, args[0]);
       assert.equal((await tetCtl(args, FROM_SANDBOX)).status, EXIT_CODES.ok, `${args[0]} in its own`);
     }
@@ -1780,6 +1926,8 @@ describe("tet-ctl against the control server", () => {
   it("closes, renames and reads from a sandbox only a tab running there", async () => {
     for (const args of [
       ["tabs-close", OWN_TAB],
+      ["tabs-archive", OWN_TAB],
+      ["archive-reopen", "s-old"],
       ["tabs-rename", OWN_TAB, "x"],
       ["tabs-output", OWN_TAB],
       ["tabs-hand-over", OWN_TAB, "--agent", "claude"],
@@ -1788,7 +1936,11 @@ describe("tet-ctl against the control server", () => {
     ]) {
       assertUsage(await tetCtl(args, FROM_SANDBOX), /runs on this machine/, args[0]);
     }
-    assert.deepEqual(calls.issueLinks, [], "no host tab's session linked");
+    assert.deepEqual([calls.issueLinks, calls.archived], [[], []], "no host tab's session linked, archived or reopened");
+    assert.deepEqual(
+      ((await tetCtl(["archive-list"], FROM_SANDBOX)).result as TabDescriptor[]).map(({ tabId }) => tabId),
+      ["s-sbx"],
+    );
     assert.equal((await tetCtl(["issues-link-session", "7", "tab-2"], FROM_SANDBOX)).status, EXIT_CODES.ok, "tab-2 runs in the sandbox");
     assert.equal((await tetCtl(["tabs-rename", "tab-2", "x"], FROM_SANDBOX)).status, EXIT_CODES.ok, "tab-2 runs in the sandbox");
     assert.deepEqual((await tetCtl(["tabs-output", "tab-2"], FROM_SANDBOX)).result, { output: "bold line\nnext" });
@@ -1954,6 +2106,23 @@ describe("tet-ctl against the control server", () => {
       },
     );
     assert.deepEqual(calls.removed, [PROJECT.id]);
+  });
+
+  it("runs a project in another environment profile only once confirmed, answering its own caller first", async () => {
+    const set = ["projects-set-env-profile", "work"];
+    assertUsage(await tetCtl(set), /restarts every tab of one.*Ask the user, then pass --confirm/);
+    assertUsage(await tetCtl(["projects-set-env-profile", "Private", "--confirm"]), /unknown environment profile: Private/);
+    assert.deepEqual((await tetCtl([...set, "--project", OTHER.id, "--confirm"])).result, { applied: "Work" });
+    assert.deepEqual(calls.profilesApplied, [[OTHER.id, "work"]]);
+    assert.deepEqual((await tetCtl([...set, "--confirm"])).result, { applied: "Work" });
+    await eventually("what the answer was followed by", () => calls.profilesApplied.some(([projectId]) => projectId === PROJECT.id));
+
+    refuseProfile = "The profile was deleted meanwhile";
+    assertUsage(await tetCtl([...set, "--project", OTHER.id, "--confirm"]), /deleted meanwhile/);
+    await tetCtl([...set, "--confirm"]);
+    await eventually("the notice", () => calls.notices.some(([severity, message]) => severity === "error" && message === refuseProfile));
+    OTHER.sandboxed = true;
+    assertUsage(await tetCtl([...set, "--project", OTHER.id, "--confirm"]), /two runs in no environment profile while SBX is enabled/);
   });
 
   it("creates a worktree of the caller's project, named by its new branch", async () => {
@@ -2242,11 +2411,12 @@ describe("tet-ctl against the control server", () => {
     assert.deepEqual((await tetCtl(["env-list", "--profile", "work"])).result, [works], "a name in any case");
     const outside = { [CONTROL_ENV.projectId]: undefined, [CONTROL_ENV.tabId]: undefined };
     assert.deepEqual((await tetCtl(["env-list"], outside)).result, [own], "the default without a project");
-    assertUsage(await tetCtl(["env-list", "--profile", "Private"]), /unknown environment profile: Private \(one of Standard, Work\)/);
+    assertUsage(await tetCtl(["env-list", "--profile", "Private"]), /unknown environment profile: Private \(one of Standard, Work, Idle\)/);
 
     assert.deepEqual((await tetCtl(["env-profiles"], inWork)).result, [
-      { name: "Standard", variables: ["GITLAB_TOKEN"], default: true, applied: false },
-      { name: "Work", variables: ["STRIPE_KEY"], default: false, applied: true },
+      { id: START_PROFILE, name: "Standard", variables: ["GITLAB_TOKEN"], projects: ["one"], default: true, applied: false },
+      { id: "work", name: "Work", color: "red", variables: ["STRIPE_KEY"], projects: ["two"], default: false, applied: true },
+      { id: "idle", name: "Idle", variables: [], projects: [], default: false, applied: false },
     ]);
 
     await tetCtl(["env-request", "STRIPE_KEY"], inWork);
@@ -2262,9 +2432,133 @@ describe("tet-ctl against the control server", () => {
     assert.deepEqual((await tetCtl(["env-list", "--profile", "Work"], inWork)).result, [works]);
     assert.deepEqual(
       ((await tetCtl(["env-profiles"], inWork)).result as { applied: boolean }[]).map(({ applied }) => applied),
-      [false, false],
+      [false, false, false],
     );
     assert.deepEqual((await tetCtl(["env-remove", "GITLAB_TOKEN", "--profile", "Standard"], inWork)).result, { removed: "GITLAB_TOKEN" });
+  });
+
+  it("adds, changes and removes environment profiles", async () => {
+    /** The profiles the last change left, as `name`, `*` for the default, and the color. */
+    const left = (): string[] =>
+      calls.envChanges.at(-1)!.map(({ name, isDefault, color }) => `${name}${isDefault ? "*" : ""}${color ? ` ${color}` : ""}`);
+    assert.deepEqual((await tetCtl(["env-profiles-add", " Private ", "--color", "blue"])).result, { added: "Private" });
+    assert.deepEqual(left(), ["Standard*", "Work red", "Idle", "Private blue"]);
+    assert.deepEqual((await tetCtl(["env-profiles-update", "work", "--name", "Office"])).result, { updated: "Office" });
+    assert.deepEqual(left(), ["Standard*", "Office red", "Idle"]);
+    assert.deepEqual((await tetCtl(["env-profiles-update", "Work", "--color", "none", "--default"])).result, { updated: "Work" });
+    assert.deepEqual(left(), ["Standard", "Work*", "Idle"]);
+    assertUsage(await tetCtl(["env-profiles-remove", "Idle"]), /deletes its variables for good. Ask the user, then pass --confirm/);
+    assert.deepEqual((await tetCtl(["env-profiles-remove", "Idle", "--confirm"])).result, { removed: "Idle" });
+    assert.deepEqual(left(), ["Standard*", "Work red"]);
+
+    calls.envChanges.length = 0;
+    assertUsage(await tetCtl(["env-profiles-remove", "Standard", "--confirm"]), /default profile cannot be removed/);
+    assertUsage(await tetCtl(["env-profiles-remove", "Work", "--confirm"]), /two uses it/);
+    assertUsage(await tetCtl(["env-profiles-update", "Work"]), /nothing to change: pass --name, --color or --default/);
+    assertUsage(await tetCtl(["env-profiles-update", "Work", "--color", "pink"]), /unknown color: pink/);
+    assertUsage(await tetCtl(["env-profiles-update", "Private", "--default"]), /unknown environment profile/);
+    assertUsage(await tetCtl(["env-profiles-add", "Refused"]), /two profiles named Refused/);
+    assert.deepEqual(calls.envChanges, []);
+  });
+
+  it("copies a variable from another environment profile only once confirmed, over none that is there", async () => {
+    const copy = ["env-copy", "STRIPE_KEY", "--from", "work"];
+    assertUsage(await tetCtl(copy), /hands its value to every project in Standard. Ask the user, then pass --confirm/);
+    assert.deepEqual((await tetCtl([...copy, "--confirm"])).result, {
+      copied: "STRIPE_KEY",
+      restartRequired: true,
+      appRestartRequired: false,
+    });
+    await tetCtl([...copy, "--as", "STRIPE_LIVE", "--profile", "Idle", "--confirm"]);
+    const variables = calls.envChanges.map((profiles) => profiles.map((profile) => profile.variables));
+    const kept = { name: "GITLAB_TOKEN", from: "GITLAB_TOKEN" };
+    const works = [{ name: "STRIPE_KEY", from: "STRIPE_KEY" }];
+    assert.deepEqual(variables, [
+      [[kept, { name: "STRIPE_KEY", from: "STRIPE_KEY", fromProfile: "work" }], works, []],
+      [[kept], works, [{ name: "STRIPE_LIVE", from: "STRIPE_KEY", fromProfile: "work" }]],
+    ]);
+
+    calls.envChanges.length = 0;
+    assertUsage(await tetCtl([...copy, "--as", "GITLAB_TOKEN", "--confirm"]), /GITLAB_TOKEN is in the profile Standard already/);
+    assertUsage(await tetCtl([...copy, "--as", "PATH", "--confirm"]), /TET's own to set/);
+    assertUsage(await tetCtl(["env-copy", "GITLAB_TOKEN", "--from", "Work", "--confirm"]), /no environment variable named GITLAB_TOKEN/);
+    assertUsage(await tetCtl(["env-copy", "STRIPE_KEY", "--confirm"]), /pass --from <profile>/);
+    assert.deepEqual(calls.envChanges, []);
+  });
+
+  it("comments on a change request, and never for everyone what was asked to be internal", async () => {
+    assertUsage(await tetCtl(["change-requests-comment", "7", "Members only", "--internal"]), /no internal comments/);
+    assert.deepEqual(calls.issueCalls, []);
+    assert.deepEqual((await tetCtl(["change-requests-comment", "7", "A comment"])).result, { commented: 7 });
+    assert.deepEqual(calls.issueCalls, ["change-request-comment:7:A comment"]);
+  });
+
+  it("opens a change request as the dialog starts, but for what is named", async () => {
+    const options = { draft: false, autoMerge: false, squash: false, approve: false, deleteSourceBranch: false };
+    const from = `main-of-${PROJECT.id}`;
+    assert.deepEqual((await tetCtl(["change-requests-create", " A title ", "The text"])).result, {
+      created: 42,
+      url: "https://gitlab.example.com/42",
+      from,
+      into: "main",
+      ...LAST_PICKED,
+      ...options,
+    });
+    assert.deepEqual(calls.changeRequestsCreated, [
+      { from, into: "main", title: "A title", description: "The text", ...LAST_PICKED, ...options },
+    ]);
+
+    settings.git = { ...settings.git, draftChangeRequest: true, deleteSourceBranchChangeRequest: true, autoMergeChangeRequest: true };
+    const named = ["--from", "feature", "--into", "next", "--assignee", "", "--reviewer", "nobody", "--approve", "on"];
+    assert.deepEqual((await tetCtl(["change-requests-create", "T", ...named])).result, {
+      created: 42,
+      url: "https://gitlab.example.com/42",
+      from: "feature",
+      into: "next",
+      reviewer: "nobody",
+      ...options,
+      draft: true,
+      approve: true,
+      deleteSourceBranch: true,
+      reviewError: "unknown user",
+    });
+
+    calls.changeRequestsCreated.length = 0;
+    const ready = ["change-requests-create", "T", "--draft", "off"];
+    assertUsage(await tetCtl(ready), /not taken back. Ask the user, then pass --confirm, or --auto-merge off/);
+    assert.deepEqual(calls.changeRequestsCreated, []);
+    await tetCtl([...ready, "--squash", "on", "--confirm"]);
+    await tetCtl([...ready, "--squash", "on", "--auto-merge", "off"]);
+    assert.deepEqual(
+      calls.changeRequestsCreated.map(({ autoMerge, squash }) => [autoMerge, squash]),
+      [
+        [true, true],
+        [false, false],
+      ],
+    );
+  });
+
+  it("opens no change request where the branch has none to open, or the host refuses", async () => {
+    const create = ["change-requests-create", "T"];
+    assertUsage(await tetCtl([...create, "--from", "gone"]), /no local branch gone/);
+    assertUsage(await tetCtl([...create, "--draft", "yes"]), /unknown value: yes \(one of on, off\)/);
+    assert.equal((await tetCtl(["change-requests-create"])).status, EXIT_CODES.usage, "no title");
+    openChangeRequest = 7;
+    assertUsage(await tetCtl(create), /Merge request !7 is open already/);
+    openChangeRequest = undefined;
+    pushRefused = { error: "fatal: Authentication failed", loginUrl: "https://gitlab.example.com/g/r" };
+    assertUsage(await tetCtl(create), /Authentication failed; the push of main-of-p1 wants a login/);
+    pushRefused = { error: "fatal: rejected" };
+    assertUsage(await tetCtl(create), /fatal: rejected$/m);
+    pushRefused = undefined;
+    changeRequestTarget = {
+      kind: { noun: "pull request", prefix: "#", checks: "checks", selfApproval: false, deletesSourceBranch: false },
+      into: "main",
+      branches: ["main"],
+    };
+    assertUsage(await tetCtl([...create, "--approve", "on"]), /--approve: the host has none for a pull request/);
+    assertUsage(await tetCtl([...create, "--delete-source-branch", "on"]), /--delete-source-branch: the host has none/);
+    assert.deepEqual(calls.changeRequestsCreated, []);
   });
 
   it("takes the environment dialog down once the asking CLI is gone", async () => {

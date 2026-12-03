@@ -1,12 +1,23 @@
-import { CHANGE_REQUEST_STATE_FILTERS, type ChangeRequestFilter } from "../../shared/types/providers";
+import { CHANGE_REQUEST_OPTION_FLAGS } from "../../shared/ctl";
+import {
+  applicableOptions,
+  CHANGE_REQUEST_STATE_FILTERS,
+  changeRequestRefusal,
+  startingOptions,
+  type ChangeRequestFilter,
+  type ChangeRequestOption,
+  type ChangeRequestPeople,
+} from "../../shared/types/providers";
 import { trackedVerbs } from "./ctl-tracked-verbs";
 import {
   ControlError,
   labelsArg,
   numberArg,
+  onOff,
   oneOf,
   optionalText,
   refusable,
+  repositoryOf,
   text,
   withoutAvatars,
   type ControlDeps,
@@ -77,12 +88,71 @@ export function changeRequestVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab
       });
     },
 
+    // As the dialog opens one (askChangeRequest in the renderer's git/ChangeRequest.tsx): what is left out
+    // is what it starts with.
+    "change-requests-create": async (args, caller) => {
+      const { ref } = refFrom(args, caller);
+      const title = text(args, "title", "title").trim();
+      const asked = optionalText(args, "from");
+      // Read now: what the caller just committed is pushed by this state.
+      const { head } = await repositoryOf(deps, ref).refresh();
+      const from = asked ?? head;
+      const target = deps.changeRequestTarget(ref, asked);
+      if ("refusal" in target) {
+        throw new ControlError("bad_args", target.refusal);
+      }
+      const { kind } = target;
+      const [found, people] = await Promise.all([deps.findChangeRequest(ref, from), deps.changeRequestPeople(ref, from)]);
+      const refusal = changeRequestRefusal(target, found);
+      if (refusal !== undefined) {
+        throw new ControlError("bad_args", refusal);
+      }
+      // Empty is nobody.
+      const person = (role: keyof ChangeRequestPeople): string | undefined =>
+        args[role] === undefined && people.ok ? people[role] : optionalText(args, role);
+      const starting = startingOptions(kind, deps.settings.get().git);
+      const option = (id: ChangeRequestOption, offered = true): boolean => {
+        const flag = CHANGE_REQUEST_OPTION_FLAGS[id];
+        const on = args[flag] === undefined ? starting[id] : onOff(args, flag);
+        if (on && !offered) {
+          throw new ControlError("bad_args", `--${flag}: the host has none for a ${kind.noun}`);
+        }
+        return on;
+      };
+      const applied = applicableOptions({
+        from,
+        into: optionalText(args, "into") ?? target.into,
+        assignee: person("assignee"),
+        reviewer: person("reviewer"),
+        draft: option("draft"),
+        autoMerge: option("autoMerge"),
+        squash: option("squash"),
+        approve: option("approve", kind.selfApproval),
+        deleteSourceBranch: option("deleteSourceBranch", kind.deletesSourceBranch),
+      });
+      if (applied.autoMerge && args.confirm !== true) {
+        throw new ControlError(
+          "bad_args",
+          `the host merges it once its checks passed, which is not taken back. Ask the user, then pass --confirm, or --${CHANGE_REQUEST_OPTION_FLAGS.autoMerge} off.`,
+        );
+      }
+      const description = (optionalText(args, "body") ?? "").trim();
+      const created = await deps.createChangeRequest(ref, { ...applied, title, description });
+      if (!created.ok) {
+        const login = created.loginUrl === undefined ? "" : `; the push of ${from} wants a login: push it yourself, or ask the user to`;
+        throw new ControlError("bad_args", `${created.error}${login}`);
+      }
+      const { number, url, assignError, reviewError, approveError, autoMergeError } = created;
+      return { result: { created: number, url, ...applied, assignError, reviewError, approveError, autoMergeError } };
+    },
+
     "change-requests-comment": (args, caller) => {
       const { project } = refFrom(args, caller);
       const number = requestNumber(args);
       const body = text(args, "body", "comment text");
+      const internal = args.internal === true;
       return refusable(async () => {
-        await deps.tracked["change-request"].comment(project.id, number, body, false);
+        await deps.tracked["change-request"].comment(project.id, number, body, internal);
         return { result: { commented: number } };
       });
     },

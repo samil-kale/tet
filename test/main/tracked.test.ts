@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import type { TrackedOps } from "../../src/main/ctl/ctl-verb";
 import type { TrackedDeps } from "../../src/main/issues";
 import { PROJECT_NOT_FOUND } from "../../src/main/store/resolved-ref";
-import { sendTrackedToAgent, trackedSessions } from "../../src/main/tracked";
+import { sendTrackedToAgent, trackedOps, trackedSessions } from "../../src/main/tracked";
 import type { AgentId } from "../../src/shared/types/agents";
 import { projectRef, type Project, type ProjectRef } from "../../src/shared/types/project";
 import type { TrackedKind, TrackedRef } from "../../src/shared/types/providers";
@@ -138,5 +138,12 @@ describe("an issue or change request sent to an agent", () => {
     assert.deepEqual(sent, { ok: false, error: "Not found" });
     assert.deepEqual(made, []);
     assert.deepEqual(links, []);
+  });
+});
+
+describe("a comment on a change request", () => {
+  it("is refused when internal, reaching no host", async () => {
+    const ops = trackedOps({} as TrackedDeps)["change-request"];
+    await assert.rejects(() => ops.comment("p1", 7, "Secret", true), /no internal comments/);
   });
 });

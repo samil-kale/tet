@@ -218,6 +218,19 @@ describe("the window closing a tab", () => {
   });
 });
 
+describe("tet-ctl archiving a tab", () => {
+  it("refuses one with no session and one that is not there, closing neither", async () => {
+    await withEmptyPath({}, (manager) => {
+      const { tabId } = manager.createTab("claude");
+      const shell = manager.createTab("shell").tabId;
+      assert.deepEqual(manager.archiveTab(tabId), { ok: false, error: "This claude tab has no session yet" });
+      assert.deepEqual(manager.archiveTab(shell), { ok: false, error: "A shell tab keeps no session" });
+      assert.deepEqual(manager.archiveTab("new-gone"), { ok: false, error: "The tab is closed" });
+      assert.equal(manager.snapshot().length, 2);
+    });
+  });
+});
+
 describe("a restart asked for", () => {
   it("of a tab that is not there starts nothing", async () => {
     await withEmptyPath({}, (manager) => {

@@ -5,11 +5,13 @@ import { NOTICE_SEVERITIES, type EditorListing, type EditorReport, type NoticeRe
 import type { EnvVarInfo } from "./types/environment";
 import { EXPLORER_SORT_ORDERS, type ExplorerListing } from "./types/files";
 import type { RepositoryState } from "./types/git";
-import type { Project } from "./types/project";
+import { LABEL_COLORS, type LabelColor, type Project } from "./types/project";
 import {
   CHANGE_REQUEST_STATE_FILTERS,
   ISSUE_STATE_FILTERS,
   ISSUE_STATES,
+  type ChangeRequestFollowUps,
+  type ChangeRequestInput,
   type ChangeRequestRow,
   type ChangeRequestsLatest,
   type ChecksState,
@@ -103,7 +105,7 @@ export interface ControlVerb {
    * as far as from a host tab (HOST_SIDE.reach). The sandbox is the organization's policy: a verb that
    * starts a process on this machine, or reads outside the project it mounts, would walk around it, so
    * what acts on this machine (its settings, projects, environment, the SBX settings but `sbx-get` and
-   * `sbx-set-environment`, a saved command, restarting TET) stays refused.
+   * `sbx-set-environment`, a saved command, a push with its logins, restarting TET) stays refused.
    */
   sandbox?: "any" | "ownRef" | "ownProject";
   /**
@@ -177,7 +179,31 @@ export const CONTROL_FLAGS: Readonly<Record<string, "switch" | "value">> = {
   remove: "value",
   reviewer: "value",
   auto: "switch",
+  confidential: "switch",
+  from: "value",
+  into: "value",
+  draft: "value",
+  "auto-merge": "value",
+  squash: "value",
+  approve: "value",
+  "delete-source-branch": "value",
+  name: "value",
+  color: "value",
+  default: "switch",
+  as: "value",
 };
+
+/** What `--color` takes a profile's color off with. */
+export const NO_COLOR = "none";
+
+/** The checkboxes of the dialog opening a change request, by their flags, each on or off. */
+export const CHANGE_REQUEST_OPTION_FLAGS = {
+  draft: "draft",
+  autoMerge: "auto-merge",
+  squash: "squash",
+  approve: "approve",
+  deleteSourceBranch: "delete-source-branch",
+} as const;
 
 /** The size `tabs-start` and `tabs-restart` give a tab no window has fitted yet: what its output is
  *  drawn for until one does, and so the size `tabs-output` reads it at. */
@@ -336,6 +362,14 @@ const VERBS = [
     positionals: [],
   },
   {
+    verb: "projects-set-env-profile",
+    group: "Projects",
+    usage: "projects-set-env-profile <profile> [--project <id>] --confirm",
+    summary:
+      "Run the project in an environment profile (a name from env-profiles); the one it runs in already applies what changed of its agents' folders. Restarts its running tabs on this machine, its worktrees' and the caller's too, interrupting their agents: ask the user, then pass --confirm.",
+    positionals: ["profile"],
+  },
+  {
     verb: "worktree-add",
     group: "Worktrees",
     usage: "worktree-add <branch> [--project <id>]",
@@ -477,7 +511,7 @@ const VERBS = [
     group: "Environment",
     usage: "env-request <NAME> [NAME...] [--profile <name>]",
     summary:
-      "Open TET's dialog for the user to type environment variables into; waits for the answer. Every missing one in one request. Kept in the profile the caller's project runs in, unless another is named. Saved values reach only tabs started afterwards: the asking tab keeps running as it is, so tell the user to restart it (restartRequired). One naming an agent's folder (CLAUDE_CONFIG_DIR) applies once TET is restarted (appRestartRequired).",
+      "Open TET's dialog for the user to type environment variables into; waits for the answer. Every missing one in one request. Kept in the profile the caller's project runs in, unless another is named. Saved values reach only tabs started afterwards: the asking tab keeps running as it is, so tell the user to restart it (restartRequired). One naming an agent's folder (CLAUDE_CONFIG_DIR) applies once the profile is applied (projects-set-env-profile) or TET is restarted (appRestartRequired).",
     positionals: ["names"],
     variadic: true,
   },
@@ -494,15 +528,46 @@ const VERBS = [
     group: "Environment",
     usage: "env-profiles",
     summary:
-      "The environment profiles with the names of their variables. applied: the caller's project runs in it; default: a project added from now on gets it.",
+      "The environment profiles with the names of their variables and of the projects running in them. applied: the caller's project runs in it; default: a project added from now on gets it.",
     positionals: [],
+  },
+  {
+    verb: "env-profiles-add",
+    group: "Environment",
+    usage: `env-profiles-add <name> [--color <${LABEL_COLORS.join("|")}>]`,
+    summary: "Add an environment profile, with no variables yet; a project is moved into it by projects-set-env-profile.",
+    positionals: ["name"],
+  },
+  {
+    verb: "env-profiles-update",
+    group: "Environment",
+    usage: `env-profiles-update <profile> [--name <name>] [--color <${[...LABEL_COLORS, NO_COLOR].join("|")}>] [--default]`,
+    summary:
+      "Rename an environment profile, set the color of its projects' names, or make it the default, which a project added from now on gets; what is left out stays.",
+    positionals: ["profile"],
+  },
+  {
+    verb: "env-profiles-remove",
+    group: "Environment",
+    usage: "env-profiles-remove <profile> --confirm",
+    summary:
+      "Delete an environment profile with its variables, for good; not the default one, nor one a project runs in. Ask the user, then pass --confirm.",
+    positionals: ["profile"],
+  },
+  {
+    verb: "env-copy",
+    group: "Environment",
+    usage: "env-copy <NAME> --from <profile> [--as <NAME>] [--profile <name>] --confirm",
+    summary:
+      "Copy a variable with its value from another environment profile into the one the caller's project runs in, unless another is named. Applies as env-request's answer does. It hands the value to that profile's projects: ask the user, then pass --confirm.",
+    positionals: ["name"],
   },
   {
     verb: "env-remove",
     group: "Environment",
     usage: "env-remove <NAME> [--profile <name>]",
     summary:
-      "Delete an environment variable TET keeps, from the profile the caller's project runs in unless another is named; one naming an agent's folder stays in use until TET is restarted.",
+      "Delete an environment variable TET keeps, from the profile the caller's project runs in unless another is named; one naming an agent's folder stays in use until the profile is applied (projects-set-env-profile) or TET is restarted.",
     positionals: ["name"],
   },
   {
@@ -753,8 +818,9 @@ const VERBS = [
   {
     verb: "issues-create",
     group: "Projects",
-    usage: "issues-create <title> [<body>] [--project <id>]",
-    summary: "Create an issue on the project's tracker; answers its number.",
+    usage: "issues-create <title> [<body>] [--confidential] [--project <id>]",
+    summary:
+      "Create an issue on the project's tracker; answers its number. --confidential shows it to the project's members alone, refused where the tracker has no such issues.",
     positionals: ["title", "body"],
     sandbox: "ownProject",
   },
@@ -778,7 +844,8 @@ const VERBS = [
     verb: "issues-comment",
     group: "Projects",
     usage: "issues-comment <number> <body> [--internal] [--project <id>]",
-    summary: "Comment on the issue as the account of the project's host; --internal where the tracker has comments for its members alone.",
+    summary:
+      "Comment on the issue as the account of the project's host. --internal shows it to the project's members alone, refused where the tracker has no such comments.",
     positionals: ["number", "body"],
     sandbox: "ownProject",
   },
@@ -880,6 +947,18 @@ const VERBS = [
     sandbox: "ownProject",
   },
   {
+    verb: "change-requests-create",
+    group: "Projects",
+    usage: `change-requests-create <title> [<body>] [--from <branch>] [--into <branch>] [--assignee <login>] [--reviewer <login>] ${Object.values(
+      CHANGE_REQUEST_OPTION_FLAGS,
+    )
+      .map((flag) => `[--${flag} <on|off>]`)
+      .join(" ")} [--confirm] [TARGET]`,
+    summary:
+      "Open a pull or merge request from a local branch (the checked-out one unless --from), pushed first where the remote lacks what it has. What is left out is as TET's dialog starts: the branch it merges into, the people last picked (an empty login: nobody) and the options as the Settings say; a draft is never set to auto-merge, and only one set to auto-merge is squashed. Answers the number (created), the url and what was applied, with why an assignee, reviewer, approval or auto-merge failed. Auto-merge has the host merge it once its checks passed, not taken back: ask the user, then pass --confirm.",
+    positionals: ["title", "body"],
+  },
+  {
     verb: "change-requests-update",
     group: "Projects",
     usage: `change-requests-update <number> [--title <text>] [--body <text>] [--state <${ISSUE_STATES.join("|")}>] [--project <id>]`,
@@ -963,7 +1042,31 @@ const VERBS = [
     verb: "tabs-close",
     group: "Tabs",
     usage: "tabs-close <tab-id> [TARGET]",
-    summary: "Close a tab and delete its session.",
+    summary: "Close a tab and delete its session; tabs-archive keeps it.",
+    positionals: ["tabId"],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "tabs-archive",
+    group: "Tabs",
+    usage: "tabs-archive <tab-id> [TARGET]",
+    summary: "Close a tab and keep its session in the Archive; refused for a tab without one.",
+    positionals: ["tabId"],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "archive-list",
+    group: "Tabs",
+    usage: "archive-list [TARGET]",
+    summary: "The archived tabs of the repository or a worktree, as the Archive lists them.",
+    positionals: [],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "archive-reopen",
+    group: "Tabs",
+    usage: "archive-reopen <tab-id> [--background] [TARGET]",
+    summary: "Bring an archived tab (its tabId from archive-list) back, resuming its session, and to the front.",
     positionals: ["tabId"],
     sandbox: "ownProject",
   },
@@ -1074,6 +1177,13 @@ interface SettingSaved {
   restartRequired: boolean;
 }
 
+/** What an environment verb answers of the variables it saved: they reach only tabs started afterwards,
+ *  and one naming an agent's folder waits for its profile to be applied, or TET's restart. */
+interface VariablesSaved {
+  restartRequired: boolean;
+  appRestartRequired: boolean;
+}
+
 /** An SBX Settings verb's answer, beside what of it this machine could not apply. */
 interface SbxSaved extends SettingSaved {
   notApplied?: SbxProblems;
@@ -1107,9 +1217,22 @@ export type ControlResults = EveryVerb<{
   "repository-get": RepositoryState;
   "projects-add": Project;
   "projects-remove": { removed: string };
-  "env-request": { cancelled: true } | { saved: string[]; restartRequired: boolean; appRestartRequired: boolean };
+  "projects-set-env-profile": { applied: string };
+  "env-request": { cancelled: true } | ({ saved: string[] } & VariablesSaved);
   "env-list": EnvVarInfo[];
-  "env-profiles": { name: string; variables: string[]; default: boolean; applied: boolean }[];
+  "env-profiles": {
+    id: string;
+    name: string;
+    color: LabelColor | undefined;
+    variables: string[];
+    projects: string[];
+    default: boolean;
+    applied: boolean;
+  }[];
+  "env-profiles-add": { added: string };
+  "env-profiles-update": { updated: string };
+  "env-profiles-remove": { removed: string };
+  "env-copy": { copied: string } & VariablesSaved;
   "env-remove": { removed: string };
   "tabs-list": InspectedTab[];
   "tabs-start": { started: string };
@@ -1129,6 +1252,9 @@ export type ControlResults = EveryVerb<{
   "commands-list": { name: string | undefined; command: string; cwd: string | undefined; os: string | undefined }[];
   "tabs-run-command": TabDescriptor;
   "tabs-close": { closed: string };
+  "tabs-archive": { archived: string };
+  "archive-list": TabDescriptor[];
+  "archive-reopen": { reopened: string };
   "tabs-rename": { renamed: string };
   "app-restart": { restarting: true };
   notify: { notified: true };
@@ -1194,6 +1320,7 @@ export type ControlResults = EveryVerb<{
   "change-requests-latest": ChangeRequestsLatest;
   "change-requests-filter-options": { labels: string[]; people: TrackedOption[] };
   "change-requests-unread": (Pick<ChangeRequestRow, "number" | "title" | "url" | "updatedAt"> & { checks: ChecksState | undefined })[];
+  "change-requests-create": { created: number; url: string } & Omit<ChangeRequestInput, "title" | "description"> & ChangeRequestFollowUps;
   "change-requests-comment": { commented: number };
   "change-requests-approve": { approved: number };
   "change-requests-merge": { autoMerge: number } | { merged: number };

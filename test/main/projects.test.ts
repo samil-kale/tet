@@ -103,6 +103,7 @@ function open(onClose: (ref: ProjectRef) => void = () => undefined) {
     dataRoot,
     () => false,
     (profileId) => store.inEnvProfile(profileId),
+    () => undefined,
   );
   /** Per change of a project's profile, the agents whose home moved. */
   const switches: (readonly AgentId[])[] = [];

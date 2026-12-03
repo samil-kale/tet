@@ -270,6 +270,8 @@ export interface TETApi {
     list: () => Promise<EnvProfile[]>;
     /** The Settings' Environment tab, whole, its checkbox with it. */
     save: (profiles: EnvProfileEdit[], encryptValues: boolean) => Promise<EnvSaveResult>;
+    /** The profiles or their variables changed, whoever saved it. */
+    onChanged: (listener: (profiles: EnvProfile[]) => void) => Unsubscribe;
     /** The dialog's Save (a row per variable) or Cancel (null): why it could not be saved, else nothing. */
     answer: (id: number, answer: EnvAnswer[] | null) => Promise<ActionResult>;
     /** An agent asked through `tet-ctl env-request`; one at a time. */

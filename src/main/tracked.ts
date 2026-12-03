@@ -74,8 +74,11 @@ export function trackedOps(deps: TrackedDeps): Record<TrackedKind, TrackedOps> {
       fieldOptions: (projectId, number, fieldId) => changeRequestFieldOptions(deps, projectId, number, fieldId),
       setField: (projectId, number, fieldId, value) => setChangeRequestField(deps, projectId, number, fieldId, value),
       update: (projectId, number, change) => updateChangeRequest(deps, projectId, number, change),
-      // Neither host keeps internal comments of a change request.
-      comment: (projectId, number, body) => commentChangeRequest(deps, projectId, number, body),
+      // Neither host keeps internal comments of a change request: refused, never posted for everyone to read.
+      comment: (projectId, number, body, internal) =>
+        internal
+          ? Promise.reject(new Error("A pull or merge request has no internal comments"))
+          : commentChangeRequest(deps, projectId, number, body),
       editComment: (projectId, id, body) => editChangeRequestComment(deps, projectId, id, body),
       deleteComment: (projectId, id) => deleteChangeRequestComment(deps, projectId, id),
       markSeen: (projectId, number) => markChangeRequestsSeen(deps, projectId, number),

@@ -36,6 +36,7 @@ import {
   removeMissingProject,
   removeProject,
   resolveStoredIds,
+  setProjectEnvProfile,
   syncWorktrees,
   type ProjectDeps,
 } from "./projects";
@@ -51,6 +52,13 @@ import type { TerminalEnv } from "./terminals/pty";
 import { accountEnv, sandboxAccountEnv } from "./terminals/account-env";
 import { ensureAskpass } from "./git/askpass";
 import { hostAccount, trackerAccount, type TabAccount } from "./providers/tracker";
+import {
+  changeRequestPeople,
+  changeRequestTarget,
+  createChangeRequest,
+  findChangeRequest,
+  type ChangeRequestDeps,
+} from "./change-requests/create";
 import { ChangeRequestWatch } from "./change-requests/watch";
 import { changeRequestOps } from "./change-requests/tracker";
 import { dropOuterKept } from "./store/env-names";
@@ -141,10 +149,11 @@ const settings = new SettingsStore(dataRoot);
 const accounts = new AccountStore(dataRoot);
 const repoCache = new RepoCache(dataRoot);
 const logins = new GitLoginStore(dataRoot);
-const environment = new EnvStore(
+const environment: EnvStore = new EnvStore(
   dataRoot,
   () => settings.get().environment.encryptValues,
   (profileId) => store.inEnvProfile(profileId),
+  () => send("env:changed", environment.profiles()),
 );
 const sbxLocal = new SbxLocalStore(dataRoot);
 const sbxAccounts = new SbxAccountStore(dataRoot);
@@ -288,6 +297,7 @@ const projectDeps: ProjectDeps = {
 const settingsAccess = settingsAccessOf({ settings, window: appWindow, tabManagers, repositories });
 
 const trackedDeps: TrackedDeps = { accounts, dataRoot, repositories, settings: settingsAccess, store, tabManagers };
+const changeRequestDeps: ChangeRequestDeps = { accounts, agentEnv: projectAgentEnv, repositories, settings: settingsAccess, store };
 /** What the Issues and change requests sections do and what an issue and a change request do alike,
  *  one of each for both transports (ipc/ and the control channel). */
 const issues = issueOps(trackedDeps);
@@ -371,11 +381,16 @@ async function startControl(): Promise<void> {
         askModels: async (agent, cwd, projectId) => listAskModels(agent, cwd, await projectAgentEnv(projectId)),
         addProject: (directory) => addProject(projectDeps, directory),
         removeProject: (projectId) => removeProject(projectDeps, projectId),
+        setProjectEnvProfile: (projectId, profileId) => setProjectEnvProfile(projectDeps, projectId, profileId),
         addWorktree: (projectId, branch) => addWorktree(projectDeps, projectId, branch),
         deleteWorktree: (worktree, force) => deleteWorktree(projectDeps, worktree, { force, onRemote: false }),
         readCommands,
         issues,
         changeRequests,
+        changeRequestTarget: (ref, from) => changeRequestTarget(changeRequestDeps, ref, from),
+        findChangeRequest: (ref, from) => findChangeRequest(changeRequestDeps, ref, from),
+        changeRequestPeople: (ref, from) => changeRequestPeople(changeRequestDeps, ref, from),
+        createChangeRequest: (ref, input) => createChangeRequest(changeRequestDeps, ref, input),
         tracked,
         openTracked: (ref, opened, keep, background) =>
           send("editor:open", { ref, path: trackedFileName(opened), keep, background, tracked: opened }),
@@ -471,6 +486,7 @@ if (!app.requestSingleInstanceLock()) {
       records,
       projectDeps,
       trackedDeps,
+      changeRequestDeps,
       issues,
       changeRequests,
       tracked,
