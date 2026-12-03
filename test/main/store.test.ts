@@ -37,7 +37,7 @@ import {
 } from "../../src/main/store/project-dirs";
 import { SettingsStore } from "../../src/main/store/settings";
 import { DEFAULT_PROMPTS, effectivePrompt } from "../../src/shared/prompts";
-import { DEFAULT_KEYBINDING_PRESET_ID, withSettings } from "../../src/shared/types/settings";
+import { withSettings } from "../../src/shared/types/settings";
 import { fakeSafeStorage, tempDir, withEnv, withEnvAsync } from "../helpers";
 
 /** store/: the data folder's layout, the stores, the environment variables kept in TET. */
@@ -791,7 +791,7 @@ describe("the stores", () => {
     assert.equal(settings.appearance.darkTheme, "solarized", "an unknown id is left standing for the readers to fall back from");
     assert.equal(settings.appearance.lightTheme, "light-modern");
     assert.deepEqual(settings.files, {
-      editorKeybindingPreset: DEFAULT_KEYBINDING_PRESET_ID,
+      editorKeybindingPreset: "vscode",
       excludeGitIgnore: true,
       compactFolders: true,
       sortOrder: "default",

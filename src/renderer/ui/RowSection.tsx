@@ -211,6 +211,7 @@ export function RowSection<T extends { id: string }>({
   empty,
   rows,
   renderRow,
+  hint,
   add,
   reorder,
 }: {
@@ -220,6 +221,8 @@ export function RowSection<T extends { id: string }>({
   empty?: string;
   rows: T[];
   renderRow: (row: T, reorder: RowReorder | undefined) => ReactNode;
+  /** Said under the rows. */
+  hint?: string;
   add?: ReactNode;
   /** The section's own drag type (drag-reorder.ts) and the move of the row at `from` to the
    *  insertion index `to` (`reorder()` there). */
@@ -247,6 +250,7 @@ export function RowSection<T extends { id: string }>({
         {rows.length === 0 && empty !== undefined && <p className="dialog-detail">{empty}</p>}
         {rows.map((row, index) => renderRow(row, reorder && { props: drag.rowProps(index), classes: drag.rowClasses(index) }))}
       </div>
+      {hint !== undefined && <p className="dialog-detail">{hint}</p>}
     </FieldGroup>
   );
 }

@@ -4,7 +4,7 @@ import type { LabelColor } from "../../shared/types/project";
 import { PLATFORM } from "../platform";
 import { ActionLink } from "../ui/ActionLink";
 import { useAnchoredMenu, type ContextMenuEntry } from "../ui/ContextMenu";
-import { Checkbox, ColorField, FieldColumn, FieldRow, TextField } from "../ui/Field";
+import { Checkbox, ColorField, FieldColumn, FieldGroup, FieldRow, TextField } from "../ui/Field";
 import { IconButton } from "../ui/IconButton";
 import { CloseIcon } from "../ui/icons";
 import {
@@ -212,95 +212,95 @@ export function EnvProfiles({ profiles, marks, shownId, onShow, onChange, encryp
   };
 
   return (
-    <>
-      <div className="master-detail">
-        <div className="master-list">
-          {profiles.map((profile) => {
-            const stays = staysBecause(profile);
-            const profileMark = marks.get(profile.id);
-            return (
-              <div
-                key={profile.id}
-                className={`list-row master-row${profile.id === shown?.id ? " active" : ""}`}
-                title={profile.name}
-                onClick={() => onShow(profile.id)}
+    <div className="master-detail">
+      <div className="master-list">
+        {profiles.map((profile) => {
+          const stays = staysBecause(profile);
+          const profileMark = marks.get(profile.id);
+          return (
+            <div
+              key={profile.id}
+              className={`list-row master-row${profile.id === shown?.id ? " active" : ""}`}
+              title={profile.name}
+              onClick={() => onShow(profile.id)}
+            >
+              <span className="list-main">
+                <span className="list-label">{profile.name}</span>
+                {profile.isDefault && <span className="list-extra">Default</span>}
+              </span>
+              <RowMark title={profileMark && firstProfileMark(profileMark)} />
+              <IconButton
+                title={stays ?? "Remove profile"}
+                disabled={stays !== undefined}
+                isolated
+                onClick={() => onChange((rows) => without(rows, profile.id))}
               >
-                <span className="list-main">
-                  <span className="list-label">{profile.name}</span>
-                  {profile.isDefault && <span className="list-extra">Default</span>}
-                </span>
-                <RowMark title={profileMark && firstProfileMark(profileMark)} />
-                <IconButton
-                  title={stays ?? "Remove profile"}
-                  disabled={stays !== undefined}
-                  isolated
-                  onClick={() => onChange((rows) => without(rows, profile.id))}
-                >
-                  <CloseIcon />
-                </IconButton>
-              </div>
-            );
-          })}
-          <div className="master-add">
-            <ActionLink onClick={add}>+ Add profile</ActionLink>
-          </div>
+                <CloseIcon />
+              </IconButton>
+            </div>
+          );
+        })}
+        <div className="master-add">
+          <ActionLink onClick={add}>+ Add profile</ActionLink>
         </div>
-        {shown && (
-          // Its own fields per profile: an undo in one would bring another's text back.
-          <FieldColumn key={shown.id} fill className="settings-environment">
-            <TextField
-              label="Profile"
-              action={
-                <ActionLink
-                  disabled={shown.isDefault}
-                  onClick={() => onChange((rows) => rows.map((row) => ({ ...row, isDefault: row.id === shown.id })))}
-                >
-                  Set as default
-                </ActionLink>
-              }
-              placeholder="Work"
-              value={shown.name}
-              error={marks.get(shown.id)?.name}
-              onChange={(name) => onChange((rows) => patched(rows, shown.id, { name }))}
-            />
-            <ColorField
-              label="Color (optional)"
-              value={shown.color}
-              onChange={(color) => onChange((rows) => patched(rows, shown.id, { color }))}
-            />
-            <RowSection
-              label="Environment variables"
-              rows={shown.variables}
-              renderRow={(row) => (
-                <EditRow key={row.id} mark={marks.get(shown.id)?.variables.get(row.id)} {...envRows.remove(row.id)}>
-                  <RowInput
-                    placeholder="GITLAB_TOKEN"
-                    title="The name every tab sees"
-                    value={row.name}
-                    onChange={(name) => editVariables((rows) => patched(rows, row.id, { name }))}
-                  />
-                  {row.overridesMachine && <OverridesMachine name={row.name} />}
-                  <SecretInput
-                    stored={Boolean(row.from)}
-                    value={row.value}
-                    onChange={(value) => editVariables((rows) => patched(rows, row.id, { value }))}
-                  />
-                </EditRow>
-              )}
-              add={
-                <FieldRow>
-                  <button type="button" className="action-link" onMouseDown={(event) => otherMenu.open(event)}>
-                    + Add from…
-                  </button>
-                  {otherMenu.render(() => otherEntries(shown), "dropdown-menu")}
-                  {envRows.add}
-                </FieldRow>
-              }
-            />
-          </FieldColumn>
-        )}
+        <FieldGroup label="Storage">
+          <Checkbox label="Encrypt stored values" checked={encryptValues} onChange={onEncryptValues} />
+        </FieldGroup>
       </div>
-      <Checkbox label="Encrypt stored values" checked={encryptValues} onChange={onEncryptValues} />
-    </>
+      {shown && (
+        // Its own fields per profile: an undo in one would bring another's text back.
+        <FieldColumn key={shown.id} fill>
+          <TextField
+            label="Profile"
+            action={
+              <ActionLink
+                disabled={shown.isDefault}
+                onClick={() => onChange((rows) => rows.map((row) => ({ ...row, isDefault: row.id === shown.id })))}
+              >
+                Set as default
+              </ActionLink>
+            }
+            placeholder="Work"
+            value={shown.name}
+            error={marks.get(shown.id)?.name}
+            onChange={(name) => onChange((rows) => patched(rows, shown.id, { name }))}
+          />
+          <ColorField
+            label="Color (optional)"
+            value={shown.color}
+            onChange={(color) => onChange((rows) => patched(rows, shown.id, { color }))}
+          />
+          <RowSection
+            label="Environment variables"
+            rows={shown.variables}
+            renderRow={(row) => (
+              <EditRow key={row.id} mark={marks.get(shown.id)?.variables.get(row.id)} {...envRows.remove(row.id)}>
+                <RowInput
+                  placeholder="GITLAB_TOKEN"
+                  title="The name every tab sees"
+                  value={row.name}
+                  onChange={(name) => editVariables((rows) => patched(rows, row.id, { name }))}
+                />
+                {row.overridesMachine && <OverridesMachine name={row.name} />}
+                <SecretInput
+                  stored={Boolean(row.from)}
+                  value={row.value}
+                  onChange={(value) => editVariables((rows) => patched(rows, row.id, { value }))}
+                />
+              </EditRow>
+            )}
+            add={
+              <FieldRow>
+                <button type="button" className="action-link" onMouseDown={(event) => otherMenu.open(event)}>
+                  + Add from…
+                </button>
+                {otherMenu.render(() => otherEntries(shown), "dropdown-menu")}
+                {envRows.add}
+              </FieldRow>
+            }
+          />
+        </FieldColumn>
+      )}
+    </div>
   );
 }

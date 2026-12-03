@@ -156,6 +156,3 @@ export function withSettings<T extends SettingsEdits>(base: T, edits: SettingsEd
     }),
   };
 }
-
-/** Shared so main and renderer cannot drift apart. */
-export const DEFAULT_KEYBINDING_PRESET_ID = "vscode";

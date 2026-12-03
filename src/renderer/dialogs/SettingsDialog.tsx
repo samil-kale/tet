@@ -4,7 +4,7 @@ import { errorMessage } from "../../shared/errors";
 import { KEYBINDING_PRESETS } from "../../shared/keybinding-presets";
 import { DEFAULT_PROMPTS, effectivePrompt } from "../../shared/prompts";
 import { resolveTheme, schemeKind, themeKey, THEMES } from "../../shared/themes";
-import { COLOR_SCHEMES, DEFAULT_KEYBINDING_PRESET_ID, PROMPT_IDS, withSettings } from "../../shared/types/settings";
+import { COLOR_SCHEMES, PROMPT_IDS, withSettings } from "../../shared/types/settings";
 import type { AppInfo } from "../../shared/types/app";
 import type { EnvProfileChange } from "../../shared/types/environment";
 import type { ExplorerSortOrder } from "../../shared/types/files";
@@ -80,18 +80,34 @@ const NOTIFICATION_SWITCHES: { key: keyof NotificationSettings; label: string }[
   { key: "idleReminder", label: "Idle - no new prompt for a while (Claude Code only)" },
 ];
 
-const GIT_SWITCHES: { key: keyof GitSettings; label: string }[] = [
-  { key: "checkNewChanges", label: "Check new changes for the next commit" },
-  { key: "pushOnCommit", label: "Also push when committing" },
-  { key: "renameBranchOnRemote", label: "Also rename branch on the remote" },
-  { key: "deleteBranchOnRemote", label: "Also delete branch on the remote" },
-  { key: "deleteTagOnRemote", label: "Also delete tag on the remote" },
-  { key: "deleteWorktreeOnRemote", label: "Also delete worktree on the remote" },
-  { key: "autoMergeChangeRequest", label: "Set pull/merge requests to auto-merge" },
-  { key: "squashChangeRequest", label: "Squash pull/merge requests on auto-merge" },
-  { key: "draftChangeRequest", label: "Open pull/merge requests as draft" },
-  { key: "approveChangeRequest", label: "Approve merge requests on creation (GitLab only)" },
-  { key: "deleteSourceBranchChangeRequest", label: "Delete source branch on merge (GitLab only)" },
+/** What is checked to begin with. */
+const GIT_SWITCHES: { label: string; switches: { key: keyof GitSettings; label: string }[] }[] = [
+  {
+    label: "Defaults for commits",
+    switches: [
+      { key: "checkNewChanges", label: "Check new changes for the next commit" },
+      { key: "pushOnCommit", label: "Also push when committing" },
+    ],
+  },
+  {
+    label: "Defaults for renaming and deleting",
+    switches: [
+      { key: "renameBranchOnRemote", label: "Also rename branch on the remote" },
+      { key: "deleteBranchOnRemote", label: "Also delete branch on the remote" },
+      { key: "deleteTagOnRemote", label: "Also delete tag on the remote" },
+      { key: "deleteWorktreeOnRemote", label: "Also delete worktree on the remote" },
+    ],
+  },
+  {
+    label: "Defaults for pull and merge requests",
+    switches: [
+      { key: "autoMergeChangeRequest", label: "Set pull/merge requests to auto-merge" },
+      { key: "squashChangeRequest", label: "Squash pull/merge requests on auto-merge" },
+      { key: "draftChangeRequest", label: "Open pull/merge requests as draft" },
+      { key: "approveChangeRequest", label: "Approve merge requests on creation (GitLab only)" },
+      { key: "deleteSourceBranchChangeRequest", label: "Delete source branch on merge (GitLab only)" },
+    ],
+  },
 ];
 
 /**
@@ -302,76 +318,67 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
           </FieldGroup>
         </>
       )}
-      {shown === "notifications" && (
+      {shown === "notifications" && settings && (
         <>
           <FieldGroup label="Desktop notifications for agent activity">
-            {settings &&
-              NOTIFICATION_SWITCHES.map(({ key, label }) => (
-                <Checkbox
-                  key={key}
-                  label={label}
-                  checked={settings.notifications[key]}
-                  onChange={(next) => edit({ notifications: { [key]: next } })}
-                />
-              ))}
+            {NOTIFICATION_SWITCHES.map(({ key, label }) => (
+              <Checkbox
+                key={key}
+                label={label}
+                checked={settings.notifications[key]}
+                onChange={(next) => edit({ notifications: { [key]: next } })}
+              />
+            ))}
           </FieldGroup>
           {/* No restart caveat: hooks report every turn, and the notification reads the settings as they
               stand on arrival (session-manager's `notification`). */}
           <FieldGroup label="Notices for pull and merge requests">
-            {settings &&
-              CHANGE_REQUEST_SWITCHES.map(({ key, label }) => (
-                <Checkbox
-                  key={key}
-                  label={label}
-                  checked={settings.notifications[key]}
-                  onChange={(next) => edit({ notifications: { [key]: next } })}
-                />
-              ))}
+            {CHANGE_REQUEST_SWITCHES.map(({ key, label }) => (
+              <Checkbox
+                key={key}
+                label={label}
+                checked={settings.notifications[key]}
+                onChange={(next) => edit({ notifications: { [key]: next } })}
+              />
+            ))}
           </FieldGroup>
         </>
       )}
-      {shown === "files" && (
+      {shown === "files" && settings && (
         <>
           <FieldGroup label="Explorer settings">
-            {settings && (
-              <>
-                <Checkbox
-                  label="Hide what git ignores too"
-                  checked={settings.files.excludeGitIgnore}
-                  onChange={(next) => edit({ files: { excludeGitIgnore: next } })}
-                />
-                <Checkbox
-                  label="Compact single-child folders"
-                  checked={settings.files.compactFolders}
-                  onChange={(next) => edit({ files: { compactFolders: next } })}
-                />
-                <Field label="Sort order">
-                  <Dropdown
-                    value={settings.files.sortOrder}
-                    onChange={(order) => edit({ files: { sortOrder: order } })}
-                    options={SORT_ORDERS}
-                  />
-                </Field>
-              </>
-            )}
+            <Checkbox
+              label="Hide what git ignores too"
+              checked={settings.files.excludeGitIgnore}
+              onChange={(next) => edit({ files: { excludeGitIgnore: next } })}
+            />
+            <Checkbox
+              label="Compact single-child folders"
+              checked={settings.files.compactFolders}
+              onChange={(next) => edit({ files: { compactFolders: next } })}
+            />
           </FieldGroup>
+          <Field label="Explorer sort order">
+            <Dropdown value={settings.files.sortOrder} onChange={(order) => edit({ files: { sortOrder: order } })} options={SORT_ORDERS} />
+          </Field>
           <Field label="Editor keybindings">
             <Dropdown
-              value={settings?.files.editorKeybindingPreset ?? DEFAULT_KEYBINDING_PRESET_ID}
+              value={settings.files.editorKeybindingPreset}
               onChange={(id) => edit({ files: { editorKeybindingPreset: id } })}
               options={KEYBINDING_PRESETS.map((preset) => ({ value: preset.id, label: preset.label }))}
             />
           </Field>
         </>
       )}
-      {shown === "git" && (
-        <FieldGroup label="Checked to begin with">
-          {settings &&
-            GIT_SWITCHES.map(({ key, label }) => (
+      {shown === "git" &&
+        settings &&
+        GIT_SWITCHES.map(({ label: group, switches }) => (
+          <FieldGroup key={group} label={group}>
+            {switches.map(({ key, label }) => (
               <Checkbox key={key} label={label} checked={settings.git[key]} onChange={(next) => edit({ git: { [key]: next } })} />
             ))}
-        </FieldGroup>
-      )}
+          </FieldGroup>
+        ))}
       {shown === "accounts" && <ProviderAccounts onBusy={setAddingAccount} />}
       {shown === "prompts" && settings && (
         <div className="master-detail">
@@ -401,24 +408,20 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
           <FieldColumn fill>
             {/* For the prompts TET asks in the background (commit message, pull/merge request); a handover's and an issue's go to the tab they open. */}
             {promptId === MODEL_SELECTION ? (
-              <>
-                <SuggesterList
-                  value={settings.prompts.commitSuggesters}
-                  onChange={(suggesters) => edit({ prompts: { commitSuggesters: suggesters } })}
-                  hold={holdListing}
-                />
-                <p className="dialog-detail">
-                  Asked in this order until one answers, for the commit message and pull/merge request suggestions.
-                </p>
-              </>
+              <SuggesterList
+                value={settings.prompts.commitSuggesters}
+                onChange={(suggesters) => edit({ prompts: { commitSuggesters: suggesters } })}
+                hold={holdListing}
+              />
             ) : (
-              <div className="dialog-field prompt-text">
-                <div className="dialog-field-head">
-                  <span>Prompt text</span>
+              <Field
+                label="Prompt text"
+                action={
                   <ActionLink disabled={settings.prompts.texts[promptId] === ""} onClick={() => applyPrompt(promptId, "")}>
                     Reset to default
                   </ActionLink>
-                </div>
+                }
+              >
                 {/* Always the text the agent gets, never a placeholder. Read when the suggestion is
                   asked for, so it applies on Save. */}
                 <textarea
@@ -429,7 +432,7 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
                   onContextMenu={promptTextMenu.onContextMenu}
                 />
                 {promptTextMenu.menu}
-              </div>
+              </Field>
             )}
           </FieldColumn>
         </div>
@@ -447,24 +450,22 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
       )}
       {shown === "info" && info && (
         <div className="settings-info-columns">
-          <FieldColumn fill>
-            <p className="dialog-detail">Versions</p>
+          <FieldGroup label="Versions">
             {INFO_ROWS.map(({ key, label }) => (
               <div key={key} className="settings-info-row">
                 <span>{label}</span>
                 <span>{info[key]}</span>
               </div>
             ))}
-          </FieldColumn>
-          <FieldColumn fill>
-            <p className="dialog-detail">Shortcuts</p>
+          </FieldGroup>
+          <FieldGroup label="Shortcuts">
             {SHORTCUTS.map(({ id, description }) => (
               <div key={id} className="settings-info-row">
                 <span>{shortcutLabel(id)}</span>
                 <span>{description}</span>
               </div>
             ))}
-          </FieldColumn>
+          </FieldGroup>
         </div>
       )}
     </DialogFrame>

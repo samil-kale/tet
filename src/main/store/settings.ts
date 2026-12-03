@@ -2,7 +2,7 @@ import * as path from "node:path";
 import { DEFAULT_THEME_IDS, type ThemeKind } from "../../shared/themes";
 import { DEFAULT_PROMPTS } from "../../shared/prompts";
 import { EXPLORER_SORT_ORDERS } from "../../shared/types/files";
-import { COLOR_SCHEMES, DEFAULT_KEYBINDING_PRESET_ID, PROMPT_IDS, withSettings } from "../../shared/types/settings";
+import { COLOR_SCHEMES, PROMPT_IDS, withSettings } from "../../shared/types/settings";
 import type { SuggesterEntry } from "../../shared/types/agents";
 import type {
   AppearanceSettings,
@@ -29,7 +29,7 @@ const DEFAULTS: AppSettings = {
     changeRequestFailed: true,
   },
   files: {
-    editorKeybindingPreset: DEFAULT_KEYBINDING_PRESET_ID,
+    editorKeybindingPreset: "vscode",
     excludeGitIgnore: false,
     compactFolders: true,
     sortOrder: "default",

@@ -75,6 +75,7 @@ export function SuggesterList({ value, onChange, hold }: SuggesterListProps) {
   return (
     <RowSection
       label="Suggested by, in order"
+      hint="Asked in this order until one answers, for the commit message and pull/merge request suggestions."
       rows={entries.map((entry) => ({ id: entry.agentId, entry }))}
       reorder={{ dragType: DRAG_TYPE, onMove: (from, to) => onChange(reorder(entries, from, to)) }}
       renderRow={({ id, entry }, drag) => (

@@ -3381,9 +3381,10 @@ button.change-request-check:hover {
   height: 120px;
 }
 
-/* The options in two columns: draft, auto-merge and squash, each ruling out the next, one below the
+/* The Info tab's versions and shortcuts in two columns; a change request's options too: draft, auto-merge and squash, each ruling out the next, one below the
    other in the first; the host's own beside them. Assignee and Reviewer above them in the same two,
    and the branches from and into atop the dialog. */
+.settings-info-columns,
 .change-request-branches,
 .change-request-people,
 .change-request-options {
@@ -3451,13 +3452,6 @@ button.change-request-check:hover {
   gap: var(--dialog-field-gap);
 }
 
-/* A field in a group (`FieldGroup`), e.g. a dropdown below its checkboxes, stands as far from what
-   is beside it as one field from another. */
-.dialog-field > .dialog-field,
-.dialog-field > .dialog-field + * {
-  margin-top: calc(var(--dialog-field-gap) - var(--dialog-label-gap));
-}
-
 /* Takes the room its parent leaves, across or down, so a scrollbox inside can shrink into it. */
 .dialog-column.fill {
   flex: 1;
@@ -3469,8 +3463,10 @@ button.change-request-check:hover {
   color: var(--tet-descriptionForeground);
 }
 
-/* A checkbox's label in a field group is a control's, not the group's label. */
-.dialog-field .checkbox-label > span {
+/* A checkbox's label in a field group is a control's, not the group's label; so is what the Info
+   tab's row says beside its name. */
+.dialog-field .checkbox-label > span,
+.dialog-field .settings-info-row > span:last-child {
   color: var(--tet-foreground);
 }
 
@@ -3612,26 +3608,26 @@ button.change-request-check:hover {
   margin-right: 6px;
 }
 
+/* Each field of a tab is a subject of its own, so it stands further from the next than in a form. */
+.settings-dialog {
+  --dialog-field-gap: 20px;
+}
+
 .settings-dialog .dialog-body {
   overflow-y: auto;
   scrollbar-gutter: stable;
 }
 
-/* The Environment tab fills the body (`FieldColumn`'s `fill`), and only its rows scroll: what is above
-   them stays put, and the body never needs a bar of its own besides theirs. The rows' box is
-   as tall as its rows, so what comes after the section follows the last one, and shrinks to scroll
-   once they outgrow it. The same for the SBX Settings' rows and setup script, and the Docker
-   account's tokens. */
-.settings-environment .dialog-field:has(> .row-section-rows),
-.sbx-settings-tab > .dialog-field:has(> .row-section-rows, > .code-field),
-.sbx-account .dialog-field {
+/* In a column filling its room (`FieldColumn`'s `fill`) the rows, the script or the prompt take
+   what is left, and only they scroll: what is above them stays put, and the body never needs a bar of
+   its own besides theirs. The rows' box is as tall as its rows, so what comes after them follows the
+   last one, and shrinks to scroll once they outgrow it. */
+.dialog-column.fill > .dialog-field:has(> .row-section-rows, > .code-field, > .settings-prompt) {
   flex: 1;
   min-height: 0;
 }
 
-.settings-environment .row-section-rows,
-.sbx-settings-tab .row-section-rows,
-.sbx-account .row-section-rows {
+.dialog-column.fill .row-section-rows {
   flex: 0 1 auto;
   min-height: 0;
   max-height: none;
@@ -3654,11 +3650,6 @@ button.change-request-check:hover {
   padding: 5px 6px;
 }
 
-/* The picked prompt's text takes what its suggesters leave, under its label and "Reset to default". */
-.prompt-text {
-  flex: 1;
-  min-height: 0;
-}
 /* The box scrolls, its textarea and colored text grow together inside it (`CodeField`), filling
    it so a click below the last line still lands in the textarea. */
 .code-field {
@@ -3683,13 +3674,6 @@ button.change-request-check:hover {
   font-family: var(--tet-editor-font-family);
 }
 
-/* The Info tab: the versions left, the shortcuts right, filling the rest and wrapping a long
-   description. */
-.settings-info-columns {
-  display: flex;
-  align-items: flex-start;
-}
-
 /* A column wide enough for "Ctrl+Shift+" plus a letter, shared by the Info tab's two lists. */
 .settings-info-row {
   display: flex;
@@ -3699,7 +3683,6 @@ button.change-request-check:hover {
 .settings-info-row span:first-child {
   width: 85px;
   flex: none;
-  color: var(--tet-descriptionForeground);
 }
 
 /* What refused an answer, wherever the answer was given (`DialogError`): the error mark's colour,
@@ -3817,7 +3800,6 @@ button.change-request-check:hover {
   gap: 12px;
   flex: 1;
   min-height: 0;
-  margin-top: 4px;
 }
 
 /* The list, its rows `.master-row`s. */
@@ -3836,6 +3818,12 @@ button.change-request-check:hover {
 /* What adds a row, under the rows. */
 .master-add {
   padding: 7px;
+}
+
+/* What holds for every row (the Environment tab's storage), at the list's foot, level with what adds one. */
+.master-list > .dialog-field {
+  margin-top: auto;
+  padding: 7px 7px 0;
 }
 
 .repository-list {
