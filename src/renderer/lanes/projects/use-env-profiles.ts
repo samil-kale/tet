@@ -46,13 +46,14 @@ export function useEnvProfiles(resolvedRefs: Record<string, ResolvedRef>, tabs: 
   const loadEnvProfiles = useCallback(() => void window.tet.env.list().then(setEnvProfiles), []);
   useEffect(loadEnvProfiles, [loadEnvProfiles]);
 
-  /** Applies the changes, with `question` first where a tab of the projects runs. */
+  /** Applies the changes, with `question` first where a tab of the projects runs on this machine: a
+   *  sandbox takes nothing of a profile. */
   const applyAsked = useCallback(
     (changes: EnvProfileChange[], question: (restarted: string) => Omit<ConfirmOptions, "submit">): void => {
       const running = Object.values(refsRef.current)
         .filter(({ ref }) => changes.some(({ projectId }) => projectId === ref.projectId))
         .flatMap(({ refKey }) => tabsRef.current[refKey] ?? [])
-        .filter((tab) => tab.status === "running");
+        .filter((tab) => tab.status === "running" && tab.sandboxed !== true);
       const applyAll = async (): Promise<void> => {
         await Promise.all(changes.map(apply));
       };
@@ -61,7 +62,7 @@ export function useEnvProfiles(resolvedRefs: Record<string, ResolvedRef>, tabs: 
         return;
       }
       const their = changes.length === 1 ? "its" : "their";
-      const restarted = `All ${their} tabs are restarted, ${their} worktrees' too.${interrupted(running)}`;
+      const restarted = `All ${their} tabs on this machine are restarted, ${their} worktrees' too.${interrupted(running)}`;
       void confirm({ ...question(restarted), submit: applyAll });
     },
     [refsRef, tabsRef],

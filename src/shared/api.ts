@@ -120,7 +120,7 @@ export interface TETApi {
     /** What the dialog keeps on this machine — never a value. */
     stored: (projectId: string) => Promise<SbxStoredLocal>;
     /** The agents installed here and what each brings of its own skills. */
-    skillsSources: (projectId: string) => Promise<SbxSkillsSource[]>;
+    skillsSources: () => Promise<SbxSkillsSource[]>;
     /** The MCP servers sbx has registered, for the MCP tab's picker; undefined when sbx cannot say. */
     mcpRegistered: () => Promise<SbxRegisteredMcp[] | undefined>;
     /** Opens the browser for a registered MCP server's OAuth and waits; answers what sbx said on
@@ -182,7 +182,7 @@ export interface TETApi {
      *  theirs is restarted, and an agent whose home is another folder there shows that one's sessions.
      *  Resolves once the old processes are gone. */
     setEnvProfile: (projectId: string, profileId: string) => Promise<ActionResult>;
-    /** A project or worktree was opened or closed, or a worktree's branch changed. `show` is what the
+    /** A project or worktree was opened or closed, or what `Project` says of one changed. `show` is what the
      *  user (or tet-ctl) just opened, to make active. */
     onChanged: (listener: (payload: ProjectsChange & { projects: Project[] }) => void) => Unsubscribe;
   };
@@ -412,8 +412,8 @@ export interface TETApi {
     save: (projectId: string, commands: ProjectCommand[]) => Promise<ActionResult>;
     /** A tab whose process is the command; null when nothing can run it. */
     run: (ref: ProjectRef, command: ProjectCommand) => Promise<TabDescriptor | null>;
-    /** tet.json changed on disk, whoever wrote it: its commands and whether SBX is enabled as they now read. */
-    onChanged: (listener: (payload: { projectId: string; commands: ProjectCommand[]; sbxEnabled: boolean }) => void) => Unsubscribe;
+    /** tet.json changed on disk, whoever wrote it: its commands as they now read. */
+    onChanged: (listener: (payload: { projectId: string; commands: ProjectCommand[] }) => void) => Unsubscribe;
   };
   tabs: {
     list: (ref: ProjectRef) => Promise<TabDescriptor[]>;

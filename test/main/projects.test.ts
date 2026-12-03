@@ -16,6 +16,7 @@ import {
   homesToApply,
   openStoredProjects,
   projectFileChanged,
+  projectVariables,
   readProjectId,
   removeMissingProject,
   removeProject,
@@ -26,12 +27,13 @@ import {
 } from "../../src/main/projects";
 import { ProjectStore } from "../../src/main/store/project-store";
 import { SbxLocalStore } from "../../src/main/sbx/sbx-local";
-import { readCommands, readSbxSettings, writeCommands } from "../../src/main/store/tet-json";
+import { readCommands, readSbxSettings, writeCommands, writeSbxSettings } from "../../src/main/store/tet-json";
 import { agentHomes } from "../../src/main/agents/homes";
 import { EnvStore, START_PROFILE } from "../../src/main/store/environment";
 import type { TabSessionManager } from "../../src/main/terminals/session-manager";
 import type { AgentId } from "../../src/shared/types/agents";
 import type { EnvProfileEdit } from "../../src/shared/types/environment";
+import { EMPTY_SBX_SETTINGS } from "../../src/shared/types/sbx";
 import type { AddRepositoryResult, ProjectRef, ProjectsChange } from "../../src/shared/types/project";
 import type { NoticeSeverity } from "../../src/shared/types/app";
 import { eventually, forkUtilitiesInProcess, git, initBare, initRepository, isolateGitConfig, keepEnv, tempDir } from "../helpers";
@@ -104,13 +106,19 @@ function open(onClose: (ref: ProjectRef) => void = () => undefined) {
   );
   /** Per change of a project's profile, the agents whose home moved. */
   const switches: (readonly AgentId[])[] = [];
-  const tabs = { profileChanged: async (moved: readonly AgentId[]) => void switches.push(moved) } as TabSessionManager;
+  /** Per change of SBX that moved an agent's home, those agents. */
+  const moves: (readonly AgentId[])[] = [];
+  const tabs = {
+    profileChanged: async (moved: readonly AgentId[]) => void switches.push(moved),
+    homesChanged: async (moved: readonly AgentId[]) => void moves.push(moved),
+    sbxSettingsChanged: async () => undefined,
+  } as unknown as TabSessionManager;
   const deps: ProjectDeps = {
     store,
     repositories,
     tabManagers: { close: async (ref) => onClose(ref), forProject: () => [tabs] },
     records: { forget: () => undefined },
-    sbxLocal: new SbxLocalStore(dataRoot, async () => ({})),
+    sbxLocal: new SbxLocalStore(dataRoot),
     environment,
     openProjectRef: (ref) => void repositories.open(resolveProjectRef(dataRoot, store, ref)),
     dataRoot,
@@ -124,7 +132,7 @@ function open(onClose: (ref: ProjectRef) => void = () => undefined) {
     await repositories.get({ projectId: added.project.id })!.refresh();
     return added.project.id;
   };
-  return { deps, store, repositories, environment, switches, changes, told, notices, dataRoot, add };
+  return { deps, store, repositories, environment, switches, moves, changes, told, notices, dataRoot, add };
 }
 
 /** What an add answered, failing the test where it was refused. */
@@ -347,6 +355,50 @@ describe("a project's environment profile", () => {
     await setProjectEnvProfile(deps, id, workId);
     store.hold(id);
     await assert.rejects(environment.edit([START], false), /Work cannot be deleted: .* uses it/);
+  });
+
+  it("is none while SBX is enabled, and its own again once it is not", async () => {
+    const { deps, environment, switches, moves, add } = open();
+    const home = tempDir("tet-home-");
+    const { main } = repository();
+    const id = await add(main);
+    await environment.edit([START, work(home)], false);
+    const workId = environment.profiles()[1].id;
+    await setProjectEnvProfile(deps, id, workId);
+    const enable = async (enabled: boolean): Promise<void> => {
+      await writeSbxSettings(main, { ...EMPTY_SBX_SETTINGS, enabled });
+      await projectFileChanged(deps, id);
+    };
+
+    await enable(true);
+    assert.deepEqual(await projectVariables(deps, id), {});
+    await eventually("the homes moved", () => moves.length === 1);
+    assert.deepEqual([agentHomes(id), moves, environment.profiles()[1].projects], [{}, [["codex"]], []]);
+    assert.deepEqual(await homesToApply(deps), []);
+    const refusal = await setProjectEnvProfile(deps, id, START_PROFILE);
+    assert.ok(!refusal.ok);
+    assert.match(refusal.error, /no environment profile while SBX is enabled/);
+
+    await enable(false);
+    assert.deepEqual(await projectVariables(deps, id), { CODEX_HOME: home, STRIPE_KEY: "sk" });
+    await eventually("the homes are back", () => moves.length === 2);
+    assert.deepEqual(agentHomes(id), { CODEX_HOME: home });
+    assert.equal(switches.length, 1, "nothing is restarted for it");
+  });
+
+  it("is none for a project added with SBX enabled", async () => {
+    const { deps, environment } = open();
+    await environment.edit(
+      [
+        { ...START, isDefault: false },
+        { ...work(tempDir("tet-home-")), isDefault: true },
+      ],
+      false,
+    );
+    const { main } = repository();
+    await writeSbxSettings(main, { ...EMPTY_SBX_SETTINGS, enabled: true });
+    const { project } = done(await addProject(deps, main));
+    assert.deepEqual([project.sandboxed, await projectVariables(deps, project.id), agentHomes(project.id)], [true, {}, {}]);
   });
 
   it("whose home is edited waits to be applied, to the projects running in it alone", async () => {
@@ -613,7 +665,7 @@ describe("a project's tet.json written", () => {
     const sbx: boolean[] = [];
     const heard: ProjectDeps = {
       ...deps,
-      commandsChanged: (projectId, written, sbxEnabled) => commands.push({ projectId, written, sbxEnabled }),
+      commandsChanged: (projectId, written) => commands.push({ projectId, written }),
       tabManagers: {
         ...deps.tabManagers,
         forProject: () =>
@@ -630,12 +682,13 @@ describe("a project's tet.json written", () => {
 
   it("tells the window its commands and every repository and worktree whether SBX is enabled", async () => {
     const repo = repository();
-    const { deps, add, notices } = open();
+    const { deps, store, changes, add, notices } = open();
     const projectId = await add(repo.main);
     fs.writeFileSync(path.join(repo.main, "tet.json"), JSON.stringify({ commands: ["npm test"], sbx: { enabled: true } }));
     const { heard, commands, sbx } = listening(deps, 2);
     await projectFileChanged(heard, projectId);
-    assert.deepEqual(commands, [{ projectId, written: [{ command: "npm test" }], sbxEnabled: true }]);
+    assert.deepEqual(commands, [{ projectId, written: [{ command: "npm test" }] }]);
+    assert.deepEqual([store.get(projectId)?.sandboxed, changes.at(-1)], [true, {}]);
     assert.deepEqual(sbx, [true, true]);
     assert.deepEqual(notices, []);
   });

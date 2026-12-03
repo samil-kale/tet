@@ -1,8 +1,9 @@
-import { envRowRefusal, profileNameRefusal, usedBy } from "../../shared/env-rules";
+import { envNameKey, envRowRefusal, profileNameRefusal, usedBy } from "../../shared/env-rules";
 import type { EnvEdit, EnvProfile, EnvProfileEdit } from "../../shared/types/environment";
 import { PLATFORM } from "../platform";
 import { ActionLink } from "../ui/ActionLink";
-import { Checkbox, FieldColumn, TextField } from "../ui/Field";
+import { useAnchoredMenu, type ContextMenuEntry } from "../ui/ContextMenu";
+import { Checkbox, FieldColumn, FieldRow, TextField } from "../ui/Field";
 import { IconButton } from "../ui/IconButton";
 import { CloseIcon } from "../ui/icons";
 import {
@@ -21,9 +22,10 @@ import {
   type Row,
 } from "../ui/RowSection";
 
-/** `from` names the stored variable a row shows, `value` is only what was typed since opening: a
- *  stored one never reaches the renderer. */
-type EnvRow = Row<{ name: string; from?: string; value: string; overridesMachine: boolean }>;
+/** `from` names the stored variable a row shows, one of `fromProfile` where the row was added from
+ *  another profile; `value` is only what was typed since opening: a stored one never reaches the
+ *  renderer. */
+type EnvRow = Row<{ name: string; from?: string; fromProfile?: string; value: string; overridesMachine: boolean }>;
 
 /** A profile as the tab holds it: `profileId` the stored one it shows. */
 export type ProfileRow = Row<{
@@ -74,7 +76,7 @@ function envEdit(row: EnvRow): EnvEdit | undefined {
   if (row.from === undefined && row.name.trim() === "" && row.value === "") {
     return undefined;
   }
-  return { name: row.name.trim(), from: row.from, value: row.value === "" ? undefined : row.value };
+  return { name: row.name.trim(), from: row.from, fromProfile: row.fromProfile, value: row.value === "" ? undefined : row.value };
 }
 
 /** The profiles as Save sends them. */
@@ -91,9 +93,9 @@ export function profileEdits(profiles: ProfileRow[]): EnvProfileEdit[] {
  *  too), a row added or removed. */
 function changedVariables({ variables, loaded }: ProfileRow): string[] {
   const edits = variables.flatMap((row) => envEdit(row) ?? []);
-  const changed = edits.filter((edit) => edit.value !== undefined || edit.name !== edit.from);
-  const removed = loaded.filter((name) => !edits.some((edit) => edit.from === name));
-  return [...new Set([...changed.flatMap(({ name, from }) => [from ?? name, name]), ...removed])];
+  const kept = edits.filter(({ name, from, fromProfile, value }) => name === from && fromProfile === undefined && value === undefined);
+  const names = new Set([...loaded, ...edits.map(({ name }) => name)]);
+  return [...names].filter((name) => !kept.some((edit) => edit.name === name));
 }
 
 /** The names changed in the profiles a project runs in: what its tabs take up. */
@@ -180,6 +182,31 @@ export function EnvProfiles({ profiles, marks, shownId, onShow, onChange, encryp
     onChange((rows) => rows.map((row) => (row.id === shown?.id ? { ...row, variables: change(row.variables) } : row)));
   const envRows = typedRows("variable", BLANK_ENV_ROW, editVariables);
 
+  const otherMenu = useAnchoredMenu((rect) => ({ x: rect.left, y: rect.bottom }));
+  /** The other profiles, each with its variables no row of `to` names yet; a pick takes a blank row's
+   *  place (`atLeastOne`). */
+  const otherEntries = (to: ProfileRow): ContextMenuEntry[] => {
+    const others = profiles.filter((profile) => profile.id !== to.id);
+    if (others.length === 0) {
+      return [{ label: "There is no other profile" }];
+    }
+    const nameKey = ({ name }: EnvRow): string => envNameKey(name.trim(), PLATFORM.envNamesIgnoreCase);
+    const named = to.variables.map(nameKey);
+    return others.map((profile) => ({
+      label: profile.name,
+      entries: profile.variables
+        .filter((row) => envEdit(row) !== undefined && !marks.get(profile.id)?.variables.has(row.id) && !named.includes(nameKey(row)))
+        .map((row) => ({
+          label: row.name.trim(),
+          run: () =>
+            editVariables((rows) => [
+              ...rows.filter((own) => envEdit(own) !== undefined),
+              withId({ ...row, fromProfile: row.fromProfile ?? profile.profileId }),
+            ]),
+        })),
+    }));
+  };
+
   return (
     <>
       <div className="master-detail">
@@ -251,7 +278,15 @@ export function EnvProfiles({ profiles, marks, shownId, onShow, onChange, encryp
                   />
                 </EditRow>
               )}
-              add={envRows.add}
+              add={
+                <FieldRow>
+                  <button type="button" className="action-link" onMouseDown={(event) => otherMenu.open(event)}>
+                    + Add from other profile…
+                  </button>
+                  {otherMenu.render(() => otherEntries(shown), "dropdown-menu")}
+                  {envRows.add}
+                </FieldRow>
+              }
             />
           </FieldColumn>
         )}

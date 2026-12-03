@@ -67,8 +67,6 @@ interface ProjectListProps {
    *  changes on every push and breaks the memo. */
   heads: Record<string, RefHead>;
   marks: Record<string, RefMarks>;
-  /** Which projects run their agents in sbx, by project id: a worktree runs as its project does. */
-  sandboxed: Record<string, boolean>;
   /** Opens the next working session, one per press. */
   onShowWorking: (refKey: string) => void;
   /** Opens the oldest finished session; pressing again moves to the next. */
@@ -128,7 +126,6 @@ export const ProjectList = memo(function ProjectList({
   onAdd,
   heads,
   marks,
-  sandboxed,
   onShowWorking,
   onShowFinished,
   onShowWaiting,
@@ -143,6 +140,7 @@ export const ProjectList = memo(function ProjectList({
   const menu = useContextMenu<ResolvedRef>();
   const [filter, setFilter] = useState("");
   const query = filter.trim().toLowerCase();
+  const projectOf = (projectId: string): Project | undefined => projects.find((project) => project.id === projectId);
   const matches = (name: string): boolean => name.toLowerCase().includes(query);
   // A project matches by its own name or any of its worktrees'; shown whole, as a group.
   const shownProjects = projects
@@ -200,7 +198,7 @@ export const ProjectList = memo(function ProjectList({
   /** A row's close: a repository is removed, a worktree deleted — asked first (askDeleteWorktree). */
   const close = (resolved: ResolvedRef): void => {
     if (resolved.worktree === undefined) {
-      const project = projects.find((entry) => entry.id === resolved.ref.projectId);
+      const project = projectOf(resolved.ref.projectId);
       if (project) {
         void remove(project);
       }
@@ -211,14 +209,13 @@ export const ProjectList = memo(function ProjectList({
   };
 
   /** The profiles, the one the project runs in marked. */
-  const profileEntries = (projectId: string): ContextMenuEntry[] => {
-    const project = projects.find((entry) => entry.id === projectId);
-    const applied = profileOf(envProfiles, project?.envProfile);
+  const profileEntries = (project: Project): ContextMenuEntry[] => {
+    const applied = profileOf(envProfiles, project.envProfile);
     return envProfiles.map((profile) => ({
       label: profile.name,
       icon: profile === applied ? <CheckIcon className="line-icon" /> : <span className="line-icon" />,
       run: () => {
-        if (project && profile !== applied) {
+        if (profile !== applied) {
           onSetEnvProfile(project, profile);
         }
       },
@@ -278,11 +275,13 @@ export const ProjectList = memo(function ProjectList({
             defaultBranch ? () => void askNewWorktree(projectId, runIn(resolved.refKey), defaultBranch) : undefined,
           ),
         ];
-    // A worktree takes its project's (Project.envProfile, tet-json.ts's configRoot).
+    const project = projectOf(projectId);
+    // A worktree takes its project's (Project.envProfile, tet-json.ts's configRoot), and a sandboxed
+    // project runs in no profile.
     const settings: ContextMenuEntry[] = worktree
       ? []
       : [
-          { label: "Environment profile", entries: profileEntries(projectId) },
+          ...(project && !project.sandboxed ? [{ label: "Environment profile", entries: profileEntries(project) }] : []),
           { label: "SBX Settings...", run: () => onSbxSettings(projectId) },
           SEPARATOR,
         ];
@@ -336,7 +335,7 @@ export const ProjectList = memo(function ProjectList({
         {heads[refKey]?.dirty && rowButton("Uncommitted changes", () => onShowChanges(refKey), <ChangesIcon />)}
         {/* The switch is on, not that a tab got a sandbox: when sbx is unavailable a tab stays in
             error rather than running on the host (resolvePlace). */}
-        {sandboxed[projectId] &&
+        {projectOf(projectId)?.sandboxed &&
           (worktree ? (
             // A worktree's are its project's, set there: a mark, no button.
             <span className="status-icon" title="SBX enabled">

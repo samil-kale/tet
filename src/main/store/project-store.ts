@@ -65,7 +65,7 @@ export class ProjectStore implements ProjectLookup {
 
   /** The names of those running in the environment profile, held ones too. */
   inEnvProfile(profileId: string): string[] {
-    return this.projects.filter((project) => project.envProfile === profileId).map((project) => project.name);
+    return this.projects.filter((project) => project.envProfile === profileId && !project.sandboxed).map((project) => project.name);
   }
 
   hold(projectId: string): void {
@@ -89,6 +89,7 @@ export class ProjectStore implements ProjectLookup {
       path: repositoryPath,
       name: path.basename(repositoryPath),
       worktrees: this.ownWorktrees(id),
+      sandboxed: false,
       envProfile,
     };
     this.save([...this.projects, project]);
@@ -118,6 +119,16 @@ export class ProjectStore implements ProjectLookup {
       return false;
     }
     this.projects = this.projects.map((entry) => (entry === project ? { ...project, worktrees } : entry));
+    return true;
+  }
+
+  /** Whether the project's tet.json now enables SBX; whether anything changed. Never stored. */
+  setSandboxed(projectId: string, sandboxed: boolean): boolean {
+    const project = this.get(projectId);
+    if (!project || project.sandboxed === sandboxed) {
+      return false;
+    }
+    this.projects = this.projects.map((entry) => (entry === project ? { ...project, sandboxed } : entry));
     return true;
   }
 
@@ -165,6 +176,7 @@ export class ProjectStore implements ProjectLookup {
       path: repositoryPath,
       name,
       worktrees: this.ownWorktrees(id),
+      sandboxed: false,
       ...changeRequestPeopleOf(changeRequestPeople),
       envProfile: typeof envProfile === "string" ? envProfile : START_PROFILE,
     }));

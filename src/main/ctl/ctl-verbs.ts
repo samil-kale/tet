@@ -62,15 +62,22 @@ export function verbs(deps: ControlDeps): Handlers {
 
   const repository = (ref: ProjectRef) => repositoryOf(deps, ref);
 
-  /** The environment profile the caller's project runs in; the default for a caller without one. */
-  const appliedProfile = (caller: Caller): EnvProfile =>
-    deps.environment.profile(caller.projectId === undefined ? undefined : store.get(caller.projectId)?.envProfile);
+  /** The environment profile the caller's project runs in, none while it is sandboxed; the default for a
+   *  caller without a project. */
+  const appliedProfile = (caller: Caller): EnvProfile | undefined => {
+    const project = caller.projectId === undefined ? undefined : store.get(caller.projectId);
+    return project?.sandboxed ? undefined : deps.environment.profile(project?.envProfile);
+  };
 
   /** The profile `--profile` names, else the caller's (appliedProfile). */
   const profileFrom = (args: Record<string, unknown>, caller: Caller): EnvProfile => {
     const name = optionalText(args, "profile");
     if (name === undefined) {
-      return appliedProfile(caller);
+      const applied = appliedProfile(caller);
+      if (!applied) {
+        throw new ControlError("bad_args", "the project runs in no environment profile while SBX is enabled: pass --profile <name>");
+      }
+      return applied;
     }
     const profiles = deps.environment.profiles();
     const profile = profiles.find((candidate) => profileNameKey(candidate.name) === profileNameKey(name));
@@ -297,7 +304,7 @@ export function verbs(deps: ControlDeps): Handlers {
           name,
           variables: variables.map((variable) => variable.name),
           default: isDefault,
-          applied: id === applied.id,
+          applied: id === applied?.id,
         })),
       };
     },

@@ -58,6 +58,8 @@ interface ContextMenuProps {
   anchor?: HTMLElement;
   /** Stays at the top while the entries scroll, e.g. `Dropdown`'s filter field. */
   header?: ReactNode;
+  /** A submenu, which stays in its menu's node, inside a dialog's too. */
+  nested?: boolean;
 }
 
 /**
@@ -126,6 +128,7 @@ export function ContextMenu({
   above,
   anchor,
   header,
+  nested,
 }: ContextMenuProps) {
   const menu = useRef<HTMLDivElement>(null);
   const [submenu, setSubmenu] = useState<{ index: number; x: number; y: number; flipX: number } | null>(null);
@@ -241,6 +244,7 @@ export function ContextMenu({
         // keeps a pending hover elsewhere from closing it.
         <div onMouseEnter={() => clearTimeout(hoverTimer.current)}>
           <ContextMenu
+            nested
             x={submenu.x}
             y={submenu.y}
             flipX={submenu.flipX}
@@ -262,5 +266,5 @@ export function ContextMenu({
       )}
     </div>
   );
-  return dialog ? createPortal(content, dialog) : content;
+  return dialog && !nested ? createPortal(content, dialog) : content;
 }

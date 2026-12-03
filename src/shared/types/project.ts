@@ -3,7 +3,7 @@ import type { WorktreeInfo } from "./git";
 import type { ChangeRequestPeople } from "./providers";
 
 /** A repository TET has open. Stored in `projects.json` as `{id, path, name, changeRequestPeople,
- *  envProfile}`; `worktrees` is read off the disk and never stored. */
+ *  envProfile}`; `worktrees` and `sandboxed` are read off the disk and never stored. */
 export interface Project {
   /** `tet.id` in the repository's git config (projects.ts's resolveProjectId), shared by its
    *  worktrees. */
@@ -15,10 +15,13 @@ export interface Project {
   /** Its linked worktrees, by branch (git.ts's readWorktrees). Those TET made carry their `key`;
    *  the others (made elsewhere) are shown greyed and never opened. */
   worktrees: ProjectWorktree[];
+  /** Whether its tet.json enables SBX, for its worktrees too. */
+  sandboxed: boolean;
   /** Whom its last pull or merge request opened in TET went to, which the next one's dialog picks
    *  first; absent until one was opened. */
   changeRequestPeople?: ChangeRequestPeople;
-  /** The id of the environment profile it and its worktrees run in (`profileOf`). */
+  /** The id of the environment profile it and its worktrees run in (`profileOf`), none while
+   *  `sandboxed`. */
   envProfile: string;
 }
 

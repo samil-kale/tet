@@ -32,6 +32,7 @@ import {
   deleteWorktree,
   openStoredProjects,
   projectFileChanged,
+  projectVariables,
   removeMissingProject,
   removeProject,
   resolveStoredIds,
@@ -47,7 +48,7 @@ import { anyAgentInstalled, checkRequirements } from "./requirements";
 import { prepareDataRoot, resolveDataRoot } from "./store/data-root";
 import { augmentAgentPath } from "./agents/agent-path";
 import type { TerminalEnv } from "./terminals/pty";
-import { accountEnv, sandboxTetValues } from "./terminals/account-env";
+import { accountEnv } from "./terminals/account-env";
 import { ensureAskpass } from "./git/askpass";
 import { trackerAccount, type TabAccount } from "./providers/tracker";
 import { ChangeRequestWatch } from "./change-requests/watch";
@@ -145,9 +146,7 @@ const environment = new EnvStore(
   () => settings.get().environment.encryptValues,
   (profileId) => store.inEnvProfile(profileId),
 );
-const sbxLocal = new SbxLocalStore(dataRoot, async (projectId) =>
-  sandboxTetValues(await projectAccount(projectId), await profileValues(projectId)),
-);
+const sbxLocal = new SbxLocalStore(dataRoot);
 const sbxAccounts = new SbxAccountStore(dataRoot);
 // Held until the window listens (send), like any notice this early.
 const overriding = new Set(
@@ -206,18 +205,16 @@ const terminalEnv: TerminalEnv = {
   stored: keptVariables,
   account: async (projectId) => {
     const account = await projectAccount(projectId);
-    return account ? accountEnv(account, await ensureAskpass(logins.askpassDir), await profileValues(projectId)) : {};
+    return account ? accountEnv(account, await ensureAskpass(logins.askpassDir), await variablesOf(projectId)) : {};
   },
 };
 
-/** The values of the project's environment profile; the default's without a project. */
-function profileValues(projectId?: string): Promise<Record<string, string>> {
-  return environment.values(projectId === undefined ? undefined : store.get(projectId)?.envProfile);
-}
+/** projectVariables on this run's stores. */
+const variablesOf = (projectId?: string): Promise<Record<string, string>> => projectVariables({ store, environment }, projectId);
 
 /** The variables kept in TET as the project's tabs take them (TerminalEnv.stored). */
 async function keptVariables(projectId?: string): Promise<Record<string, string>> {
-  const values = await profileValues(projectId);
+  const values = await variablesOf(projectId);
   return withAgentHomes(projectId === undefined ? homesOf(values) : agentHomes(projectId), values);
 }
 
@@ -272,7 +269,7 @@ const projectDeps: ProjectDeps = {
   openProjectRef,
   dataRoot,
   projectsChanged: (change) => send("projects:changed", { projects: store.list(), ...change }),
-  commandsChanged: (projectId, commands, sbxEnabled) => send("commands:changed", { projectId, commands, sbxEnabled }),
+  commandsChanged: (projectId, commands) => send("commands:changed", { projectId, commands }),
   notice,
 };
 

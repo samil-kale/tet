@@ -75,10 +75,13 @@ export const claudeAgent: SandboxedAgent = {
     // feature flags; this forces fullscreen.
     env: Object.entries(FULLSCREEN_ENV).map(([key, value]) => `${key}=${value}`),
     // `~/.claude/skills`, `~/.claude/CLAUDE.md` — under the config root the sessions are read from.
-    skills: (homes) => ({
-      skills: [{ host: path.join(claudeConfigDir(homes), "skills"), target: `${SANDBOX_HOME}/.claude/skills` }],
-      instructions: [{ host: path.join(claudeConfigDir(homes), "CLAUDE.md"), target: `${SANDBOX_HOME}/.claude/CLAUDE.md` }],
-    }),
+    skills: () => {
+      const home = claudeConfigDir({});
+      return {
+        skills: [{ host: path.join(home, "skills"), target: `${SANDBOX_HOME}/.claude/skills` }],
+        instructions: [{ host: path.join(home, "CLAUDE.md"), target: `${SANDBOX_HOME}/.claude/CLAUDE.md` }],
+      };
+    },
     // No `sharedSkillsTarget`: Claude Code reads only its own skills folder, and putting
     // `~/.agents/skills` there would stand in for it.
     sessions: claudeSandboxSessions,

@@ -2,8 +2,9 @@ import type { ActionDone, ActionRefused } from "./action";
 import type { ProjectRef } from "./project";
 
 /**
- * A set of environment variables kept in TET. Every project runs in one (`Project.envProfile`), and none
- * takes anything from another. The default is what a project added from now on gets.
+ * A set of environment variables kept in TET. Every project runs in one (`Project.envProfile`), but one
+ * with SBX enabled in none, and none takes anything from another. The default is what a project added
+ * from now on gets.
  */
 export interface EnvProfile {
   id: string;
@@ -19,8 +20,8 @@ export function profileOf<P extends Pick<EnvProfile, "id" | "isDefault">>(profil
   return profiles.find((profile) => profile.id === profileId) ?? profiles.find((profile) => profile.isDefault);
 }
 
-/** An environment variable TET sets in every tab it starts in a project of its profile, a sandboxed
- *  one excepted, over the machine's own. Its value is kept main-side (environment.ts). */
+/** An environment variable TET sets in every tab it starts in a project of its profile, over the
+ *  machine's own. Its value is kept main-side (environment.ts). */
 export interface EnvVarInfo {
   name: string;
   /** The environment TET was started with has it too — set on this machine (setx, a shell
@@ -53,10 +54,12 @@ export interface EnvAnswer {
 }
 
 /** A row of the Settings' Environment tab on Save: `from` names the stored variable it shows (so a
- *  renamed one keeps its value), `value` is what was typed — absent keeps the stored one. */
+ *  renamed one keeps its value), one of the profile `fromProfile` where the row was added from
+ *  another; `value` is what was typed — absent keeps the stored one. */
 export interface EnvEdit {
   name: string;
   from?: string;
+  fromProfile?: string;
   value?: string;
 }
 

@@ -109,7 +109,7 @@ export interface PlaceContext<A extends AgentDefinition = AgentDefinition> {
 export class HostPlace implements StartingPlace {
   readonly side = HOST_TAB;
   /** Undefined where the agent keeps no sessions. Of one home for good: another home is another place
-   *  (TabSessionManager.profileChanged), and a tab's session is operated on where it lies. */
+   *  (TabSessionManager.homesChanged), and a tab's session is operated on where it lies. */
   private readonly sessions?: HostSessionStore;
   private watch?: SessionWatch;
 

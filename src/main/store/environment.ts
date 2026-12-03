@@ -138,10 +138,11 @@ function withProfile(contents: Contents, changed: StoredProfile): Contents {
 }
 
 /** A row of the Settings' tab as the profile then holds it. */
-function editedRow(row: EnvEdit, { variables }: StoredProfile): StoredVar {
+function editedRow(row: EnvEdit, profile: StoredProfile, contents: Contents): StoredVar {
   if (row.value !== undefined) {
     return { name: row.name, text: row.value };
   }
+  const { variables } = row.fromProfile === undefined ? profile : storedProfile(contents, row.fromProfile);
   const kept = variables.find((variable) => variable.name === row.from);
   if (!kept) {
     throw new Error(`${row.name} has no value: it was deleted meanwhile`);
@@ -151,7 +152,7 @@ function editedRow(row: EnvEdit, { variables }: StoredProfile): StoredVar {
 
 /**
  * The environment variables TET sets in the tabs it starts (pty.ts's `TerminalEnv.stored`), in
- * profiles (`EnvProfile`), a project's tabs taking its own (`Project.envProfile`): encrypted or in the clear
+ * profiles (`EnvProfile`), a project's tabs taking its own (projects.ts's projectVariables): encrypted or in the clear
  * as the Environment tab says (`encryptValues`), and set over what the machine sets itself, said in a
  * notice. A value leaves this class only into a tab's environment and the agents TET asks itself, an
  * agent's home (homes.ts) also to what reads its sessions; the renderer and `tet-ctl` never see one. A
@@ -216,10 +217,10 @@ export class EnvStore {
 
   /**
    * The Settings' Environment tab on Save: every profile there is, as edited, and every variable of
-   * each — a row without a new value keeps its stored one, even renamed; one left out is deleted, as a
-   * profile is — all kept as `encryptValues` says. Throws before changing anything, naming the first
-   * row it cannot take (envEditRefusal), a profile deleted under its projects, or where the OS offers
-   * no encryption.
+   * each — a row without a new value keeps its stored one, even renamed, or takes a copy of another
+   * profile's (`fromProfile`); one left out is deleted, as a profile is — all kept as `encryptValues`
+   * says. Throws before changing anything, naming the first row it cannot take (envEditRefusal), a
+   * profile deleted under its projects, or where the OS offers no encryption.
    */
   edit(edits: EnvProfileEdit[], encryptValues: boolean): Promise<void> {
     return this.serial(async () => {
@@ -234,7 +235,7 @@ export class EnvStore {
       const profiles = await Promise.all(
         edits.map(async (edit): Promise<StoredProfile> => {
           const profile = edit.id === undefined ? newProfile(randomUUID(), "") : storedProfile(contents, edit.id);
-          const variables = edit.variables.map((row) => editedRow(row, profile));
+          const variables = edit.variables.map((row) => editedRow(row, profile, contents));
           return { ...profile, name: edit.name.trim(), isDefault: edit.isDefault, variables: await stored(variables, encryptValues) };
         }),
       );

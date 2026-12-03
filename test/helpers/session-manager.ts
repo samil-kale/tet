@@ -104,7 +104,7 @@ export async function withEmptyPath(
       { ref: { projectId: "p" }, path: project, name: () => "repo" },
       root,
       settings,
-      new SbxLocalStore(root, async () => ({})),
+      new SbxLocalStore(root),
       new HostSetups(root, settings, () => undefined),
       issueLinks,
       NO_TERMINAL_ENV,

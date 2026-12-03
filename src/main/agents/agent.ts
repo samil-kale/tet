@@ -249,13 +249,12 @@ export interface AgentSandbox {
   /** "KEY=VALUE" for `sbx run -e`, for facts that differ only inside the sandbox. */
   env?: string[];
   /**
-   * The agent's shareable skills on the host, under its home where `homes` are kept in TET
-   * (SessionProvider.home), per `SbxSkillsKind` — never its config directory itself (sbx-mounts.ts's
-   * fixedMountSpecs). Targets under `SANDBOX_HOME`; a chosen skills folder goes at the `skills`
-   * targets. sbx-mounts.ts drops paths that do not exist, and all of it while the agent is not
-   * installed on this host.
+   * The agent's shareable skills on the host, under its home without one kept in TET (agentHome), per
+   * `SbxSkillsKind` — never its config directory itself (sbx-mounts.ts's fixedMountSpecs). Targets
+   * under `SANDBOX_HOME`; a chosen skills folder goes at the `skills` targets. sbx-mounts.ts drops
+   * paths that do not exist, and all of it while the agent is not installed on this host.
    */
-  skills(homes: AgentHomes): Record<SbxSkillsKind, SbxSkillsEntry[]>;
+  skills(): Record<SbxSkillsKind, SbxSkillsEntry[]>;
   /**
    * Absolute container path where the sandboxed CLI reads `~/.agents/skills`, the skills folder no
    * agent owns: mounted whether or not the agent is installed here, unless one of its own skills

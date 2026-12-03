@@ -2359,8 +2359,8 @@ button.change-request-check:hover {
 }
 
 /* Plain text, no icon or arrow: a block, which can fade out; centered by its line, as high as the
-   row (`.context-menu-item`). */
-.dropdown-menu .context-menu-item {
+   row (`.context-menu-item`). One with a submenu has its arrow. */
+.dropdown-menu .context-menu-item:not(:has(> .context-menu-chevron)) {
   display: block;
   line-height: var(--popup-row-height);
 }

@@ -23,7 +23,6 @@ import { Notices, notify, showProgress, toggleCenter } from "./ui/Notices";
 import { NoticesCenter } from "./ui/NoticesCenter";
 import { ProjectList } from "./lanes/projects/ProjectList";
 import { useEnvProfiles } from "./lanes/projects/use-env-profiles";
-import { useSandboxedProjects } from "./lanes/projects/use-sandboxed-projects";
 import { activeAfterChange, activeAtStart, rememberActive } from "./lanes/projects/active-ref";
 import { SettingsDialog, type SettingsTab } from "./dialogs/SettingsDialog";
 import { useStoredSize } from "./ui/layout-storage";
@@ -83,7 +82,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     setActiveRefKey((current) => current ?? activeAtStart(stored));
   }, []);
   /** Each repository's or worktree's git state, tabs and starting flag (use-ref-feeds.ts);
-   *  everything below is by `refKey` too, but `sandboxed`. */
+   *  everything below is by `refKey` too. */
   const { states, tabs, starting, loaded } = useRefFeeds(projectsRef, loadedProjects);
   useWindowDrawn(loaded);
   /**
@@ -135,8 +134,6 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   const [sbxSettingsProject, setSbxSettingsProject] = useState<Project | null>(null);
   /** What an agent asked for with `tet-ctl env-request`; main sends one at a time. */
   const [envRequest, setEnvRequest] = useState<EnvRequest | null>(null);
-  /** Each project's SBX enabled state (use-sandboxed-projects.ts). */
-  const { sandboxed, forgetSandboxed } = useSandboxedProjects(projects);
   /** The environment profiles, and what changes a project's (use-env-profiles.ts). */
   const { envProfiles, loadEnvProfiles, setEnvProfile, applyHomes } = useEnvProfiles(resolvedRefs, tabs);
 
@@ -236,9 +233,6 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
         setActiveRefKey((current) => activeAfterChange(current, list, removed, show));
         for (const ref of removed ?? []) {
           refClosed(ref);
-          if (ref.worktree === undefined) {
-            forgetSandboxed(ref.projectId);
-          }
         }
         const opened = added?.find((ref) => ref.worktree === undefined);
         const project = opened && list.find((entry) => entry.id === opened.projectId);
@@ -251,7 +245,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
           });
         }
       }),
-    [forgetSandboxed],
+    [],
   );
 
   /** The project rows' HEAD, remote and dirty flag (use-ref-heads.ts). */
@@ -522,7 +516,6 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
                       onAdd={openAdd}
                       heads={heads}
                       marks={marks}
-                      sandboxed={sandboxed}
                       onShowChanges={showChanges}
                       onShowWorking={showWorking}
                       onShowFinished={showFinished}

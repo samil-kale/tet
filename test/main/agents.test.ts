@@ -17,7 +17,7 @@ import { createByteThresholdCheck } from "../../src/main/agents/cli-ready";
 import { HOST_TARGET, SANDBOX_TARGET } from "../../src/main/agents/hook-target";
 import { checkAgentInstalled } from "../../src/main/agents/install-check";
 import { CONTROL_ENV, type ControlRequest } from "../../src/shared/ctl";
-import { eventually, tempDir, withEnvAsync } from "../helpers";
+import { eventually, tempDir, withEnv, withEnvAsync } from "../helpers";
 import {
   augmentAgentPath,
   mergePath,
@@ -457,12 +457,13 @@ describe("the agents' homes kept in TET", () => {
     );
   });
 
-  it("hold the skills a sandbox gets", () => {
+  it("give a sandbox no skills, which come from the machine's", () => {
     const home = tempDir("tet-home-");
-    const homes = homesOf({ CLAUDE_CONFIG_DIR: home, CODEX_HOME: home, PI_CODING_AGENT_DIR: home });
-    for (const agent of SANDBOXED_AGENTS) {
-      assert.equal(agent.sandbox.skills(homes).skills[0].host, path.join(home, "skills"), agent.id);
-    }
+    withEnv({ CLAUDE_CONFIG_DIR: home, CODEX_HOME: home, PI_CODING_AGENT_DIR: home }, () => {
+      for (const agent of SANDBOXED_AGENTS) {
+        assert.equal(agent.sandbox.skills().skills[0].host, path.join(home, "skills"), agent.id);
+      }
+    });
   });
 });
 

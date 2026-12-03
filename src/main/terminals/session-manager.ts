@@ -451,28 +451,38 @@ export class TabSessionManager {
   }
 
   /**
-   * The project's environment profile changed, its homes with it (agentHomes): every running tab is
-   * restarted, so it takes the new variables, and the agents in `moved`, whose home is another folder
-   * now, show that one's sessions instead. Nothing is deleted: the sessions, their archive entries and
-   * links are there again once the project has that home again. Resolves once the old processes are
-   * gone and the new ones' start is underway.
+   * The project's environment profile changed, the homes of the agents in `moved` with it (homesChanged):
+   * every other running tab on this machine is restarted, so it takes the new variables — a sandbox
+   * takes none. Resolves once the old processes are gone and the new ones' start is underway.
    */
   async profileChanged(moved: readonly AgentId[]): Promise<void> {
     if (this.disposed) {
       return;
     }
+    // A tab that does not run takes it all at its start; the host tabs of a moved agent leave.
+    const running = this.tabs.filter(
+      (tab) => tab.status === "running" && !moved.includes(tab.agentId) && this.placeOf(tab).sandbox === undefined,
+    );
+    await Promise.all([this.homesChanged(moved), ...running.flatMap((tab) => this.runs.restartTab(tab.tabId, true) ?? [])]);
+  }
+
+  /**
+   * The home of the agents in `moved` is another folder now (agentHomes): that one's sessions show
+   * instead. Nothing is deleted: the sessions, their archive entries and links are there again once the
+   * project has that home again.
+   */
+  async homesChanged(moved: readonly AgentId[]): Promise<void> {
+    if (this.disposed) {
+      return;
+    }
     this.runs.profileChanged();
-    const leaving = (tab: TabState): boolean => moved.includes(tab.agentId) && this.placeOf(tab).sandbox === undefined;
-    // A tab that does not run takes it all at its start.
-    const running = this.tabs.filter((tab) => tab.status === "running" && !leaving(tab));
     const changed = [...this.runtimes.values()].filter((runtime) => moved.includes(runtime.agent.id));
     for (const runtime of changed) {
       // At once: a tab made from here on runs there, and waits for the home's sessions (`ready`).
       runtime.host = this.hostPlace(this.placeContext(runtime.agent, runtime.executable));
       runtime.ready = this.changeHome(runtime, runtime.ready);
     }
-    const restarts = running.flatMap((tab) => this.runs.restartTab(tab.tabId, true) ?? []);
-    await Promise.all([...changed.map((runtime) => runtime.ready), ...restarts]);
+    await Promise.all(changed.map((runtime) => runtime.ready));
     if (changed.length > 0) {
       this.openFirstAgentTab();
     }

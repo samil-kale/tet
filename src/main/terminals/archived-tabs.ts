@@ -200,7 +200,7 @@ export class ArchivedTabs {
   }
 
   /** Takes tabs off the list alone, whose sessions stay kept archived: another home's, listed again
-   *  once it is the project's (TabSessionManager.profileChanged). */
+   *  once it is the project's (TabSessionManager.homesChanged). */
   drop(tabs: ReadonlySet<TabState>): void {
     if (this.tabs.some((tab) => tabs.has(tab))) {
       this.tabs = this.tabs.filter((tab) => !tabs.has(tab));

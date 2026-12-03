@@ -40,7 +40,7 @@ type Phase =
 type SbxSettingsTab = "general" | keyof FieldsState;
 
 /** Nothing kept on this machine; also the dialog's initial state. */
-const EMPTY_STORED: SbxStoredLocal = { environment: [], tet: [], skills: EMPTY_SBX_SKILLS };
+const EMPTY_STORED: SbxStoredLocal = { environment: [], skills: EMPTY_SBX_SKILLS };
 
 /** Split along the sections stored in tet.json, and the skills kept on this machine. */
 const TABS: { id: SbxSettingsTab; label: string }[] = [
@@ -146,7 +146,7 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
         const [settings, local, skillsSources, kept] = await Promise.all([
           window.tet.sbx.getSettings(project.id),
           window.tet.sbx.stored(project.id),
-          window.tet.sbx.skillsSources(project.id),
+          window.tet.sbx.skillsSources(),
           window.tet.sbx.accounts(),
         ]);
         setEnabled(isLocked || settings.enabled);

@@ -648,6 +648,22 @@ describe("the environment profiles", () => {
     await assert.rejects(store.set("gone", [{ name: "A", value: "x" }]), /deleted meanwhile/, "never into another");
   });
 
+  it("take a copy of another's variable, its stored value and another name too", async () => {
+    const root = tempRoot();
+    const store = profilesOf(root);
+    await store.edit([START, WORK], false);
+    const work = store.profiles()[1].id;
+    const copied = { name: "STRIPE_LIVE", from: "STRIPE_KEY", fromProfile: work };
+    const fresh: EnvProfileEdit = { name: "Private", isDefault: false, variables: [{ ...copied, name: "STRIPE_KEY" }] };
+    // The profile copied from is deleted by the same Save.
+    await store.edit([{ ...START, variables: [copied] }, fresh], false);
+    assert.deepEqual(await store.values(), { STRIPE_LIVE: "sk" });
+    assert.deepEqual(await store.values(store.profiles()[1].id), { STRIPE_KEY: "sk" });
+    await assert.rejects(store.edit([{ ...START, variables: [copied] }], false), /deleted meanwhile/);
+    await assert.rejects(store.edit([{ ...START, variables: [{ ...copied, fromProfile: START_PROFILE }] }], false), /has no value/);
+    assert.deepEqual(names(store), ["Standard*", "Private"], "left as it was");
+  });
+
   it("are encrypted each, whichever was touched", async () => {
     fakeSafeStorage();
     const root = tempRoot();

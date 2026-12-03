@@ -12,9 +12,10 @@ const main: Project = {
   path: "/repo",
   name: "repo",
   worktrees: [{ path: "/wt/feature", branch: "feature", key: "k1" }],
+  sandboxed: false,
   envProfile: "standard",
 };
-const other: Project = { id: "other", path: "/other", name: "other", worktrees: [], envProfile: "standard" };
+const other: Project = { id: "other", path: "/other", name: "other", worktrees: [], sandboxed: false, envProfile: "standard" };
 /** A worktree of `main` TET made. */
 const worktree = { projectId: "main", worktree: "k1" };
 const worktreeKey = "main-k1";

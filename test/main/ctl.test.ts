@@ -54,10 +54,11 @@ const PROJECT: Project = {
     { path: "/wt/four", branch: "four", key: "k4" },
     { path: "/elsewhere/five", branch: "five" },
   ],
+  sandboxed: false,
   envProfile: START_PROFILE,
 };
 
-const OTHER: Project = { id: "p2", path: "", name: "two", worktrees: [], envProfile: "work" };
+const OTHER: Project = { id: "p2", path: "", name: "two", worktrees: [], sandboxed: false, envProfile: "work" };
 
 /** PROJECT's worktree TET made. */
 const WORKTREE: ProjectRef = { projectId: PROJECT.id, worktree: "k4" };
@@ -387,7 +388,7 @@ function deps(): ControlDeps {
       calls.added.push(directory);
       return directory === "/nowhere"
         ? { ok: false, error: "/nowhere is not a folder" }
-        : { ok: true, project: { id: "p3", path: directory, name: "three", worktrees: [], envProfile: START_PROFILE } };
+        : { ok: true, project: { id: "p3", path: directory, name: "three", worktrees: [], sandboxed: false, envProfile: START_PROFILE } };
     },
     removeProject: async (id) => {
       calls.removed.push(id);
@@ -620,8 +621,7 @@ function deps(): ControlDeps {
       status: async () => ({ status: sbxStatus }),
       anyAgentInstalled: async () => true,
       settings: async () => structuredClone(sbxSettings),
-      // DB_PASSWORD is one of TET's variables no row names, which sbx-get leaves out.
-      stored: async () => ({ environment: ["API_KEY"], tet: ["API_KEY", "MODE", "DB_PASSWORD"], skills: structuredClone(sbxSkills) }),
+      stored: async () => ({ environment: ["API_KEY"], skills: structuredClone(sbxSkills) }),
       problems: async () => sbxProblems,
       save: async (project, request, local) => {
         calls.sbxSaved.push([project.id, request, local]);
@@ -766,6 +766,7 @@ describe("tet-ctl against the control server", () => {
     themeWaits = false;
     refuseRename = undefined;
     envNames = ["GITLAB_TOKEN"];
+    OTHER.sandboxed = false;
     dialogAnswer = undefined;
     sbxStatus = { installed: true, signedIn: true, policyInitialized: true, blockers: [] };
     sbxSettings = { ...EMPTY_SBX_SETTINGS, enabled: true, environment: ["API_KEY"] };
@@ -1656,7 +1657,7 @@ describe("tet-ctl against the control server", () => {
     assert.deepEqual((await tetCtl(["sbx-get"])).result, {
       status: sbxStatus,
       settings: sbxSettings,
-      stored: { environment: ["API_KEY"], tet: ["MODE"], skills: sbxSkills },
+      stored: { environment: ["API_KEY"], skills: sbxSkills },
       problems: {},
     });
   });
@@ -1689,7 +1690,7 @@ describe("tet-ctl against the control server", () => {
     assert.deepEqual((await tetCtl(["sbx-get"])).result, {
       status: sbxStatus,
       settings: sbxSettings,
-      stored: { environment: ["API_KEY"], tet: ["API_KEY"], skills: sbxSkills },
+      stored: { environment: ["API_KEY"], skills: sbxSkills },
       problems: sbxProblems,
     });
   });
@@ -2236,6 +2237,13 @@ describe("tet-ctl against the control server", () => {
       ["work", "work", START_PROFILE],
     );
     assert.equal((await tetCtl(["env-remove", "GITLAB_TOKEN"], inWork)).status, EXIT_CODES.usage, "not in its profile");
+    OTHER.sandboxed = true;
+    assertUsage(await tetCtl(["env-list"], inWork), /no environment profile while SBX is enabled/);
+    assert.deepEqual((await tetCtl(["env-list", "--profile", "Work"], inWork)).result, [works]);
+    assert.deepEqual(
+      ((await tetCtl(["env-profiles"], inWork)).result as { applied: boolean }[]).map(({ applied }) => applied),
+      [false, false],
+    );
     assert.deepEqual((await tetCtl(["env-remove", "GITLAB_TOKEN", "--profile", "Standard"], inWork)).result, { removed: "GITLAB_TOKEN" });
   });
 

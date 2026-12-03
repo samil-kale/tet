@@ -8,8 +8,9 @@ export type AgentHomes = Readonly<Record<string, string>>;
 /** By project id. */
 const homesOfProjects = new Map<string, AgentHomes>();
 
-/** Before the project opens, and as an environment profile is applied to it (setProjectEnvProfile),
- *  never else: what starts an agent there and what reads its sessions never differ. */
+/** Before the project opens, and as an environment profile is applied to it or SBX enabled or disabled
+ *  for it (setProjectEnvProfile, sandboxedChanged), never else: what starts an agent there and what reads
+ *  its sessions never differ. */
 export function setAgentHomes(projectId: string, homes: AgentHomes): void {
   homesOfProjects.set(projectId, homes);
 }

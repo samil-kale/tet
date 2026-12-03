@@ -3,14 +3,15 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { errorMessage, failure } from "../shared/errors";
 import { agentsMoved, homesOf, removeAllSessions } from "./agents";
-import { agentHomes, setAgentHomes } from "./agents/homes";
+import { agentHomes, setAgentHomes, type AgentHomes } from "./agents/homes";
 import type { ActionResult } from "../shared/types/action";
+import type { AgentId } from "../shared/types/agents";
 import type { EnvProfileChange } from "../shared/types/environment";
 import { worktreeBase, WORKTREES_NEED_GIT, worktreesSupported } from "../shared/types/git";
 import { projectRef, projectRefsOf, worktreeOf } from "../shared/types/project";
 import type { NoticeSeverity } from "../shared/types/app";
 import type { GitActionResult, GitCommandResult, RepositoryState } from "../shared/types/git";
-import type { AddRepositoryResult, ProjectCommand, ProjectRef, ProjectsChange, ProjectWorktree } from "../shared/types/project";
+import type { AddRepositoryResult, Project, ProjectCommand, ProjectRef, ProjectsChange, ProjectWorktree } from "../shared/types/project";
 import type { ControlRecords } from "./ctl/ctl-records";
 import { git } from "./git/git-client";
 import { readHeadBranch, readLocalConfig, readRepositoryPath } from "./util/linked-git-dir";
@@ -40,7 +41,7 @@ export interface ProjectDeps {
   tabManagers: Pick<SessionManagerRegistry, "close" | "forProject">;
   records: Pick<ControlRecords, "forget">;
   sbxLocal: SbxLocalStore;
-  /** The environment profiles, one of which each project runs in (`Project.envProfile`). */
+  /** The environment profiles, one of which a project runs in (`Project.envProfile`). */
   environment: Pick<EnvStore, "profile" | "profiles" | "values">;
   /** Starts the git and terminals of the repository or a worktree; its project is the store's. */
   openProjectRef: (ref: ProjectRef) => void;
@@ -49,7 +50,7 @@ export interface ProjectDeps {
   /** Tells the window, as the control channel does. */
   projectsChanged: (change: ProjectsChange) => void;
   /** Tells the window what a project's tet.json says now. */
-  commandsChanged: (projectId: string, commands: ProjectCommand[], sbxEnabled: boolean) => void;
+  commandsChanged: (projectId: string, commands: ProjectCommand[]) => void;
   /** What changed or went wrong with nobody asking. */
   notice: (severity: NoticeSeverity, message: string) => void;
 }
@@ -122,7 +123,7 @@ async function addNow(deps: ProjectDeps, directory: string): Promise<AddReposito
         return { ok: false, error: `${path.basename(repositoryPath)} could not be added: ${errorMessage(error)}` };
       }
     }
-    await applyHomes(deps, project.id);
+    project = await applyProjectFile(deps, project);
     added.push(...projectRefsOf(project));
     added.forEach((ref) => deps.openProjectRef(ref));
   }
@@ -203,7 +204,7 @@ export async function openStoredProjects(deps: ProjectDeps): Promise<void> {
   const projects = deps.store.list();
   const [problems] = await Promise.all([
     Promise.all(projects.map((project) => tetJsonProblem(project.path))),
-    Promise.all(projects.map((project) => applyHomes(deps, project.id))),
+    Promise.all(projects.map((project) => applyProjectFile(deps, project))),
   ]);
   for (const [index, project] of projects.entries()) {
     if (directoryMissing(project.path)) {
@@ -222,9 +223,46 @@ export async function openStoredProjects(deps: ProjectDeps): Promise<void> {
   }
 }
 
-/** The agents' homes of the project's environment profile, in use from here on (setAgentHomes). */
-async function applyHomes({ store, environment }: Pick<ProjectDeps, "store" | "environment">, projectId: string): Promise<void> {
-  setAgentHomes(projectId, homesOf(await environment.values(store.get(projectId)?.envProfile)));
+/** What the project takes of TET's variables: its environment profile's, none while it is sandboxed;
+ *  the default profile's without a project. */
+export async function projectVariables(
+  { store, environment }: Pick<ProjectDeps, "store" | "environment">,
+  projectId?: string,
+): Promise<Record<string, string>> {
+  const project = projectId === undefined ? undefined : store.get(projectId);
+  return project?.sandboxed ? {} : environment.values(project?.envProfile);
+}
+
+/** The agents' homes among the project's variables. */
+async function projectHomes(deps: Pick<ProjectDeps, "store" | "environment">, projectId: string): Promise<AgentHomes> {
+  return homesOf(await projectVariables(deps, projectId));
+}
+
+/** The homes in use in the project from here on; answers the agents whose home that moves. */
+function moveHomes(projectId: string, homes: AgentHomes): AgentId[] {
+  const moved = agentsMoved(agentHomes(projectId), homes);
+  setAgentHomes(projectId, homes);
+  return moved;
+}
+
+/** What tet.json says of a project about to open: whether it is sandboxed, and so the homes it opens
+ *  with. Answers the project as it then is. */
+async function applyProjectFile(deps: Pick<ProjectDeps, "store" | "environment">, project: Project): Promise<Project> {
+  const { sbx } = await readChanged(project.path);
+  deps.store.setSandboxed(project.id, sbx?.enabled === true);
+  setAgentHomes(project.id, await projectHomes(deps, project.id));
+  return deps.store.get(project.id) ?? project;
+}
+
+/** SBX was enabled or disabled for the project, which changes its variables (projectVariables): the
+ *  agents whose home that moves show that one's sessions at once, the rest a tab takes at its start. */
+function sandboxedChanged(deps: ProjectDeps, projectId: string): Promise<void> {
+  return inTurn(changes, CHANGE, async () => {
+    const moved = moveHomes(projectId, await projectHomes(deps, projectId));
+    if (moved.length > 0) {
+      await Promise.all(deps.tabManagers.forProject(projectId).map((manager) => manager.homesChanged(moved)));
+    }
+  });
 }
 
 /** Deletes the sessions of a worktree that is gone (`removeAllSessions`), in every home they may lie in:
@@ -246,6 +284,9 @@ export function setProjectEnvProfile(deps: ProjectDeps, projectId: string, profi
     if (!project) {
       return { ok: false, error: PROJECT_NOT_FOUND };
     }
+    if (project.sandboxed) {
+      return { ok: false, error: `${project.name} runs in no environment profile while SBX is enabled` };
+    }
     // Nothing waits from here to the write: it is deleted under no project that has it (EnvStore.edit).
     if (deps.environment.profile(profileId).id !== profileId) {
       return { ok: false, error: PROFILE_DELETED };
@@ -255,8 +296,7 @@ export function setProjectEnvProfile(deps: ProjectDeps, projectId: string, profi
     } catch (error) {
       return { ok: false, error: `${project.name}'s profile could not be changed: ${errorMessage(error)}` };
     }
-    const moved = agentsMoved(agentHomes(projectId), homes);
-    setAgentHomes(projectId, homes);
+    const moved = moveHomes(projectId, homes);
     deps.projectsChanged({});
     await Promise.all(deps.tabManagers.forProject(projectId).map((manager) => manager.profileChanged(moved)));
     return { ok: true };
@@ -265,11 +305,12 @@ export function setProjectEnvProfile(deps: ProjectDeps, projectId: string, profi
 
 /** The open projects whose agents run with another home than their profile now has: what a Save of the
  *  profiles leaves to apply (`setProjectEnvProfile`). */
-export async function homesToApply({ store, environment }: Pick<ProjectDeps, "store" | "environment">): Promise<EnvProfileChange[]> {
+export async function homesToApply(deps: Pick<ProjectDeps, "store" | "environment">): Promise<EnvProfileChange[]> {
+  const { store, environment } = deps;
   const changed = await Promise.all(
     store.list().map(async (project): Promise<EnvProfileChange | undefined> => {
       const profileId = environment.profile(project.envProfile).id;
-      const moved = agentsMoved(agentHomes(project.id), homesOf(await environment.values(profileId)));
+      const moved = agentsMoved(agentHomes(project.id), await projectHomes(deps, project.id));
       return moved.length > 0 ? { projectId: project.id, project: project.name, profileId } : undefined;
     }),
   );
@@ -515,7 +556,13 @@ export async function projectFileChanged(deps: ProjectDeps, projectId: string): 
   if (!commands || !sbx) {
     return;
   }
-  deps.commandsChanged(projectId, commands, sbx.enabled);
+  deps.commandsChanged(projectId, commands);
+  if (deps.store.setSandboxed(projectId, sbx.enabled)) {
+    deps.projectsChanged({});
+    void sandboxedChanged(deps, projectId).catch((error: unknown) =>
+      logError("could not apply the SBX change to the agents' homes", error),
+    );
+  }
   // tet.json also holds whether SBX is enabled, which sbx-only agents must hear (sbxSettingsChanged) — in
   // every repository and worktree of the project.
   for (const manager of deps.tabManagers.forProject(projectId)) {

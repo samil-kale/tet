@@ -387,7 +387,8 @@ on what `ctl-verb.ts` gives them (`ControlDeps`, `ControlTerminals`, `resolveCal
   applied to it (`setProjectEnvProfile`), for the agent's tabs, its sessions and the runs TET makes of
   it alike. The account of the project's host is kept like them: a host tab gets its token as the host
   CLI's variables (`tokenEnv`) and as git's login for that host alone, through askpass after the
-  user's helper (`terminals/account-env.ts`); a sandboxed tab only as an Environment row (sbx section).
+  user's helper (`terminals/account-env.ts`). A sandboxed tab gets none of it all, and while SBX is enabled
+  a project's host tabs run in no profile either (`projectVariables`).
 - A caller is a project, a worktree (`TET_WORKTREE`, its key) and a tab; its ids count only with
   the token made for them (`ctl-token.ts`): a terminal gets its tab's token, never the run's.
 - A host caller reaches every project and every one of its tabs; a sandboxed one what runs in a
@@ -412,10 +413,8 @@ the `sbx` CLI.
   alone, but a worktree's repository `.git` (`worktreeMountSpecs`). The user's grants (Allowed
   paths, skills) and drops are theirs, not TET's.
 - Generated setup targets where it runs, not the host's platform (`HookTarget`).
-- An Environment row takes its value of its own on this machine, else TET's variable of its name —
-  the project's profile's, or its account's (`tokenEnv`) — read at each start
-  (`SbxLocalStore.environmentValues`): handed over, never copied. An agent's home is none, its
-  mounts being at the default one.
+- An Environment row takes its value on this machine (`SbxLocalStore.environmentValues`), never TET's
+  variables. An agent's home is none, its mounts being at the default one.
 
 ## npm scripts
 

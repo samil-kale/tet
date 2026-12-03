@@ -538,7 +538,7 @@ describe("the project's environment profile changed", () => {
     });
   });
 
-  it("restarts a tab in the sandbox, whose session is in no home", async () => {
+  it("leaves a tab in the sandbox, which takes no variable and whose session is in no home", async () => {
     const resolves = mock.method(PlaceResolver.prototype, "resolvePlace", (_tab: TabState, { host }: AgentPlaces) =>
       Promise.resolve(Object.create(host, { sandbox: { value: "claude-p" } }) as HostPlace),
     );
@@ -547,9 +547,13 @@ describe("the project's environment profile changed", () => {
         const { tabId } = manager.createTab("claude");
         manager.handleResize(tabId, 80, 24);
         await spawned(1);
+        await manager.profileChanged([]);
         await moveTo(manager, WORK);
-        await spawned(2);
-        assert.equal(processes[0]?.exited, true);
+        await sleep(SETTLE_MS);
+        assert.deepEqual(
+          processes.map((process) => process.exited),
+          [false],
+        );
         assert.deepEqual(ids().strip.sort(), [tabId, WORK_TAB].sort());
         assert.equal(tab(tabId)?.status, "running");
       });
