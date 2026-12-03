@@ -16,10 +16,10 @@ import writeFileAtomic from "write-file-atomic";
 import { isEnvName, isReservedName } from "../../shared/env-rules";
 import { errorMessage } from "../../shared/errors";
 import { setupLines } from "../../shared/sbx-rules";
-import { COMMAND_COLORS } from "../../shared/types/project";
+import { LABEL_COLORS } from "../../shared/types/project";
 import { SBX_ACCESS } from "../../shared/types/sbx";
 import type { ExplorerRoot } from "../../shared/types/files";
-import type { CommandColor, ProjectCommand } from "../../shared/types/project";
+import type { ProjectCommand } from "../../shared/types/project";
 import type { SbxMcpServer, SbxPath, SbxPort, SbxProjectSettings } from "../../shared/types/sbx";
 import { machineName } from "./env-names";
 import { readRepositoryPath } from "../util/linked-git-dir";
@@ -282,7 +282,7 @@ function toCommand(entry: StoredCommand): ProjectCommand | undefined {
   if (typeof entry.name === "string" && entry.name.trim()) {
     command.name = entry.name;
   }
-  const color = COMMAND_COLORS.find((candidate): candidate is CommandColor => candidate === entry.color);
+  const color = LABEL_COLORS.find((candidate) => candidate === entry.color);
   if (color) {
     command.color = color;
   }

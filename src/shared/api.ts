@@ -119,6 +119,8 @@ export interface TETApi {
     getSettings: (projectId: string) => Promise<SbxProjectSettings>;
     /** What the dialog keeps on this machine — never a value. */
     stored: (projectId: string) => Promise<SbxStoredLocal>;
+    /** The host whose account the project's tabs on this machine get; undefined without one. */
+    projectAccountHost: (projectId: string) => Promise<string | undefined>;
     /** The agents installed here and what each brings of its own skills. */
     skillsSources: () => Promise<SbxSkillsSource[]>;
     /** The MCP servers sbx has registered, for the MCP tab's picker; undefined when sbx cannot say. */
@@ -126,9 +128,9 @@ export interface TETApi {
     /** Opens the browser for a registered MCP server's OAuth and waits; answers what sbx said on
      *  refusing. Killed by `cancelSetup`. */
     mcpSignIn: (name: string) => Promise<ActionResult>;
-    /** Stores `local` (the values typed at this Save, the skills) on this machine, then saves
-     *  and applies the rows without a problem (sbx-settings.ts's saveProjectSbx); a sandbox whose
-     *  folders changed is removed. */
+    /** Stores `local` (the values typed at this Save, the skills, the account's host) on this machine,
+     *  then saves and applies the rows without a problem (sbx-settings.ts's saveProjectSbx); a sandbox
+     *  whose folders changed is removed. */
     saveSettings: (projectId: string, request: SbxProjectSettings, local: SbxLocalSave) => Promise<SbxSaveResult>;
     /** What of the rows cannot be applied here, for their marks; `values` the env names that hold
      *  a value, as the rows have them; `status` the governance the dialog read (no check reads it

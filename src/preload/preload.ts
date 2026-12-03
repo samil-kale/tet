@@ -47,6 +47,7 @@ const api: TETApi = {
     cancelSetup: () => send("sbx:cancel-setup"),
     getSettings: (projectId) => invoke("sbx:get-settings", projectId),
     stored: (projectId) => invoke("sbx:stored", projectId),
+    projectAccountHost: (projectId) => invoke("sbx:project-account-host", projectId),
     skillsSources: () => invoke("sbx:skills-sources"),
     mcpRegistered: () => invoke("sbx:mcp-registered"),
     mcpSignIn: (name) => invoke("sbx:mcp-sign-in", name),

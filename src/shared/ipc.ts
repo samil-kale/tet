@@ -30,6 +30,7 @@ export interface InvokeChannels {
   "sbx:init-policy": TETApi["sbx"]["initPolicy"];
   "sbx:get-settings": TETApi["sbx"]["getSettings"];
   "sbx:stored": TETApi["sbx"]["stored"];
+  "sbx:project-account-host": TETApi["sbx"]["projectAccountHost"];
   "sbx:skills-sources": TETApi["sbx"]["skillsSources"];
   "sbx:mcp-registered": TETApi["sbx"]["mcpRegistered"];
   "sbx:mcp-sign-in": TETApi["sbx"]["mcpSignIn"];

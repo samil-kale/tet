@@ -3492,7 +3492,8 @@ button.change-request-check:hover {
   flex: none;
 }
 
-.dialog-field-row input {
+/* Not one in a field of its own, whose error would squeeze it. */
+.dialog-field-row > input {
   flex: 1;
   min-width: 0;
 }
@@ -3619,10 +3620,10 @@ button.change-request-check:hover {
 /* The Environment tab fills the body (`FieldColumn`'s `fill`), and only its rows scroll: what is above
    them stays put, and the body never needs a bar of its own besides theirs. The rows' box is
    as tall as its rows, so what comes after the section follows the last one, and shrinks to scroll
-   once they outgrow it. The same for the SBX Settings' rows: a tab's one section, and the Docker
+   once they outgrow it. The same for the SBX Settings' rows and setup script, and the Docker
    account's tokens. */
 .settings-environment .dialog-field:has(> .row-section-rows),
-.sbx-settings-tab > .dialog-field,
+.sbx-settings-tab > .dialog-field:has(> .row-section-rows, > .code-field),
 .sbx-account .dialog-field {
   flex: 1;
   min-height: 0;

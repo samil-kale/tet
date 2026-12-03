@@ -1,5 +1,5 @@
 import type { ActionDone, ActionRefused } from "./action";
-import type { ProjectRef } from "./project";
+import type { LabelColor, ProjectRef } from "./project";
 
 /**
  * A set of environment variables kept in TET. Every project runs in one (`Project.envProfile`), but one
@@ -9,6 +9,8 @@ import type { ProjectRef } from "./project";
 export interface EnvProfile {
   id: string;
   name: string;
+  /** What the names of the projects running in it are drawn in; absent is the list's own foreground. */
+  color?: LabelColor;
   isDefault: boolean;
   variables: EnvVarInfo[];
   /** The names of the projects running in it: it is not deleted under them. */
@@ -79,6 +81,7 @@ export type EnvSaveResult = (ActionDone & { homesToApply: EnvProfileChange[] }) 
 export interface EnvProfileEdit {
   id?: string;
   name: string;
+  color?: LabelColor;
   isDefault: boolean;
   variables: EnvEdit[];
 }

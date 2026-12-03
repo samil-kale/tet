@@ -3,6 +3,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { errorMessage } from "../../shared/errors";
 import { profileOf } from "../../shared/types/environment";
+import { LABEL_COLORS } from "../../shared/types/project";
+import type { LabelColor } from "../../shared/types/project";
 import type { EnvAnswer, EnvEdit, EnvProfile, EnvProfileEdit, EnvVarInfo } from "../../shared/types/environment";
 import { envEditRefusal, usedBy } from "../../shared/env-rules";
 import { machineName, machineSets } from "./env-names";
@@ -68,6 +70,7 @@ function stored(variables: StoredVar[], encryptValues: boolean): Promise<StoredV
 interface StoredProfile {
   id: string;
   name: string;
+  color?: LabelColor;
   isDefault: boolean;
   variables: StoredVar[];
   others: unknown[];
@@ -83,7 +86,7 @@ function newProfile(id: string, name: string): StoredProfile {
   return { id, name, isDefault: false, variables: [], others: [] };
 }
 
-function isStoredProfile(entry: unknown): entry is { id: string; name: string; default?: unknown; variables: unknown[] } {
+function isStoredProfile(entry: unknown): entry is { id: string; name: string; color?: unknown; default?: unknown; variables: unknown[] } {
   return hasStrings(entry, "id", "name") && Array.isArray(entry.variables);
 }
 
@@ -101,6 +104,7 @@ function contentsOf(parsed: unknown[]): Contents {
   const profiles = parsed.filter(isStoredProfile).map((entry): StoredProfile => ({
     id: entry.id,
     name: entry.name,
+    color: LABEL_COLORS.find((candidate) => candidate === entry.color),
     isDefault: entry.default === true,
     variables: entry.variables.filter(isStoredVar),
     others: entry.variables.filter((variable) => !isStoredVar(variable)),
@@ -182,9 +186,10 @@ export class EnvStore {
 
   /** The start profile alone when the file cannot be read; every change says why. */
   profiles(): EnvProfile[] {
-    return this.readable().profiles.map(({ id, name, isDefault, variables }) => ({
+    return this.readable().profiles.map(({ id, name, color, isDefault, variables }) => ({
       id,
       name,
+      ...(color && { color }),
       isDefault,
       variables: variables.map(toInfo),
       projects: this.projectsOf(id),
@@ -236,7 +241,13 @@ export class EnvStore {
         edits.map(async (edit): Promise<StoredProfile> => {
           const profile = edit.id === undefined ? newProfile(randomUUID(), "") : storedProfile(contents, edit.id);
           const variables = edit.variables.map((row) => editedRow(row, profile, contents));
-          return { ...profile, name: edit.name.trim(), isDefault: edit.isDefault, variables: await stored(variables, encryptValues) };
+          return {
+            ...profile,
+            name: edit.name.trim(),
+            color: edit.color,
+            isDefault: edit.isDefault,
+            variables: await stored(variables, encryptValues),
+          };
         }),
       );
       // Right before the write: a project may have been given one of them meanwhile.
@@ -320,9 +331,10 @@ export class EnvStore {
   }
 
   private write({ profiles, others }: Contents): void {
-    const rows = profiles.map(({ id, name, isDefault, variables, others: kept }) => ({
+    const rows = profiles.map(({ id, name, color, isDefault, variables, others: kept }) => ({
       id,
       name,
+      color,
       ...(isDefault && { default: true }),
       variables: [...kept, ...variables],
     }));

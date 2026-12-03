@@ -32,8 +32,9 @@ export function registerSbxIpc({
   sbxLocal,
   sbxAccounts,
   sandboxChannel,
+  projectAccountHost,
   notice,
-}: Pick<IpcDeps, "store" | "sbxLocal" | "sbxAccounts" | "sandboxChannel" | "notice">): void {
+}: Pick<IpcDeps, "store" | "sbxLocal" | "sbxAccounts" | "sandboxChannel" | "projectAccountHost" | "notice">): void {
   // Per project: the policy has to allow the repository's folder.
   handle("sbx:status", async (_event, projectId: string): Promise<SbxStatus> => {
     const project = store.get(projectId);
@@ -83,8 +84,10 @@ export function registerSbxIpc({
     const project = store.get(projectId);
     return project ? readSbxSettings(project.path) : EMPTY_SBX_SETTINGS;
   });
-  // The Environment rows holding a value on this machine, never the values; the skills.
+  // The Environment rows holding a value on this machine, never the values; the skills; the host whose account is passed on.
   handle("sbx:stored", (_event, projectId: string): Promise<SbxStoredLocal> => sbxLocal.stored(projectId));
+  // The Environment tab's checkbox; asked fresh, as accounts and remotes change outside the dialog.
+  handle("sbx:project-account-host", (_event, projectId: string): Promise<string | undefined> => projectAccountHost(projectId));
   // The Skills tab's agents; asked fresh, as agents are installed outside TET.
   handle("sbx:skills-sources", (): Promise<SbxSkillsSource[]> => readSkillsSources());
   // The MCP tab's picker; asked fresh, as servers are registered outside TET.

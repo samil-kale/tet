@@ -94,10 +94,13 @@ export interface SbxProjectSettings {
 }
 
 /** What the SBX Settings keep on this machine, never in tet.json (sbx-local.ts): which Environment
- *  rows hold a value here — never a value — and the skills. */
+ *  rows hold a value here — never a value —, the skills and the account passed on. */
 export interface SbxStoredLocal {
   environment: string[];
   skills: SbxSkillsSettings;
+  /** The host whose account the project's sandboxes get, none where undefined. The host itself: the
+   *  project's is read off its remote, which a sandbox can rewrite. */
+  accountHost: string | undefined;
 }
 
 /**
@@ -110,9 +113,8 @@ export interface SbxLocalEdits {
   from: Record<string, string>;
 }
 
-export interface SbxLocalSave {
+export interface SbxLocalSave extends Omit<SbxStoredLocal, "environment"> {
   environment: SbxLocalEdits;
-  skills: SbxSkillsSettings;
 }
 
 /** Every kind off, each agent's own skills: no skills stored for a project. */

@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import type { IPty } from "node-pty";
 import { spawnAgentProcess } from "../src/main/terminals/pty";
 import { ROOT, tempDir } from "./helpers";
+import { NO_TERMINAL_ENV } from "./helpers/session-manager";
 
 /** The private parts of dependencies TET reaches into (pty.ts's guardPtyInput, terminal-views.ts's
  *  releaseWebgl, diff-menu.ts's extendDiffMenu): each degrades quietly when one is renamed, so an
@@ -25,7 +26,7 @@ describe("node-pty's Windows input pipe", () => {
       cwd: tempDir("tet-pty-"),
       cols: 80,
       rows: 24,
-      terminalEnv: { control: () => undefined, stored: async () => ({}), account: async () => ({}) },
+      terminalEnv: NO_TERMINAL_ENV,
     });
     try {
       const agent = (spawned as IPty & { _agent?: { inSocket?: { listenerCount(event: string): number } } })._agent;

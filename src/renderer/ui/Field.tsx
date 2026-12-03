@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode, type Ref, type RefCallback } from "react";
 import { errorMessage } from "../../shared/errors";
 import type { SuggestionResult } from "../../shared/types/agents";
+import { LABEL_COLORS, type LabelColor } from "../../shared/types/project";
+import { capitalized } from "../../shared/types/providers";
 import { isModifierHeld } from "../platform";
+import { labelColorVariable } from "../themes/theme-colors";
 import { ActionLink } from "./ActionLink";
 import { SquareSparklesIcon } from "./icons";
 import { useBusy } from "./use-busy";
@@ -342,28 +345,25 @@ export function SuggestField({
 
 interface ColorFieldProps {
   label: string;
-  /** Each choice's answer and the color it is drawn in — an ANSI name and its
-   *  `--tet-terminal-ansi*` variable, so the swatches follow the theme. */
-  choices: { value: string; color: string; title: string }[];
-  /** The picked choice's value; "" for none. */
-  value: string;
-  onChange: (value: string) => void;
+  /** Undefined for none. */
+  value: LabelColor | undefined;
+  onChange: (value: LabelColor | undefined) => void;
 }
 
-/** A color picked from swatches, e.g. a command row's. A "no color" swatch is always offered
- *  first: a color is optional. */
-export function ColorField({ label, choices, value, onChange }: ColorFieldProps) {
+/** A row label's color picked from swatches, the bright six in the theme's own colors, e.g. a command
+ *  row's. A "no color" swatch is always offered first: a color is optional. */
+export function ColorField({ label, value, onChange }: ColorFieldProps) {
   return (
     <FieldGroup label={label}>
       <div className="dialog-colors">
-        {[{ value: "", color: "", title: "No color" }, ...choices].map((choice) => (
+        {[undefined, ...LABEL_COLORS].map((color) => (
           <button
-            key={choice.value}
+            key={color ?? ""}
             type="button"
-            className={`dialog-color${choice.value ? "" : " none"}${choice.value === value ? " selected" : ""}`}
-            title={choice.title}
-            style={choice.color ? { background: choice.color } : undefined}
-            onClick={() => onChange(choice.value)}
+            className={`dialog-color${color ? "" : " none"}${color === value ? " selected" : ""}`}
+            title={color ? capitalized(color) : "No color"}
+            style={{ background: labelColorVariable(color) }}
+            onClick={() => onChange(color)}
           />
         ))}
       </div>

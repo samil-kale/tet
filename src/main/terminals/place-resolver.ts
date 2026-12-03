@@ -7,6 +7,7 @@ import { currentTheme } from "../store/theme";
 import { ensureRunning } from "../sbx/sbx-mounts";
 import type { SbxLocalStore } from "../sbx/sbx-local";
 import { checkSbxReady, sbxListed, type SandboxChannel } from "../sbx/sbx-status";
+import type { TerminalEnv } from "./pty";
 import { CommandPlace, type HostPlace, type PlaceContext, type SandboxPlace, type StartingPlace } from "./tab-place";
 import { isSavedCommandTab, type TabState } from "./tab-state";
 
@@ -44,6 +45,7 @@ export interface PlaceTarget {
   onNotice(severity: NoticeSeverity, message: string): void;
   /** What a sandboxed tab's checks and start read of TET, at this start. */
   sandboxChannel(): SandboxChannel;
+  sandboxAccount: TerminalEnv["sandboxAccount"];
 }
 
 /** Decides at each start where a tab of one repository or worktree runs, and says so where it
@@ -133,6 +135,7 @@ export class PlaceResolver {
       return onHost;
     }
     const { projectId } = this.at.ref;
+    const accountHost = this.sbxLocal.accountHost(projectId);
     return sandbox.starting({
       settings: sbxSettings,
       control: channel.control,
@@ -142,6 +145,7 @@ export class PlaceResolver {
       theme: currentTheme(this.settings),
       skills: this.sbxLocal.skills(projectId),
       environmentValues: await this.sbxLocal.environmentValues(projectId),
+      account: accountHost === undefined ? {} : await this.target.sandboxAccount(accountHost),
     });
   }
 

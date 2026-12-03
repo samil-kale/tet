@@ -27,3 +27,25 @@ export function accountEnv(account: TabAccount, askpass: string, stored: Record<
   ];
   return Object.assign({}, ...sets.filter((set) => !Object.keys(set).some(taken))) as Record<string, string>;
 }
+
+/** Answers git with the account of its environment; what git tells it to store or erase is TET's. */
+const CREDENTIAL_HELPER =
+  '!f() { test "$1" = get && printf \'username=%s\\npassword=%s\\n\' "$TET_ACCOUNT_USER" "$TET_ACCOUNT_TOKEN"; }; f';
+
+/**
+ * What a sandboxed tab gets of the account passed on (TerminalEnv.sandboxAccount): the variables the
+ * host's CLI reads there, and git's login for that host alone. A credential helper of its
+ * environment, in place of the askpass of a host tab: it needs no file in the sandbox, and git itself
+ * asks it for that origin only.
+ */
+export function sandboxAccountEnv({ provider, host, user, token }: TabAccount): Record<string, string> {
+  return {
+    ...provider.account.tokenEnv(host, token),
+    ...provider.account.sandboxTokenEnv?.(host, token),
+    GIT_CONFIG_COUNT: "1",
+    GIT_CONFIG_KEY_0: `credential.${urlOrigin(`https://${host}`)}.helper`,
+    GIT_CONFIG_VALUE_0: CREDENTIAL_HELPER,
+    TET_ACCOUNT_USER: user,
+    TET_ACCOUNT_TOKEN: token,
+  };
+}

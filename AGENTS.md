@@ -387,8 +387,9 @@ on what `ctl-verb.ts` gives them (`ControlDeps`, `ControlTerminals`, `resolveCal
   applied to it (`setProjectEnvProfile`), for the agent's tabs, its sessions and the runs TET makes of
   it alike. The account of the project's host is kept like them: a host tab gets its token as the host
   CLI's variables (`tokenEnv`) and as git's login for that host alone, through askpass after the
-  user's helper (`terminals/account-env.ts`). A sandboxed tab gets none of it all, and while SBX is enabled
-  a project's host tabs run in no profile either (`projectVariables`).
+  user's helper (`terminals/account-env.ts`). A sandboxed tab gets none of it all but the account the user
+  passes on, by its host (`SbxLocalStore.accountHost`): the remote is a sandbox's to rewrite. While SBX is
+  enabled a project's host tabs run in no profile either (`projectVariables`).
 - A caller is a project, a worktree (`TET_WORKTREE`, its key) and a tab; its ids count only with
   the token made for them (`ctl-token.ts`): a terminal gets its tab's token, never the run's.
 - A host caller reaches every project and every one of its tabs; a sandboxed one what runs in a

@@ -9,6 +9,7 @@ import { ownValue } from "./own-value";
 import { isHttpUrl } from "./url";
 import type {
   SbxSkillsSettings,
+  SbxStoredLocal,
   SbxSkillsKind,
   SbxLocalEdits,
   SbxMcpServer,
@@ -69,23 +70,25 @@ export function sameMcpUrl(first: string, second: string): boolean {
 }
 
 /**
- * Whether going from `loaded` and `loadedSkills` to `settings` and `skills` reaches a running
- * tab only once it restarts: a mount is added at a tab's start (a removed one goes at Save), and
- * `sbx run -e` sets a variable only there (sbx.ts's prepareSbxRun), as a changed setup script runs
+ * Whether going from `loaded` and `stored` to `settings` and `local` reaches a running tab only
+ * once it restarts: a mount is added at a tab's start (a removed one goes at Save), and `sbx run -e`
+ * sets a variable and the account only there (sbx.ts's prepareSbxRun), as a changed setup script runs
  * there. Ports and hosts apply at Save; an emptied setup script applies to nothing.
  */
 export function sbxNeedsRestart(
   loaded: SbxProjectSettings,
-  loadedSkills: SbxSkillsSettings,
+  stored: Omit<SbxStoredLocal, "environment">,
   settings: Omit<SbxProjectSettings, "enabled">,
-  skills: SbxSkillsSettings,
+  local: Omit<SbxStoredLocal, "environment">,
 ): boolean {
+  const { skills } = local;
   const names = (variables: SbxProjectSettings["environment"]): string => JSON.stringify([...variables].sort());
   return (
-    SBX_SKILLS_KINDS.some((kind) => skills[kind] !== false && skills[kind] !== loadedSkills[kind]) ||
-    (skills.skills !== false && skills.skillsFolder !== loadedSkills.skillsFolder) ||
+    SBX_SKILLS_KINDS.some((kind) => skills[kind] !== false && skills[kind] !== stored.skills[kind]) ||
+    (skills.skills !== false && skills.skillsFolder !== stored.skills.skillsFolder) ||
     settings.paths.some((entry) => !loaded.paths.some((old) => old.path === entry.path && old.access === entry.access)) ||
     names(settings.environment) !== names(loaded.environment) ||
+    local.accountHost !== stored.accountHost ||
     (settings.setup.length > 0 && settings.setup.join("\n") !== loaded.setup.join("\n"))
   );
 }

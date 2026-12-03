@@ -20,7 +20,7 @@ import {
   type TrackedLatest,
   type TrackedOption,
 } from "./types/providers";
-import type { SbxProblems, SbxProjectSettings, SbxSkillsSettings, SbxStatus } from "./types/sbx";
+import type { SbxProblems, SbxProjectSettings, SbxStatus, SbxStoredLocal } from "./types/sbx";
 import { COLOR_SCHEMES, GIT_SETTING_IDS, NOTIFICATION_IDS, PROMPT_IDS, type AppSettings } from "./types/settings";
 import { TERMINAL_STATUSES, type InspectedTab, type TabDescriptor, type TrackedSession } from "./types/terminals";
 
@@ -456,6 +456,14 @@ const VERBS = [
     usage: "sbx-set-skills-folder [absolute-path] [--project <id>]",
     summary: "Mount one folder as every agent's skills instead of each one's own; no path goes back to their own.",
     positionals: ["path"],
+  },
+  {
+    verb: "sbx-set-account",
+    group: "SBX",
+    usage: "sbx-set-account <on|off> [--project <id>]",
+    summary:
+      "Pass the account added in TET for the project's host to the sandboxes, which then see its token, or not. Only when the user asked.",
+    positionals: ["value"],
   },
   {
     verb: "app-restart",
@@ -1130,7 +1138,7 @@ export type ControlResults = EveryVerb<{
   "sbx-get": {
     status: SbxStatus;
     settings: SbxProjectSettings;
-    stored: { environment: string[]; skills: SbxSkillsSettings };
+    stored: SbxStoredLocal;
     problems: SbxProblems;
   };
   "sbx-set-enabled": SbxSaved;
@@ -1142,6 +1150,7 @@ export type ControlResults = EveryVerb<{
   "sbx-set-mcp": SbxSaved & { signedIn?: string[]; notSignedIn?: Record<string, string> };
   "sbx-set-skills": SbxSaved;
   "sbx-set-skills-folder": SbxSaved;
+  "sbx-set-account": SbxSaved;
   "worktree-add": { projectId: string; worktree: string | undefined; branch: string; path: string };
   "worktree-delete": { deleted: string };
   "worktree-agent-merge":

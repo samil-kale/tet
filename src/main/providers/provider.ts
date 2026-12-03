@@ -49,6 +49,9 @@ export interface GitProviderAccount {
    *  a project on this host gets: the rest of the API, which this interface leaves out, is the
    *  agent's to call. */
   tokenEnv(host: string, token: string): Record<string, string>;
+  /** What a sandboxed tab needs beside `tokenEnv`, where sbx sets a variable of its own that would
+   *  win over it. */
+  sandboxTokenEnv?(host: string, token: string): Record<string, string>;
 }
 
 /** What an issue and a change request share on their repository. */

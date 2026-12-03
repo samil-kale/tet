@@ -141,7 +141,7 @@ async function saveNow(
       organization,
       sandboxes,
     );
-    await sbxLocal.update(project.id, { environment: keptValues(settings.environment), skills: applied });
+    await sbxLocal.update(project.id, { ...local, environment: keptValues(settings.environment), skills: applied });
     for (const { ref, agentId } of removed) {
       const message = request.enabled
         ? `The ${getAgent(agentId).displayName} sandbox of ${nameOf(ref)} was removed and is rebuilt when its next tab starts.`

@@ -210,6 +210,8 @@ export interface SbxStart {
   /** This machine's SBX settings for the project (SbxLocalStore). */
   skills: SbxSkillsSettings;
   environmentValues: ReadonlyMap<string, string>;
+  /** What TerminalEnv.sandboxAccount answered for this start, empty with no account passed on. */
+  account: Readonly<Record<string, string>>;
 }
 
 /**
@@ -351,6 +353,7 @@ class SandboxStart extends SandboxPlace implements StartingPlace {
         env: agent.sandbox.env ?? [],
         sessionMounts: this.sessionMounts(),
         environmentValues: start.environmentValues,
+        account: start.account,
         onData: input.onData,
       });
       for (const notice of sbxProblemNotices(problems)) {

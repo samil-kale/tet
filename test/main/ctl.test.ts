@@ -210,6 +210,9 @@ let mcpRegistered: SbxRegisteredMcp[];
 let mcpRefusal: Record<string, string>;
 
 let sbxSkills: SbxSkillsSettings;
+/** The host whose account is passed on, and the one of the project's account. */
+let sbxAccountHost: string | undefined;
+let projectAccountHost: string | undefined;
 
 /** What the faked check finds, and so what a save leaves out. */
 let sbxProblems: SbxProblems;
@@ -621,12 +624,14 @@ function deps(): ControlDeps {
       status: async () => ({ status: sbxStatus }),
       anyAgentInstalled: async () => true,
       settings: async () => structuredClone(sbxSettings),
-      stored: async () => ({ environment: ["API_KEY"], skills: structuredClone(sbxSkills) }),
+      stored: async () => ({ environment: ["API_KEY"], skills: structuredClone(sbxSkills), accountHost: sbxAccountHost }),
+      projectAccountHost: async () => projectAccountHost,
       problems: async () => sbxProblems,
       save: async (project, request, local) => {
         calls.sbxSaved.push([project.id, request, local]);
         sbxSettings = { ...request, hosts: request.hosts.filter((host) => sbxProblems.hosts?.[host] === undefined) };
         sbxSkills = local.skills;
+        sbxAccountHost = local.accountHost;
         return { ok: true, problems: sbxProblems };
       },
       accounts: () => sbxAccounts.map((user) => ({ id: `id-${user}`, user })),
@@ -773,6 +778,8 @@ describe("tet-ctl against the control server", () => {
     mcpRegistered = [];
     mcpRefusal = {};
     sbxSkills = EMPTY_SBX_SKILLS;
+    sbxAccountHost = "github.com";
+    projectAccountHost = "gitlab.example.com";
     sbxProblems = {};
     sbxAccounts = ["skale", "work"];
     sbxRefusal = undefined;
@@ -1588,6 +1595,18 @@ describe("tet-ctl against the control server", () => {
     assert.deepEqual((await tetCtl(["sbx-sign-in", "skale"])).result, { signedIn: true, account: "skale", notKept: "no keyring" });
   });
 
+  it("passes the account of the project's host on only where it has one, and never for a sandbox", async () => {
+    assertRefused(await tetCtl(["sbx-set-account", "on"], FROM_SANDBOX), /inside a sandbox/, "from a sandbox");
+    assert.equal(sbxAccountHost, "github.com");
+    assert.deepEqual((await tetCtl(["sbx-set-account", "on"])).result, { saved: true, restartRequired: true });
+    assert.equal(sbxAccountHost, "gitlab.example.com", "the host of now");
+    assert.deepEqual((await tetCtl(["sbx-set-account", "on"])).result, { saved: true, restartRequired: false });
+    projectAccountHost = undefined;
+    assertUsage(await tetCtl(["sbx-set-account", "on"]), /has no account in TET/);
+    assert.equal((await tetCtl(["sbx-set-account", "off"])).status, EXIT_CODES.ok, "off needs none");
+    assert.equal(sbxAccountHost, undefined);
+  });
+
   it("changes one SBX setting and saves the rest as it stands, a stored value kept with its name", async () => {
     const hosts = await tetCtl(["sbx-set-hosts", "example.com", "*.example.org:8080"]);
     assert.deepEqual(hosts.result, { saved: true, restartRequired: false }, "a host applies at once");
@@ -1602,6 +1621,7 @@ describe("tet-ctl against the control server", () => {
     assert.deepEqual(local, {
       environment: { values: {}, from: { API_KEY: "API_KEY" } },
       skills: EMPTY_SBX_SKILLS,
+      accountHost: "github.com",
     });
     const folder = path.resolve("/data/one");
     const paths = await tetCtl(["sbx-set-paths", `${folder}:ro`]);
@@ -1657,7 +1677,7 @@ describe("tet-ctl against the control server", () => {
     assert.deepEqual((await tetCtl(["sbx-get"])).result, {
       status: sbxStatus,
       settings: sbxSettings,
-      stored: { environment: ["API_KEY"], skills: sbxSkills },
+      stored: { environment: ["API_KEY"], skills: sbxSkills, accountHost: "github.com" },
       problems: {},
     });
   });
@@ -1690,7 +1710,7 @@ describe("tet-ctl against the control server", () => {
     assert.deepEqual((await tetCtl(["sbx-get"])).result, {
       status: sbxStatus,
       settings: sbxSettings,
-      stored: { environment: ["API_KEY"], skills: sbxSkills },
+      stored: { environment: ["API_KEY"], skills: sbxSkills, accountHost: "github.com" },
       problems: sbxProblems,
     });
   });

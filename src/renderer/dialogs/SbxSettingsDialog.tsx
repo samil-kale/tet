@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type SetStateAction } from "react
 import { errorMessage } from "../../shared/errors";
 import { EMPTY_SBX_SETTINGS, EMPTY_SBX_SKILLS, SBX_MCP_NEEDS_AUTH } from "../../shared/types/sbx";
 import type { Project } from "../../shared/types/project";
-import type { SbxBlocker, SbxSkillsSource, SbxProjectSettings, SbxRegisteredMcp, SbxStoredLocal } from "../../shared/types/sbx";
+import type { SbxBlocker, SbxOption, SbxSkillsSource, SbxProjectSettings, SbxRegisteredMcp, SbxStoredLocal } from "../../shared/types/sbx";
 import {
   SbxSettingsFields,
   fromSettings,
@@ -37,12 +37,13 @@ type Phase =
   | { kind: "blocked"; organization?: string; blockers: SbxBlocker[] }
   | { kind: "failed"; message: string };
 
-type SbxSettingsTab = "general" | keyof FieldsState;
+type SbxSettingsTab = "general" | SbxOption;
 
 /** Nothing kept on this machine; also the dialog's initial state. */
-const EMPTY_STORED: SbxStoredLocal = { environment: [], skills: EMPTY_SBX_SKILLS };
+const EMPTY_STORED: SbxStoredLocal = { environment: [], skills: EMPTY_SBX_SKILLS, accountHost: undefined };
 
-/** Split along the sections stored in tet.json, and the skills kept on this machine. */
+/** Split along the sections stored in tet.json, and the skills kept on this machine; the account, kept
+ *  there too, is on Environment. */
 const TABS: { id: SbxSettingsTab; label: string }[] = [
   { id: "general", label: "General" },
   { id: "skills", label: "Skills" },
@@ -91,6 +92,7 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
   /** As opened, for whether the edits wait for a restart (needsRestart). */
   const [loaded, setLoaded] = useState<SbxProjectSettings>(EMPTY_SBX_SETTINGS);
   const [stored, setStored] = useState<SbxStoredLocal>(EMPTY_STORED);
+  const [projectAccountHost, setProjectAccountHost] = useState<string | undefined>(undefined);
   const [sources, setSources] = useState<SbxSkillsSource[]>([]);
   const [accounts, setAccounts] = useState<AccountRow[]>([]);
   /** Who sbx says is signed in, however it happened. */
@@ -143,9 +145,10 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
       }
       if (!loadedOnce.current) {
         // Read after the check, so Save writes over what is on disk, not the mount-time defaults.
-        const [settings, local, skillsSources, kept] = await Promise.all([
+        const [settings, local, host, skillsSources, kept] = await Promise.all([
           window.tet.sbx.getSettings(project.id),
           window.tet.sbx.stored(project.id),
+          window.tet.sbx.projectAccountHost(project.id),
           window.tet.sbx.skillsSources(),
           window.tet.sbx.accounts(),
         ]);
@@ -153,6 +156,7 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
         setState(fromSettings(settings, local));
         setLoaded(settings);
         setStored(local);
+        setProjectAccountHost(host);
         setSources(skillsSources);
         setAccounts(fromAccounts(kept));
         loadedOnce.current = true;
@@ -231,8 +235,9 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
         // Shows what was applied, as the rows now stand in tet.json.
         const [settings, local] = await Promise.all([window.tet.sbx.getSettings(project.id), window.tet.sbx.stored(project.id)]);
         setState(fromSettings(settings, local));
-        // `loaded` and the skills in `stored` stay as opened: what needs a restart still does.
-        setStored({ ...local, skills: stored.skills });
+        // `loaded`, and the skills and the account in `stored`, stay as opened: what needs a restart
+        // still does.
+        setStored({ ...stored, environment: local.environment });
         setTab("mcp");
         staysOpen.current = true;
       }
@@ -357,9 +362,7 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
       busy={busy}
       locked={holding}
       error={refused ?? accountError}
-      message={
-        signingInMcp ? "Waiting for the browser…" : phase.kind === "ready" && needsRestart(loaded, stored.skills, state) && <RestartNote />
-      }
+      message={signingInMcp ? "Waiting for the browser…" : phase.kind === "ready" && needsRestart(loaded, stored, state) && <RestartNote />}
       onCancel={onClose}
       abort={window.tet.sbx.cancelSetup}
       actions={
@@ -420,6 +423,7 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
             state={state}
             setState={editState}
             stored={stored}
+            projectAccountHost={projectAccountHost}
             sources={sources}
             problems={problems}
             projectPath={project.path}

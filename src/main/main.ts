@@ -48,9 +48,9 @@ import { anyAgentInstalled, checkRequirements } from "./requirements";
 import { prepareDataRoot, resolveDataRoot } from "./store/data-root";
 import { augmentAgentPath } from "./agents/agent-path";
 import type { TerminalEnv } from "./terminals/pty";
-import { accountEnv } from "./terminals/account-env";
+import { accountEnv, sandboxAccountEnv } from "./terminals/account-env";
 import { ensureAskpass } from "./git/askpass";
-import { trackerAccount, type TabAccount } from "./providers/tracker";
+import { hostAccount, trackerAccount, type TabAccount } from "./providers/tracker";
 import { ChangeRequestWatch } from "./change-requests/watch";
 import { changeRequestOps } from "./change-requests/tracker";
 import { dropOuterKept } from "./store/env-names";
@@ -207,6 +207,10 @@ const terminalEnv: TerminalEnv = {
     const account = await projectAccount(projectId);
     return account ? accountEnv(account, await ensureAskpass(logins.askpassDir), await variablesOf(projectId)) : {};
   },
+  sandboxAccount: async (host) => {
+    const account = await readAccount(() => hostAccount(accounts, host));
+    return account ? sandboxAccountEnv(account) : {};
+  },
 };
 
 /** projectVariables on this run's stores. */
@@ -221,17 +225,25 @@ async function keptVariables(projectId?: string): Promise<Record<string, string>
 /** IpcDeps.agentEnv. */
 const projectAgentEnv = async (projectId?: string): Promise<NodeJS.ProcessEnv> => agentEnv(await keptVariables(projectId));
 
-/** The account a tab of the project acts as (trackerAccount); a tab starts without one it cannot
- *  read, as without an account. */
-async function projectAccount(projectId: string): Promise<TabAccount | undefined> {
+/** An account a tab acts as; a tab starts without one it cannot read, as without an account. */
+async function readAccount(read: () => Promise<TabAccount | undefined>): Promise<TabAccount | undefined> {
   try {
-    const repository = repositories.get({ projectId });
-    return repository && (await trackerAccount(accounts, repository));
+    return await read();
   } catch (error) {
-    logError("could not read the project's account for a tab", error);
+    logError("could not read a tab's account", error);
     return undefined;
   }
 }
+
+/** The account a host tab of the project acts as (trackerAccount). */
+const projectAccount = (projectId: string): Promise<TabAccount | undefined> =>
+  readAccount(async () => {
+    const repository = repositories.get({ projectId });
+    return repository && trackerAccount(accounts, repository);
+  });
+
+/** IpcDeps.projectAccountHost. */
+const projectAccountHost = async (projectId: string): Promise<string | undefined> => (await projectAccount(projectId))?.host;
 const tabManagers = new SessionManagerRegistry(dataRoot, settings, sbxLocal, terminalEnv, {
   onTabs: (ref, tabs) => {
     send("tabs:changed", { ref, tabs });
@@ -384,7 +396,7 @@ async function startControl(): Promise<void> {
         notice,
         environment,
         envRequests,
-        sbx: sbxAccess({ sbxLocal, sbxAccounts, notice, anyAgentInstalled, channel: sandboxChannel }),
+        sbx: sbxAccess({ sbxLocal, sbxAccounts, notice, anyAgentInstalled, channel: sandboxChannel, projectAccountHost }),
       },
       controlChannel.token,
       controlChannel.port,
@@ -450,6 +462,7 @@ if (!app.requestSingleInstanceLock()) {
       sbxLocal,
       sbxAccounts,
       sandboxChannel,
+      projectAccountHost,
       environment,
       agentEnv: projectAgentEnv,
       envRequests,

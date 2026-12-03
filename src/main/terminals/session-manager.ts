@@ -123,6 +123,7 @@ export class TabSessionManager {
       placeContext: (agent, executable) => this.placeContext(agent, executable),
       onNotice: (severity, message) => this.callbacks.onNotice(severity, message),
       sandboxChannel: () => ({ control: terminalEnv.control(), dataRoot }),
+      sandboxAccount: (host) => terminalEnv.sandboxAccount(host),
     });
     this.archived = new ArchivedTabs(dataRoot, at.ref, {
       agentOf: (tab) => this.runtimeFor(tab.agentId).agent,

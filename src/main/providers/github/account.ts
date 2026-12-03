@@ -8,6 +8,9 @@ export const githubAccount: GitProviderAccount = {
   tokenEnv: (host, token): Record<string, string> =>
     host === "github.com" ? { GITHUB_TOKEN: token } : { GITHUB_ENTERPRISE_TOKEN: token, GH_HOST: host },
 
+  /** sbx sets GH_TOKEN in every sandbox, a placeholder its proxy replaces, and gh takes it first. */
+  sandboxTokenEnv: (host, token): Record<string, string> => (host === "github.com" ? { GH_TOKEN: token } : {}),
+
   async validate(host, token) {
     const data = (await sender(host, token)("{ viewer { login } }", {})) as { viewer: { login?: unknown } | null };
     const login = data.viewer?.login;

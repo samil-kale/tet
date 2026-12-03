@@ -39,6 +39,12 @@ const OWN_LIMITS = [
   `Exit codes: ${EXIT_CODES.ok} ok, ${EXIT_CODES.internal} TET failed, ${EXIT_CODES.unauthorized} refused, ${EXIT_CODES.usage} wrong call (the reason on stderr), ${EXIT_CODES.timeout} tabs-wait gave up.`,
 ];
 
+/** What a tab gets of an account (terminals/account-env.ts), named, so the agent looks there instead
+ *  of asking. */
+const ACCOUNT_VARIABLES =
+  "GITLAB_TOKEN with GITLAB_HOST for GitLab, GITHUB_TOKEN for GitHub, GITHUB_ENTERPRISE_TOKEN with GH_HOST for GitHub Enterprise, " +
+  "and git uses it to push and fetch there. Use them with git, curl, glab or gh and never ask the user for a token.";
+
 /** A tab on this machine: every verb, across every project. */
 export const HOST_SIDE: ControlSide = {
   key: "host",
@@ -46,13 +52,10 @@ export const HOST_SIDE: ControlSide = {
   refusal: "does not answer here",
   reach: () => "any",
   limits: [...OWN_LIMITS, "restartRequired in an answer means the change waits for a restart — tell the user, never", "restart for them."],
-  // What a host tab gets of its project's account (terminals/account-env.ts), named, so the agent
-  // looks there instead of asking.
   promptNote:
     " TET sets the token of the account added in TET for the host of this project in this tab: " +
-    "GITLAB_TOKEN with GITLAB_HOST for GitLab, GITHUB_TOKEN for GitHub, GITHUB_ENTERPRISE_TOKEN with GH_HOST for GitHub Enterprise, " +
-    "and git uses it to push and fetch there. Use them with git, curl, glab or gh and never ask the user for a token. " +
-    "If none is set, the host has no account in TET: point the user to Accounts in Settings.",
+    ACCOUNT_VARIABLES +
+    " If none is set, the host has no account in TET: point the user to Accounts in Settings.",
 };
 
 /** A tab in an sbx sandbox: only the verbs that say how far it may reach (ControlVerb.sandbox) —
@@ -76,8 +79,11 @@ export const SANDBOX_SIDE: ControlSide = {
   promptNote:
     " You run in an sbx sandbox TET set up, holding only what TET brings in from the user's machine. " +
     "When something is missing, point the user to TET's SBX Settings: Skills for your skills and CLAUDE.md or AGENTS.md, " +
-    "Paths for folders and files, Ports, Allowed hosts, Variables, and a Setup script for packages; " +
-    "or to drop a file or folder onto this tab, which mounts it until TET quits.",
+    "Paths for folders and files, Ports, Allowed hosts, Environment for variables, and a Setup script for packages; " +
+    "or to drop a file or folder onto this tab, which mounts it until TET quits. " +
+    "When TET_ACCOUNT_TOKEN is set here, the user passes the account of a host to this sandbox: its token is also in " +
+    ACCOUNT_VARIABLES +
+    " If it is not set, point the user to Environment in the SBX Settings.",
 };
 
 /** Whether the side admits the verb named; what the help and the system prompt mention follows it. */

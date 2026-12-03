@@ -21,6 +21,7 @@ import { homeEnvOf, SANDBOXED_AGENTS } from "../agents";
 import { canBind } from "../util/can-bind";
 import { inTurn } from "../util/async";
 import type { SandboxedAgent } from "../agents/agent";
+import { machineName } from "../store/env-names";
 import { parseSbxJson, type FilesystemRule } from "./sbx-policy";
 import { logError } from "../util/error-log";
 import { runSbx, sbxError, sbxFailure, sbxJson, sbxRefusal, suppressSbxFirstRunWizard, writeIntoSandbox, type OnData } from "./sbx-cli";
@@ -535,6 +536,8 @@ interface SbxRunRequest {
   env?: string[];
   /** This machine's values of `settings.environment`, by env name (SbxLocalStore.environmentValues). */
   environmentValues: ReadonlyMap<string, string>;
+  /** The variables of the account passed on (SbxLocalStore.accountHost), by name; empty without one. */
+  account: Readonly<Record<string, string>>;
   /** Where this agent's sessions land on the host; created if missing, rw, re-applied per spawn. */
   sessionMounts?: SbxSessionMount[];
   /** Setup output, forwarded live to the tab (see `RunOptions.onData`). */
@@ -543,17 +546,20 @@ interface SbxRunRequest {
 
 /**
  * A sandboxed tab's variables for `sbx run -e`: the agent's own as `NAME=value` (`env`), each
- * variable only by name (`passed`, its value for the environment the caller spawns `sbx run` with,
- * as the control channel's are), since the process list shows a command line and a variable's
- * value is real. A variable a name of TET's own holds is left out — tet.json and the dialog refuse
- * one, a hand-edited file may not — as is a variable without a value on this machine (a problem,
- * readSbxProblems).
+ * variable and the account's only by name (`passed`, its value for the environment the caller
+ * spawns `sbx run` with, as the control channel's are), since the process list shows a command line
+ * and a variable's value is real. A variable a name of TET's own holds is left out — tet.json and the
+ * dialog refuse one, a hand-edited file may not — as is a variable without a value on this machine (a
+ * problem, readSbxProblems). The account is given whole or not at all, so no token goes beside another
+ * one's host: not where the agent or a variable sets one of its names, compared as the environment of
+ * `sbx run` does.
  */
 export function sandboxEnv({
   settings,
   env: agentEnv = [],
   environmentValues,
-}: Pick<SbxRunRequest, "settings" | "env" | "environmentValues">): {
+  account,
+}: Pick<SbxRunRequest, "settings" | "env" | "environmentValues" | "account">): {
   env: string[];
   passed: Record<string, string>;
 } {
@@ -565,7 +571,9 @@ export function sandboxEnv({
       passed[name] = value;
     }
   }
-  return { env: agentEnv, passed };
+  const set = new Set([...taken, ...Object.keys(passed)].map(machineName));
+  const accountTaken = Object.keys(account).some((name) => set.has(machineName(name)));
+  return { env: agentEnv, passed: accountTaken ? passed : { ...passed, ...account } };
 }
 
 /**

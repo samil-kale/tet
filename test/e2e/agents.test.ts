@@ -653,6 +653,7 @@ describe("sbx as installed", { skip: !SBX && "TET_SBX_TEST=1 only" }, () => {
           paths: { agentDir: AGENT_DIR },
           agentArgs: [],
           environmentValues: new Map(),
+          account: {},
           onData: (data) => (output += data),
         });
         assert.deepEqual([started.problems, started.savedOver], [{}, false], output);
@@ -726,6 +727,7 @@ describe("sbx as installed", { skip: !SBX && "TET_SBX_TEST=1 only" }, () => {
           paths: { agentDir: AGENT_DIR },
           agentArgs: runAgent ? ["--version"] : [],
           environmentValues: new Map(),
+          account: {},
           onData: (data) => (outputs[index] += data),
         }),
       );

@@ -76,7 +76,8 @@ export async function trackerRemote(repository: TrackerRepository): Promise<{ ho
 
 /** The host's accounts, in the order they are tried. */
 function accountsOf(accounts: TrackerAccounts, host: string): ProviderAccount[] {
-  return accounts.list().filter((account) => account.host.toLowerCase() === host);
+  const wanted = host.toLowerCase();
+  return accounts.list().filter((account) => account.host.toLowerCase() === wanted);
 }
 
 /**
@@ -96,7 +97,7 @@ async function resolveTracker(accounts: TrackerAccounts, repository: TrackerRepo
   };
 }
 
-/** The account a host tab acts as, with its token. */
+/** The account a tab acts as, with its token. */
 export interface TabAccount {
   provider: GitProvider;
   host: string;
@@ -104,11 +105,16 @@ export interface TabAccount {
   token: string;
 }
 
-/** The first account of the tracker's host, the one `onTracker` tries first; undefined without a
- *  remote on a host, an account there, or a token that can be read. */
+/** `hostAccount` of the tracker's host, the one `onTracker` tries first; undefined without a remote on
+ *  a host, too. */
 export async function trackerAccount(accounts: TrackerAccounts, repository: TrackerRepository): Promise<TabAccount | undefined> {
   const remote = await trackerRemote(repository).catch(() => undefined);
-  const account = remote && accountsOf(accounts, remote.host)[0];
+  return remote && hostAccount(accounts, remote.host);
+}
+
+/** The host's first account; undefined without one, or a token that can be read. */
+export async function hostAccount(accounts: TrackerAccounts, host: string): Promise<TabAccount | undefined> {
+  const account = accountsOf(accounts, host)[0];
   const token = account && (await accounts.token(account.id));
   return account && token !== undefined
     ? { provider: PROVIDERS[account.provider], host: account.host, user: account.user, token }

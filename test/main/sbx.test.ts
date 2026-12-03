@@ -615,6 +615,7 @@ if ((answers.fail ?? []).some((prefix) => args.join(" ").startsWith(prefix))) {
           paths: { agentDir: sandboxDir(dir, main, "claude") },
           agentArgs: [],
           environmentValues: new Map(),
+          account: {},
           warm,
         }),
       );
@@ -713,6 +714,7 @@ if ((answers.fail ?? []).some((prefix) => args.join(" ").startsWith(prefix))) {
     const noLocal = (variables: Record<string, string> = {}): SbxLocalSave => ({
       environment: { values: variables, from: {} },
       skills: EMPTY_SBX_SKILLS,
+      accountHost: undefined,
     });
     const projectOf = (repoFolder: string): Project => ({
       id: projectId,
@@ -740,6 +742,15 @@ if ((answers.fail ?? []).some((prefix) => args.join(" ").startsWith(prefix))) {
         ["OLD"],
         "the typed value is not kept for a Save that did not happen",
       );
+    });
+
+    it("keeps the host whose account is passed on", async () => {
+      fakeSafeStorage();
+      const { dir, repoFolder } = fakeSbx({ published: [] });
+      const sbxLocal = new SbxLocalStore(tempDir("tet-sbx-local-"));
+      const { result } = await saveProject(dir, repoFolder, settings([]), { ...noLocal(), accountHost: "github.com" }, sbxLocal);
+      assert.ok(result.ok, JSON.stringify(result));
+      assert.equal(sbxLocal.accountHost(projectId), "github.com");
     });
 
     it("tells the user of a sandbox it removed when SBX is switched off", async () => {
@@ -806,7 +817,8 @@ describe("what of the SBX Settings could not be applied", () => {
 
 describe("the SBX Settings' setup script", () => {
   const loaded = { ...EMPTY_SBX_SETTINGS, setup: ["apt-get update", "apt-get install -y ffmpeg"] };
-  const restart = (setup: string[]): boolean => sbxNeedsRestart(loaded, EMPTY_SBX_SKILLS, { ...loaded, setup }, EMPTY_SBX_SKILLS);
+  const local = { skills: EMPTY_SBX_SKILLS, accountHost: undefined };
+  const restart = (setup: string[]): boolean => sbxNeedsRestart(loaded, local, { ...loaded, setup }, local);
 
   it("waits for a restart once changed, never once emptied", () => {
     assert.equal(restart(loaded.setup), false, "unchanged");
@@ -824,6 +836,19 @@ describe("the SBX Settings' setup script", () => {
     ]);
     assert.deepEqual(setupLines("a\n\nb"), ["a", "", "b"], "a blank line inside stays");
     assert.deepEqual(setupLines(" \n\t\n"), []);
+  });
+});
+
+describe("the account passed on", () => {
+  it("waits for a restart once it is another, or none", () => {
+    const hosts = [undefined, "github.com", "gitlab.example.com"];
+    for (const before of hosts) {
+      for (const after of hosts) {
+        const local = (accountHost: string | undefined) => ({ skills: EMPTY_SBX_SKILLS, accountHost });
+        const restart = sbxNeedsRestart(EMPTY_SBX_SETTINGS, local(before), EMPTY_SBX_SETTINGS, local(after));
+        assert.equal(restart, before !== after, `${before} to ${after}`);
+      }
+    }
   });
 });
 
@@ -875,10 +900,29 @@ describe("a sandboxed tab's variables", () => {
         ["NPM_TOKEN", "npm-real"],
         ["AGENT_SET", "variable"],
       ]),
+      account: {},
     });
     assert.deepEqual(result.env, ["AGENT_SET=agent"]);
     assert.deepEqual(result.passed, { NPM_TOKEN: "npm-real" }, "a variable without a value is left out");
     assert.doesNotMatch(result.env.join(" "), /real/, "no real value on the command line");
+  });
+
+  it("hold the account whole, or nothing of it where one of its names is set already", () => {
+    const account = { GITLAB_TOKEN: "glpat", GITLAB_HOST: "https://gitlab.example.com" };
+    const passed = (environment: string[], env: string[] = []) =>
+      sandboxEnv({
+        settings: { ...EMPTY_SBX_SETTINGS, enabled: true, environment },
+        env,
+        environmentValues: new Map([
+          ["NPM_TOKEN", "npm"],
+          ["GITLAB_TOKEN", "own"],
+        ]),
+        account,
+      }).passed;
+    assert.deepEqual(passed(["NPM_TOKEN"]), { ...account, NPM_TOKEN: "npm" });
+    assert.deepEqual(passed(["GITLAB_TOKEN"]), { GITLAB_TOKEN: "own" }, "a variable's token, and no host beside it");
+    assert.deepEqual(passed([], ["GITLAB_HOST=https://agent.example.com"]), {}, "the agent's own");
+    assert.deepEqual(passed(["GITLAB_HOST"]), account, "a variable without a value here sets nothing");
   });
 });
 
@@ -890,28 +934,34 @@ describe("what sbx keeps on this machine", () => {
     store.restore("p", {
       environment: { NPM_TOKEN: base64("sealed:npm"), LOST: base64("under another keychain") },
     });
-    assert.deepEqual(await store.stored("p"), { environment: ["NPM_TOKEN"], skills: EMPTY_SBX_SKILLS });
+    assert.deepEqual(await store.stored("p"), { environment: ["NPM_TOKEN"], skills: EMPTY_SBX_SKILLS, accountHost: undefined });
     assert.deepEqual([...(await store.environmentValues("p"))], [["NPM_TOKEN", "npm"]]);
   });
 
   it("carries a stored value along a renamed row, and gives none to a row added under a stored name", async () => {
     fakeSafeStorage();
     const store = new SbxLocalStore(tempDir("tet-sbx-local-"));
-    await store.update("p", { environment: { values: { OLD: "kept", GONE: "dropped" }, from: {} }, skills: EMPTY_SBX_SKILLS });
+    await store.update("p", {
+      environment: { values: { OLD: "kept", GONE: "dropped" }, from: {} },
+      skills: EMPTY_SBX_SKILLS,
+      accountHost: undefined,
+    });
     // OLD renamed to NEW; GONE removed and a new row added under its name, left without a value.
-    await store.update("p", { environment: { values: {}, from: { NEW: "OLD" } }, skills: EMPTY_SBX_SKILLS });
+    await store.update("p", { environment: { values: {}, from: { NEW: "OLD" } }, skills: EMPTY_SBX_SKILLS, accountHost: undefined });
     assert.deepEqual([...(await store.environmentValues("p"))], [["NEW", "kept"]]);
   });
 
-  it("keeps the skills on this machine, and no entry once it is all off", async () => {
+  it("keeps the skills and the account's host on this machine, and no entry once it is all off", async () => {
     fakeSafeStorage(false);
     const root = tempDir("tet-sbx-local-");
     const store = new SbxLocalStore(root);
     const none = { values: {}, from: {} };
     const skills = { skills: "ro" as const, instructions: "rw" as const, skillsFolder: "/skills" };
-    await store.update("p", { environment: none, skills });
+    await store.update("p", { environment: none, skills, accountHost: "github.com" });
     assert.deepEqual(new SbxLocalStore(root).skills("p"), skills, "read back, with no keyring needed");
-    await store.update("p", { environment: none, skills: EMPTY_SBX_SKILLS });
+    await store.update("p", { environment: none, skills: EMPTY_SBX_SKILLS, accountHost: "github.com" });
+    assert.equal(new SbxLocalStore(root).accountHost("p"), "github.com", "kept without anything beside it");
+    await store.update("p", { environment: none, skills: EMPTY_SBX_SKILLS, accountHost: undefined });
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, "sbx-local.json"), "utf8")), {}, "all off leaves no entry");
   });
 });

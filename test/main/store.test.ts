@@ -637,6 +637,21 @@ describe("the environment profiles", () => {
     ]);
   });
 
+  it("keep their color, and only one of the six", async () => {
+    const root = tempRoot();
+    const store = profilesOf(root);
+    const colors = (): unknown[] => store.profiles().map(({ color }) => color);
+    await store.edit([START, { ...WORK, color: "red" }], false);
+    assert.deepEqual(colors(), [undefined, "red"]);
+    const { id } = store.profiles()[1];
+    await store.set(id, [{ name: "GITLAB_TOKEN", value: "gl" }]);
+    assert.deepEqual(colors(), [undefined, "red"], "a change of its variables keeps it");
+    fs.writeFileSync(path.join(root, "environment.json"), fileOf(root).replace('"red"', '"#ff0000"'));
+    assert.deepEqual(colors(), [undefined, undefined]);
+    await store.edit([START, { id, ...WORK, color: undefined }], false);
+    assert.doesNotMatch(fileOf(root), /color/, "none is not written");
+  });
+
   it("take nothing from each other, and an unknown one reads as the default", async () => {
     const store = profilesOf(tempRoot());
     await store.set(START_PROFILE, [{ name: "GITLAB_TOKEN", value: "gl" }]);

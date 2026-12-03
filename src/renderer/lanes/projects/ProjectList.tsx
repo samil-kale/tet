@@ -7,6 +7,7 @@ import type { ResolvedRef } from "../../resolved-ref";
 import type { GitRun } from "../../git/run-action";
 import { askDeleteWorktree, askNewWorktree, askRenameWorktree, MADE_ELSEWHERE, worktreeEntry } from "../../git/worktree-questions";
 import { PLATFORM } from "../../platform";
+import { labelColorVariable } from "../../themes/theme-colors";
 import { SEPARATOR, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { confirmed, filled, prompt, singleField } from "../../ui/Dialog";
 import { reorder, useDragReorder } from "../../ui/drag-reorder";
@@ -222,6 +223,13 @@ export const ProjectList = memo(function ProjectList({
     }));
   };
 
+  /** What a row's label is drawn in: a repository's in the color of the profile its project runs in, a
+   *  sandboxed one's in none. */
+  const labelColor = ({ ref, worktree }: ResolvedRef): string | undefined => {
+    const project = worktree ? undefined : projectOf(ref.projectId);
+    return project && !project.sandboxed ? labelColorVariable(profileOf(envProfiles, project.envProfile)?.color) : undefined;
+  };
+
   /** Repository-wide actions. Nothing here touches the working tree; that belongs to the git
    *  lane, where its target is on screen — but for a worktree's own row, which is that tree, and
    *  its merge into the base, run where the base is checked out. */
@@ -320,7 +328,9 @@ export const ProjectList = memo(function ProjectList({
         onContextMenu={(event) => menu.open(event, resolved)}
       >
         <span className="list-main">
-          <span className="list-label">{worktree ? worktreeName(worktree) : resolved.name}</span>
+          <span className="list-label" style={{ color: labelColor(resolved) }}>
+            {worktree ? worktreeName(worktree) : resolved.name}
+          </span>
           {extra && <span className="list-extra">{extra}</span>}
         </span>
         {/* All three session states can hold at once, each a button to a session. No ranking as

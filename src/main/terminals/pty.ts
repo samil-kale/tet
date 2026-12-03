@@ -18,6 +18,9 @@ export interface TerminalEnv {
   /** What a tab of the project gets of its host's account (account-env.ts), read before each start
    *  like `stored`; empty without one. */
   account(projectId: string): Promise<Record<string, string>>;
+  /** What a sandboxed tab gets of the account of `host`, the one its project passes on
+   *  (SbxLocalStore.accountHost), read before each start too; empty without one. */
+  sandboxAccount(host: string): Promise<Record<string, string>>;
 }
 
 export interface SpawnOptions {

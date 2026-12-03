@@ -103,12 +103,12 @@ export type AddRepositoryResult =
       notRepository?: boolean;
     });
 
-/** A command row's color, stored as the ANSI name so a theme change recolors the rows: the row is
+/** The color of a row's label, stored as the ANSI name so a theme change recolors the rows: it is
  *  drawn in --tet-terminal-ansiBright<Name>. The six hues only — black, white and the greys are
  *  the terminal's own background or foreground in one theme or another. */
-export const COMMAND_COLORS = ["red", "green", "yellow", "blue", "magenta", "cyan"] as const;
+export const LABEL_COLORS = ["red", "green", "yellow", "blue", "magenta", "cyan"] as const;
 
-export type CommandColor = (typeof COMMAND_COLORS)[number];
+export type LabelColor = (typeof LABEL_COLORS)[number];
 
 /**
  * A saved command as tet.json holds it (the line, label, color, folder and variables);
@@ -118,8 +118,8 @@ export interface ProjectCommand {
   command: string;
   /** The row's label; the line is what runs. */
   name?: string;
-  /** What the row is drawn in; absent is the list's own foreground. See COMMAND_COLORS. */
-  color?: CommandColor;
+  /** What the row is drawn in; absent is the list's own foreground. See LABEL_COLORS. */
+  color?: LabelColor;
   /** Relative to the project root; absent means the root. */
   cwd?: string;
   /** Its own field because PowerShell reads `PROFILE=x java ...` as a command name. Wins over the

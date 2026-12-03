@@ -1,4 +1,6 @@
 import type { ITheme } from "@xterm/xterm";
+import type { LabelColor } from "../../shared/types/project";
+import { capitalized } from "../../shared/types/providers";
 
 /** xterm's theme keys → --tet-* variable; every one is required of each theme (THEMES.md). */
 const XTERM_CSS_VARS: Record<string, string> = {
@@ -26,6 +28,12 @@ const XTERM_CSS_VARS: Record<string, string> = {
   brightCyan: "--tet-terminal-ansiBrightCyan",
   brightWhite: "--tet-terminal-ansiBrightWhite",
 };
+
+/** The terminal's own color for a name, so what is drawn in it recolors with the theme; undefined for
+ *  none. */
+export function labelColorVariable(color: LabelColor | undefined): string | undefined {
+  return color && `var(--tet-terminal-ansiBright${capitalized(color)})`;
+}
 
 /** The theme's editor font, resolved for xterm and monaco alike, which take no var(). */
 export function editorFontFamily(): string {

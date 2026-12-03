@@ -7,6 +7,7 @@ import type {
   SbxSkillsSource,
   SbxLocalEdits,
   SbxLocalSave,
+  SbxOption,
   SbxPath,
   SbxPort,
   SbxProblems,
@@ -79,6 +80,8 @@ export interface FieldsState {
    *  the name a row was opened under (SbxLocalEdits). */
   environment: Row<{ env: string; value: string; from?: string }>[];
   mcp: McpRow[];
+  /** This machine's (SbxStoredLocal.accountHost), on the Environment tab. */
+  accountHost: string | undefined;
   /** The setup script as typed. */
   setup: string;
 }
@@ -109,6 +112,7 @@ export function fromSettings(settings: SbxProjectSettings, stored: SbxStoredLoca
       settings.mcp.map((server) => withId({ name: server.name, url: server.url })),
       BLANK_MCP,
     ),
+    accountHost: stored.accountHost,
     setup: settings.setup.join("\n"),
   };
 }
@@ -215,12 +219,13 @@ function toSkills(skills: SbxSkillsSettings): SbxSkillsSettings {
   return skillsFolder ? skills : kinds;
 }
 
-/** The values typed since opening and each row's name when opened (SbxLocalEdits), and the
- *  skills, for Save. */
+/** The values typed since opening and each row's name when opened (SbxLocalEdits), the skills and
+ *  the account's host, for Save. */
 export function toLocalSave(state: FieldsState): SbxLocalSave {
   return {
     environment: toLocalEdits(state.environment),
     skills: toSkills(state.skills),
+    accountHost: state.accountHost,
   };
 }
 
@@ -240,10 +245,8 @@ function holdsValue(row: { from?: string }, stored: readonly string[]): boolean 
 
 /** Whether the edits since opening reach a running tab only once it restarts (sbxNeedsRestart);
  *  a variable's value is set by `sbx run -e` too. */
-export function needsRestart(loaded: SbxProjectSettings, loadedSkills: SbxSkillsSettings, state: FieldsState): boolean {
-  return (
-    sbxNeedsRestart(loaded, loadedSkills, toSettings(state), toSkills(state.skills)) || state.environment.some((row) => row.value !== "")
-  );
+export function needsRestart(loaded: SbxProjectSettings, stored: SbxStoredLocal, state: FieldsState): boolean {
+  return sbxNeedsRestart(loaded, stored, toSettings(state), toLocalSave(state)) || state.environment.some((row) => row.value !== "");
 }
 
 /** The env names of the rows that hold a value: typed now, or stored under the name the row was
@@ -317,7 +320,7 @@ export function tabMarks(
   state: FieldsState,
   problems: SbxProblems,
   registered: SbxRegisteredMcp[] | undefined | null,
-): Record<keyof FieldsState, string | undefined> {
+): Record<SbxOption, string | undefined> {
   return {
     skills: firstMark(SKILLS_LABELS.map(({ kind }) => problemOf(problems, "skills", kind))),
     ports: firstMark(state.ports.map((row) => portMark(row, problems))),
@@ -334,9 +337,11 @@ interface SbxSettingsFieldsProps {
   /** Owned by SbxSettingsDialog, which builds the save request. */
   state: FieldsState;
   setState: Dispatch<SetStateAction<FieldsState>>;
-  section: keyof FieldsState;
+  section: SbxOption;
   /** The env names holding a value on this machine (`sbx:stored`); never a value. */
   stored: SbxStoredLocal;
+  /** The host whose account the project's host tabs get (`sbx:project-account-host`). */
+  projectAccountHost: string | undefined;
   /** The agents installed here, for the Skills tab's icons (`sbx:skills-sources`). */
   sources: SbxSkillsSource[];
   /** Asked by the dialog from its opening (useSbxProblems), for the tabs' marks too. */
@@ -358,6 +363,7 @@ export function SbxSettingsFields({
   setState,
   section,
   stored,
+  projectAccountHost,
   sources,
   problems,
   projectPath,
@@ -530,33 +536,46 @@ export function SbxSettingsFields({
 
   if (section === "environment") {
     const variables = typedRows("variable", BLANK_VARIABLE, (change) => update("environment", change));
+    // The one passed on stays named, whatever the remote says now, until it is taken back.
+    const host = state.accountHost ?? projectAccountHost;
     return (
-      <RowSection
-        label="Environment"
-        rows={state.environment}
-        renderRow={(row) => {
-          const setVariable = (change: Partial<typeof row>): void => update("environment", (rows) => patched(rows, row.id, change));
-          const valueStored = holdsValue(row, stored.environment);
-          return (
-            <EditRow key={row.id} mark={variableMark(row, state, problems)} {...variables.remove(row.id)}>
-              <RowInput
-                placeholder="NPM_TOKEN"
-                title="The environment variable the sandbox sees, holding the value itself"
-                value={row.env}
-                onChange={(env) => setVariable({ env })}
-              />
-              <SecretInput
-                stored={valueStored}
-                storedTitle="Stored on this machine; typing replaces it. The sandbox sees it."
-                emptyTitle="Stored on this machine, never in tet.json. The sandbox sees it."
-                value={row.value}
-                onChange={(value) => setVariable({ value })}
-              />
-            </EditRow>
-          );
-        }}
-        add={variables.add}
-      />
+      <>
+        <FieldGroup label="Account">
+          <Checkbox
+            label={`Pass the account of ${host ?? "the project's host"}`}
+            checked={state.accountHost !== undefined}
+            disabled={host === undefined}
+            onChange={(next) => update("accountHost", () => (next ? host : undefined))}
+          />
+          {host === undefined && <p className="dialog-detail">The project's host has no account in Settings.</p>}
+        </FieldGroup>
+        <RowSection
+          label="Environment"
+          rows={state.environment}
+          renderRow={(row) => {
+            const setVariable = (change: Partial<typeof row>): void => update("environment", (rows) => patched(rows, row.id, change));
+            const valueStored = holdsValue(row, stored.environment);
+            return (
+              <EditRow key={row.id} mark={variableMark(row, state, problems)} {...variables.remove(row.id)}>
+                <RowInput
+                  placeholder="NPM_TOKEN"
+                  title="The environment variable the sandbox sees, holding the value itself"
+                  value={row.env}
+                  onChange={(env) => setVariable({ env })}
+                />
+                <SecretInput
+                  stored={valueStored}
+                  storedTitle="Stored on this machine; typing replaces it. The sandbox sees it."
+                  emptyTitle="Stored on this machine, never in tet.json. The sandbox sees it."
+                  value={row.value}
+                  onChange={(value) => setVariable({ value })}
+                />
+              </EditRow>
+            );
+          }}
+          add={variables.add}
+        />
+      </>
     );
   }
 

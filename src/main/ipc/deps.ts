@@ -30,6 +30,8 @@ export interface IpcDeps {
   sbxAccounts: SbxAccountStore;
   /** What a sandboxed tab's checks read of TET, at each read. */
   sandboxChannel: () => SandboxChannel;
+  /** The host whose account the project's host tabs get; undefined without one. */
+  projectAccountHost: (projectId: string) => Promise<string | undefined>;
   environment: EnvStore;
   /** The environment of an agent TET runs itself, outside a tab: with the variables kept in TET as the
    *  project's tabs take them, the default profile's without one. */

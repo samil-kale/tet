@@ -1,4 +1,5 @@
 import * as assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, it, type TestContext } from "node:test";
@@ -11,7 +12,7 @@ import { SbxLocalStore } from "../../src/main/sbx/sbx-local";
 import { SettingsStore } from "../../src/main/store/settings";
 import { buildEnv, storedEnvOf, type TerminalEnv } from "../../src/main/terminals/pty";
 import { TerminalSession } from "../../src/main/terminals/terminal-session";
-import { accountEnv } from "../../src/main/terminals/account-env";
+import { accountEnv, sandboxAccountEnv } from "../../src/main/terminals/account-env";
 import { PROVIDERS } from "../../src/main/providers";
 import type { TabAccount } from "../../src/main/providers/tracker";
 import { sessionLinks, linkSession } from "../../src/main/store/session-links";
@@ -22,13 +23,15 @@ import { type SessionManagerCallbacks, TabSessionManager } from "../../src/main/
 import { CONTROL_ENV, CONTROL_START_SIZE, type HookEvent } from "../../src/shared/ctl";
 import type { ProjectRef } from "../../src/shared/types/project";
 import type { TabDescriptor } from "../../src/shared/types/terminals";
-import { eventually, tempDir, withEnv } from "../helpers";
+import { eventually, isolateGitConfig, tempDir, withEnv } from "../helpers";
 import { FakeProcess, NO_CALLBACKS, NO_TERMINAL_ENV, noTrackedLinks, withEmptyPath } from "../helpers/session-manager";
 import { reportApplies, REPORT_STALE_MS } from "../../src/main/terminals/turn-order";
 import { notificationFor } from "../../src/main/terminals/turn-reports";
 import { answersQuestion, type TabState } from "../../src/main/terminals/tab-state";
 
 /** terminals/: a tab's turns and marks, its token and environment, when sessions are listed. */
+
+isolateGitConfig("tet-terminals-noglobal");
 
 describe("a turn's notification", () => {
   // A shell tab stands in for an agent: no version check and no sessions, so the manager starts
@@ -713,6 +716,38 @@ describe("what a host tab gets of its project's account", () => {
     const stored = withEnv(NONE, () => accountEnv(ACCOUNT, "askpass.sh", { GIT_ASKPASS: "mine" }));
     assert.equal(stored.GIT_CONFIG_COUNT, undefined, "nothing of git's beside an askpass of the user's");
     assert.equal(stored.GITLAB_TOKEN, "glpat");
+  });
+});
+
+describe("what a sandboxed tab gets of the account passed on", () => {
+  const ACCOUNT: TabAccount = { provider: PROVIDERS.gitlab, host: "gitlab.example.com", user: "mira", token: "gl%pat$x" };
+
+  it("names the token for the host's CLI, over the placeholder sbx sets for gh", () => {
+    const gitlab = sandboxAccountEnv(ACCOUNT);
+    assert.equal(gitlab.GITLAB_TOKEN, "gl%pat$x");
+    assert.equal(gitlab.GITLAB_HOST, "https://gitlab.example.com");
+    assert.equal(gitlab.GH_TOKEN, undefined);
+    const github = sandboxAccountEnv({ ...ACCOUNT, provider: PROVIDERS.github, host: "github.com" });
+    assert.deepEqual([github.GITHUB_TOKEN, github.GH_TOKEN], ["gl%pat$x", "gl%pat$x"]);
+    const enterprise = sandboxAccountEnv({ ...ACCOUNT, provider: PROVIDERS.github, host: "github.example.com" });
+    assert.deepEqual(
+      [enterprise.GITHUB_ENTERPRISE_TOKEN, enterprise.GH_HOST, enterprise.GH_TOKEN],
+      ["gl%pat$x", "github.example.com", undefined],
+    );
+  });
+
+  it("answers git with the login for that host alone", () => {
+    const filled = (protocol: string, host: string): string =>
+      spawnSync("git", ["credential", "fill"], {
+        cwd: tempDir("tet-account-"),
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "", SSH_ASKPASS: "", ...sandboxAccountEnv(ACCOUNT) },
+        input: `protocol=${protocol}\nhost=${host}\n\n`,
+        encoding: "utf8",
+      }).stdout;
+    assert.match(filled("https", "gitlab.example.com"), /username=mira\r?\npassword=gl%pat\$x\r?\n/);
+    assert.equal(filled("https", "evil.example.com"), "");
+    assert.equal(filled("https", "gitlab.example.com:8443"), "");
+    assert.equal(filled("http", "gitlab.example.com"), "");
   });
 });
 

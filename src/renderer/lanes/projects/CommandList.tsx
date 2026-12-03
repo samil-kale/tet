@@ -1,7 +1,8 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { formatEnv, isSameCommand, parseEnv } from "./command";
 import { reservedRefusal } from "../../../shared/env-rules";
-import { COMMAND_COLORS, type CommandColor, type ProjectCommand } from "../../../shared/types/project";
+import type { LabelColor, ProjectCommand } from "../../../shared/types/project";
+import { labelColorVariable } from "../../themes/theme-colors";
 import { useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { confirmed, filled, prompt, refusal, type PromptOptions } from "../../ui/Dialog";
 import { ColorField, TextField } from "../../ui/Field";
@@ -19,29 +20,13 @@ const DRAG_TYPE = "application/x-tet-command";
 
 const COMMAND_DETAIL = "Saved to tet.json in the project.";
 
-function capitalized(color: CommandColor): string {
-  return color[0].toUpperCase() + color.slice(1);
-}
-
-/** The terminal's own color for a name, so the rows recolor with the theme. */
-function colorVariable(color: CommandColor): string {
-  return `var(--tet-terminal-ansiBright${capitalized(color)})`;
-}
-
-/** The swatches the dialog offers, the bright six in the theme's own colors. */
-const COLOR_CHOICES = COMMAND_COLORS.map((color) => ({
-  value: color,
-  color: colorVariable(color),
-  title: capitalized(color),
-}));
-
-/** What the add and edit dialogs hold, as typed; the color "" for none. */
+/** What the add and edit dialogs hold, as typed. */
 interface CommandAnswer {
   command: string;
   name: string;
   cwd: string;
   env: string;
-  color: string;
+  color?: LabelColor;
 }
 
 /** Why the typed environment cannot be saved, checked as it is typed: a name TET sets itself. */
@@ -86,7 +71,7 @@ const renderCommandFields: PromptOptions<CommandAnswer>["render"] = ({ value, on
       onChange={(env) => onChange({ ...value, env })}
       error={envRefusal(value.env)}
     />
-    <ColorField label="Color (optional)" choices={COLOR_CHOICES} value={value.color} onChange={(color) => onChange({ ...value, color })} />
+    <ColorField label="Color (optional)" value={value.color} onChange={(color) => onChange({ ...value, color })} />
   </>
 );
 
@@ -119,9 +104,8 @@ function toCommand(answer: CommandAnswer, edited?: ProjectCommand): ProjectComma
   if (name) {
     command.name = name;
   }
-  const color = COMMAND_COLORS.find((candidate) => candidate === answer.color);
-  if (color) {
-    command.color = color;
+  if (answer.color) {
+    command.color = answer.color;
   }
   if (cwd) {
     command.cwd = cwd;
@@ -249,7 +233,7 @@ export const CommandList = memo(function CommandList({ resolved, height, onOpenT
   const save = notifying(saveAsked);
 
   const askAdd = async (): Promise<void> => {
-    await askCommand("New command", { command: "", name: "", cwd: "", env: "", color: "" }, async (answer) => {
+    await askCommand("New command", { command: "", name: "", cwd: "", env: "" }, async (answer) => {
       const command = toCommand(answer);
       const current = latestCommands();
       // Already saved word for word: nothing to add, and nothing to say about it.
@@ -274,7 +258,7 @@ export const CommandList = memo(function CommandList({ resolved, height, onOpenT
         name: command.name ?? "",
         cwd: command.cwd ?? "",
         env: formatEnv(command.env),
-        color: command.color ?? "",
+        color: command.color,
       },
       async (answer) => {
         const current = latestCommands();
@@ -360,7 +344,7 @@ export const CommandList = memo(function CommandList({ resolved, height, onOpenT
             >
               {/* Its name if any; the line is in the tooltip. */}
               <span className="list-main">
-                <span className="list-label command-label" style={command.color ? { color: colorVariable(command.color) } : undefined}>
+                <span className="list-label command-label" style={{ color: labelColorVariable(command.color) }}>
                   {command.name ?? command.command}
                 </span>
                 {/* `env` on unnamed rows only: it changes what the command does, the folder does not. */}

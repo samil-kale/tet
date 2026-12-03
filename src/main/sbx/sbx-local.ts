@@ -5,10 +5,12 @@ import { isRecord, logFailure, readJson, writeJson } from "../util/json-file";
 import { seal, unseal } from "../util/sealed";
 
 /** What the file holds per project id: the Environment's values by env name, encrypted by the OS and
- *  base64-wrapped, and the skills unless it is all off (EMPTY_SBX_SKILLS). */
+ *  base64-wrapped, the skills unless it is all off (EMPTY_SBX_SKILLS), and the host whose account is
+ *  passed on. */
 interface StoredSbxLocal {
   environment: Record<string, string>;
   skills?: SbxSkillsSettings;
+  accountHost?: string;
 }
 
 function emptyLocal(): StoredSbxLocal {
@@ -50,13 +52,17 @@ function toLocal(project: Record<string, unknown>): StoredSbxLocal {
   if (skills) {
     local.skills = skills;
   }
+  if (typeof project.accountHost === "string" && project.accountHost !== "") {
+    local.accountHost = project.accountHost;
+  }
   return local;
 }
 
 /**
  * The values of the SBX Settings' Environment, which tet.json never holds (its rows are only names),
- * and its Skills, which names this machine's folders. A value leaves this class only decrypted into
- * a sandboxed tab's `sbx run` (sbx.ts's sandboxEnv); the renderer never sees one.
+ * its Skills, which names this machine's folders, and the host whose account the sandboxes get: an
+ * account is the user's to pass on, and tet.json a sandbox's to write. A value leaves this class only
+ * decrypted into a sandboxed tab's `sbx run` (sbx.ts's sandboxEnv); the renderer never sees one.
  */
 export class SbxLocalStore {
   private readonly file: string;
@@ -73,6 +79,7 @@ export class SbxLocalStore {
     return {
       environment: [...(await this.environmentValues(projectId)).keys()],
       skills: this.skills(projectId),
+      accountHost: this.accountHost(projectId),
     };
   }
 
@@ -81,10 +88,15 @@ export class SbxLocalStore {
     return structuredClone(this.projects[projectId]?.skills ?? EMPTY_SBX_SKILLS);
   }
 
+  /** The host whose account a sandboxed tab of the project gets (SbxStoredLocal.accountHost). */
+  accountHost(projectId: string): string | undefined {
+    return this.projects[projectId]?.accountHost;
+  }
+
   /**
    * Keeps what the dialog's rows hold: a typed value, else the stored one of the name the row was
-   * opened under (`from`), so it follows a rename; a removed row's goes. And the skills as
-   * given. Throws before changing anything when the OS offers no encryption (`seal`).
+   * opened under (`from`), so it follows a rename; a removed row's goes. And the skills and the
+   * account's host as given. Throws before changing anything when the OS offers no encryption (`seal`).
    */
   async update(projectId: string, local: SbxLocalSave): Promise<void> {
     const current = this.projects[projectId] ?? emptyLocal();
@@ -102,6 +114,9 @@ export class SbxLocalStore {
     const skills = toSkills(local.skills);
     if (skills) {
       next.skills = skills;
+    }
+    if (local.accountHost !== undefined) {
+      next.accountHost = local.accountHost;
     }
     this.setProject(projectId, next);
   }
@@ -141,7 +156,7 @@ export class SbxLocalStore {
       return;
     }
     const next = { ...this.projects, [projectId]: local };
-    if (Object.keys(local.environment).length === 0 && !local.skills) {
+    if (Object.keys(local.environment).length === 0 && !local.skills && local.accountHost === undefined) {
       delete next[projectId];
     }
     // Renamed into place: `load` reads a half-written file as none, and the next save would keep that.

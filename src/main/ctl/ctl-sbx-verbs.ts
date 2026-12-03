@@ -64,6 +64,7 @@ export function sbxVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"sbx-"
       settings?: SbxProjectSettings;
       skills?: SbxSkillsSettings;
       environmentValues?: Record<string, string>;
+      accountHost?: string;
     },
     switching = false,
   ): Promise<Answer<ControlResults["sbx-set-enabled"]>> => {
@@ -76,19 +77,19 @@ export function sbxVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"sbx-"
     }
     const reading = await readySbx(found);
     const settings = await deps.sbx.settings(found);
-    const { skills } = await deps.sbx.stored(found.id);
+    const stored = await deps.sbx.stored(found.id);
     if (!settings.enabled && !switching) {
       throw new ControlError("bad_args", `SBX is disabled for ${found.name}: sbx-set-enabled on first`);
     }
-    const next = edit({ settings, skills });
-    const request = next.settings ?? settings;
-    const nextSkills = next.skills ?? skills;
+    // Spread last: an `accountHost` given as undefined passes none on any more.
+    const next = { settings, environmentValues: {}, ...stored, ...edit({ settings, skills: stored.skills }) };
     const saved = await deps.sbx.save(
       found,
-      request,
+      next.settings,
       {
-        environment: { ...keptValues(request.environment), values: next.environmentValues ?? {} },
-        skills: nextSkills,
+        environment: { ...keptValues(next.settings.environment), values: next.environmentValues },
+        skills: next.skills,
+        accountHost: next.accountHost,
       },
       reading,
     );
@@ -96,8 +97,8 @@ export function sbxVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"sbx-"
       throw new ControlError("internal", saved.error);
     }
     const { problems } = saved;
-    const applied = withoutProblems(request, nextSkills, problems);
-    const restartRequired = sbxNeedsRestart(settings, skills, applied.settings, applied.skills);
+    const applied = withoutProblems(next.settings, next.skills, problems);
+    const restartRequired = sbxNeedsRestart(settings, stored, applied.settings, { ...next, skills: applied.skills });
     return { result: { saved: true, restartRequired, ...(Object.keys(problems).length > 0 ? { notApplied: problems } : {}) } };
   };
 
@@ -279,6 +280,17 @@ export function sbxVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"sbx-"
         }
         return { skills: next };
       });
+    },
+
+    "sbx-set-account": async (args, caller) => {
+      const passed = onOff(args, "value");
+      const { project } = refFrom(args, caller);
+      const accountHost = passed ? await deps.sbx.projectAccountHost(project.id) : undefined;
+      // As the dialog's checkbox, locked where there is none.
+      if (passed && accountHost === undefined) {
+        throw new ControlError("bad_args", `${project.name}'s host has no account in TET: the user adds one under Accounts in Settings`);
+      }
+      return editSbx(args, caller, () => ({ accountHost }));
     },
   };
 }

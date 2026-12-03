@@ -54,6 +54,7 @@ import {
   issueMarkdown,
   NoAccountError,
   NoRemoteError,
+  hostAccount,
   onHost,
   onTracker,
   parseRemoteUrl,
@@ -1018,6 +1019,12 @@ describe("the issues of a tracker", () => {
         "no account",
       );
       assert.equal(await trackerAccount(accountsOf(account("unreadable")), repositoryAt(root, ORIGIN)), undefined, "no token");
+    });
+
+    it("finds a host's first account by the host alone, in any case", async () => {
+      const accounts = accountsOf(account("c", "gitlab.example.com"), account("a"), account("b"));
+      assert.equal((await hostAccount(accounts, "GitHub.com"))?.user, "a");
+      assert.equal(await hostAccount(accounts, "example.com"), undefined);
     });
   });
 

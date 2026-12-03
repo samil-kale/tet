@@ -29,6 +29,8 @@ export interface SbxAccess {
   anyAgentInstalled(): Promise<boolean>;
   settings(project: Project): Promise<SbxProjectSettings>;
   stored(projectId: string): Promise<SbxStoredLocal>;
+  /** The host whose account the project's host tabs get; undefined without one. */
+  projectAccountHost(projectId: string): Promise<string | undefined>;
   /** sbx-settings.ts's readProjectSbxProblems. */
   problems(
     project: Project,
@@ -62,16 +64,19 @@ export interface SbxAccessDeps {
   /** requirements.ts's. */
   anyAgentInstalled: () => Promise<boolean>;
   channel: () => SandboxChannel;
+  /** SbxAccess.projectAccountHost. */
+  projectAccountHost: (projectId: string) => Promise<string | undefined>;
 }
 
 /** The SbxAccess of this machine's sbx. */
-export function sbxAccess({ sbxLocal, sbxAccounts, notice, anyAgentInstalled, channel }: SbxAccessDeps): SbxAccess {
+export function sbxAccess({ sbxLocal, sbxAccounts, notice, anyAgentInstalled, channel, projectAccountHost }: SbxAccessDeps): SbxAccess {
   return {
     // No PATH re-read: tet-ctl follows no install, the dialog's "Check again" does.
     status: (project) => readSbxReading(project.path, { projectId: project.id }, false, channel()),
     anyAgentInstalled,
     settings: (project) => readSbxSettings(project.path),
     stored: (projectId) => sbxLocal.stored(projectId),
+    projectAccountHost,
     problems: readProjectSbxProblems,
     save: (project, request, local, known) => saveProjectSbx({ sbxLocal, notice }, project, request, local, known),
     accounts: () => sbxAccounts.list(),

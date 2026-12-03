@@ -1,9 +1,10 @@
 import { envNameKey, envRowRefusal, profileNameRefusal, usedBy } from "../../shared/env-rules";
 import type { EnvEdit, EnvProfile, EnvProfileEdit } from "../../shared/types/environment";
+import type { LabelColor } from "../../shared/types/project";
 import { PLATFORM } from "../platform";
 import { ActionLink } from "../ui/ActionLink";
 import { useAnchoredMenu, type ContextMenuEntry } from "../ui/ContextMenu";
-import { Checkbox, FieldColumn, FieldRow, TextField } from "../ui/Field";
+import { Checkbox, ColorField, FieldColumn, FieldRow, TextField } from "../ui/Field";
 import { IconButton } from "../ui/IconButton";
 import { CloseIcon } from "../ui/icons";
 import {
@@ -31,6 +32,7 @@ type EnvRow = Row<{ name: string; from?: string; fromProfile?: string; value: st
 export type ProfileRow = Row<{
   profileId?: string;
   name: string;
+  color?: LabelColor;
   isDefault: boolean;
   projects: string[];
   variables: EnvRow[];
@@ -55,10 +57,11 @@ function newProfileName(profiles: ProfileRow[]): string {
 
 /** The stored profiles as the tab opens with them. */
 export function profileRows(profiles: EnvProfile[]): ProfileRow[] {
-  return profiles.map(({ id, name, isDefault, projects, variables }) =>
+  return profiles.map(({ id, name, color, isDefault, projects, variables }) =>
     withId({
       profileId: id,
       name,
+      color,
       isDefault,
       projects,
       variables: atLeastOne(
@@ -81,9 +84,10 @@ function envEdit(row: EnvRow): EnvEdit | undefined {
 
 /** The profiles as Save sends them. */
 export function profileEdits(profiles: ProfileRow[]): EnvProfileEdit[] {
-  return profiles.map(({ profileId, name, isDefault, variables }) => ({
+  return profiles.map(({ profileId, name, color, isDefault, variables }) => ({
     id: profileId,
     name: name.trim(),
+    color,
     isDefault,
     variables: variables.flatMap((row) => envEdit(row) ?? []),
   }));
@@ -258,6 +262,11 @@ export function EnvProfiles({ profiles, marks, shownId, onShow, onChange, encryp
               value={shown.name}
               error={marks.get(shown.id)?.name}
               onChange={(name) => onChange((rows) => patched(rows, shown.id, { name }))}
+            />
+            <ColorField
+              label="Color (optional)"
+              value={shown.color}
+              onChange={(color) => onChange((rows) => patched(rows, shown.id, { color }))}
             />
             <RowSection
               label="Environment variables"

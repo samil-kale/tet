@@ -8,7 +8,7 @@ import { SettingsStore } from "../../src/main/store/settings";
 import { EMPTY_SBX_SETTINGS } from "../../src/shared/types/sbx";
 import type { NoticeSeverity } from "../../src/shared/types/app";
 import { PlaceResolver, type AgentPlaces, type PlaceReads } from "../../src/main/terminals/place-resolver";
-import { CommandPlace, HostPlace, SandboxPlace, type PlaceContext } from "../../src/main/terminals/tab-place";
+import { CommandPlace, HostPlace, SandboxPlace, type PlaceContext, type SbxStart } from "../../src/main/terminals/tab-place";
 import type { TabState } from "../../src/main/terminals/tab-state";
 import { tempDir } from "../helpers";
 
@@ -32,7 +32,10 @@ function sbxAnswering(enabled: boolean, notReady?: string): { reads: PlaceReads;
 }
 
 /** A resolver for the repository with an agent that has a sandbox, its notices collected. */
-function resolver(reads: PlaceReads, { sbxOnly = false, sandboxed = true } = {}) {
+function resolver(
+  reads: PlaceReads,
+  { sbxOnly = false, sandboxed = true, accountHost }: { sbxOnly?: boolean; sandboxed?: boolean; accountHost?: string } = {},
+) {
   const root = tempDir("tet-place-resolver-");
   const notices: { severity: NoticeSeverity; message: string }[] = [];
   const onNotice = (severity: NoticeSeverity, message: string): void => {
@@ -46,11 +49,13 @@ function resolver(reads: PlaceReads, { sbxOnly = false, sandboxed = true } = {})
     host: new HostPlace(context, {}, () => undefined),
     ...(sandboxed && { sandbox: new SandboxPlace(context) }),
   };
+  const sbxLocal = new SbxLocalStore(root);
+  sbxLocal.restore(AT.ref.projectId, { environment: {}, accountHost });
   const resolving = new PlaceResolver(
     AT,
     new SettingsStore(root),
-    new SbxLocalStore(root),
-    { placeContext: () => context, onNotice, sandboxChannel: () => ({}) },
+    sbxLocal,
+    { placeContext: () => context, onNotice, sandboxChannel: () => ({}), sandboxAccount: async (host) => ({ ACCOUNT_OF: host }) },
     reads,
   );
   return { resolving, places, notices };
@@ -137,6 +142,27 @@ describe("where a start runs a tab", () => {
       assert.equal(place === "stranded" ? undefined : place.sandbox, places.sandbox?.name);
       assert.deepEqual(warmed, [places.sandbox?.name]);
       assert.deepEqual(notices, []);
+    });
+
+    it("gives the start the account of the host passed on, and of no other", async () => {
+      for (const [accountHost, account] of [
+        ["github.com", { ACCOUNT_OF: "github.com" }],
+        [undefined, {}],
+      ] as const) {
+        const { resolving, places } = resolver(sbxAnswering(true).reads, { accountHost });
+        const { sandbox } = places;
+        assert.ok(sandbox);
+        const started: SbxStart[] = [];
+        sandbox.starting = (start) => {
+          started.push(start);
+          return places.host;
+        };
+        await resolving.resolvePlace(tab(), places);
+        assert.deepEqual(
+          started.map((start) => start.account),
+          [account],
+        );
+      }
     });
 
     it("keeps a session made on this machine there, said once per repository or worktree", async () => {
