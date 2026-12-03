@@ -26,7 +26,7 @@ import { confirmed, confirmedFollowUp, filled, prompt } from "../../ui/Dialog";
 import { askLogin } from "../../git/GitLogin";
 import { Checkbox, SuggestField } from "../../ui/Field";
 import { FilterField } from "../../ui/FilterField";
-import { RowSpacer, TREE_ROW_HEIGHT, useWindowedRows } from "../../ui/use-windowed-rows";
+import { RowSpacer, LIST_ROW_HEIGHT, useWindowedRows } from "../../ui/use-windowed-rows";
 import { named } from "../../ui/named";
 import type { CollapseExpandAll } from "../../ui/CollapseExpandAllButton";
 import { notify } from "../../ui/Notices";
@@ -264,7 +264,7 @@ export const ChangesList = memo(function ChangesList({
     [root, expanded, filtering],
   );
   const scroller = useRef<HTMLDivElement>(null);
-  const windowing = useWindowedRows(scroller, changes.length > 0 ? rows.length : 0, "--tree-row-height", TREE_ROW_HEIGHT);
+  const windowing = useWindowedRows(scroller, changes.length > 0 ? rows.length : 0, "--list-row-height", LIST_ROW_HEIGHT);
   /** What each row's checkbox stands for, read once per tree rather than per row and render. */
   const filesOf = useMemo(() => filesByNode([root]), [root]);
   const shownFiles = filesOf.get(ROOT_ID)!;

@@ -4,8 +4,8 @@ import { useElementSize } from "./use-element-size";
 /** A list shorter than this draws every row, as an unwindowed one does. */
 export const WINDOW_MIN_ROWS = 200;
 
-/** `--tree-row-height` of styles.css, where the variable can't be read. */
-export const TREE_ROW_HEIGHT = 24;
+/** `--list-row-height` of styles.css, where the variable can't be read. */
+export const LIST_ROW_HEIGHT = 26;
 
 /** `--two-line-row-height` of styles.css, likewise. */
 export const TWO_LINE_ROW_HEIGHT = 52;
@@ -41,7 +41,7 @@ export function scrollTopFor(index: number, rowHeight: number, scrollTop: number
   return top + rowHeight > scrollTop + viewport ? top + rowHeight - viewport : scrollTop;
 }
 
-/** A CSS length variable of `element` in px, e.g. `--tree-row-height`; `fallback` where unreadable. */
+/** A CSS length variable of `element` in px, e.g. `--list-row-height`; `fallback` where unreadable. */
 function readHeight(element: HTMLElement, variable: string, fallback: number): number {
   const value = Number.parseFloat(getComputedStyle(element).getPropertyValue(variable));
   return value > 0 ? value : fallback;
@@ -62,7 +62,7 @@ export interface WindowedRows {
 
 /**
  * Draws only the rows of a long list that the scroller shows, for rows of one fixed height (`heightVariable`
- * of the scroller, e.g. `--tree-row-height`), standing in for the rest with the spacers `before` and
+ * of the scroller, e.g. `--list-row-height`), standing in for the rest with the spacers `before` and
  * `after`. Below `WINDOW_MIN_ROWS`, or while `enabled` is false, it draws everything: a short list
  * is unchanged. The scroller holds nothing but the rows, so its scrollTop is the offset into them.
  */

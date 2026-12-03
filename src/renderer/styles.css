@@ -354,7 +354,9 @@ textarea:focus,
   --area-min-width: 230px;
   --area-min-height: 120px;
   --content-min-width: 320px;
-  --list-row-height: 28px;
+  /* Every row of one line: the lists', the trees' and the Graph's, whose lanes are drawn to it
+     (ROW_HEIGHT in CommitGraph.tsx). */
+  --list-row-height: 26px;
   /* What parts the hover and the selection of two rows one below the other, taken from the rows' own
      height. */
   --row-gap: 2px;
@@ -380,9 +382,6 @@ textarea:focus,
   --popup-width: min(450px, 100vw);
   /* As `CLOSE_MS` (use-closing.ts). */
   --popup-fade: 0.1s;
-  /* The rows of the trees that nest deep or draw: the Explorer, Search and the Graph, whose lanes
-     are drawn to it (ROW_HEIGHT in CommitGraph.tsx). */
-  --tree-row-height: 24px;
   /* One height for every single-line field, and for a button beside one: input,
      .dropdown-trigger, .radio-option, .button, and the rows built to sit level with them. */
   --field-height: 28px;
@@ -642,11 +641,6 @@ textarea:focus,
 
 .section.grows {
   flex: 1;
-}
-
-/* The Graph: a row's lanes, then its subject and author, as VS Code's graph rows. */
-.graph-tree .tree-row {
-  height: var(--tree-row-height);
 }
 
 /* The lanes fade into their colors once the state lands: the lines' stroke and the nodes' fill, not a
@@ -1064,13 +1058,6 @@ textarea:focus,
 .status-list-item.active {
   background-color: var(--tet-list-activeSelectionBackground);
   color: var(--tet-list-activeSelectionForeground);
-}
-
-/* Rows shaped the same across lanes: the files lane's Explorer tree and the Search section under
-   it, and the git lane's Local Changes and Branches. It nests arbitrarily deep, so rows set
-   `padding-left` inline. */
-.dense-tree :is(.tree-header, .tree-row) {
-  height: var(--tree-row-height);
 }
 
 /* A file icon is a glyph of Seti's font (lanes/files/file-icons.ts), centred in the chevron's

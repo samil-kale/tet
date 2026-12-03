@@ -19,7 +19,7 @@ import { INDENT_BASE, INDENT_STEP, TreeRow, ChevronBox } from "../../ui/tree-row
 import { SEPARATOR, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { askName, confirmed } from "../../ui/Dialog";
 import { FilterField } from "../../ui/FilterField";
-import { RowSpacer, TREE_ROW_HEIGHT, useWindowedRows } from "../../ui/use-windowed-rows";
+import { RowSpacer, LIST_ROW_HEIGHT, useWindowedRows } from "../../ui/use-windowed-rows";
 import { named } from "../../ui/named";
 import type { CollapseExpandAll } from "../../ui/CollapseExpandAllButton";
 
@@ -155,7 +155,7 @@ export const Explorer = memo(function Explorer({
 
   const flat = useMemo(() => visibleRows(shown, (node) => filtering || isExpanded(node, expanded)), [shown, expanded, filtering]);
   const scroller = useRef<HTMLDivElement>(null);
-  const windowing = useWindowedRows(scroller, flat.length, "--tree-row-height", TREE_ROW_HEIGHT);
+  const windowing = useWindowedRows(scroller, flat.length, "--list-row-height", LIST_ROW_HEIGHT);
   const { windowed, scrollToRow } = windowing;
 
   // Reveals the selected file in the innermost root containing it.

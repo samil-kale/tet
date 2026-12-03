@@ -6,7 +6,7 @@ import type { ResolvedRef } from "../../resolved-ref";
 import { FilterField } from "../../ui/FilterField";
 import { IconButton } from "../../ui/IconButton";
 import { useLatest } from "../../ui/use-latest";
-import { RowSpacer, TREE_ROW_HEIGHT, useWindowedRows } from "../../ui/use-windowed-rows";
+import { RowSpacer, LIST_ROW_HEIGHT, useWindowedRows } from "../../ui/use-windowed-rows";
 import { CommitIcon, MessageIcon, PathIcon, UserIcon, type IconProps } from "../../ui/icons";
 import { COLUMN_STEP, INDENT_BASE, TreeRow } from "../../ui/tree-row";
 import { STATUS_LETTER } from "./ChangesList";
@@ -14,10 +14,10 @@ import { graphRefColors, layoutGraph, nodeLane, type GraphColor, type GraphRow }
 
 /*
  * The lanes are drawn as VS Code's graph draws them (`renderSCMHistoryItemGraph`), in its geometry
- * at the height of every tree row that draws (`--tree-row-height` in styles.css): a lane is as wide
+ * at the height of every row of one line (`--list-row-height` in styles.css): a lane is as wide
  * as half a row is high, so an arc from one lane to the next is a quarter circle.
  */
-const ROW_HEIGHT = 24;
+const ROW_HEIGHT = 26;
 const LANE_WIDTH = ROW_HEIGHT / 2;
 const CURVE_RADIUS = 5;
 const CIRCLE_RADIUS = 4;
@@ -274,7 +274,7 @@ export function CommitGraph({
     return list;
   }, [commits, rows, open, files]);
   const scroller = useRef<HTMLDivElement>(null);
-  const windowing = useWindowedRows(scroller, lines.length, "--tree-row-height", TREE_ROW_HEIGHT);
+  const windowing = useWindowedRows(scroller, lines.length, "--list-row-height", LIST_ROW_HEIGHT);
   const openRef = useLatest(open);
   const filesRef = useLatest(files);
   const onOpenDiffRef = useLatest(onOpenDiff);
