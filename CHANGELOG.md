@@ -3,6 +3,16 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.30.0 (2026-12-04)
+
+- **Environment profiles.** The environment variables in Settings are kept in profiles, and a project and its worktrees run in the one picked from the project's menu, its name drawn in the profile's color. The variables you have become the profile Standard.
+- **An agent's folder per profile.** A variable naming an agent's own folder, such as `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, now also decides which sessions TET lists, so projects can run under different accounts.
+- **Annotate files.** Comment on a selection in an editor tab, or on a change of a diff, then send all annotations to a running agent from the tab's bar.
+- **The host's account in a sandbox.** SBX Settings can pass the account of the project's host to its sandboxes. An Environment row there takes only its own value now, never a variable of TET's, and a project with SBX enabled runs in no environment profile.
+- **More for agents through `tet-ctl`.** Open a pull or merge request, archive and reopen tabs, manage environment profiles and pass an account to the sandboxes.
+- **Find people by full name.** The pickers and filters for people match the full name beside the login.
+- **Fixes.** Rows have one height in every list and a gap between hover and selection, Settings and SBX Settings group their fields, and Escape in Annotate reaches the agent instead of ending it. `tet-ctl` refuses an internal comment where the host has none, instead of posting it for everyone.
+
 ## 0.29.5 (2026-12-01)
 
 - **Pull or merge requests from any branch.** The dialog opens one from any local branch, the checked-out one first, and pushes that branch beforehand without checking it out. The Pull Requests section has a button to open one too.
