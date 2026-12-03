@@ -3149,8 +3149,7 @@ button.change-request-check:hover {
   display: grid;
   grid-template-columns: max-content 150px minmax(0, 1fr) 120px;
   column-gap: 16px;
-  row-gap: 2px;
-  margin-top: 5px;
+  row-gap: 4px;
 }
 
 .sbx-skills-cell {
@@ -3263,11 +3262,6 @@ button.change-request-check:hover {
   width: var(--field-width);
 }
 
-.sbx-mcp-add {
-  display: flex;
-  gap: 16px;
-}
-
 .sbx-arrow {
   color: var(--tet-descriptionForeground);
 }
@@ -3305,16 +3299,6 @@ button.change-request-check:hover {
   width: calc(var(--field-width) - var(--icon-size) - 8px);
 }
 
-.sbx-settings-dialog > .dialog-body > .checkbox-label .dialog-detail {
-  margin-top: 3px;
-}
-
-/* Twice the body's gap, so it reads as its own section below the checkbox; laid out as one
-   (`.checkbox-label`). */
-.sbx-governance {
-  margin-top: 8px;
-}
-
 /* visibility, not display: kept laid out, so an organization turning up doesn't move the rows below. */
 .sbx-governance.hidden {
   visibility: hidden;
@@ -3326,11 +3310,15 @@ button.change-request-check:hover {
 }
 
 /* The Docker account (SbxAccounts.tsx), below the project's switch or a blocked wall: set off by a
-   divider with twice the body's gap on both sides. */
+   divider with the body's gap on both sides. */
 .sbx-account {
-  margin-top: 8px;
-  padding-top: 16px;
+  padding-top: var(--dialog-field-gap);
   border-top: 1px solid var(--tet-app-border);
+}
+
+/* A blocked wall's list: the body's gap already sets it off from what follows. */
+.sbx-settings-dialog .requirement-list {
+  margin-bottom: 0;
 }
 
 .sbx-account-status {
@@ -3406,12 +3394,6 @@ button.change-request-check:hover {
   min-height: 0;
 }
 
-/* Each tab scrolls on its own once its rows outgrow the dialog. */
-.sbx-settings-tab {
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-}
-
 /* A fieldset, so a held run disables every field at once (`DialogFrame`'s `locked`): none of its
    own border, padding or min-content width. */
 .dialog-body {
@@ -3464,9 +3446,11 @@ button.change-request-check:hover {
 }
 
 /* A checkbox's label in a field group is a control's, not the group's label; so is what the Info
-   tab's row says beside its name. */
+   tab's row says beside its name, and what SBX's governance and Docker account say. */
 .dialog-field .checkbox-label > span,
-.dialog-field .settings-info-row > span:last-child {
+.dialog-field .settings-info-row > span:last-child,
+.dialog-field .sbx-governance span,
+.dialog-field .sbx-account-status span {
   color: var(--tet-foreground);
 }
 
@@ -3608,7 +3592,8 @@ button.change-request-check:hover {
   margin-right: 6px;
 }
 
-/* Each field of a tab is a subject of its own, so it stands further from the next than in a form. */
+/* The settings' and the SBX Settings' dialog. Each field of a tab is a subject of its own, so it
+   stands further from the next than in a form. */
 .settings-dialog {
   --dialog-field-gap: 20px;
 }

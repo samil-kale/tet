@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { SBX_MCP_NEEDS_AUTH, type SbxRegisteredMcp } from "../../shared/types/sbx";
 import { useAnchoredMenu, type ContextMenuEntry } from "../ui/ContextMenu";
+import { FieldRow } from "../ui/Field";
 import { IconButton } from "../ui/IconButton";
 import { LogInIcon } from "../ui/icons";
 import { EditRow, patched, RowInput, RowSection, typedRows, withId, type Row } from "../ui/RowSection";
@@ -115,8 +116,7 @@ export function SbxMcpSection({ rows, registered, ask, setRows, markOf, onSignIn
         );
       }}
       add={
-        <div className="sbx-mcp-add">
-          {typed.add}
+        <FieldRow>
           <button
             type="button"
             className="action-link"
@@ -128,7 +128,8 @@ export function SbxMcpSection({ rows, registered, ask, setRows, markOf, onSignIn
             + Add registered server…
           </button>
           {menu.render(entries, "dropdown-menu")}
-        </div>
+          {typed.add}
+        </FieldRow>
       }
     />
   );

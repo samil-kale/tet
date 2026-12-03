@@ -18,7 +18,7 @@ import { SbxAccounts, accountMarks, fromAccounts, toAccountEdits, type AccountRo
 import { DialogFrame, useSubmit } from "../ui/DialogFrame";
 import { confirmed, refusal } from "../ui/Dialog";
 import { RestartNote } from "../ui/RestartNote";
-import { Checkbox, DialogError, FieldColumn } from "../ui/Field";
+import { Checkbox, DialogError, FieldColumn, FieldGroup } from "../ui/Field";
 import { useBusy } from "../ui/use-busy";
 import { LandmarkIcon } from "../ui/icons";
 import { firstMark, patched } from "../ui/RowSection";
@@ -358,7 +358,7 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
   return (
     <DialogFrame
       header={tabbed ? { tabs, active: tab, onSelect: setTab } : { title: `SBX Settings - ${project.name}` }}
-      className={showsAccount ? "sbx-settings-dialog tall ready" : "sbx-settings-dialog tall"}
+      className={showsAccount ? "settings-dialog sbx-settings-dialog tall ready" : "settings-dialog sbx-settings-dialog tall"}
       busy={busy}
       locked={holding}
       error={refused ?? accountError}
@@ -399,25 +399,27 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
       )}
       {tabbed && tab === "general" && (
         <>
-          <Checkbox
-            checked={enabled}
-            disabled={locked || !signedIn}
-            onChange={editEnabled}
-            label="Enable SBX sandboxing for this project"
-          />
-          <div className={`sbx-governance${organization ? "" : " hidden"}`}>
-            <span className="sbx-governance-icon">
-              <LandmarkIcon />
-            </span>
-            <span className="sbx-governance-text">
-              Organization governance is active - <span className="dialog-emphasis">{organization}</span>
-            </span>
-          </div>
+          <FieldGroup label="Sandboxing">
+            <Checkbox
+              checked={enabled}
+              disabled={locked || !signedIn}
+              onChange={editEnabled}
+              label="Enable SBX sandboxing for this project"
+            />
+            <div className={`sbx-governance${organization ? "" : " hidden"}`}>
+              <span className="sbx-governance-icon">
+                <LandmarkIcon />
+              </span>
+              <span className="sbx-governance-text">
+                Organization governance is active - <span className="dialog-emphasis">{organization}</span>
+              </span>
+            </div>
+          </FieldGroup>
           {accountSection}
         </>
       )}
       {phase.kind === "ready" && tab !== "general" && (
-        <FieldColumn fill className="sbx-settings-tab">
+        <FieldColumn fill>
           <SbxSettingsFields
             section={tab}
             state={state}

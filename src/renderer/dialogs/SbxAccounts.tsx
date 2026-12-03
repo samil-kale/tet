@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { SbxAccount, SbxAccountEdit } from "../../shared/types/sbx";
 import { atLeastOne, EditRow, patched, RowInput, RowSection, SecretInput, typedRows, withId, type Row } from "../ui/RowSection";
-import { FieldColumn, FieldRow } from "../ui/Field";
+import { FieldColumn, FieldGroup, FieldRow } from "../ui/Field";
 import { IconButton } from "../ui/IconButton";
 import { CheckIcon, LogInIcon } from "../ui/icons";
 
@@ -85,28 +85,30 @@ export function SbxAccounts({
   const tokens = typedRows("access token", BLANK_ACCOUNT, setRows);
   return (
     <FieldColumn fill className="sbx-account">
-      <FieldRow className="sbx-account-status">
-        <span>
-          {!signedIn ? (
-            "Not signed in to Docker"
-          ) : signedInUser !== undefined ? (
-            <>
-              Signed in - <span className="dialog-emphasis">{signedInUser}</span>
-            </>
+      <FieldGroup label="Docker account">
+        <FieldRow className="sbx-account-status">
+          <span>
+            {!signedIn ? (
+              "Not signed in to Docker"
+            ) : signedInUser !== undefined ? (
+              <>
+                Signed in - <span className="dialog-emphasis">{signedInUser}</span>
+              </>
+            ) : (
+              "Signed in to Docker"
+            )}
+          </span>
+          {signedIn ? (
+            <button type="button" className="button secondary" disabled={busy} onClick={onSignOut}>
+              Sign out
+            </button>
           ) : (
-            "Signed in to Docker"
+            <button type="button" className="button secondary" disabled={busy} onClick={onBrowserSignIn}>
+              Sign in with browser
+            </button>
           )}
-        </span>
-        {signedIn ? (
-          <button type="button" className="button secondary" disabled={busy} onClick={onSignOut}>
-            Sign out
-          </button>
-        ) : (
-          <button type="button" className="button secondary" disabled={busy} onClick={onBrowserSignIn}>
-            Sign in with browser
-          </button>
-        )}
-      </FieldRow>
+        </FieldRow>
+      </FieldGroup>
       <RowSection
         label="Access tokens"
         rows={rows}

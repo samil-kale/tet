@@ -547,10 +547,9 @@ export function SbxSettingsFields({
             disabled={host === undefined}
             onChange={(next) => update("accountHost", () => (next ? host : undefined))}
           />
-          {host === undefined && <p className="dialog-detail">The project's host has no account in Settings.</p>}
         </FieldGroup>
         <RowSection
-          label="Environment"
+          label="Environment variables"
           rows={state.environment}
           renderRow={(row) => {
             const setVariable = (change: Partial<typeof row>): void => update("environment", (rows) => patched(rows, row.id, change));
