@@ -284,7 +284,7 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
           </>
         )
       }
-      className="settings-dialog tall"
+      className="settings-dialog app-settings-dialog tall"
       onCancel={onClose}
       primary={{ label: "Save", blocked, disabled: loading || loadFailed !== undefined, run: () => void save() }}
     >

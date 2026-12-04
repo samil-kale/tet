@@ -403,8 +403,8 @@ textarea:focus,
   /* `.dialog.wide`'s, the command dialog: its fields need more than `.dialog`'s width. */
   --dialog-wide-width: 620px;
   /* `.dialog.tall`'s, the fixed-height dialogs (settings, sbx, Add Repository): switching tabs or
-     loading a list must not resize them, and their tabs and lists need this much width. Capped to
-     the window. */
+     loading a list must not resize them, and their tabs and lists need this much width; the
+     settings' need more (`.app-settings-dialog`). Capped to the window. */
   --dialog-tall-width: 800px;
   --dialog-tall-height: 500px;
   --dialog-max-height: calc(100vh - 32px);
@@ -3349,6 +3349,12 @@ button.change-request-check:hover {
 /* Room for the description's box to be read and written at length. */
 .dialog.new-issue-dialog {
   width: 700px;
+}
+
+/* The settings' tabs hold more than the other tall dialogs' (`.dialog.tall`). */
+.dialog.app-settings-dialog {
+  width: 900px;
+  height: 620px;
 }
 
 .dialog:is(.change-request-dialog, .env-dialog) {
