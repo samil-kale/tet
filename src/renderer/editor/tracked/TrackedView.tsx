@@ -8,6 +8,7 @@ import type { TextWriting, TrackedActions } from "./tracked-actions";
 import { CommentBox, ReviewThreadCard, TrackedCard, TrackedEventLine } from "./ThreadCards";
 import { confirmDeleteOnTracker, TrackedBar } from "./TrackedBar";
 import { ChangeRequestCard } from "./ChangeRequestCard";
+import { useSelectionContextMenu } from "../../ui/use-selection-context-menu";
 
 /**
  * An issue's tab: a bar as a file's, with its actions, title and state, then, as VS Code's GitHub Pull
@@ -39,10 +40,11 @@ export function TrackedView({
   const { viewer } = issue;
   const request = changeRequestOf(issue);
   const noun = trackedNoun(issue).toLowerCase();
+  const selectionMenu = useSelectionContextMenu();
   return (
     <>
       <TrackedBar issue={issue} session={session} actions={actions} />
-      <div className="tracked-view">
+      <div className="tracked-view" onContextMenu={selectionMenu.onContextMenu}>
         <div className="tracked-columns">
           <div className="tracked-main">
             {request && <ChangeRequestCard request={request} viewer={viewer} actions={actions} />}
@@ -102,6 +104,8 @@ export function TrackedView({
           </div>
         </div>
       </div>
+      {/* Beside the view, not in it: its fade mask would reach the menu. */}
+      {selectionMenu.menu}
     </>
   );
 }

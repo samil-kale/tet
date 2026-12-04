@@ -2023,6 +2023,11 @@ button.change-request-check:hover {
     var(--tet-foreground) calc(var(--tabs-overflow) * (var(--tabs-fade-clear) + var(--tabs-fade)))
   );
   scroll-padding-inline-end: calc(var(--tabs-fade-clear) + var(--tabs-fade));
+  /* A pixel of scroll past the last tab, taken back from the gap before the +: Chromium rounds the
+     scroll range at a fractional size or scale up to a pixel short of the content's end, which
+     would clip the last tab's border. */
+  padding-inline-end: 1px;
+  margin-inline-end: -1px;
 }
 
 /* Needed too: the ::-webkit-scrollbar rule above outweighs scrollbar-width. */
