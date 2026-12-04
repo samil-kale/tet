@@ -170,10 +170,25 @@ interface TextFieldProps {
   ref?: Ref<HTMLInputElement>;
   /** See `Field`. */
   error?: string;
+  /** Enter runs this in place of the dialog's primary button, for a field whose own action is not
+   *  the dialog's (an account's sign-in under Settings' Save). */
+  onEnter?: () => void;
 }
 
 /** A `Field` holding the one-line input the dialogs' fields are built from. */
-export function TextField({ label, action, value, onChange, type = "text", placeholder, maxLength, disabled, ref, error }: TextFieldProps) {
+export function TextField({
+  label,
+  action,
+  value,
+  onChange,
+  type = "text",
+  placeholder,
+  maxLength,
+  disabled,
+  ref,
+  error,
+  onEnter,
+}: TextFieldProps) {
   const textMenu = useTextContextMenu(onChange);
   return (
     <Field label={label} action={action} error={error}>
@@ -184,6 +199,16 @@ export function TextField({ label, action, value, onChange, type = "text", place
         maxLength={maxLength}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
+        onKeyDown={
+          onEnter &&
+          ((event) => {
+            if (event.key === "Enter") {
+              // Not the form's submit, which runs the dialog's primary button.
+              event.preventDefault();
+              onEnter();
+            }
+          })
+        }
         onContextMenu={textMenu.onContextMenu}
         ref={ref}
       />

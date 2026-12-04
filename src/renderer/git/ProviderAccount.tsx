@@ -1,3 +1,4 @@
+import type { ActionResult } from "../../shared/types/action";
 import type { AddAccountResult, ProviderId } from "../../shared/types/providers";
 import { filled } from "../ui/Dialog";
 import { FieldGroup, TextField } from "../ui/Field";
@@ -34,7 +35,7 @@ export function subscribeAccounts(listener: () => void): () => void {
   return () => accountListeners.delete(listener);
 }
 
-export function accountsChanged(): void {
+function accountsChanged(): void {
   for (const listener of accountListeners) {
     listener();
   }
@@ -49,18 +50,32 @@ export async function addAccount(draft: AccountDraft): Promise<AddAccountResult>
   return result;
 }
 
+/** Removes the account, its stored token with it. */
+export async function removeAccount(accountId: string): Promise<ActionResult> {
+  const result = await window.tet.providers.removeAccount(accountId);
+  if (result.ok) {
+    accountsChanged();
+  }
+  return result;
+}
+
 interface AccountFieldsProps {
   value: AccountDraft;
   onChange: (draft: AccountDraft) => void;
+  /** An account already signed in with: its fields are dimmed, its token stored on this machine. */
+  stored?: boolean;
   /** What the host refused, under the token field: that is what it checks ("Bad credentials"). */
   error?: string;
+  /** Enter in a field signs in (`TextField`'s `onEnter`). */
+  onEnter?: () => void;
 }
 
 /**
  * Provider, host and token of an account; the token is validated on entry and never shown again.
- * Drawn by the add-repository dialog's account form and the Settings' Accounts tab alike.
+ * Drawn for a new account by Add Repository's Remote tab and the Settings' Accounts tab alike, and
+ * by the latter for a stored one too: that one is replaced by signing in anew, never edited.
  */
-export function AccountFields({ value, onChange, error }: AccountFieldsProps) {
+export function AccountFields({ value, onChange, stored, error, onEnter }: AccountFieldsProps) {
   /** Replaces the host only while it is empty or a provider default. */
   const pick = (provider: ProviderId): void =>
     onChange({
@@ -72,15 +87,18 @@ export function AccountFields({ value, onChange, error }: AccountFieldsProps) {
     <>
       {/* Which provider a token is for; each validates against its own API. */}
       <FieldGroup label="Provider">
-        <RadioGroup value={value.provider} options={PROVIDER_OPTIONS} onChange={pick} />
+        <RadioGroup value={value.provider} options={PROVIDER_OPTIONS} onChange={pick} disabled={stored} />
       </FieldGroup>
-      <TextField label="Host" value={value.host} onChange={(host) => onChange({ ...value, host })} />
+      <TextField label="Host" value={value.host} disabled={stored} onChange={(host) => onChange({ ...value, host })} onEnter={onEnter} />
       <TextField
         label="Personal access token"
         type="password"
         value={value.token}
+        placeholder={stored ? "••••••••" : undefined}
+        disabled={stored}
         onChange={(token) => onChange({ ...value, token })}
         error={error}
+        onEnter={onEnter}
       />
     </>
   );

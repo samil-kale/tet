@@ -765,11 +765,6 @@ textarea:focus,
   cursor: pointer;
 }
 
-/* Rows that are not picked (`AccountList` without `onSelect`): no pointer, and the hover rule skips them. */
-.master-row.static {
-  cursor: default;
-}
-
 /* An archived tab's agent icon stands further from its label than the 4px gap of the other rows. */
 .archive-row > .line-icon {
   margin-right: 4px;
@@ -1039,7 +1034,7 @@ textarea:focus,
 /* Every list's rows, one hover and one selection: the lanes', a status bar list's and the
    notification center's. */
 /* `:where` keeps the specificity of the selection rule below, which must win while hovered. */
-.list-row:where(:not(.made-elsewhere, .static, .disabled)):hover,
+.list-row:where(:not(.made-elsewhere, .disabled)):hover,
 .tree-header:hover,
 .tree-row:hover,
 /* The Explorer's rows inside the folder a dragged row would be moved into. */

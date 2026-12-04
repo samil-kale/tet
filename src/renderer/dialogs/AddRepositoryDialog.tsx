@@ -1,20 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLatest } from "../ui/use-latest";
 import type { GitLogin } from "../../shared/types/git";
 import type { AddRepositoryResult } from "../../shared/types/project";
-import type { ProviderAccount, RemoteRepository } from "../../shared/types/providers";
+import type { RemoteRepository } from "../../shared/types/providers";
 import { emptyLogin, GitLoginFields, loginReady } from "../git/GitLogin";
-import { AccountFields, accountReady, addAccount, emptyAccount } from "../git/ProviderAccount";
 import { forget } from "../identity";
 import { parentOf } from "../paths";
-import { ActionLink } from "../ui/ActionLink";
 import { DialogFrame, useSubmit, type DialogPrimary } from "../ui/DialogFrame";
 import { Dropdown } from "../ui/Dropdown";
 import { FieldColumn, lastDirectory, PathField, TextField } from "../ui/Field";
 import { FilterField } from "../ui/FilterField";
-import { useBusy } from "../ui/use-busy";
 import { fetchHeld } from "../ui/fetch-held";
-import { AccountList } from "./AccountList";
+import { AccountForm, AccountList, useAccountRows } from "./AccountList";
 
 /** Picked off an account's list, cloned from a url, or added from disk — initialized there where it
  *  holds no repository yet. Not in Dialog.tsx, which asks one question. */
@@ -34,47 +30,6 @@ function cloneFolder(url: string): string {
       .split(/[/\\:]/)
       .pop() ?? "";
   return segment.replace(/\.git$/, "");
-}
-
-/**
- * What the account form hands the dialog's frame while it is up: the frame's primary button is
- * this form's ("Add account"), so Enter in its fields runs it, and `busy` holds the frame as a
- * Save does. Lifted as the bar's `busy` is (`ProgressBar`); the host's refusal stays with the form,
- * under the token field.
- */
-type AccountSubmission = DialogPrimary & { busy: boolean };
-
-interface AccountFormProps {
-  onAdded: (account: ProviderAccount) => void;
-  onForm: (form: AccountSubmission | null) => void;
-}
-
-/** Provider, host and token (`AccountFields`), the frame's primary button adding them. */
-function AccountForm({ onAdded, onForm }: AccountFormProps) {
-  const [draft, setDraft] = useState(() => emptyAccount());
-  const { busy, refused, submit, changing } = useSubmit(async () => {
-    const result = await addAccount(draft);
-    if (!result.ok) {
-      return result.error;
-    }
-    onAdded(result.account);
-    return undefined;
-  });
-
-  const ready = accountReady(draft);
-  // The latest, for a submit the frame holds from an earlier render.
-  const submitRef = useLatest(submit);
-  useEffect(() => {
-    // Plain to see why it waits: host or token left empty.
-    onForm({ label: "Add account", disabled: !ready, busy, run: () => void submitRef.current() });
-    return () => onForm(null);
-  }, [ready, busy, onForm, submitRef]);
-
-  return (
-    <FieldColumn>
-      <AccountFields value={draft} onChange={changing(setDraft)} error={refused} />
-    </FieldColumn>
-  );
 }
 
 interface Namespace {
@@ -115,25 +70,25 @@ interface RemoteTabProps {
   /** The listing underway, on the dialog's bar (as `PromptFields.hold`): the header's progress bar
    *  is the only one. */
   hold: (held: boolean) => void;
-  /** See AccountSubmission. */
-  onForm: (form: AccountSubmission | null) => void;
-  /** Runs an account's removal as a held run of the dialog's frame: it deletes the stored token, so
-   *  the dialog stays up until the answer lands beside the row. */
-  runHeld: <T>(work: () => Promise<T>) => Promise<T>;
-  /** A held run (the account form's): its rows cannot be picked, as picking one unmounts the form. */
-  locked: boolean;
+  /** An account is being added or removed: the dialog holds its tabs and Cancel until it is done. */
+  onBusy: (busy: boolean) => void;
   /** Why the selected account's listing failed, for the frame's button row; undefined once listed. */
   onError: (message: string | undefined) => void;
 }
 
-function RemoteTab({ onClone, hold, onForm, runHeld, locked, onError }: RemoteTabProps) {
-  /** null while loading. */
-  const [accounts, setAccounts] = useState<ProviderAccount[] | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+function RemoteTab({ onClone, hold, onBusy, onError }: RemoteTabProps) {
   /** Loaded lists by account, kept while the dialog is open. */
   const [repos, setRepos] = useState<Record<string, RemoteRepository[]>>({});
   /** The accounts whose list was fetched in this dialog; a kept list in `repos` alone is still stale. */
   const [listed, setListed] = useState<Record<string, true>>({});
+  const accountRows = useAccountRows(onBusy, (account) => {
+    // A re-entered token may reach further, so the cached list is stale.
+    setRepos((current) => forget(current, account.id));
+    setListed((current) => forget(current, account.id));
+  });
+  /** The stored account shown, whose repositories are listed; none while a new one is. */
+  const selected = accountRows.shown?.account;
+  const selectedId = selected?.id ?? null;
   /** Why the last listing failed, reported on the button row (`onError`). Tagged with its account:
    *  another account's failure is not this one's. */
   const [listFailure, setListFailure] = useState<{ accountId: string; message: string } | undefined>(undefined);
@@ -143,20 +98,10 @@ function RemoteTab({ onClone, hold, onForm, runHeld, locked, onError }: RemoteTa
     return () => onError(undefined);
   }, [listError, onError]);
   const [filter, setFilter] = useState("");
-  /** The group picked in this dialog, "" for all; undefined while none was picked here. Tagged with its
-   *  account: groups are per account, so a pick would filter another's list to nothing. */
-  const [picked, setPicked] = useState<{ accountId: string; namespace: string } | undefined>(undefined);
-  const namespace = picked?.accountId === selectedId ? picked.namespace : null;
-  const [adding, setAdding] = useState(false);
-
-  useEffect(() => {
-    void window.tet.providers.accounts().then((list) => {
-      setAccounts(list);
-      setSelectedId(list[0]?.id ?? null);
-      // Straight into the form when there is no account.
-      setAdding(list.length === 0);
-    });
-  }, []);
+  /** The groups picked in this dialog by account, "" for all: groups are per account, so one pick
+   *  would filter another's list to nothing. */
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const namespace: string | undefined = selectedId !== null ? picked[selectedId] : undefined;
 
   useEffect(() => {
     if (selectedId === null || listed[selectedId]) {
@@ -195,27 +140,10 @@ function RemoteTab({ onClone, hold, onForm, runHeld, locked, onError }: RemoteTa
     };
   }, [selectedId, listed, hold]);
 
-  const accountAdded = (account: ProviderAccount): void => {
-    // Replace, not append: a fresh token answers with the same account id.
-    setAccounts((current) => [...(current ?? []).filter((entry) => entry.id !== account.id), account]);
-    // A re-entered token may reach further, so the cached list is stale.
-    setRepos((current) => forget(current, account.id));
-    setListed((current) => forget(current, account.id));
-    setSelectedId(account.id);
-    setAdding(false);
-  };
-
-  const accountRemoved = (account: ProviderAccount): void => {
-    const remaining = (accounts ?? []).filter((entry) => entry.id !== account.id);
-    setAccounts(remaining);
-    setSelectedId((current) => (current === account.id ? (remaining[0]?.id ?? null) : current));
-  };
-
   /** Stores the pick on its account, so the tab opens there next time. */
   const pickNamespace = (next: string): void => {
     if (selectedId !== null) {
-      setPicked({ accountId: selectedId, namespace: next });
-      setAccounts((current) => (current ?? []).map((entry) => (entry.id === selectedId ? { ...entry, namespace: next } : entry)));
+      setPicked((current) => ({ ...current, [selectedId]: next }));
       void window.tet.providers.setNamespace(selectedId, next);
     }
   };
@@ -225,7 +153,7 @@ function RemoteTab({ onClone, hold, onForm, runHeld, locked, onError }: RemoteTa
   const groups = useMemo(() => namespacesOf(list ?? []), [list]);
   /** The dropdown's value: this dialog's pick, else the stored group, else the first row's (the
    *  list is sorted by recent activity). "All" only when that group is gone from the list. */
-  const stored = (accounts ?? []).find((entry) => entry.id === selectedId)?.namespace;
+  const stored = selected?.namespace;
   const wanted = namespace ?? stored ?? (list?.[0] ? parentOf(list[0].fullName) : "");
   const active = wanted === "" || groups.some((group) => group.path === wanted) ? wanted : "";
   const filtered = (list ?? []).filter(
@@ -234,58 +162,40 @@ function RemoteTab({ onClone, hold, onForm, runHeld, locked, onError }: RemoteTa
 
   return (
     <div className="master-detail">
-      <AccountList
-        accounts={accounts ?? []}
-        selectedId={adding ? null : selectedId}
-        onSelect={(accountId) => {
-          setSelectedId(accountId);
-          setAdding(false);
-        }}
-        runHeld={runHeld}
-        locked={locked}
-        onRemoved={accountRemoved}
-      >
-        <div className="master-add">
-          <ActionLink onClick={() => setAdding(true)}>+ Add account...</ActionLink>
-        </div>
-      </AccountList>
-      <FieldColumn fill className="remote-main">
-        {adding ? (
-          <AccountForm onAdded={accountAdded} onForm={onForm} />
-        ) : selectedId === null ? (
-          <div className="placeholder">No account yet — add one to browse its repositories.</div>
-        ) : (
-          <>
-            {/* Only with more than one group. */}
-            {groups.length > 1 && (
-              <Dropdown
-                value={active}
-                onChange={pickNamespace}
-                options={[
-                  { value: "", label: `All repositories (${list?.length ?? 0})` },
-                  ...groups.map((group) => ({
-                    value: group.path,
-                    // Non-breaking: leading plain spaces collapse.
-                    label: `${"\u00a0\u00a0".repeat(group.depth)}${group.path} (${group.count})`,
-                  })),
-                ]}
-              />
-            )}
-            <FilterField placeholder="Search" value={filter} onChange={setFilter} />
-            <div className="repository-list">
-              {filtered.map((repo) => (
-                <div className="repository-row" key={repo.fullName}>
-                  <span className="repository-name">{repo.fullName}</span>
-                  <button type="button" className="button secondary repository-clone" onClick={() => onClone(repo, selectedId)}>
-                    Clone
-                  </button>
-                </div>
-              ))}
-              {listError === undefined && list && filtered.length === 0 && <div className="placeholder">No repositories.</div>}
-            </div>
-          </>
-        )}
-      </FieldColumn>
+      <AccountList accountRows={accountRows} />
+      {selected ? (
+        <FieldColumn fill className="remote-main">
+          {/* Only with more than one group. */}
+          {groups.length > 1 && (
+            <Dropdown
+              value={active}
+              onChange={pickNamespace}
+              options={[
+                { value: "", label: `All repositories (${list?.length ?? 0})` },
+                ...groups.map((group) => ({
+                  value: group.path,
+                  // Non-breaking: leading plain spaces collapse.
+                  label: `${"\u00a0\u00a0".repeat(group.depth)}${group.path} (${group.count})`,
+                })),
+              ]}
+            />
+          )}
+          <FilterField placeholder="Search" value={filter} onChange={setFilter} />
+          <div className="repository-list">
+            {filtered.map((repo) => (
+              <div className="repository-row" key={repo.fullName}>
+                <span className="repository-name">{repo.fullName}</span>
+                <button type="button" className="button secondary repository-clone" onClick={() => onClone(repo, selected.id)}>
+                  Clone
+                </button>
+              </div>
+            ))}
+            {listError === undefined && list && filtered.length === 0 && <div className="placeholder">No repositories.</div>}
+          </div>
+        </FieldColumn>
+      ) : (
+        <AccountForm accountRows={accountRows} />
+      )}
     </div>
   );
 }
@@ -318,11 +228,8 @@ export function AddRepositoryDialog({ onClose }: AddRepositoryDialogProps) {
   const [listing, setListing] = useState(false);
   /** Why the remote tab's listing failed; beside the buttons, as `refused` is for the other tabs. */
   const [listError, setListError] = useState<string | undefined>(undefined);
-  /** The account form while it is up: the frame's primary button and Enter are its
-   *  (AccountSubmission). */
-  const [accountForm, setAccountForm] = useState<AccountSubmission | null>(null);
-  /** The remote tab's account removal underway (`RemoteTabProps.runHeld`). */
-  const { busy: removing, run: runRemoval } = useBusy();
+  /** An account is being added or removed in the remote tab (`RemoteTabProps.onBusy`). */
+  const [accountBusy, setAccountBusy] = useState(false);
   const loginField = useRef<HTMLInputElement>(null);
 
   // The login's first field, once the clone asks for it.
@@ -384,11 +291,11 @@ export function AddRepositoryDialog({ onClose }: AddRepositoryDialogProps) {
   const switchMode = changing(setMode);
 
   // The listing only reads, and its late answer is dropped (RemoteTab): it holds no Cancel.
-  const locked = adding || removing || accountForm?.busy === true;
+  const locked = adding || accountBusy;
   const busy = locked || listing;
-  const primary: DialogPrimary | undefined = accountForm
-    ? { ...accountForm, disabled: accountForm.disabled || busy }
-    : mode !== "remote"
+  // The remote tab has none: an account's sign-in is its own button, a repository's clone its row's.
+  const primary: DialogPrimary | undefined =
+    mode !== "remote"
       ? {
           label: initializing ? "Initialize" : (MODES.find((entry) => entry.id === mode)?.label ?? ""),
           disabled: !ready || busy,
@@ -416,16 +323,7 @@ export function AddRepositoryDialog({ onClose }: AddRepositoryDialogProps) {
       onCancel={onClose}
       primary={primary}
     >
-      {mode === "remote" && (
-        <RemoteTab
-          onClone={cloneFromRemote}
-          hold={setListing}
-          onForm={setAccountForm}
-          runHeld={runRemoval}
-          locked={locked}
-          onError={setListError}
-        />
-      )}
+      {mode === "remote" && <RemoteTab onClone={cloneFromRemote} hold={setListing} onBusy={setAccountBusy} onError={setListError} />}
       {mode === "clone" && (
         <>
           <TextField
