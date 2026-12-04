@@ -3706,15 +3706,16 @@ button.change-request-check:hover {
   border-radius: var(--border-radius);
 }
 
-/* "No color": a strike, since an empty box reads as one more color. */
+/* "No color": a strike, since an empty box reads as one more color. Its stops ramp instead of jumping,
+   which smooths the diagonal into one line, and it is clipped inside the border. */
 .dialog-color.none {
   background: linear-gradient(
     to bottom right,
-    transparent calc(50% - 1px),
-    var(--tet-descriptionForeground) calc(50% - 1px),
-    var(--tet-descriptionForeground) calc(50% + 1px),
-    transparent calc(50% + 1px)
+    transparent calc(50% - 1.25px),
+    var(--tet-descriptionForeground) 50%,
+    transparent calc(50% + 1.25px)
   );
+  background-clip: padding-box;
 }
 
 .dialog-color.selected {
