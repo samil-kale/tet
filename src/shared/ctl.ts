@@ -105,7 +105,7 @@ export interface ControlVerb {
    * as far as from a host tab (HOST_SIDE.reach). The sandbox is the organization's policy: a verb that
    * starts a process on this machine, or reads outside the project it mounts, would walk around it, so
    * what acts on this machine (its settings, projects, environment, the SBX settings but `sbx-get` and
-   * `sbx-set-environment`, a saved command, a push with its logins, restarting TET) stays refused.
+   * `sbx-set-environment`, a saved command, restarting TET) stays refused.
    */
   sandbox?: "any" | "ownRef" | "ownProject";
   /**
@@ -957,6 +957,7 @@ const VERBS = [
     summary:
       "Open a pull or merge request from a local branch (the checked-out one unless --from), pushed first where the remote lacks what it has. What is left out is as TET's dialog starts: the branch it merges into, the people last picked (an empty login: nobody) and the options as the Settings say; a draft is never set to auto-merge, and only one set to auto-merge is squashed. Answers the number (created), the url and what was applied, with why an assignee, reviewer, approval or auto-merge failed. Auto-merge has the host merge it once its checks passed, not taken back: ask the user, then pass --confirm.",
     positionals: ["title", "body"],
+    sandbox: "ownProject",
   },
   {
     verb: "change-requests-update",

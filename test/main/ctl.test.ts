@@ -1686,7 +1686,6 @@ describe("tet-ctl against the control server", () => {
       ["projects-add", workDir],
       ["projects-remove", "--project", OTHER.id],
       ["projects-set-env-profile", "Work", "--confirm"],
-      ["change-requests-create", "A title"],
       ["settings-set-theme", "dark-modern"],
       ["settings-set-prompt", "commitMessage", "x"],
       ["settings-set-keybindings", "jetbrains"],
@@ -1903,7 +1902,8 @@ describe("tet-ctl against the control server", () => {
     ];
     const tabVerbs = [["tabs-list"], ["tabs-close", "tab-2"], ["tabs-archive", "tab-2"], ["archive-list"], ["archive-reopen", "s-sbx"]];
     tab2Session = "s2";
-    for (const args of [...tabVerbs, ["sbx-get"], ["sbx-set-environment", "MODE=1"], ...issueVerbs]) {
+    const changeRequestVerbs = [["change-requests-create", "A title"]];
+    for (const args of [...tabVerbs, ["sbx-get"], ["sbx-set-environment", "MODE=1"], ...issueVerbs, ...changeRequestVerbs]) {
       assertRefused(await tetCtl([...args, "--project", OTHER.id], FROM_SANDBOX), /own project/, args[0]);
       assert.equal((await tetCtl(args, FROM_SANDBOX)).status, EXIT_CODES.ok, `${args[0]} in its own`);
     }
