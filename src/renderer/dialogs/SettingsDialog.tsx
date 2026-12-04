@@ -34,11 +34,11 @@ interface SettingsDialogProps {
   onClose: () => void;
 }
 
-export type SettingsTab = "appearance" | "notifications" | "files" | "git" | "accounts" | "prompts" | "environment" | "info";
+export type SettingsTab = "general" | "notifications" | "files" | "git" | "accounts" | "prompts" | "environment" | "info";
 
 /** The dialog opens on the first. */
 const TABS: { id: SettingsTab; label: string }[] = [
-  { id: "appearance", label: "Appearance" },
+  { id: "general", label: "General" },
   { id: "notifications", label: "Notifications" },
   { id: "files", label: "Files" },
   { id: "git", label: "Git" },
@@ -231,7 +231,7 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
   // The kind shown now, and the one Save asks for — "system" resolved by the OS now (Electron's
   // prefers-color-scheme follows nativeTheme, which theme.ts's currentTheme reads).
   const shownKind = resolveTheme(document.documentElement.dataset.theme).kind;
-  const scheme = settings?.appearance.colorScheme ?? "system";
+  const scheme = settings?.general.colorScheme ?? "system";
   const chosenKind = schemeKind(scheme, window.matchMedia("(prefers-color-scheme: dark)").matches);
 
   /** TET's own text is stored as "", as in settings.ts; the reset button reads that. */
@@ -290,19 +290,19 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
     >
       {loadFailed !== undefined && <DialogError message={loadFailed} />}
       {/* Once read, as every tab of settings: an edit before would be saved but not shown. */}
-      {shown === "appearance" && settings && (
+      {shown === "general" && settings && (
         <>
           <FieldGroup label="Color scheme">
             <RadioGroup
               value={scheme}
-              onChange={(colorScheme) => edit({ appearance: { colorScheme } })}
+              onChange={(colorScheme) => edit({ general: { colorScheme } })}
               options={COLOR_SCHEMES.map((option) => ({ value: option, label: COLOR_SCHEME_LABELS[option] }))}
             />
           </FieldGroup>
           <Field label={chosenKind === "dark" ? "Dark theme" : "Light theme"}>
             <Dropdown
-              value={resolveTheme(settings.appearance[themeKey(chosenKind)], chosenKind).id}
-              onChange={(id) => edit({ appearance: { [themeKey(chosenKind)]: id } })}
+              value={resolveTheme(settings.general[themeKey(chosenKind)], chosenKind).id}
+              onChange={(id) => edit({ general: { [themeKey(chosenKind)]: id } })}
               options={THEMES.filter((theme) => theme.kind === chosenKind).map((theme) => ({
                 value: theme.id,
                 label: theme.label,
@@ -312,8 +312,16 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
           <FieldGroup label="Window">
             <Checkbox
               label="Gradient background"
-              checked={settings.appearance.backgroundGradient}
-              onChange={(backgroundGradient) => edit({ appearance: { backgroundGradient } })}
+              checked={settings.general.backgroundGradient}
+              onChange={(backgroundGradient) => edit({ general: { backgroundGradient } })}
+            />
+          </FieldGroup>
+          {/* No restart caveat: Save holds or lets go of the computer's sleep at once (settings-access.ts). */}
+          <FieldGroup label="Power">
+            <Checkbox
+              label="Keep the computer awake while an agent works"
+              checked={settings.general.keepAwake}
+              onChange={(keepAwake) => edit({ general: { keepAwake } })}
             />
           </FieldGroup>
         </>

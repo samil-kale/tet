@@ -113,18 +113,18 @@ export function verbs(deps: ControlDeps): Handlers {
       }
       // Shown at once if the window is in that kind. The flag is for the agent to relay; restarting
       // is the user's call.
-      return { result: { saved: true, restartRequired: settings.patch({ appearance: { [themeKey(theme.kind)]: id } }) } };
+      return { result: { saved: true, restartRequired: settings.patch({ general: { [themeKey(theme.kind)]: id } }) } };
     },
 
     "settings-set-color-scheme": (args) => {
       const colorScheme = oneOf(args, "scheme", "color scheme", COLOR_SCHEMES);
       // A kind the window is not drawn in waits for a restart (settings-access.ts's applyTheme).
-      return { result: { saved: true, restartRequired: settings.patch({ appearance: { colorScheme } }) } };
+      return { result: { saved: true, restartRequired: settings.patch({ general: { colorScheme } }) } };
     },
 
     "settings-set-background-gradient": (args) => {
       // Shown at once (settings-access.ts).
-      settings.patch({ appearance: { backgroundGradient: onOff(args, "value") } });
+      settings.patch({ general: { backgroundGradient: onOff(args, "value") } });
       return { result: { saved: true, restartRequired: false } };
     },
 
@@ -208,6 +208,12 @@ export function verbs(deps: ControlDeps): Handlers {
         .filter((agent) => agent.ask && agent.install && !entries.some((entry) => entry.agentId === agent.id))
         .map((agent) => ({ agentId: agent.id, model: saved.find((entry) => entry.agentId === agent.id)?.model ?? "", enabled: false }));
       settings.patch({ prompts: { commitSuggesters: [...entries, ...others] } });
+      return { result: { saved: true, restartRequired: false } };
+    },
+
+    "settings-set-keep-awake": (args) => {
+      // Held or let go at once (settings-access.ts).
+      settings.patch({ general: { keepAwake: onOff(args, "value") } });
       return { result: { saved: true, restartRequired: false } };
     },
 

@@ -1,6 +1,6 @@
 import { errorMessage } from "../../shared/errors";
 import { type ProjectRef, refKeyOf } from "../../shared/types/project";
-import type { TabDescriptor } from "../../shared/types/terminals";
+import { isWorking, type TabDescriptor } from "../../shared/types/terminals";
 import type { SbxLocalStore } from "../sbx/sbx-local";
 import type { ResolvedRef } from "../store/resolved-ref";
 import type { SettingsStore } from "../store/settings";
@@ -13,6 +13,8 @@ export interface SessionRegistryCallbacks extends SessionManagerCallbacks {
   /** What the project's issues and change requests show of their sessions changed (`tracked.ts`'s
    *  `trackedSessions`): a link, a linked tab, the archive, a repository or worktree opened or closed. */
   onTrackedSessions: (projectId: string) => void;
+  /** Whether a tab of an open repository or worktree works a turn (`isWorking`), on each change. */
+  onWorking: (working: boolean) => void;
 }
 
 /** A session manager per open repository and worktree, by `refKey`, and the project's links of
@@ -25,6 +27,8 @@ export class SessionManagerRegistry {
   /** What each repository's or worktree's tabs linked to an issue or change request last showed, by
    *  `refKey`: their sessions change with it alone, not with every turn. */
   private readonly linkedShown = new Map<string, string>();
+  /** The repositories and worktrees, by `refKey`, of which a tab works a turn. */
+  private readonly working = new Set<string>();
 
   /** The renderer's last report, sent only on change — for a repository or worktree opened after
    *  it. */
@@ -54,6 +58,7 @@ export class SessionManagerRegistry {
       onTabs: (ref, tabs) => {
         callbacks.onTabs(ref, tabs);
         this.linkedTabsShown(ref, tabs);
+        this.setWorking(refKeyOf(ref), tabs.some(isWorking));
       },
       onArchived: (ref, tabs) => {
         callbacks.onArchived(ref, tabs);
@@ -70,6 +75,19 @@ export class SessionManagerRegistry {
     if (shown !== (this.linkedShown.get(refKey) ?? "[]")) {
       this.linkedShown.set(refKey, shown);
       this.callbacks.onTrackedSessions(ref.projectId);
+    }
+  }
+
+  private setWorking(refKey: string, working: boolean): void {
+    const before = this.working.size > 0;
+    if (working) {
+      this.working.add(refKey);
+    } else {
+      this.working.delete(refKey);
+    }
+    const after = this.working.size > 0;
+    if (after !== before) {
+      this.callbacks.onWorking(after);
     }
   }
 
@@ -134,6 +152,8 @@ export class SessionManagerRegistry {
     if (this.linkedShown.delete(refKey)) {
       this.callbacks.onTrackedSessions(ref.projectId);
     }
+    // A disposed manager posts no more tabs, so its turns end here.
+    this.setWorking(refKey, false);
     await manager?.dispose();
   }
 

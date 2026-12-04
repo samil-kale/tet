@@ -149,6 +149,9 @@ export interface TETApi {
     /** Writes the named keys and leaves the rest as stored (settings.ts's patch). A switch applies
      *  to agents set up after it. */
     patch: (edits: SettingsEdits) => Promise<void>;
+    /** `GeneralSettings.keepAwake` once written, from the dialog or tet-ctl (settings-access.ts's
+     *  patch). */
+    onKeepAwake: (listener: (on: boolean) => void) => Unsubscribe;
   };
   projects: {
     list: () => Promise<Project[]>;
@@ -530,7 +533,7 @@ export interface TETApi {
   onTheme: (listener: (themeId: string) => void) => Unsubscribe;
   /** window.ts's `isWaylandSession`, handed in the same way; terminals stay off WebGL there. */
   waylandSession: boolean;
-  /** `AppearanceSettings.backgroundGradient` as the window was built, handed in the same way. */
+  /** `GeneralSettings.backgroundGradient` as the window was built, handed in the same way. */
   initialBackgroundGradient: boolean;
   /** From settings-access.ts's patch, and after every page load. */
   onBackgroundGradient: (listener: (on: boolean) => void) => Unsubscribe;

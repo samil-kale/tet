@@ -4,22 +4,16 @@ import { DEFAULT_PROMPTS } from "../../shared/prompts";
 import { EXPLORER_SORT_ORDERS } from "../../shared/types/files";
 import { COLOR_SCHEMES, PROMPT_IDS, withSettings } from "../../shared/types/settings";
 import type { SuggesterEntry } from "../../shared/types/agents";
-import type {
-  AppearanceSettings,
-  AppSettings,
-  FilesSettings,
-  PromptSettings,
-  PromptTexts,
-  SettingsEdits,
-} from "../../shared/types/settings";
+import type { AppSettings, FilesSettings, GeneralSettings, PromptSettings, PromptTexts, SettingsEdits } from "../../shared/types/settings";
 import { isRecord, readJson, recordOf, writeJson } from "../util/json-file";
 
 const DEFAULTS: AppSettings = {
-  appearance: {
+  general: {
     colorScheme: "system",
     darkTheme: DEFAULT_THEME_IDS.dark,
     lightTheme: DEFAULT_THEME_IDS.light,
     backgroundGradient: true,
+    keepAwake: true,
   },
   notifications: {
     finished: true,
@@ -111,7 +105,8 @@ export class SettingsStore {
 function normalize(stored: unknown): AppSettings {
   const value = recordOf(stored);
   return {
-    appearance: appearance(recordOf(value.appearance)),
+    // The Appearance tab's object, as kept before the tab became General. Read until 2027-03-04.
+    general: general(recordOf(value.general ?? value.appearance)),
     notifications: switches(recordOf(value.notifications), DEFAULTS.notifications),
     files: files(recordOf(value.files)),
     git: switches(recordOf(value.git), DEFAULTS.git),
@@ -120,12 +115,13 @@ function normalize(stored: unknown): AppSettings {
   };
 }
 
-function appearance(value: Record<string, unknown>): AppearanceSettings {
+function general(value: Record<string, unknown>): GeneralSettings {
   return {
-    colorScheme: COLOR_SCHEMES.find((scheme) => scheme === value.colorScheme) ?? DEFAULTS.appearance.colorScheme,
+    colorScheme: COLOR_SCHEMES.find((scheme) => scheme === value.colorScheme) ?? DEFAULTS.general.colorScheme,
     darkTheme: themeId(value.darkTheme, "dark"),
     lightTheme: themeId(value.lightTheme, "light"),
-    backgroundGradient: typeof value.backgroundGradient === "boolean" ? value.backgroundGradient : DEFAULTS.appearance.backgroundGradient,
+    backgroundGradient: typeof value.backgroundGradient === "boolean" ? value.backgroundGradient : DEFAULTS.general.backgroundGradient,
+    keepAwake: typeof value.keepAwake === "boolean" ? value.keepAwake : DEFAULTS.general.keepAwake,
   };
 }
 

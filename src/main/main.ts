@@ -66,6 +66,7 @@ import { installUncaughtHandler } from "./uncaught";
 import { AppWindow } from "./window";
 import type { ControlChannel } from "./util/control-channel";
 import { logError } from "./util/error-log";
+import { KeepAwake } from "./util/keep-awake";
 import { awaitedNotificationTab, showDesktopNotification, startNotifications } from "./util/notifications";
 import { RepositoryManager } from "./git/repository";
 import { SessionManagerRegistry } from "./terminals/session-registry";
@@ -253,6 +254,7 @@ const projectAccount = (projectId: string): Promise<TabAccount | undefined> =>
 
 /** IpcDeps.projectAccountHost. */
 const projectAccountHost = async (projectId: string): Promise<string | undefined> => (await projectAccount(projectId))?.host;
+const keepAwake = new KeepAwake(() => settings.get().general.keepAwake);
 const tabManagers = new SessionManagerRegistry(dataRoot, settings, sbxLocal, terminalEnv, {
   onTabs: (ref, tabs) => {
     send("tabs:changed", { ref, tabs });
@@ -270,6 +272,7 @@ const tabManagers = new SessionManagerRegistry(dataRoot, settings, sbxLocal, ter
   },
   onStartupProgress: (ref, show) => send("tabs:startup-progress", { ref, show }),
   onTrackedSessions: (projectId) => send("tracked:sessions-changed", projectId),
+  onWorking: (working) => keepAwake.setWorking(working),
   onNotice: notice,
 });
 
@@ -294,7 +297,7 @@ const projectDeps: ProjectDeps = {
   notice,
 };
 
-const settingsAccess = settingsAccessOf({ settings, window: appWindow, tabManagers, repositories });
+const settingsAccess = settingsAccessOf({ settings, window: appWindow, tabManagers, repositories, keepAwake });
 
 const trackedDeps: TrackedDeps = { accounts, dataRoot, repositories, settings: settingsAccess, store, tabManagers };
 const changeRequestDeps: ChangeRequestDeps = { accounts, agentEnv: projectAgentEnv, repositories, settings: settingsAccess, store };
@@ -423,7 +426,7 @@ async function startControl(): Promise<void> {
 }
 
 function createWindow(): void {
-  appWindow.create(currentTheme(settings), settings.get().appearance.backgroundGradient);
+  appWindow.create(currentTheme(settings), settings.get().general.backgroundGradient);
 }
 
 /**

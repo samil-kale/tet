@@ -20,10 +20,11 @@ import { TrackedLinks } from "../../src/main/terminals/tracked-links";
 import { HostSetups } from "../../src/main/terminals/host-setup";
 import { ReconcileScheduler } from "../../src/main/terminals/reconcile-scheduler";
 import { type SessionManagerCallbacks, TabSessionManager } from "../../src/main/terminals/session-manager";
+import { SessionManagerRegistry } from "../../src/main/terminals/session-registry";
 import { CONTROL_ENV, CONTROL_START_SIZE, type HookEvent } from "../../src/shared/ctl";
 import type { ProjectRef } from "../../src/shared/types/project";
 import type { TabDescriptor } from "../../src/shared/types/terminals";
-import { eventually, isolateGitConfig, tempDir, withEnv } from "../helpers";
+import { eventually, isolateGitConfig, tempDir, withEnv, withEnvAsync } from "../helpers";
 import { FakeProcess, NO_CALLBACKS, NO_TERMINAL_ENV, noTrackedLinks, withEmptyPath } from "../helpers/session-manager";
 import { reportApplies, REPORT_STALE_MS } from "../../src/main/terminals/turn-order";
 import { notificationFor } from "../../src/main/terminals/turn-reports";
@@ -836,6 +837,46 @@ describe("when an agent's sessions are listed again", () => {
       assert.equal(runs(), 1);
     });
   }
+});
+
+describe("whether a tab works a turn", () => {
+  // Shell tabs stand in for agents, as for a turn's notification; an empty PATH keeps the managers'
+  // install checks from starting anything.
+  it("is told on each change across the open repository and worktrees, and ends with one closed", async () => {
+    const root = tempDir("tet-working-");
+    const worktreeDir = path.join(root, "worktree");
+    fs.mkdirSync(worktreeDir);
+    const told: boolean[] = [];
+    await withEnvAsync({ PATH: path.join(root, "empty") }, async () => {
+      const registry = new SessionManagerRegistry(root, new SettingsStore(root), new SbxLocalStore(root), NO_TERMINAL_ENV, {
+        ...NO_CALLBACKS,
+        onTrackedSessions: () => undefined,
+        onWorking: (working) => told.push(working),
+      });
+      const repository = registry.open({ ref: { projectId: "p" }, path: root, name: () => "repo" });
+      const worktree = registry.open({ ref: { projectId: "p", worktree: "w" }, path: worktreeDir, name: () => "w" });
+      const first = repository.createTab("shell").tabId;
+      const second = worktree.createTab("shell").tabId;
+      let at = Date.now();
+      const hook = (manager: TabSessionManager, tabId: string, event: HookEvent) =>
+        manager.hookEvent(tabId, event, "{}", (at += 1000), HOST_CALLER);
+      try {
+        hook(repository, first, "prompt-submit");
+        hook(worktree, second, "prompt-submit");
+        assert.deepEqual(told, [true], "once, for the first");
+        hook(repository, first, "stop");
+        assert.deepEqual(told, [true], "the worktree's tab still works");
+        hook(worktree, second, "question");
+        assert.deepEqual(told, [true, false], "a question waits on the user, it does not work");
+        hook(repository, first, "prompt-submit");
+        assert.deepEqual(told, [true, false, true]);
+        await registry.close({ projectId: "p" });
+        assert.deepEqual(told, [true, false, true, false], "a closed repository's turn ends with it");
+      } finally {
+        await registry.disposeAll();
+      }
+    });
+  });
 });
 
 describe("which of two turn reports counts", () => {

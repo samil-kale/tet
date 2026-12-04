@@ -10,8 +10,8 @@ export const LANES = ["projects", "files", "git", "issues", "change-requests", "
 
 export type Lane = (typeof LANES)[number];
 
-/** The Appearance tab. */
-export interface AppearanceSettings {
+/** The General tab: how TET looks, and what it asks of the OS. */
+export interface GeneralSettings {
   /** "system" follows the OS. A window's kind is fixed when it is built (`applyTheme` in
    *  src/main/settings-access.ts). */
   colorScheme: ColorScheme;
@@ -20,6 +20,9 @@ export interface AppearanceSettings {
   lightTheme: string;
   /** The accent fades in from the top left of the window's ground (`body` in styles.css). */
   backgroundGradient: boolean;
+  /** The computer does not go to sleep on its own while a tab works a turn (`isWorking`), nor for a
+   *  minute after (keep-awake.ts); the display still may turn off. */
+  keepAwake: boolean;
 }
 
 /** The Notifications tab: what every agent notifies the OS about. */
@@ -116,7 +119,7 @@ export interface EnvironmentSettings {
  *  the top level. The dialog holds no setting of a project: those are tet.json's, edited where they
  *  show. `normalize` (store/settings.ts) reads every key back defensively, with its default. */
 export interface AppSettings {
-  appearance: AppearanceSettings;
+  general: GeneralSettings;
   notifications: NotificationSettings;
   files: FilesSettings;
   git: GitSettings;
@@ -130,7 +133,7 @@ export interface AppSettings {
  * its own keys too, the prompt texts within it as well — setting one prompt leaves the rest alone.
  */
 export interface SettingsEdits {
-  appearance?: Partial<AppearanceSettings>;
+  general?: Partial<GeneralSettings>;
   notifications?: Partial<NotificationSettings>;
   files?: Partial<FilesSettings>;
   git?: Partial<GitSettings>;
@@ -142,7 +145,7 @@ export interface SettingsEdits {
 export function withSettings<T extends SettingsEdits>(base: T, edits: SettingsEdits): T {
   return {
     ...base,
-    ...(edits.appearance && { appearance: { ...base.appearance, ...edits.appearance } }),
+    ...(edits.general && { general: { ...base.general, ...edits.general } }),
     ...(edits.notifications && { notifications: { ...base.notifications, ...edits.notifications } }),
     ...(edits.files && { files: { ...base.files, ...edits.files } }),
     ...(edits.git && { git: { ...base.git, ...edits.git } }),

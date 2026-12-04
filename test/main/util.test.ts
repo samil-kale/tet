@@ -12,10 +12,11 @@ import { projectRef } from "../../src/shared/types/project";
 import { PLATFORM } from "../../src/main/util/host-platform";
 import { shellSingleQuote } from "../../src/main/util/generated-file";
 import { fetchHttpsImage, imageDataUrl } from "../../src/main/util/image-response";
+import { KeepAwake, RELEASE_GRACE_MS } from "../../src/main/util/keep-awake";
 import { showDesktopNotification, startNotifications } from "../../src/main/util/notifications";
 import { onDisk, openInside, relativeInside, removeInside } from "../../src/main/util/path-inside";
 import { sameSet } from "../../src/main/util/same-set";
-import { killProcessTree, resolveCommand } from "../../src/main/util/process";
+import { killProcessTree, resolveCommand, runProcess } from "../../src/main/util/process";
 import { eventually, processAlive, tempDir, withEnv } from "../helpers";
 import { isExecutableFile, isOpenableUrl } from "../../src/main/util/shell-open";
 import { serving, type UtilityResponse } from "../../src/main/util/utility-host";
@@ -439,6 +440,71 @@ describe("a desktop notification", () => {
       },
     ]);
   });
+});
+
+describe("keeping the computer awake", () => {
+  /** A KeepAwake over holds that only say what was done with them. */
+  function keepAwake(wanted: () => boolean) {
+    const calls: string[] = [];
+    let holds = 0;
+    const keeper = new KeepAwake(wanted, () => {
+      holds += 1;
+      const id = holds;
+      calls.push(`hold ${id}`);
+      return { release: () => calls.push(`release ${id}`) };
+    });
+    return { keeper, calls };
+  }
+
+  it("holds once while a tab works, and lets go a while after the last turn ended", (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const { keeper, calls } = keepAwake(() => true);
+    keeper.settingChanged();
+    assert.deepEqual(calls, [], "nothing works yet");
+    keeper.setWorking(true);
+    keeper.setWorking(true);
+    assert.deepEqual(calls, ["hold 1"]);
+    keeper.setWorking(false);
+    t.mock.timers.tick(RELEASE_GRACE_MS - 1);
+    keeper.setWorking(true);
+    keeper.setWorking(false);
+    t.mock.timers.tick(RELEASE_GRACE_MS - 1);
+    assert.deepEqual(calls, ["hold 1"], "a turn within the grace keeps the hold");
+    t.mock.timers.tick(1);
+    assert.deepEqual(calls, ["hold 1", "release 1"]);
+  });
+
+  it("lets go at once when switched off, and holds again once switched on while a tab works", () => {
+    let wanted = true;
+    const { keeper, calls } = keepAwake(() => wanted);
+    keeper.setWorking(true);
+    wanted = false;
+    keeper.settingChanged();
+    assert.deepEqual(calls, ["hold 1", "release 1"]);
+    keeper.setWorking(true);
+    assert.equal(calls.length, 2, "nothing held switched off");
+    wanted = true;
+    keeper.settingChanged();
+    assert.deepEqual(calls.slice(2), ["hold 2"]);
+  });
+
+  it(
+    "holds through the platform's program until the process it waits on ends",
+    { skip: PLATFORM.sleepHoldCommand(process.pid) === undefined && "Electron's blocker holds here", timeout: 60_000 },
+    async () => {
+      const waitedOn = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+      try {
+        const command = PLATFORM.sleepHoldCommand(waitedOn.pid ?? 0);
+        assert.ok(command);
+        // Its line says it holds; only then does the process it waits on end.
+        const held = await runProcess(command.executable, command.args, { timeoutMs: 30_000, onData: () => waitedOn.kill() });
+        assert.equal(held.code, 0, held.stderr);
+        assert.equal(held.stdout.trim(), "held");
+      } finally {
+        waitedOn.kill();
+      }
+    },
+  );
 });
 
 /**

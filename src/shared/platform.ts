@@ -58,6 +58,11 @@ export interface Platform {
   terminalSetup(variables: Record<string, string>): string;
   /** The tar that unpacks an update (the zip too: Windows' tar is bsdtar). */
   tarExecutable(env: Record<string, string | undefined>): string;
+  /** A program holding off the computer's idle sleep until it is killed or TET's process `pid` ends,
+   *  where Electron's own blocker holds none (keep-awake.ts): on win32 that blocker only asks that
+   *  TET keep running, which a Modern Standby machine does not take for staying awake. It writes a
+   *  line once it holds. Undefined: Electron's blocker holds. */
+  sleepHoldCommand(pid: number): { executable: string; args: string[] } | undefined;
 
   // The app
   /** The app is a bundle (`TET.app`), not a folder around its executable. */
@@ -131,6 +136,7 @@ const POSIX = {
   shellCommandArgs: (command: string) => ["-c", command],
   shellQuotePath: posixQuote,
   tarExecutable: () => "tar",
+  sleepHoldCommand: () => undefined,
   sbxFirstRunMarker: () => undefined,
 };
 
@@ -184,6 +190,22 @@ export const WINDOWS: Platform = {
       .map(([name, value]) => `$env:${name} = ${windowsLiteral(value)}\n`)
       .join(""),
   tarExecutable: (env) => `${env.SystemRoot ?? "C:\\Windows"}\\System32\\tar.exe`,
+  // SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED), 2147483649 since PowerShell reads
+  // 0x80000001 as a negative Int32; it holds while its thread lives. A failure ends the program, so it
+  // never runs on holding nothing; TET already gone ends it too.
+  sleepHoldCommand: (pid) => ({
+    executable: "powershell.exe",
+    args: [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "$ErrorActionPreference = 'Stop'; " +
+        "$power = Add-Type -Name SleepHold -Namespace TET -PassThru -MemberDefinition " +
+        "'[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint flags);'; " +
+        "if ($power::SetThreadExecutionState([uint32]2147483649) -eq 0) { exit 1 }; " +
+        `[Console]::Out.WriteLine('held'); Wait-Process -Id ${pid} -ErrorAction SilentlyContinue; exit 0`,
+    ],
+  }),
   appBundle: false,
   executableInRoot: ["TET.exe"],
   assetPrefix: "TET-win",

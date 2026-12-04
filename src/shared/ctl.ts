@@ -338,6 +338,13 @@ const VERBS = [
     variadic: true,
   },
   {
+    verb: "settings-set-keep-awake",
+    group: "Settings",
+    usage: "settings-set-keep-awake <on|off>",
+    summary: "Switch keeping the computer awake while an agent works, and a minute after; the display may still turn off. Applies at once.",
+    positionals: ["value"],
+  },
+  {
     verb: "projects-list",
     group: "Projects",
     usage: "projects-list",
@@ -1214,6 +1221,7 @@ export type ControlResults = EveryVerb<{
   "settings-set-explorer": SettingSaved;
   "settings-set-git": SettingSaved;
   "settings-set-commit-suggesters": SettingSaved;
+  "settings-set-keep-awake": SettingSaved;
   "projects-list": Project[];
   "repository-get": RepositoryState;
   "projects-add": Project;

@@ -523,9 +523,10 @@ textarea:focus,
 }
 
 /* Never the list hover colour: invisible on a hovered row, a patch on a selected one. The same for
-   what a toolbar holds besides its icon buttons: the status bar's entries, the Issues filters. */
+   what a toolbar holds besides its icon buttons: the status bar's entries, the Issues filters. An
+   entry that only shows has none. */
 .icon-button:hover:not(:disabled),
-.status-bar-item:hover,
+button.status-bar-item:hover,
 .filter-chip:hover,
 .filter-chip:has(.filter-chip-trigger.open) {
   background: var(--tet-toolbar-hoverBackground);

@@ -786,11 +786,11 @@ describe("the stores", () => {
     const dir = tempDir("tet-settings-");
     const file = path.join(dir, "settings.json");
     fs.writeFileSync(file, "{ nope");
-    assert.equal(new SettingsStore(dir).get().appearance.colorScheme, "system");
+    assert.equal(new SettingsStore(dir).get().general.colorScheme, "system");
     fs.writeFileSync(
       file,
       JSON.stringify({
-        appearance: {
+        general: {
           colorScheme: "sepia",
           darkTheme: "solarized",
         },
@@ -832,11 +832,13 @@ describe("the stores", () => {
       deleteSourceBranchChangeRequest: false,
     });
     assert.deepEqual(settings.environment, { encryptValues: true }, "encrypted unless unticked");
-    fs.writeFileSync(file, JSON.stringify({ environment: { encryptValues: false } }));
+    assert.equal(settings.general.keepAwake, true, "kept awake unless unticked");
+    fs.writeFileSync(file, JSON.stringify({ environment: { encryptValues: false }, general: { keepAwake: false } }));
     assert.deepEqual(new SettingsStore(dir).get().environment, { encryptValues: false });
-    assert.equal(settings.appearance.colorScheme, "system");
-    assert.equal(settings.appearance.darkTheme, "solarized", "an unknown id is left standing for the readers to fall back from");
-    assert.equal(settings.appearance.lightTheme, "light-modern");
+    assert.equal(new SettingsStore(dir).get().general.keepAwake, false);
+    assert.equal(settings.general.colorScheme, "system");
+    assert.equal(settings.general.darkTheme, "solarized", "an unknown id is left standing for the readers to fall back from");
+    assert.equal(settings.general.lightTheme, "light-modern");
     assert.deepEqual(settings.files, {
       editorKeybindingPreset: "vscode",
       excludeGitIgnore: true,
@@ -865,8 +867,26 @@ describe("the stores", () => {
       "write a subject",
     );
     const store = new SettingsStore(dir);
-    store.patch({ appearance: { colorScheme: "light" } });
-    assert.equal(new SettingsStore(dir).get().appearance.colorScheme, "light", "written and read back");
+    store.patch({ general: { colorScheme: "light" } });
+    assert.equal(new SettingsStore(dir).get().general.colorScheme, "light", "written and read back");
+  });
+
+  it("read the Appearance tab's object as kept before General, and write it as General", () => {
+    const dir = tempDir("tet-settings-");
+    const file = path.join(dir, "settings.json");
+    fs.writeFileSync(file, JSON.stringify({ appearance: { colorScheme: "light", darkTheme: "dark-slate", backgroundGradient: false } }));
+    const store = new SettingsStore(dir);
+    assert.deepEqual(store.get().general, {
+      colorScheme: "light",
+      darkTheme: "dark-slate",
+      lightTheme: "light-modern",
+      backgroundGradient: false,
+      keepAwake: true,
+    });
+    store.patch({ general: { keepAwake: false } });
+    const written = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>;
+    assert.equal("appearance" in written, false);
+    assert.deepEqual(written.general, { ...store.get().general, keepAwake: false });
   });
 
   it("say when a Save could not be written, and keep what they had", () => {
@@ -874,8 +894,8 @@ describe("the stores", () => {
     // A folder where the file goes: no platform renames a file over it.
     fs.mkdirSync(path.join(dir, "settings.json"));
     const store = new SettingsStore(dir);
-    assert.throws(() => store.patch({ appearance: { colorScheme: "light" } }));
-    assert.equal(store.get().appearance.colorScheme, "system", "unchanged, as the disk is");
+    assert.throws(() => store.patch({ general: { colorScheme: "light" } }));
+    assert.equal(store.get().general.colorScheme, "system", "unchanged, as the disk is");
   });
 
   it("keep only well-formed projects and reorder what they know", () => {
@@ -998,17 +1018,14 @@ describe("what TET keeps", { skip: PLATFORM.spawnsThroughCmd && "not win32" }, (
 describe("a settings write", () => {
   it("changes the keys it names and no others, down to one prompt", () => {
     const stored = {
-      appearance: { colorScheme: "light", darkTheme: "dark-modern" },
+      general: { colorScheme: "light", darkTheme: "dark-modern" },
       prompts: { texts: { a: "", b: "theirs" }, commitSuggesters: [{ agentId: "claude", model: "", enabled: true }] },
       notifications: { finished: false, waiting: true },
     };
-    assert.deepEqual(
-      withSettings(stored as never, { appearance: { darkTheme: "dark-slate" }, prompts: { texts: { a: "mine" } as never } }),
-      {
-        appearance: { colorScheme: "light", darkTheme: "dark-slate" },
-        prompts: { texts: { a: "mine", b: "theirs" }, commitSuggesters: [{ agentId: "claude", model: "", enabled: true }] },
-        notifications: { finished: false, waiting: true },
-      },
-    );
+    assert.deepEqual(withSettings(stored as never, { general: { darkTheme: "dark-slate" }, prompts: { texts: { a: "mine" } as never } }), {
+      general: { colorScheme: "light", darkTheme: "dark-slate" },
+      prompts: { texts: { a: "mine", b: "theirs" }, commitSuggesters: [{ agentId: "claude", model: "", enabled: true }] },
+      notifications: { finished: false, waiting: true },
+    });
   });
 });

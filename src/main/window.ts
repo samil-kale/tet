@@ -83,7 +83,7 @@ export class AppWindow {
   private readonly inFlight = new Map<string, FlowState>();
   /** The theme on screen: the window's initial one or the last `showTheme` took. */
   private theme: ThemeDefinition | undefined;
-  /** `AppearanceSettings.backgroundGradient` on screen: the window's initial one or the last
+  /** `GeneralSettings.backgroundGradient` on screen: the window's initial one or the last
    *  `showBackgroundGradient` took. */
   private backgroundGradient = true;
 

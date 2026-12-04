@@ -3,14 +3,16 @@ import type { RepositoryManager } from "./git/repository";
 import type { SettingsAccess, SettingsStore } from "./store/settings";
 import { currentTheme } from "./store/theme";
 import type { SessionManagerRegistry } from "./terminals/session-registry";
+import type { KeepAwake } from "./util/keep-awake";
 import type { AppWindow } from "./window";
 
 /** What a settings change is handed on to. */
 export interface SettingsAccessDeps {
   settings: SettingsStore;
-  window: Pick<AppWindow, "shownTheme" | "showTheme" | "showBackgroundGradient">;
+  window: Pick<AppWindow, "shownTheme" | "showTheme" | "showBackgroundGradient" | "send">;
   tabManagers: Pick<SessionManagerRegistry, "themeChanged" | "idleReminderChanged">;
   repositories: Pick<RepositoryManager, "announceFilesChanged">;
+  keepAwake: Pick<KeepAwake, "settingChanged">;
 }
 
 /**
@@ -24,7 +26,7 @@ function applyTheme({ settings, window, tabManagers }: SettingsAccessDeps): bool
   }
   // The kind on screen, not the saved one: a pending kind switch must not block a change within it.
   const { kind } = shown;
-  window.showTheme(resolveTheme(settings.get().appearance[themeKey(kind)], kind));
+  window.showTheme(resolveTheme(settings.get().general[themeKey(kind)], kind));
   const saved = currentTheme(settings);
   // Agents get the saved theme (AgentPaths.theme), so only once it is on screen: a kind awaiting its
   // restart is not handed to them.
@@ -43,8 +45,8 @@ export function settingsAccessOf(deps: SettingsAccessDeps): SettingsAccess {
     patch(edits) {
       settings.patch(edits);
       const restartRequired = applyTheme(deps);
-      if (edits.appearance?.backgroundGradient !== undefined) {
-        deps.window.showBackgroundGradient(settings.get().appearance.backgroundGradient);
+      if (edits.general?.backgroundGradient !== undefined) {
+        deps.window.showBackgroundGradient(settings.get().general.backgroundGradient);
       }
       if (edits.notifications?.idleReminder !== undefined) {
         tabManagers.idleReminderChanged();
@@ -55,6 +57,10 @@ export function settingsAccessOf(deps: SettingsAccessDeps): SettingsAccess {
         edits.files?.sortOrder !== undefined
       ) {
         repositories.announceFilesChanged();
+      }
+      if (edits.general?.keepAwake !== undefined) {
+        deps.keepAwake.settingChanged();
+        deps.window.send("settings:keep-awake", settings.get().general.keepAwake);
       }
       return restartRequired;
     },

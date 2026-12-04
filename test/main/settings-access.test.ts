@@ -23,12 +23,14 @@ function access(shown: (settings: SettingsStore) => ThemeDefinition | undefined 
         calls.push(`shown ${theme.id}`);
       },
       showBackgroundGradient: (on) => calls.push(`gradient ${on}`),
+      send: (channel, payload) => calls.push(`${channel} ${JSON.stringify(payload)}`),
     },
     tabManagers: {
       themeChanged: () => calls.push("theme"),
       idleReminderChanged: () => calls.push("idle reminder"),
     },
     repositories: { announceFilesChanged: () => calls.push("files") },
+    keepAwake: { settingChanged: () => calls.push("keep awake") },
   });
   return { settings, settingsAccess, calls };
 }
@@ -57,6 +59,14 @@ describe("a settings change", () => {
     assert.equal(calls.includes("files"), true);
   });
 
+  it("reaches the computer's sleep and the status bar only where it changes keeping it awake", () => {
+    const { settingsAccess, calls } = access();
+    settingsAccess.patch({ files: { compactFolders: true } });
+    assert.equal(calls.includes("keep awake"), false);
+    assert.equal(settingsAccess.patch({ general: { keepAwake: false } }), false, "no restart");
+    assert.deepEqual(calls.slice(-2), ["keep awake", "settings:keep-awake false"]);
+  });
+
   it("with no window yet applies no theme, and asks no restart", () => {
     const { settingsAccess, calls } = access(() => undefined);
     assert.equal(settingsAccess.patch({ files: {} }), false);
@@ -71,7 +81,7 @@ describe("a settings change", () => {
     const { kind, id } = currentTheme(settings);
     const other = THEMES.find((theme) => theme.kind === kind && theme.id !== id);
     assert.ok(other, "another theme of that kind");
-    assert.equal(settingsAccess.patch({ appearance: { [themeKey(kind)]: other.id } }), false);
+    assert.equal(settingsAccess.patch({ general: { [themeKey(kind)]: other.id } }), false);
     assert.deepEqual(calls, [`shown ${other.id}`, "theme"]);
   });
 

@@ -370,9 +370,9 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
     // The window starts in "system", so dark may not be on screen; either way no restart is needed.
     const set = await ctl("settings-set-theme", "dark-slate");
     assert.deepEqual(set.result, { saved: true, restartRequired: false });
-    assert.equal(((await ctl("settings-get")).result as AppSettings).appearance.darkTheme, "dark-slate");
-    const settings = JSON.parse(fs.readFileSync(path.join(userData, "settings.json"), "utf8")) as { appearance: { darkTheme: string } };
-    assert.equal(settings.appearance.darkTheme, "dark-slate");
+    assert.equal(((await ctl("settings-get")).result as AppSettings).general.darkTheme, "dark-slate");
+    const settings = JSON.parse(fs.readFileSync(path.join(userData, "settings.json"), "utf8")) as { general: { darkTheme: string } };
+    assert.equal(settings.general.darkTheme, "dark-slate");
   });
 
   it("restarts on --confirm and comes back with the same profile", async () => {
@@ -392,7 +392,7 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
       (await projects()).map((entry) => entry.id),
       [project.id],
     );
-    assert.equal(((await ctl("settings-get")).result as AppSettings).appearance.darkTheme, "dark-slate");
+    assert.equal(((await ctl("settings-get")).result as AppSettings).general.darkTheme, "dark-slate");
   });
 
   it("closes a project with a running tab, and forgets it", async () => {
