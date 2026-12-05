@@ -3,6 +3,13 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.30.1 (2026-12-06)
+
+- **Keep the computer awake.** While an agent works, and a minute after, TET keeps the computer from sleeping; the status bar shows whether it does. On by default, switched in Settings, whose Appearance tab is now General.
+- **Accounts as rows.** Settings and Add Repository list each account as a row with its fields beside the list, and a new one signs in right there.
+- **Copy from an issue.** A right click on selected text in an issue's or change request's tab copies it.
+- **Fixes.** An agent in a sandbox can open a pull or merge request through `tet-ctl`, and the Settings dialog keeps its own size with wider gaps between labels and fields.
+
 ## 0.30.0 (2026-12-04)
 
 - **Environment profiles.** The environment variables in Settings are kept in profiles, and a project and its worktrees run in the one picked from the project's menu, its name drawn in the profile's color. The variables you have become the profile Standard.
