@@ -386,8 +386,8 @@ textarea:focus,
      .dropdown-trigger, .radio-option, .button, and the rows built to sit level with them. */
   --field-height: 28px;
   /* A dialog's two spacings: a field's label over its control, and one field below another. */
-  --dialog-label-gap: 6px;
-  --dialog-field-gap: 12px;
+  --dialog-label-gap: 8px;
+  --dialog-field-gap: 24px;
   /* The one knob sizing every icon; `extent` in icons.tsx sets how much of it each covers. */
   --icon-size: 14px;
   /* An action button's box (.icon-button), and what sits in its place or level with it; the gap
