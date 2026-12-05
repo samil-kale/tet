@@ -221,7 +221,7 @@ function ConfirmDialog({ dialog }: { dialog: Extract<Pending, { kind: "confirm" 
 
   return (
     <DialogFrame
-      header={{ title: dialog.title }}
+      title={dialog.title}
       busy={busy}
       error={refused}
       onCancel={dialog.cancel}
@@ -258,7 +258,7 @@ function PromptDialog({ dialog }: { dialog: Extract<Pending, { kind: "prompt" }>
 
   return (
     <DialogFrame
-      header={{ title: dialog.title }}
+      title={dialog.title}
       className={dialog.className}
       busy={busy || held}
       locked={busy || (held && !dialog.abort)}

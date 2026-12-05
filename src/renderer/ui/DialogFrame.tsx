@@ -3,8 +3,8 @@ import { errorMessage } from "../../shared/errors";
 import { DialogError } from "./Field";
 import { IconButton } from "./IconButton";
 import { CloseIcon } from "./icons";
+import { MasterDetail, MasterList, MasterRow } from "./MasterDetail";
 import { ProgressBar } from "./ProgressBar";
-import { SwitchTabs, type SwitchTab } from "./SwitchTabs";
 import { useEscape } from "./use-escape";
 import { useBusy } from "./use-busy";
 import { useCoversWindow } from "./window-covered";
@@ -85,20 +85,21 @@ interface DialogAction {
 /** The open tab's first field: what is typed into, a checkbox, a picker's input. */
 const FIELD = "input:not([type=hidden]):not(:disabled):not([readonly]), textarea:not(:disabled):not([readonly]), select:not(:disabled)";
 
-/**
- * What heads the dialog, one of two shapes: a title bar, or a tab strip in place of the title for a
- * dialog with several tabs. Either carries × when `onCancel` is given.
- */
-type DialogHeader<T extends string> =
-  | { title: string }
-  | {
-      tabs: readonly SwitchTab<T>[];
-      active: T;
-      onSelect: (id: T) => void;
-    };
+/** A dialog's tab, a row of the list down its body's left (`DialogFrame`'s `tabs`). */
+export interface DialogTab<T extends string> {
+  id: T;
+  label: string;
+  /** Given, the tab cannot be chosen and says why on hover. */
+  disabled?: string;
+  /** Given, something on the tab needs a look: an error mark beside the label, saying what. */
+  mark?: string;
+}
 
 interface DialogFrameProps<T extends string> {
-  header: DialogHeader<T>;
+  /** The title bar's, which carries × when `onCancel` is given. */
+  title: string;
+  /** A dialog's several tabs, listed down the body's left as IntelliJ's settings list theirs. */
+  tabs?: { list: readonly DialogTab<T>[]; active: T; onSelect: (id: T) => void };
   /** Draws the header's progress bar, the dialog's one indicator. */
   busy?: boolean;
   /** A held run: ×, Cancel, the `actions` and Escape wait, and the body's fields are disabled, so
@@ -155,7 +156,8 @@ interface DialogFrameProps<T extends string> {
  * Escape is `onCancel`'s.
  */
 export function DialogFrame<T extends string>({
-  header,
+  title,
+  tabs,
   busy,
   locked = busy,
   error,
@@ -197,7 +199,7 @@ export function DialogFrame<T extends string>({
   }, [opener]);
   // Pending from the opening and each tab switch until a field took it or the user acted.
   const focusPending = useRef(true);
-  const activeTab = "tabs" in header ? header.active : undefined;
+  const activeTab = tabs?.active;
   useEffect(() => {
     focusPending.current = true;
   }, [activeTab]);
@@ -233,6 +235,11 @@ export function DialogFrame<T extends string>({
   }, [locked]);
 
   const primaryReady = primary !== undefined && primary.blocked === undefined && !primary.disabled && !locked;
+  const fields = (
+    <fieldset ref={body} className="dialog-body" disabled={locked}>
+      {children}
+    </fieldset>
+  );
   return (
     <dialog ref={overlay} className="dialog-overlay" closedby="none">
       <form
@@ -247,23 +254,37 @@ export function DialogFrame<T extends string>({
         onPointerDown={() => (focusPending.current = false)}
         onKeyDown={() => (focusPending.current = false)}
       >
-        <div className={"tabs" in header ? "dialog-header dialog-tabs" : "dialog-header dialog-bar"}>
-          {"tabs" in header ? (
-            // A held run holds the tabs too: switching would unmount the form it answers into.
-            <SwitchTabs tabs={header.tabs} active={header.active} onSelect={header.onSelect} locked={locked} />
-          ) : (
-            <span className="dialog-title">{header.title}</span>
-          )}
+        <div className="dialog-header">
+          <span className="dialog-title">{title}</span>
           {onCancel && (
-            <IconButton className={"tabs" in header ? "dialog-tabs-close" : undefined} title="Close" disabled={locked} onClick={cancel}>
+            <IconButton title="Close" disabled={locked} onClick={cancel}>
               <CloseIcon />
             </IconButton>
           )}
           {busy && <ProgressBar />}
         </div>
-        <fieldset ref={body} className="dialog-body" disabled={locked}>
-          {children}
-        </fieldset>
+        {tabs ? (
+          // Outside the body, so the list stays put while the body scrolls. A held run holds the tabs
+          // too: switching would unmount the form it answers into.
+          <MasterDetail>
+            <MasterList>
+              {tabs.list.map((tab) => (
+                <MasterRow
+                  key={tab.id}
+                  label={tab.label}
+                  active={tab.id === tabs.active}
+                  disabled={tab.disabled !== undefined || locked}
+                  title={tab.disabled}
+                  mark={tab.mark}
+                  onSelect={() => tabs.onSelect(tab.id)}
+                />
+              ))}
+            </MasterList>
+            {fields}
+          </MasterDetail>
+        ) : (
+          fields
+        )}
         <div className="dialog-buttons">
           {error !== undefined ? (
             <div className="dialog-buttons-message">

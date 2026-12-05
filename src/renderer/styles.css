@@ -403,8 +403,9 @@ textarea:focus,
   /* `.dialog.wide`'s, the command dialog: its fields need more than `.dialog`'s width. */
   --dialog-wide-width: 620px;
   /* `.dialog.tall`'s, the fixed-height dialogs (settings, sbx, Add Repository): switching tabs or
-     loading a list must not resize them, and their tabs and lists need this much width; the
-     settings' need more (`.app-settings-dialog`). Capped to the window. */
+     loading a list must not resize them, and their tabs and lists need this much width; with their
+     tabs listed beside the tab each needs more (`.settings-dialog`, `.add-repository-dialog`).
+     Capped to the window. */
   --dialog-tall-width: 800px;
   --dialog-tall-height: 500px;
   --dialog-max-height: calc(100vh - 32px);
@@ -2059,6 +2060,10 @@ button.change-request-check:hover {
   cursor: pointer;
 }
 
+.switch-tab {
+  padding: 0 12px;
+}
+
 /* The active tab, in the strip and a switching one (`.switch-tab`) alike. */
 :is(.tab, .switch-tab).active {
   color: var(--tet-tab-activeForeground);
@@ -3076,48 +3081,21 @@ button.change-request-check:hover {
   box-shadow: 0 4px 12px var(--tet-popup-shadow);
 }
 
-/* A card dialog's header (tab strip or title bar), drawn by `DialogFrame` as its first child:
+/* A card dialog's header (its title bar), drawn by `DialogFrame` as its first child:
    .editor-bar's height, pulled to the edges by cancelling .dialog's padding on three sides so the
    top corners take its radius. Relative to anchor the dialog's `.progress-bar`. */
 .dialog-header {
   position: relative;
   display: flex;
-  height: var(--bar-height);
-  margin: -16px -16px 0;
-  border-radius: var(--border-radius) var(--border-radius) 0 0;
-  background: var(--tet-app-background);
-  border-bottom: 1px solid var(--tet-app-border);
-}
-
-/* Its tabs stand as a pane's in its strip (`.tab-strip`). */
-.dialog-tabs {
-  align-items: center;
-  gap: var(--action-gap);
-  padding: 0 8px 0 var(--island-gap);
-  overflow: hidden;
-}
-
-.switch-tab {
-  padding: 0 12px;
-}
-
-/* The rows' mark (.row-mark) repeated on their tab, so it shows from any tab. */
-.switch-tab-mark {
-  display: flex;
-  margin-left: 6px;
-  color: var(--tet-errorForeground);
-}
-
-.dialog-tabs-close {
-  flex: none;
-  margin-left: auto;
-}
-
-.dialog-bar {
   align-items: center;
   gap: 8px;
   flex: none;
+  height: var(--bar-height);
+  margin: -16px -16px 0;
   padding: 0 8px 0 16px;
+  border-radius: var(--border-radius) var(--border-radius) 0 0;
+  background: var(--tet-app-background);
+  border-bottom: 1px solid var(--tet-app-border);
 }
 
 .dialog-title {
@@ -3357,10 +3335,16 @@ button.change-request-check:hover {
   width: 700px;
 }
 
-/* The settings' tabs hold more than the other tall dialogs' (`.dialog.tall`). */
-.dialog.app-settings-dialog {
+/* The settings' and the SBX Settings' tabs hold more than the other tall dialogs' (`.dialog.tall`),
+   and their list stands beside them (`DialogFrame`'s `tabs`). */
+.dialog.settings-dialog {
+  width: 1000px;
+  height: 660px;
+}
+
+/* Its Remote tab's accounts and repositories stand beside its list of tabs. */
+.dialog.add-repository-dialog {
   width: 900px;
-  height: 620px;
 }
 
 .dialog:is(.change-request-dialog, .env-dialog) {
@@ -3787,10 +3771,11 @@ button.change-request-check:hover {
   color: var(--tet-descriptionForeground);
 }
 
-/* Add repository ------------------------------------------------------------------------- */
+/* Master-detail -------------------------------------------------------------------------- */
 
-/* A list beside what its picked row shows, IntelliJ's master-detail: the Add Repository dialog's
-   Remote tab, the Settings' Accounts, Prompts and Environment tabs. */
+/* A list beside what its picked row shows (`MasterDetail`), IntelliJ's master-detail: a dialog's
+   tabs listed down its left (`DialogFrame`'s `tabs`), the Add Repository dialog's Remote tab, the
+   Settings' Accounts, Prompts and Environment tabs. */
 .master-detail {
   display: flex;
   gap: 12px;
@@ -3808,6 +3793,10 @@ button.change-request-check:hover {
   scrollbar-gutter: stable;
   /* The gutter takes part of the padding, so the rows keep the width they had without it. */
   padding-right: calc(12px - var(--scrollbar-width));
+}
+
+/* A dialog's tabs: one line parts them from the tab, and none a tab's own list from its detail. */
+.dialog > .master-detail > .master-list {
   border-right: 1px solid var(--tet-app-border);
 }
 
@@ -3817,10 +3806,12 @@ button.change-request-check:hover {
 }
 
 /* What holds for every row (the Environment tab's storage), at the list's foot, level with what adds one. */
-.master-list > .dialog-field {
+.master-foot {
   margin-top: auto;
   padding: 7px 7px 0;
 }
+
+/* Add repository ------------------------------------------------------------------------- */
 
 .repository-list {
   flex: 1;

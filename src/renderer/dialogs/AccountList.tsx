@@ -14,7 +14,8 @@ import { confirmed, filled, refusal } from "../ui/Dialog";
 import { FieldColumn, FieldRow } from "../ui/Field";
 import { IconButton } from "../ui/IconButton";
 import { CloseIcon } from "../ui/icons";
-import { atLeastOne, patched, RowMark, without, withId, type Row } from "../ui/RowSection";
+import { MasterList, MasterRow } from "../ui/MasterDetail";
+import { atLeastOne, patched, without, withId, type Row } from "../ui/RowSection";
 import { useBusy } from "../ui/use-busy";
 
 /** A row's account: a stored one, or a new one ("New account") until its host answers with the
@@ -134,31 +135,25 @@ export function useAccountRows(onBusy: (busy: boolean) => void, onSignedIn?: (ac
 /** The accounts, a row each with its removal, and "+ Add account" under them. */
 export function AccountList({ accountRows: { rows, shown, busy, show, add, remove } }: { accountRows: AccountRows }) {
   return (
-    <div className="master-list">
+    <MasterList add={<ActionLink onClick={add}>+ Add account</ActionLink>}>
       {rows.map((row) => (
-        <div
+        <MasterRow
           key={row.id}
-          className={`list-row master-row two-line${row === shown ? " active" : ""}${busy ? " disabled" : ""}`}
+          label={row.account?.user ?? "New account"}
+          detail={`${PROVIDER_LABEL[row.draft.provider]}${filled(row.draft.host) ? ` · ${row.draft.host.trim()}` : ""}`}
+          active={row === shown}
           // Not while busy: picking a row swaps the fields beside the list.
-          onClick={busy ? undefined : () => show(row.id)}
-        >
-          <span className="list-main">
-            <span className="list-label">{row.account?.user ?? "New account"}</span>
-            <span className="list-detail">
-              {PROVIDER_LABEL[row.draft.provider]}
-              {filled(row.draft.host) && ` · ${row.draft.host.trim()}`}
-            </span>
-          </span>
-          <RowMark title={row.mark} />
-          <IconButton title="Remove account" isolated onClick={() => void remove(row)}>
-            <CloseIcon />
-          </IconButton>
-        </div>
+          disabled={busy}
+          mark={row.mark}
+          onSelect={() => show(row.id)}
+          action={
+            <IconButton title="Remove account" isolated onClick={() => void remove(row)}>
+              <CloseIcon />
+            </IconButton>
+          }
+        />
       ))}
-      <div className="master-add">
-        <ActionLink onClick={add}>+ Add account</ActionLink>
-      </div>
-    </div>
+    </MasterList>
   );
 }
 

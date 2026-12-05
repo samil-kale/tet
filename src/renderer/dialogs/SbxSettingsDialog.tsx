@@ -357,7 +357,8 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
 
   return (
     <DialogFrame
-      header={tabbed ? { tabs, active: tab, onSelect: setTab } : { title: `SBX Settings - ${project.name}` }}
+      title={`SBX Settings - ${project.name}`}
+      tabs={tabbed ? { list: tabs, active: tab, onSelect: setTab } : undefined}
       className={showsAccount ? "settings-dialog sbx-settings-dialog tall ready" : "settings-dialog sbx-settings-dialog tall"}
       busy={busy}
       locked={holding}

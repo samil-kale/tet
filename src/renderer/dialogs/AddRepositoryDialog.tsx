@@ -10,6 +10,7 @@ import { Dropdown } from "../ui/Dropdown";
 import { FieldColumn, lastDirectory, PathField, TextField } from "../ui/Field";
 import { FilterField } from "../ui/FilterField";
 import { fetchHeld } from "../ui/fetch-held";
+import { MasterDetail } from "../ui/MasterDetail";
 import { AccountForm, AccountList, useAccountRows } from "./AccountList";
 
 /** Picked off an account's list, cloned from a url, or added from disk — initialized there where it
@@ -161,7 +162,7 @@ function RemoteTab({ onClone, hold, onBusy, onError }: RemoteTabProps) {
   );
 
   return (
-    <div className="master-detail">
+    <MasterDetail>
       <AccountList accountRows={accountRows} />
       {selected ? (
         <FieldColumn fill className="remote-main">
@@ -196,7 +197,7 @@ function RemoteTab({ onClone, hold, onBusy, onError }: RemoteTabProps) {
       ) : (
         <AccountForm accountRows={accountRows} />
       )}
-    </div>
+    </MasterDetail>
   );
 }
 
@@ -315,9 +316,10 @@ export function AddRepositoryDialog({ onClose }: AddRepositoryDialogProps) {
 
   return (
     <DialogFrame
-      header={{ tabs: MODES, active: mode, onSelect: switchMode }}
+      title="Add repository"
+      tabs={{ list: MODES, active: mode, onSelect: switchMode }}
       error={mode === "remote" ? listError : refused}
-      className="tall"
+      className="tall add-repository-dialog"
       busy={busy}
       locked={locked}
       onCancel={onClose}

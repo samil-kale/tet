@@ -7,6 +7,7 @@ import { useAnchoredMenu, type ContextMenuEntry } from "../ui/ContextMenu";
 import { Checkbox, ColorField, FieldColumn, FieldGroup, FieldRow, TextField } from "../ui/Field";
 import { IconButton } from "../ui/IconButton";
 import { CloseIcon } from "../ui/icons";
+import { MasterDetail, MasterList, MasterRow } from "../ui/MasterDetail";
 import {
   atLeastOne,
   EditRow,
@@ -14,7 +15,6 @@ import {
   OverridesMachine,
   patched,
   RowInput,
-  RowMark,
   RowSection,
   SecretInput,
   typedRows,
@@ -204,41 +204,40 @@ export function EnvProfiles({ profiles, marks, shownId, onShow, onChange, encryp
   };
 
   return (
-    <div className="master-detail">
-      <div className="master-list">
+    <MasterDetail>
+      <MasterList
+        add={<ActionLink onClick={add}>+ Add profile</ActionLink>}
+        foot={
+          <FieldGroup label="Storage">
+            <Checkbox label="Encrypt stored values" checked={encryptValues} onChange={onEncryptValues} />
+          </FieldGroup>
+        }
+      >
         {profiles.map((profile) => {
           const stays = profileStaysBecause(profile);
           const profileMark = marks.get(profile.id);
           return (
-            <div
+            <MasterRow
               key={profile.id}
-              className={`list-row master-row${profile.id === shown?.id ? " active" : ""}`}
-              title={profile.name}
-              onClick={() => onShow(profile.id)}
-            >
-              <span className="list-main">
-                <span className="list-label">{profile.name}</span>
-                {profile.isDefault && <span className="list-extra">Default</span>}
-              </span>
-              <RowMark title={profileMark && firstProfileMark(profileMark)} />
-              <IconButton
-                title={stays ?? "Remove profile"}
-                disabled={stays !== undefined}
-                isolated
-                onClick={() => onChange((rows) => without(rows, profile.id))}
-              >
-                <CloseIcon />
-              </IconButton>
-            </div>
+              label={profile.name}
+              extra={profile.isDefault ? "Default" : undefined}
+              active={profile.id === shown?.id}
+              mark={profileMark && firstProfileMark(profileMark)}
+              onSelect={() => onShow(profile.id)}
+              action={
+                <IconButton
+                  title={stays ?? "Remove profile"}
+                  disabled={stays !== undefined}
+                  isolated
+                  onClick={() => onChange((rows) => without(rows, profile.id))}
+                >
+                  <CloseIcon />
+                </IconButton>
+              }
+            />
           );
         })}
-        <div className="master-add">
-          <ActionLink onClick={add}>+ Add profile</ActionLink>
-        </div>
-        <FieldGroup label="Storage">
-          <Checkbox label="Encrypt stored values" checked={encryptValues} onChange={onEncryptValues} />
-        </FieldGroup>
-      </div>
+      </MasterList>
       {shown && (
         // Its own fields per profile: an undo in one would bring another's text back.
         <FieldColumn key={shown.id} fill>
@@ -293,6 +292,6 @@ export function EnvProfiles({ profiles, marks, shownId, onShow, onChange, encryp
           />
         </FieldColumn>
       )}
-    </div>
+    </MasterDetail>
   );
 }

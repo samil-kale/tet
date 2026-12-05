@@ -14,6 +14,7 @@ import { confirm } from "../ui/Dialog";
 import { DialogFrame, useSubmit } from "../ui/DialogFrame";
 import { Dropdown } from "../ui/Dropdown";
 import { Checkbox, DialogError, Field, FieldColumn, FieldGroup } from "../ui/Field";
+import { MasterDetail, MasterList, MasterRow } from "../ui/MasterDetail";
 import { RadioGroup } from "../ui/RadioGroup";
 import { RestartNote } from "../ui/RestartNote";
 import { useAgents } from "../ui/use-agents";
@@ -64,7 +65,12 @@ const PROMPT_LABELS: Record<PromptId, string> = {
 
 /** The Prompts tab's entry beside the prompts: the agents and models every background prompt is asked with. */
 const MODEL_SELECTION = "modelSelection";
-const MODEL_SELECTION_LABEL = "Model selection";
+
+/** The Prompts tab's list: the model selection, then the prompts. */
+const PROMPT_ROWS: { id: PromptId | typeof MODEL_SELECTION; label: string }[] = [
+  { id: MODEL_SELECTION, label: "Model selection" },
+  ...PROMPT_IDS.map((id) => ({ id, label: PROMPT_LABELS[id] })),
+];
 
 /** The notices in the window of the project's pull and merge requests (change-requests/watch.ts). */
 const CHANGE_REQUEST_SWITCHES: { key: keyof NotificationSettings; label: string }[] = [
@@ -270,7 +276,8 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
 
   return (
     <DialogFrame
-      header={{ tabs, active: tab, onSelect: setTab }}
+      title="Settings"
+      tabs={{ list: tabs, active: tab, onSelect: setTab }}
       busy={saving || loading || listingModels > 0 || addingAccount}
       // Loading and listing the models only read: Cancel stays open meanwhile.
       locked={saving || addingAccount}
@@ -284,7 +291,7 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
           </>
         )
       }
-      className="settings-dialog app-settings-dialog tall"
+      className="settings-dialog tall"
       onCancel={onClose}
       primary={{ label: "Save", blocked, disabled: loading || loadFailed !== undefined, run: () => void save() }}
     >
@@ -389,30 +396,12 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
         ))}
       {shown === "accounts" && <ProviderAccounts onBusy={setAddingAccount} />}
       {shown === "prompts" && settings && (
-        <div className="master-detail">
-          <div className="master-list">
-            <div
-              className={`list-row master-row${promptId === MODEL_SELECTION ? " active" : ""}`}
-              title={MODEL_SELECTION_LABEL}
-              onClick={() => setPromptId(MODEL_SELECTION)}
-            >
-              <span className="list-main">
-                <span className="list-label">{MODEL_SELECTION_LABEL}</span>
-              </span>
-            </div>
-            {PROMPT_IDS.map((id) => (
-              <div
-                key={id}
-                className={`list-row master-row${id === promptId ? " active" : ""}`}
-                title={PROMPT_LABELS[id]}
-                onClick={() => setPromptId(id)}
-              >
-                <span className="list-main">
-                  <span className="list-label">{PROMPT_LABELS[id]}</span>
-                </span>
-              </div>
+        <MasterDetail>
+          <MasterList>
+            {PROMPT_ROWS.map(({ id, label }) => (
+              <MasterRow key={id} label={label} active={id === promptId} onSelect={() => setPromptId(id)} />
             ))}
-          </div>
+          </MasterList>
           <FieldColumn fill>
             {/* For the prompts TET asks in the background (commit message, pull/merge request); a handover's and an issue's go to the tab they open. */}
             {promptId === MODEL_SELECTION ? (
@@ -443,7 +432,7 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
               </Field>
             )}
           </FieldColumn>
-        </div>
+        </MasterDetail>
       )}
       {shown === "environment" && settings && (
         <EnvProfiles

@@ -1,3 +1,4 @@
+import { MasterDetail } from "../ui/MasterDetail";
 import { AccountForm, AccountList, useAccountRows } from "./AccountList";
 
 interface ProviderAccountsProps {
@@ -13,9 +14,9 @@ interface ProviderAccountsProps {
 export function ProviderAccounts({ onBusy }: ProviderAccountsProps) {
   const accountRows = useAccountRows(onBusy);
   return (
-    <div className="master-detail">
+    <MasterDetail>
       <AccountList accountRows={accountRows} />
       <AccountForm accountRows={accountRows} />
-    </div>
+    </MasterDetail>
   );
 }
