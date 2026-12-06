@@ -3,6 +3,11 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.30.3 (2026-12-06)
+
+- **Interrupted Codex turns.** A turn ended with Escape or a declined approval ends in its tab the moment Codex says so, without a mark.
+- **Fixes.** A question Codex asks without waiting for its answer marks the tab as waiting until you answer it, and a Claude Code tab ends its turn when Claude Code stops, although a monitor it started watches on.
+
 ## 0.30.2 (2026-12-06)
 
 - **Interrupted Claude Code turns.** A turn ended with Escape, Ctrl+C or a declined permission ends in its tab the moment Claude Code says so, without a mark; one that another session or the system stopped counts as finished.
