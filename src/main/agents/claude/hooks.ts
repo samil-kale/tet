@@ -23,6 +23,9 @@ export function setupClaudeHooks(paths: AgentPaths, target: HookTarget = HOST_TA
     Stop: [{ hooks: command("stop") }],
     // A turn an API error ended (a usage limit, an outage), for which `Stop` never fires.
     StopFailure: [{ hooks: command("stop-failure") }],
+    // A turn cut short (an Escape, a Ctrl+C, a declined permission), for which `Stop` never fires;
+    // its `source` says who stopped it (claudeStopCutShort).
+    Interrupt: [{ hooks: command("stop") }],
     // Blocked on the user: `PermissionRequest` fires as the dialog opens, with the tool in its
     // payload (the `permission_prompt` notification comes later and names none);
     // `elicitation_dialog` is an MCP server's question. `idle_prompt` fires after a turn ended (the
@@ -38,7 +41,7 @@ export function setupClaudeHooks(paths: AgentPaths, target: HookTarget = HOST_TA
     PreToolUse: [{ matcher: "AskUserQuestion", hooks: command("question") }],
     // Every tool run, succeeded or failed: it is what follows an answered permission or question,
     // which no hook reports. Only the call the tab waits on counts (AgentTurns.toolCallOf). A
-    // declined one fires nothing; that turn ends cut short (reconcile).
+    // declined one ends the turn instead (`Interrupt`).
     PostToolUse: [{ hooks: command("answered") }],
     PostToolUseFailure: [{ hooks: command("answered") }],
   };
@@ -51,12 +54,16 @@ export function setupClaudeHooks(paths: AgentPaths, target: HookTarget = HOST_TA
   return ["--settings", target.embed(settingsFile)];
 }
 
+/** The `background_tasks` types, as Claude Code names them, of work that reports back in a turn of
+ *  its own. */
+const BACKGROUND_WORK = new Set(["subagent", "shell", "monitor", "workflow", "teammate", "cloud session", "MCP task"]);
+
 /**
- * AgentTurns.workOutlivesStop. Stop fires when the main turn ends, background agents or shells
- * still running; its payload lists them in `background_tasks` (`type: "subagent"` or `"shell"`,
- * `status: "running"`) and each one's end starts a turn of its own (`UserPromptSubmit` with a
- * `<task-notification>`, then Stop). A shell that never ends (a server) keeps the tab working
- * until it is stopped.
+ * AgentTurns.workOutlivesStop. Stop fires when the main turn ends, background work still running;
+ * its payload lists it in `background_tasks` (`type` one of BACKGROUND_WORK, `status: "running"`)
+ * and each one's end, as a monitor's every event, starts a turn of its own (`UserPromptSubmit` with
+ * a `<task-notification>`, then Stop). Work that never ends (a server, a monitor) keeps the tab
+ * working until it is stopped; a type not listed ends the turn.
  */
 export function claudeWorkOutlivesStop(payload: string): boolean {
   try {
@@ -65,9 +72,23 @@ export function claudeWorkOutlivesStop(payload: string): boolean {
       Array.isArray(tasks) &&
       tasks.some(
         (task: { type?: unknown; status?: unknown } | null) =>
-          (task?.type === "subagent" || task?.type === "shell") && task.status === "running",
+          typeof task?.type === "string" && BACKGROUND_WORK.has(task.type) && task.status === "running",
       )
     );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * AgentTurns.stopCutShort: `Interrupt` reports a turn cut short, its `source` who stopped it. Only
+ * the user's ends quietly; one another session or the system stopped ends as a finished turn does,
+ * since the user did not stop it.
+ */
+export function claudeStopCutShort(payload: string): boolean {
+  try {
+    const parsed = JSON.parse(payload) as { hook_event_name?: unknown; source?: unknown } | null;
+    return parsed?.hook_event_name === "Interrupt" && parsed.source === "user";
   } catch {
     return false;
   }

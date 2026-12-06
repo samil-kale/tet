@@ -257,8 +257,8 @@ interface TranscriptTail {
   /** The last ones — Claude appends fresh ones on a resume. */
   agentName?: string;
   aiTitle?: string;
-  /** When the last turn ended *without* its Stop hooks running — the one case hooks cannot
-   *  report. A turn whose Stop hooks ran is left out: the hook is authoritative there. */
+  /** When the last turn ended *without* its Stop hooks running — cut short, the net under the
+   *  `Interrupt` hook. A turn whose Stop hooks ran is left out: the hook is authoritative there. */
   turnEndedAt?: number;
   /** The last turn's end has been checked (readTailEntries); an undefined `turnEndedAt` alone
    *  does not say so. */

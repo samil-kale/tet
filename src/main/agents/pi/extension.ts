@@ -127,8 +127,7 @@ export default function (pi: { on(event: string, handler: (event: any, ctx: any)
 
 /**
  * AgentTurns.stopCutShort: pi's extension sends `aborted` with the end of a turn the user cut
- * short (an Escape, a Ctrl+C) — the end no other agent's hook reports at all. False for every
- * other end, and for a payload that is not JSON.
+ * short (an Escape, a Ctrl+C). False for every other end, and for a payload that is not JSON.
  */
 export function piStopCutShort(payload: string): boolean {
   try {

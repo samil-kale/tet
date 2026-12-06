@@ -97,11 +97,11 @@ describe("Claude Code's hooks", () => {
     );
   });
 
-  it("report a turn's end, and a turn an API error ended, for which Stop never fires", () => {
+  it("report a turn's end, and a turn an API error ended or one cut short, for which Stop never fires", () => {
     const hooks = hooksOf(false);
     assert.deepEqual(
-      [hooks.Stop, hooks.StopFailure].map((groups) => groups.map((group) => [group.matcher, group.hooks[0].command])),
-      [[[undefined, "tet-ctl hook stop"]], [[undefined, "tet-ctl hook stop-failure"]]],
+      [hooks.Stop, hooks.StopFailure, hooks.Interrupt].map((groups) => groups.map((group) => [group.matcher, group.hooks[0].command])),
+      [[[undefined, "tet-ctl hook stop"]], [[undefined, "tet-ctl hook stop-failure"]], [[undefined, "tet-ctl hook stop"]]],
     );
   });
 
