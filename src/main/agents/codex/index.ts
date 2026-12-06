@@ -4,8 +4,8 @@ import { SANDBOX_HOME, SANDBOX_TARGET } from "../hook-target";
 import { createByteThresholdCheck } from "../cli-ready";
 import { codexIcon } from "./icon";
 import type { SandboxedAgent } from "../agent";
-import { hookSessionId, hookToolCall } from "../hook-payload";
-import { codexHookReply, setupCodexHooks } from "./hooks";
+import { hookSessionId } from "../hook-payload";
+import { codexHookReply, codexStopCutShort, codexToolCall, setupCodexHooks } from "./hooks";
 import { listModels } from "./app-server-client";
 import { codexHome, codexSandboxSessions, codexSessionProvider } from "./sessions";
 
@@ -42,8 +42,14 @@ export const codexAgent: SandboxedAgent = {
     modelArgs: (model) => ["--model", model],
   },
   sessions: codexSessionProvider,
-  // See AgentTurns.questionOutlivesTurn.
-  turns: { sessionIdOf: hookSessionId, toolCallOf: hookToolCall, questionOutlivesTurn: true, hookReply: codexHookReply },
+  // See AgentTurns.questionOutlivesTurn and AgentTurns.stopCutShort.
+  turns: {
+    sessionIdOf: hookSessionId,
+    toolCallOf: codexToolCall,
+    questionOutlivesTurn: true,
+    stopCutShort: codexStopCutShort,
+    hookReply: codexHookReply,
+  },
   host: {
     // Nothing is written (setupCodexHooks), so nothing can fail.
     prepare: () => Promise.resolve({ args: [...BASE_ARGS, ...setupCodexHooks()] }),

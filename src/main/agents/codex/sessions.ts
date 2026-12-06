@@ -85,7 +85,7 @@ async function parseSessionMeta(filePath: string): Promise<SessionMeta | undefin
 
 /**
  * A listing's needs from a rollout body's end: the last turn end — `task_complete` or
- * `turn_aborted` (interrupted), the net under the Stop hook. Cached by path and size.
+ * `turn_aborted` (interrupted), the net under the Stop and Interrupt hooks. Cached by path and size.
  */
 interface TailInfo {
   turnEndedAt?: number;

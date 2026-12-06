@@ -1012,8 +1012,8 @@ export class TabSessionManager {
       }
       // Even with an unchanged label: a name equal to the stand-in still ends polling.
       tab.provisionalTitle = info.provisionalTitle;
-      // A turn the user cut short that no hook reported (pi's extension reports its own,
-      // AgentTurns.stopCutShort): only the session record has the end. Only a later end than the
+      // A turn the user cut short that no hook reported (AgentTurns.stopCutShort reports one): only
+      // the session record has the end. Only a later end than the
       // turn's start counts, and it leaves no mark — the user was in that tab.
       if (tab.inTurn && info.turnEndedAt !== undefined && info.turnEndedAt > (tab.turnStartedAt ?? 0)) {
         endTurnQuietly(tab);

@@ -55,15 +55,17 @@ export function setupClaudeHooks(paths: AgentPaths, target: HookTarget = HOST_TA
 }
 
 /** The `background_tasks` types, as Claude Code names them, of work that reports back in a turn of
- *  its own. */
-const BACKGROUND_WORK = new Set(["subagent", "shell", "monitor", "workflow", "teammate", "cloud session", "MCP task"]);
+ *  its own. Not `monitor`: one watches without end, as the two Claude Code starts by itself for an
+ *  artifact the session published (its comments, who views it), so its Stop ends the turn and each
+ *  of its events is a turn of its own. */
+const BACKGROUND_WORK = new Set(["subagent", "shell", "workflow", "teammate", "cloud session", "MCP task"]);
 
 /**
  * AgentTurns.workOutlivesStop. Stop fires when the main turn ends, background work still running;
  * its payload lists it in `background_tasks` (`type` one of BACKGROUND_WORK, `status: "running"`)
- * and each one's end, as a monitor's every event, starts a turn of its own (`UserPromptSubmit` with
- * a `<task-notification>`, then Stop). Work that never ends (a server, a monitor) keeps the tab
- * working until it is stopped; a type not listed ends the turn.
+ * and each one's end starts a turn of its own (`UserPromptSubmit` with a `<task-notification>`,
+ * then Stop). Work that never ends (a server) keeps the tab working until it is stopped; a type not
+ * listed ends the turn.
  */
 export function claudeWorkOutlivesStop(payload: string): boolean {
   try {

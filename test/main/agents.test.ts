@@ -121,18 +121,29 @@ describe("Codex's hook trust", () => {
       "sha256:dea00f0554ef543a061c8aa314c4ffa0ab80a87ea327479fb17378136dcebb24",
     );
     assert.notEqual(hookTrustedHash("stop", "sh /tet/stop.sh"), hookTrustedHash("stop", "sh /tet/stop.sh", "x"));
+    // Interrupt's default timeout is not the others': the hook states its own, hashed with it.
+    assert.equal(
+      hookTrustedHash("interrupt", "sh /tet/stop.sh", undefined, 3),
+      "sha256:e5abbe3f986637852b1ffbb9549f35e3781c3b7b09ac2dc6948e91244c569fa3",
+    );
   });
 
   it("hands every hook in as one TOML value with its trust entry, quoted literally", () => {
     const args = setupCodexHooks();
     const hooks = args[args.indexOf("-c") + 1];
     assert.match(hooks, /^hooks=\{SessionStart=\[/);
-    for (const event of ["UserPromptSubmit", "Stop", "PermissionRequest", "PreToolUse", "PostToolUse"]) {
+    for (const event of ["UserPromptSubmit", "Stop", "Interrupt", "PermissionRequest", "PreToolUse", "PostToolUse"]) {
       assert.ok(hooks.includes(`${event}=[`), event);
     }
-    assert.deepEqual(hooks.match(/matcher='[^']*'/g), ["matcher='request_user_input'"], "the answer's hook runs on every tool");
+    assert.deepEqual(
+      hooks.match(/matcher='[^']*'/g),
+      ["matcher='request_user_input|request_user_input_async'"],
+      "both question tools, exactly; the answer's hook runs on every tool",
+    );
+    assert.deepEqual(hooks.match(/timeout=\d+/g), ["timeout=3"], "only Interrupt states one");
+    assert.match(hooks, /Interrupt=\[\{hooks=\[\{type='command',command='[^']*tet-ctl hook stop',timeout=3\}\]\}\]/);
     const trusted = hooks.match(/trusted_hash='sha256:[0-9a-f]{64}'/g) ?? [];
-    assert.equal(trusted.length, 6, "one per event, each its own handler");
+    assert.equal(trusted.length, 7, "one per event, each its own handler");
     assert.ok(!args.some((arg) => arg.startsWith("hooks.")), "one value, never key paths");
   });
 
