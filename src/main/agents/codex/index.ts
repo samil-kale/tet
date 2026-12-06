@@ -4,8 +4,8 @@ import { SANDBOX_HOME, SANDBOX_TARGET } from "../hook-target";
 import { createByteThresholdCheck } from "../cli-ready";
 import { codexIcon } from "./icon";
 import type { SandboxedAgent } from "../agent";
-import { hookSessionId, hookToolCall } from "../hook-payload";
-import { codexHookReply, codexStopCutShort, setupCodexHooks } from "./hooks";
+import { hookSessionId } from "../hook-payload";
+import { codexHookReply, codexStopCutShort, codexToolCall, setupCodexHooks } from "./hooks";
 import { listModels } from "./app-server-client";
 import { codexHome, codexSandboxSessions, codexSessionProvider } from "./sessions";
 
@@ -45,7 +45,7 @@ export const codexAgent: SandboxedAgent = {
   // See AgentTurns.questionOutlivesTurn and AgentTurns.stopCutShort.
   turns: {
     sessionIdOf: hookSessionId,
-    toolCallOf: hookToolCall,
+    toolCallOf: codexToolCall,
     questionOutlivesTurn: true,
     stopCutShort: codexStopCutShort,
     hookReply: codexHookReply,

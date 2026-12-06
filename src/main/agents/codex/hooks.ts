@@ -1,5 +1,6 @@
 import * as crypto from "node:crypto";
 import { hookCommand } from "../hook-command";
+import { hookToolCall } from "../hook-payload";
 import { HOST_TARGET, type HookTarget } from "../hook-target";
 import type { HookEvent } from "../../../shared/ctl";
 import type { ControlSide } from "../../../shared/ctl-side";
@@ -76,7 +77,7 @@ interface HookEntry {
   /** snake_case, as in a trust key. */
   label: string;
   command: string;
-  /** Only the question tool's `PreToolUse` needs one. */
+  /** Only the question tools' `PreToolUse` needs one. */
   matcher?: string;
   /** Seconds, where Codex's default would not fit; omitted: its default. */
   timeout?: number;
@@ -104,6 +105,9 @@ function buildHooksArg(entries: HookEntry[], target: HookTarget): string {
   return `hooks={${hookGroups},state={${stateEntries}}}`;
 }
 
+/** The question tool that returns at once, its answer arriving as a prompt of its own. */
+const ASYNC_QUESTION_TOOL = "request_user_input_async";
+
 /**
  * The `-c` argument registering Codex's hooks, pre-trusted. Nothing is written: each hook is a
  * `tet-ctl hook <event>` (hook-command.ts), and `-c` applies to this process only — Codex's
@@ -125,9 +129,15 @@ export function setupCodexHooks(target: HookTarget = HOST_TARGET): string[] {
     // (codexStopCutShort). Codex gives it one second unless told, three at most: the most, for a
     // sandbox's login shell.
     { event: "Interrupt", label: "interrupt", command: hookCommand("stop"), timeout: 3 },
-    // Waiting: an approval about to be asked, or the question tool about to run.
+    // Waiting: an approval about to be asked, or a question tool about to run, the blocking one or
+    // the asynchronous one (codexToolCall). `|` lists exact names; Codex matches no prefix.
     { event: "PermissionRequest", label: "permission_request", command: hookCommand("permission") },
-    { event: "PreToolUse", label: "pre_tool_use", command: hookCommand("question"), matcher: "request_user_input" },
+    {
+      event: "PreToolUse",
+      label: "pre_tool_use",
+      command: hookCommand("question"),
+      matcher: `request_user_input|${ASYNC_QUESTION_TOOL}`,
+    },
     // Every tool run: it is what follows an answered question or approval, which no hook reports.
     // Only the call the tab waits on counts (AgentTurns.toolCallOf). A declined approval interrupts
     // the turn instead (`Interrupt`).
@@ -135,6 +145,23 @@ export function setupCodexHooks(target: HookTarget = HOST_TARGET): string[] {
   ];
 
   return ["-c", buildHooksArg(entries, target)];
+}
+
+/**
+ * AgentTurns.toolCallOf: hookToolCall's, but none for the asynchronous question about to run. It
+ * waits on no call: its own run follows at once, unanswered, and its answer is the next prompt
+ * (`prompt-submit`), within the turn or after it (AgentTurns.questionOutlivesTurn).
+ */
+export function codexToolCall(payload: string): string | undefined {
+  try {
+    const parsed = JSON.parse(payload) as { hook_event_name?: unknown; tool_name?: unknown } | null;
+    if (parsed?.hook_event_name === "PreToolUse" && parsed.tool_name === ASYNC_QUESTION_TOOL) {
+      return undefined;
+    }
+  } catch {
+    return undefined;
+  }
+  return hookToolCall(payload);
 }
 
 /** AgentTurns.stopCutShort: Codex fires `Interrupt` only for a turn interrupted, never for one

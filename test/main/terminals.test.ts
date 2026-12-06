@@ -457,6 +457,44 @@ describe("a Claude Code turn cut short", () => {
   });
 });
 
+describe("a Codex question asked asynchronously", () => {
+  it("stands through its own run, other runs and the turn's end, until the next prompt", async () => {
+    await withEmptyPath({}, (manager) => {
+      const { tabId } = manager.createTab("codex");
+      const waitingAt = () => manager.inspect().find((tab) => tab.tabId === tabId)?.waitingAt;
+      const tool = (event: string, name: string): string =>
+        JSON.stringify({ session_id: "s1", hook_event_name: event, tool_name: name, tool_input: { questions: [] } });
+      const at = Date.now();
+      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at, HOST_CALLER);
+      manager.hookEvent(tabId, "question", tool("PreToolUse", "request_user_input_async"), at + 500, HOST_CALLER);
+      assert.notEqual(waitingAt(), undefined);
+      // The tool returns at once, unanswered; the model may wait on another.
+      manager.hookEvent(tabId, "answered", tool("PostToolUse", "request_user_input_async"), at + 1000, HOST_CALLER);
+      manager.hookEvent(tabId, "answered", tool("PostToolUse", "clocksleep"), at + 1500, HOST_CALLER);
+      assert.notEqual(waitingAt(), undefined, "no run answers it");
+      const ended = manager.hookEvent(tabId, "stop", '{"session_id":"s1","hook_event_name":"Stop"}', at + 2000, HOST_CALLER);
+      assert.notEqual(waitingAt(), undefined, "the next prompt answers it, after the turn too");
+      assert.equal(ended.notification, undefined, "the question told of it");
+      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 3000, HOST_CALLER);
+      assert.equal(waitingAt(), undefined);
+    });
+  });
+
+  it("leaves the blocking question to its own run", async () => {
+    await withEmptyPath({}, (manager) => {
+      const { tabId } = manager.createTab("codex");
+      const waitingAt = () => manager.inspect().find((tab) => tab.tabId === tabId)?.waitingAt;
+      const tool = (event: string): string =>
+        JSON.stringify({ session_id: "s1", hook_event_name: event, tool_name: "request_user_input", tool_input: {} });
+      const at = Date.now();
+      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at, HOST_CALLER);
+      manager.hookEvent(tabId, "question", tool("PreToolUse"), at + 500, HOST_CALLER);
+      manager.hookEvent(tabId, "answered", tool("PostToolUse"), at + 1000, HOST_CALLER);
+      assert.equal(waitingAt(), undefined);
+    });
+  });
+});
+
 describe("a Codex turn cut short", () => {
   it("ends without a mark and without a notification, its question with it", async () => {
     await withEmptyPath({}, (manager) => {

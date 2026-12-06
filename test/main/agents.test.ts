@@ -135,7 +135,11 @@ describe("Codex's hook trust", () => {
     for (const event of ["UserPromptSubmit", "Stop", "Interrupt", "PermissionRequest", "PreToolUse", "PostToolUse"]) {
       assert.ok(hooks.includes(`${event}=[`), event);
     }
-    assert.deepEqual(hooks.match(/matcher='[^']*'/g), ["matcher='request_user_input'"], "the answer's hook runs on every tool");
+    assert.deepEqual(
+      hooks.match(/matcher='[^']*'/g),
+      ["matcher='request_user_input|request_user_input_async'"],
+      "both question tools, exactly; the answer's hook runs on every tool",
+    );
     assert.deepEqual(hooks.match(/timeout=\d+/g), ["timeout=3"], "only Interrupt states one");
     assert.match(hooks, /Interrupt=\[\{hooks=\[\{type='command',command='[^']*tet-ctl hook stop',timeout=3\}\]\}\]/);
     const trusted = hooks.match(/trusted_hash='sha256:[0-9a-f]{64}'/g) ?? [];

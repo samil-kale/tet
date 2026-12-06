@@ -198,9 +198,9 @@ export interface AgentTurns {
    */
   toolCallOf?(payload: string): string | undefined;
   /**
-   * Whether a question still stands after its turn ended: Codex's question lets the turn end while
-   * it waits in the composer, so clearing it at turn end would drop the tab's only "wants the user"
-   * mark.
+   * Whether a question still stands after its turn ended: Codex's asynchronous question lets the
+   * turn end unanswered, the next prompt being its answer, so clearing it at turn end would drop the
+   * tab's only "wants the user" mark.
    */
   questionOutlivesTurn?: boolean;
   /**
