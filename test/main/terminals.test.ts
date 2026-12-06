@@ -434,7 +434,30 @@ describe("a pi turn the user cut short", () => {
   });
 });
 
-describe("a Claude Code turn leaving a background agent or shell running", () => {
+describe("a Claude Code turn cut short", () => {
+  it("ends without a mark and without a notification when the user stopped it, as finished otherwise", async () => {
+    await withEmptyPath({}, (manager) => {
+      const { tabId } = manager.createTab("claude");
+      const inspected = () => manager.inspect().find((tab) => tab.tabId === tabId);
+      const interrupt = (source: string, reason: string): string =>
+        JSON.stringify({ session_id: "s1", hook_event_name: "Interrupt", source, reason, via: "terminal" });
+      const at = Date.now();
+      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at, HOST_CALLER);
+      manager.hookEvent(tabId, "permission", '{"session_id":"s1","tool_name":"Write"}', at + 500, HOST_CALLER);
+      assert.notEqual(inspected()?.waitingAt, undefined);
+      // A declined permission interrupts the turn, as an Escape or a Ctrl+C does.
+      const outcome = manager.hookEvent(tabId, "stop", interrupt("user", "permission_denied"), at + 1000, HOST_CALLER);
+      assert.equal(outcome.notification, undefined, "the user was in that tab");
+      assert.equal(inspected()?.inTurn, false, "the turn ends");
+      assert.equal(inspected()?.waitingAt, undefined, "the question with it");
+      assert.equal(inspected()?.finishedAt, undefined, "no bubble for it");
+      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 2000, HOST_CALLER);
+      assert.notEqual(manager.hookEvent(tabId, "stop", interrupt("system", "stop"), at + 3000, HOST_CALLER).notification, undefined);
+    });
+  });
+});
+
+describe("a Claude Code turn leaving background work running", () => {
   it("keeps the tab working, without a notification, until the stop naming none", async () => {
     await withEmptyPath({}, (manager) => {
       const { tabId } = manager.createTab("claude");
@@ -442,6 +465,7 @@ describe("a Claude Code turn leaving a background agent or shell running", () =>
       const stop = (tasks: object[]): string => JSON.stringify({ session_id: "s1", background_tasks: tasks });
       const agent = { id: "a1", type: "subagent", status: "running" };
       const shell = { id: "b1", type: "shell", status: "running" };
+      const monitor = { id: "c1", type: "monitor", status: "running" };
       const at = Date.now();
       manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at, HOST_CALLER);
       assert.deepEqual(manager.hookEvent(tabId, "stop", stop([agent, shell]), at + 1000, HOST_CALLER), { stdout: "{}" });
@@ -450,9 +474,16 @@ describe("a Claude Code turn leaving a background agent or shell running", () =>
       manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 2000, HOST_CALLER);
       manager.hookEvent(tabId, "stop", stop([shell]), at + 3000, HOST_CALLER);
       assert.equal(inTurn(), true, "a background shell runs on");
+      // So does each of a monitor's events.
       manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 4000, HOST_CALLER);
-      manager.hookEvent(tabId, "stop", stop([{ ...shell, status: "completed" }]), at + 5000, HOST_CALLER);
+      manager.hookEvent(tabId, "stop", stop([monitor]), at + 5000, HOST_CALLER);
+      assert.equal(inTurn(), true, "a monitor runs on");
+      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 6000, HOST_CALLER);
+      manager.hookEvent(tabId, "stop", stop([{ ...shell, status: "completed" }]), at + 7000, HOST_CALLER);
       assert.equal(inTurn(), false, "a finished one does not");
+      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 8000, HOST_CALLER);
+      manager.hookEvent(tabId, "stop", stop([{ id: "d1", type: "unknown", status: "running" }]), at + 9000, HOST_CALLER);
+      assert.equal(inTurn(), false, "nor work of a type not listed");
     });
   });
 });

@@ -57,8 +57,8 @@ export function applyTurnReport(tab: TabState, event: HookEvent, payload: string
       if (agent.turns?.workOutlivesStop?.(payload)) {
         return UNCHANGED;
       }
-      // Only pi's extension reports a turn the user cut short (its `aborted`): it ends as
-      // reconcile ends one, no mark and no notification.
+      // A turn the user cut short (AgentTurns.stopCutShort) ends as reconcile ends one, no mark
+      // and no notification.
       if (agent.turns?.stopCutShort?.(payload)) {
         endTurnQuietly(tab);
         tab.turnReportAt = at;

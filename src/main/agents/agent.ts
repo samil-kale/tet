@@ -21,8 +21,8 @@ export interface AgentSessionInfo {
   provisionalTitle?: boolean;
   /**
    * When the last turn ended, per the agent's own record; undefined where it keeps none. A net
-   * under the `stop` hook, which no agent fires for a turn the user cut short. Read only in
-   * reconcile, only to end a turn.
+   * under the `stop` hook, for a turn cut short that no hook reports. Read only in reconcile, only
+   * to end a turn.
    */
   turnEndedAt?: number;
   /**
