@@ -534,10 +534,10 @@ describe("a Claude Code turn leaving background work running", () => {
       manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 2000, HOST_CALLER);
       manager.hookEvent(tabId, "stop", stop([shell]), at + 3000, HOST_CALLER);
       assert.equal(inTurn(), true, "a background shell runs on");
-      // So does each of a monitor's events.
+      // A monitor watches without end: its Stop finishes the turn, each of its events a turn of its own.
       manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 4000, HOST_CALLER);
-      manager.hookEvent(tabId, "stop", stop([monitor]), at + 5000, HOST_CALLER);
-      assert.equal(inTurn(), true, "a monitor runs on");
+      assert.notEqual(manager.hookEvent(tabId, "stop", stop([monitor]), at + 5000, HOST_CALLER).notification, undefined);
+      assert.equal(inTurn(), false, "a monitor does not keep it working");
       manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 6000, HOST_CALLER);
       manager.hookEvent(tabId, "stop", stop([{ ...shell, status: "completed" }]), at + 7000, HOST_CALLER);
       assert.equal(inTurn(), false, "a finished one does not");
