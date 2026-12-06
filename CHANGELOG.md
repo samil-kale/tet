@@ -3,6 +3,11 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.30.2 (2026-12-06)
+
+- **Interrupted Claude Code turns.** A turn ended with Escape, Ctrl+C or a declined permission ends in its tab the moment Claude Code says so, without a mark; one that another session or the system stopped counts as finished.
+- **Fixes.** A Claude Code tab stays working while a monitor, workflow, teammate, cloud session or MCP task it started runs on, as it does for background agents and shells.
+
 ## 0.30.1 (2026-12-06)
 
 - **Keep the computer awake.** While an agent works, and a minute after, TET keeps the computer from sleeping; the status bar shows whether it does. On by default, switched in Settings, whose Appearance tab is now General.
