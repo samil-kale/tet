@@ -457,6 +457,28 @@ describe("a Claude Code turn cut short", () => {
   });
 });
 
+describe("a Codex turn cut short", () => {
+  it("ends without a mark and without a notification, its question with it", async () => {
+    await withEmptyPath({}, (manager) => {
+      const { tabId } = manager.createTab("codex");
+      const inspected = () => manager.inspect().find((tab) => tab.tabId === tabId);
+      const ended = (event: string): string => JSON.stringify({ session_id: "s1", hook_event_name: event });
+      const at = Date.now();
+      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at, HOST_CALLER);
+      manager.hookEvent(tabId, "question", '{"session_id":"s1","tool_name":"request_user_input"}', at + 500, HOST_CALLER);
+      assert.notEqual(inspected()?.waitingAt, undefined);
+      // An Escape, as a declined approval, interrupts the turn.
+      const outcome = manager.hookEvent(tabId, "stop", ended("Interrupt"), at + 1000, HOST_CALLER);
+      assert.equal(outcome.notification, undefined, "the user was in that tab");
+      assert.equal(inspected()?.inTurn, false, "the turn ends");
+      assert.equal(inspected()?.waitingAt, undefined, "the question goes with it, unlike at a finished turn's end");
+      assert.equal(inspected()?.finishedAt, undefined, "no bubble for it");
+      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 2000, HOST_CALLER);
+      assert.notEqual(manager.hookEvent(tabId, "stop", ended("Stop"), at + 3000, HOST_CALLER).notification, undefined);
+    });
+  });
+});
+
 describe("a Claude Code turn leaving background work running", () => {
   it("keeps the tab working, without a notification, until the stop naming none", async () => {
     await withEmptyPath({}, (manager) => {
