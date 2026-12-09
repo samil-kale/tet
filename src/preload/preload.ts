@@ -229,6 +229,21 @@ const api: TETApi = {
     askable: () => invoke("agents:askable"),
     askModels: (agentId) => invoke("agents:ask-models", agentId),
   },
+  whatsapp: {
+    status: () => invoke("whatsapp:status"),
+    onStatus: (listener) => subscribe("whatsapp:status-changed", listener),
+    link: () => invoke("whatsapp:link"),
+    cancelLink: () => send("whatsapp:cancel-link"),
+    unlink: () => invoke("whatsapp:unlink"),
+    contacts: () => invoke("whatsapp:contacts"),
+    onChanged: (listener) => subscribe("whatsapp:changed", listener),
+    messages: (contactId, before, limit) => invoke("whatsapp:messages", contactId, before, limit),
+    updateContact: (contactId, change) => invoke("whatsapp:update-contact", contactId, change),
+    markRead: (contactId, at) => send("whatsapp:mark-read", contactId, at),
+    sendToAgent: (ref, contactId, messageId, agentId) => invoke("whatsapp:send-to-agent", ref, contactId, messageId, agentId),
+    media: (contactId, messageId) => invoke("whatsapp:media", contactId, messageId),
+    openMedia: (contactId, messageId) => invoke("whatsapp:open-media", contactId, messageId),
+  },
   drops: {
     // The file's path, which the renderer cannot read; preload-only under contextIsolation.
     pathOf: (file) => webUtils.getPathForFile(file),

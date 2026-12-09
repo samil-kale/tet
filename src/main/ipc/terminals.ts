@@ -3,8 +3,7 @@ import type { AgentId } from "../../shared/types/agents";
 import type { EditorReport, NoticeReport } from "../../shared/types/app";
 import type { ActionResult } from "../../shared/types/action";
 import type { ProjectRef } from "../../shared/types/project";
-import type { TrackedRef } from "../../shared/types/providers";
-import type { HandoverResult, TrackedLinkResult, TabDescriptor } from "../../shared/types/terminals";
+import type { HandoverResult, LinkRef, TrackedLinkResult, TabDescriptor } from "../../shared/types/terminals";
 import { notOpenMessage } from "../store/resolved-ref";
 import type { IpcDeps } from "./deps";
 
@@ -47,15 +46,15 @@ export function registerTerminalsIpc({ store, tabManagers, records }: Pick<IpcDe
   // A tab dropped on an issue's or change request's row.
   handle(
     "tabs:link",
-    (_event, ref: ProjectRef, tabId: string, tracked: TrackedRef): TrackedLinkResult =>
-      tabManagers.get(ref)?.link(tabId, tracked) ?? { ok: false, error: notOpenMessage(store, ref) },
+    (_event, ref: ProjectRef, tabId: string, link: LinkRef): TrackedLinkResult =>
+      tabManagers.get(ref)?.link(tabId, link) ?? { ok: false, error: notOpenMessage(store, ref) },
   );
 
-  // A session's row in its issue's or change request's tab.
+  // A session's row in its issue's, change request's or contact's tab.
   handle(
     "tabs:unlink",
-    (_event, ref: ProjectRef, tabId: string, tracked: TrackedRef): ActionResult =>
-      tabManagers.get(ref)?.unlink(tabId, tracked) ?? { ok: false, error: notOpenMessage(store, ref) },
+    (_event, ref: ProjectRef, tabId: string, link: LinkRef): ActionResult =>
+      tabManagers.get(ref)?.unlink(tabId, link) ?? { ok: false, error: notOpenMessage(store, ref) },
   );
 
   handle(

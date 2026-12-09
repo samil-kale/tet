@@ -59,8 +59,11 @@ import type {
   SbxStoredLocal,
 } from "./types/sbx";
 import type { AppSettings, SettingsEdits } from "./types/settings";
+import type { ChatContact, ChatContactChange, ChatMediaResult, ChatMessages, WhatsAppStatus } from "./types/chats";
 import type {
   HandoverResult,
+  LinkKind,
+  LinkRef,
   TrackedSessionsResult,
   TrackedLinkResult,
   TabDescriptor,
@@ -263,11 +266,11 @@ export interface TETApi {
     /** A new tab of the agent in the repository or worktree, read from the host, it the first prompt;
      *  the tab shows it as a file. Refused for one that has a session. */
     sendToAgent: (ref: ProjectRef, tracked: TrackedRef, agentId: AgentId) => Promise<HandoverResult>;
-    /** The session linked to each of the project's issues or change requests, as its tab shows it
-     *  (`TrackedSession`). */
-    sessions: (projectId: string, kind: TrackedKind) => Promise<TrackedSessionsResult>;
-    /** A session of the project was linked to an issue or change request, or taken off one, by hand;
-     *  the tabs' own changes come as `tabs.onTabs` and `archive.onChanged`. */
+    /** The session linked to each of the project's issues, change requests or contacts, as its tab
+     *  shows it (`TrackedSession`). */
+    sessions: (projectId: string, kind: LinkKind) => Promise<TrackedSessionsResult>;
+    /** A session of the project was linked to an issue, change request or contact, or taken off one, by
+     *  hand; the tabs' own changes come as `tabs.onTabs` and `archive.onChanged`. */
     onSessionsChanged: (listener: (projectId: string) => void) => Unsubscribe;
   };
   env: {
@@ -437,13 +440,13 @@ export interface TETApi {
     archive: (ref: ProjectRef, tabIds: string[]) => Promise<void>;
     /** Answers what the agent refused, for the question still up to show it at its field. */
     rename: (ref: ProjectRef, tabId: string, title: string) => Promise<ActionResult>;
-    /** Links the tab's session to the project's issue or change request in place of its own, as `tet-ctl
-     *  issues-link-session` does, taking it off any other of its kind; answers what that changed, or
-     *  what refused it. */
-    link: (ref: ProjectRef, tabId: string, tracked: TrackedRef) => Promise<TrackedLinkResult>;
-    /** Takes the session of the tab, on the strip or archived, off the project's issue or change
-     *  request; answers what refused it. */
-    unlink: (ref: ProjectRef, tabId: string, tracked: TrackedRef) => Promise<ActionResult>;
+    /** Links the tab's session to the project's issue, change request or contact in place of its own,
+     *  as `tet-ctl issues-link-session` does, taking it off any other of its kind; answers what that
+     *  changed, or what refused it. */
+    link: (ref: ProjectRef, tabId: string, link: LinkRef) => Promise<TrackedLinkResult>;
+    /** Takes the session of the tab, on the strip or archived, off the project's issue, change request
+     *  or contact; answers what refused it. */
+    unlink: (ref: ProjectRef, tabId: string, link: LinkRef) => Promise<ActionResult>;
     /** A tab of `agentId` taking over this tab's session; this tab stays. */
     handOver: (ref: ProjectRef, tabId: string, agentId: AgentId) => Promise<HandoverResult>;
     /** Respawns a saved command in the same tab. */
@@ -489,6 +492,38 @@ export interface TETApi {
     reorder: (ref: ProjectRef, tabIds: string[]) => Promise<ActionResult>;
     /** The repository's or worktree's full list of archived tabs on every change. */
     onChanged: (listener: (payload: { ref: ProjectRef; tabs: TabDescriptor[] }) => void) => Unsubscribe;
+  };
+  /** The linked WhatsApp account (Settings' WhatsApp tab) and its contacts and chats (the Chats lane).
+   *  TET only reads: nothing here sends WhatsApp anything. */
+  whatsapp: {
+    status: () => Promise<WhatsAppStatus>;
+    /** Every change of `status`: a new code to scan, linked, connected or not, unlinked. */
+    onStatus: (listener: (status: WhatsAppStatus) => void) => Unsubscribe;
+    /** Starts linking at once, like signing in; the codes arrive through `onStatus`. Again for new ones. */
+    link: () => Promise<ActionResult>;
+    /** Stops linking before the phone scanned a code. */
+    cancelLink: () => void;
+    /** Removes TET from the phone's linked devices and deletes its chats; the contacts stay. */
+    unlink: () => Promise<ActionResult>;
+    /** Every contact, newest chat first. */
+    contacts: () => Promise<ChatContact[]>;
+    /** The contacts as they now are, and those whose messages changed. */
+    onChanged: (listener: (change: { contacts: ChatContact[]; chats: number[] }) => void) => Unsubscribe;
+    /** The newest `limit` messages of the contact sent before `before` (ms; the newest without). */
+    messages: (contactId: number, before: number | undefined, limit: number) => Promise<ChatMessages>;
+    /** Takes TET's name, the company, the notes or the projects of a contact; a project left out
+     *  forgets the contact's session there. */
+    updateContact: (contactId: number, change: ChatContactChange) => Promise<ActionResult>;
+    /** The user saw the chat up to `at`. */
+    markRead: (contactId: number, at: number) => void;
+    /** A new tab of the agent in the repository or worktree, the message and that day's before it its
+     *  first prompt, its media handed along; the tab's session is linked to the contact once it has
+     *  one. Refused for a contact not in the project or with a session there already. */
+    sendToAgent: (ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) => Promise<HandoverResult>;
+    /** A message's media, fetched once and shown from a data URL; too large for one, it is opened. */
+    media: (contactId: number, messageId: string) => Promise<ChatMediaResult>;
+    /** A message's media with the system's own app; refused where it could not be fetched. */
+    openMedia: (contactId: number, messageId: string) => Promise<ActionResult>;
   };
   agents: {
     list: () => Promise<AgentInfo[]>;

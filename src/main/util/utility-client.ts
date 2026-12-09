@@ -1,6 +1,6 @@
 import * as path from "node:path";
 import { utilityProcess, type UtilityProcess } from "electron";
-import type { UtilityMessage, UtilityRequest, UtilityResponse } from "./utility-host";
+import type { UtilityMessage, UtilityOutput, UtilityRequest } from "./utility-host";
 
 /** A module as the main process sees it in its utility process: the same functions, each asynchronous. */
 export type UtilityApi<Module> = {
@@ -15,6 +15,15 @@ export interface UtilityClient<Module> {
   stop: () => void;
 }
 
+/** What a client does beyond answering calls, for a module that tells of events (`EmittingModule`). */
+export interface UtilityOptions<Event> {
+  /** Each event the module posts, in order. */
+  onEvent?: (event: Event) => void;
+  /** The process ended unasked (not by `stop`), every call in flight rejected: a caller keeping a
+   *  connection there starts it again. */
+  onExit?: (code: number) => void;
+}
+
 interface Pending {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
@@ -25,10 +34,11 @@ interface Pending {
  * through utility-host.ts's `serveModule`) in a `utilityProcess` of its own, `tet-<name>`: off the
  * main process, which relays pty output, so work there would lag typing. Started on the first call.
  * A process that dies rejects every call in flight and is restarted on the next one, not supervised:
- * the calls are independent, so no state is lost. An AbortSignal among a call's arguments reaches
- * the function as one of the host's own.
+ * the calls are independent, so no state is lost. A module holding state of its own (a connection)
+ * is supervised by its caller, told of the exit (`onExit`). An AbortSignal among a call's arguments
+ * reaches the function as one of the host's own.
  */
-export function utilityClient<Module>(name: string): UtilityClient<Module> {
+export function utilityClient<Module, Event = never>(name: string, options: UtilityOptions<Event> = {}): UtilityClient<Module> {
   let child: UtilityProcess | undefined;
   const pending = new Map<number, Pending>();
   let nextId = 0;
@@ -45,7 +55,11 @@ export function utilityClient<Module>(name: string): UtilityClient<Module> {
       return child;
     }
     const started = utilityProcess.fork(path.join(__dirname, `${name}-host.js`), [], { serviceName: `tet-${name}` });
-    started.on("message", (message: UtilityResponse) => {
+    started.on("message", (message: UtilityOutput) => {
+      if ("event" in message) {
+        options.onEvent?.(message.event as Event);
+        return;
+      }
       const request = pending.get(message.id);
       if (!request) {
         return;
@@ -64,6 +78,7 @@ export function utilityClient<Module>(name: string): UtilityClient<Module> {
       }
       child = undefined;
       fail(`The ${name} process stopped (exit code ${code})`);
+      options.onExit?.(code);
     });
     child = started;
     return started;

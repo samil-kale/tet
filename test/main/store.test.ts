@@ -847,7 +847,7 @@ describe("the stores", () => {
     });
     assert.deepEqual(
       settings.prompts.texts,
-      { commitMessage: "", handover: "", issue: "", changeRequest: "", changeRequestTab: "" },
+      { commitMessage: "", handover: "", issue: "", changeRequest: "", changeRequestTab: "", chatMessage: "" },
       "TET's own text spelled out is stored as none",
     );
     assert.deepEqual(
@@ -861,7 +861,7 @@ describe("the stores", () => {
     assert.equal(effectivePrompt(settings.prompts.texts, "commitMessage"), DEFAULT_PROMPTS.commitMessage);
     assert.equal(
       effectivePrompt(
-        { commitMessage: "write a subject", handover: "", issue: "", changeRequest: "", changeRequestTab: "" },
+        { commitMessage: "write a subject", handover: "", issue: "", changeRequest: "", changeRequestTab: "", chatMessage: "" },
         "commitMessage",
       ),
       "write a subject",

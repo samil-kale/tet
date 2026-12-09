@@ -51,15 +51,43 @@ const noElectron = {
   },
 };
 
-/** A module for a utilityProcess: git's CLI wrapper or the Explorer's walk and search.
- *  These modules run without electron (eslint.config.mjs). */
+/** Baileys' optional packages, never installed: each is loaded inside a try, and only for sending
+ *  (thumbnails, link previews, audio), which TET never does; ws's and pino's own optional ones alike. */
+const WHATSAPP_OPTIONAL = [
+  "sharp",
+  "jimp",
+  "better-sqlite3",
+  "link-preview-js",
+  "audio-decode",
+  "bufferutil",
+  "utf-8-validate",
+  "pino-pretty",
+];
+
+/** baileys-core's CommonJS build: its ES build finds its WebAssembly through `import.meta.url`, which a
+ *  CommonJS bundle has not; this one reads it from `wasm/` beside the bundle (`copyStaticAssets`). */
+/** @type {import('esbuild').Plugin} */
+const baileysCore = {
+  name: "baileys-core",
+  setup(build) {
+    build.onResolve({ filter: /^baileys-core$/ }, () => ({
+      path: path.join(__dirname, "node_modules", "baileys-core", "dist", "index.cjs"),
+    }));
+  },
+};
+
+/** A module for a utilityProcess: git's CLI wrapper, the Explorer's walk and search, or the linked
+ *  WhatsApp account. These modules run without electron (eslint.config.mjs). */
 /** @returns {import('esbuild').BuildOptions} */
-function hostConfig(folder, name) {
+function hostConfig(folder, name, { external = [], plugins = [] } = {}) {
   return {
     ...node,
     entryPoints: [path.join(__dirname, "src", "main", folder, `${name}-host.ts`)],
     outfile: path.join(dist, `${name}-host.js`),
-    plugins: [noElectron],
+    plugins: [noElectron, ...plugins],
+    external,
+    // import.meta is empty in a CommonJS bundle: whatever read it would fail when run, not here.
+    logOverride: { "empty-import-meta": "error" },
   };
 }
 
@@ -161,7 +189,8 @@ const testConfig = {
   // main/agents.test.ts compiles pi's generated extension with it. electron is a stub: node's runner
   // has none (helpers/ finds the binary through its own require).
   alias: { electron: "./test/helpers/electron-stub.js", "original-fs": "node:fs" },
-  external: ["node-pty", "esbuild"],
+  // baileys-core is loaded from its package, which finds its WebAssembly beside it.
+  external: ["node-pty", "esbuild", "baileys-core", ...WHATSAPP_OPTIONAL],
 };
 
 function copyStaticAssets() {
@@ -173,6 +202,12 @@ function copyStaticAssets() {
   // The OFL lets the fonts ship only with their license.
   for (const file of ["Inter-OFL.txt", "JetBrainsMono-OFL.txt"]) {
     fs.copyFileSync(path.join(__dirname, "src", "renderer", "assets", "fonts", file), path.join(dist, file));
+  }
+  // What the WhatsApp host's baileys-core reads (the `baileysCore` plugin).
+  const wasm = path.join(__dirname, "node_modules", "baileys-core", "dist", "wasm");
+  fs.mkdirSync(path.join(dist, "wasm"), { recursive: true });
+  for (const file of fs.readdirSync(wasm)) {
+    fs.copyFileSync(path.join(wasm, file), path.join(dist, "wasm", file));
   }
 }
 
@@ -193,6 +228,7 @@ async function build() {
     mainConfig,
     hostConfig("git", "git"),
     hostConfig("git", "explorer"),
+    hostConfig("whatsapp", "whatsapp", { external: WHATSAPP_OPTIONAL, plugins: [baileysCore] }),
     cliConfig("tet-ctl"),
     cliConfig("tet-update"),
     preloadConfig("preload"),

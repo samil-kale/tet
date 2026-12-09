@@ -6,7 +6,7 @@ export const COLOR_SCHEMES = ["system", "light", "dark"] as const;
 export type ColorScheme = (typeof COLOR_SCHEMES)[number];
 
 /** The lanes left of the tab area, in their fixed order. */
-export const LANES = ["projects", "files", "git", "issues", "change-requests", "archive"] as const;
+export const LANES = ["projects", "files", "git", "issues", "change-requests", "chats", "archive"] as const;
 
 export type Lane = (typeof LANES)[number];
 
@@ -93,7 +93,7 @@ export const GIT_SETTING_IDS = [
 ] as const satisfies readonly (keyof GitSettings)[];
 
 /** What TET asks of an agent (prompts.ts), in the Prompts tab's picker. */
-export const PROMPT_IDS = ["commitMessage", "handover", "issue", "changeRequest", "changeRequestTab"] as const;
+export const PROMPT_IDS = ["commitMessage", "handover", "issue", "changeRequest", "changeRequestTab", "chatMessage"] as const;
 
 export type PromptId = (typeof PROMPT_IDS)[number];
 

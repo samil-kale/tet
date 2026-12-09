@@ -240,7 +240,9 @@ export class TabRuns {
   }
 
   /** The tab's `initialFile` written where `place` keeps what has no path of its own, and its prompt
-   *  naming the path as the tab sees it. Refused a sight of it, the tab starts without it. */
+   *  naming the path as the tab sees it, then its attachments as it sees them, an existing file handed
+   *  over as any dropped one is. Refused a sight of the file, the tab starts without it; of an
+   *  attachment, without that one. */
   private async writeInitialFile(tab: TabState, place: TabPlace): Promise<void> {
     const { initialFile } = tab;
     if (!initialFile) {
@@ -248,8 +250,10 @@ export class TabRuns {
     }
     const file = await writeDropFile(place.dropsDir(), initialFile.name, Buffer.from(initialFile.content));
     const [seen] = await place.handPaths([file]);
+    const attached = initialFile.attachments?.length ? await place.handPaths(initialFile.attachments) : [];
     tab.initialFile = undefined;
-    tab.initialPrompt = seen === undefined ? undefined : `${initialFile.prompt} ${seen}`;
+    tab.initialPrompt =
+      seen === undefined ? undefined : `${initialFile.prompt} ${seen}${attached.length > 0 ? `\n\nAttached: ${attached.join(" ")}` : ""}`;
   }
 
   /** The variables kept in TET, read for a start on `side`: only where they reach it. */

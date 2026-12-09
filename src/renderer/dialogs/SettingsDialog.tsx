@@ -25,6 +25,7 @@ import { SHORTCUTS, shortcutLabel } from "../shortcuts";
 import { changedInUse, EnvProfiles, firstProfileMark, profileEdits, profileMarks, profileRows, type ProfileRow } from "./EnvProfiles";
 import { ProviderAccounts } from "./ProviderAccounts";
 import { SuggesterList } from "./SuggesterList";
+import { WhatsAppSettings } from "./WhatsAppSettings";
 
 interface SettingsDialogProps {
   /** The tab it opens on, where a view sends the user to one; the first otherwise. */
@@ -34,7 +35,7 @@ interface SettingsDialogProps {
   onClose: () => void;
 }
 
-export type SettingsTab = "general" | "notifications" | "files" | "git" | "accounts" | "prompts" | "environment" | "info";
+export type SettingsTab = "general" | "notifications" | "files" | "git" | "accounts" | "prompts" | "environment" | "whatsapp" | "info";
 
 /** The dialog opens on the first. */
 const TABS: { id: SettingsTab; label: string }[] = [
@@ -45,6 +46,7 @@ const TABS: { id: SettingsTab; label: string }[] = [
   { id: "accounts", label: "Accounts" },
   { id: "prompts", label: "Prompts" },
   { id: "environment", label: "Environment" },
+  { id: "whatsapp", label: "WhatsApp" },
   { id: "info", label: "Info" },
 ];
 
@@ -60,6 +62,7 @@ const PROMPT_LABELS: Record<PromptId, string> = {
   issue: "Send issue to agent",
   changeRequest: "Pull/merge request",
   changeRequestTab: "Send pull/merge request to agent",
+  chatMessage: "Send chat message to agent",
 };
 
 /** The Prompts tab's entry beside the prompts: the agents and models every background prompt is asked with. */
@@ -133,13 +136,16 @@ const INFO_ROWS: { key: keyof AppInfo; label: string }[] = [
 /**
  * Everything TET keeps about itself, not a repository. Not in Dialog.tsx: it asks nothing, edits its
  * own copy and writes on Save; Cancel and Escape drop the edits, but for the Accounts tab, which
- * adds and removes an account at once. A setting reaches an agent through `AgentPaths` at `AgentHost.prepare`,
+ * adds and removes an account at once, and the WhatsApp tab, which links and unlinks at once. A setting reaches an agent through `AgentPaths` at `AgentHost.prepare`,
  * once per agent (HostSetups), as does the color theme. Deliberately not in here: the tab marks.
  */
 export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: SettingsDialogProps) {
   const [tab, setTab] = useState<SettingsTab>(openedOn ?? TABS[0].id);
   /** An account is being added or removed (`ProviderAccounts`). */
   const [addingAccount, setAddingAccount] = useState(false);
+  /** WhatsApp is being linked or unlinked (`WhatsAppSettings`), and whether it waits for a code or the chats. */
+  const [linkingWhatsApp, setLinkingWhatsApp] = useState(false);
+  const [waitingForWhatsApp, setWaitingForWhatsApp] = useState(false);
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [promptId, setPromptId] = useState<PromptId | typeof MODEL_SELECTION>(MODEL_SELECTION);
@@ -271,9 +277,10 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
   return (
     <DialogFrame
       header={{ tabs, active: tab, onSelect: setTab }}
-      busy={saving || loading || listingModels > 0 || addingAccount}
-      // Loading and listing the models only read: Cancel stays open meanwhile.
-      locked={saving || addingAccount}
+      busy={saving || loading || listingModels > 0 || addingAccount || linkingWhatsApp || waitingForWhatsApp}
+      // Loading and listing the models only read, and WhatsApp's waits end on their own: Cancel stays
+      // open meanwhile.
+      locked={saving || addingAccount || linkingWhatsApp}
       error={refused}
       message={
         (kindSwitched || envRestart) && (
@@ -456,6 +463,7 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
           onEncryptValues={editEncryption}
         />
       )}
+      {shown === "whatsapp" && <WhatsAppSettings onBusy={setLinkingWhatsApp} onWaiting={setWaitingForWhatsApp} />}
       {shown === "info" && info && (
         <div className="settings-info-columns">
           <FieldGroup label="Versions">

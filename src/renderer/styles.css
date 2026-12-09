@@ -973,7 +973,9 @@ button.status-bar-item:hover,
 .tree,
 .popup-items,
 .change-request-checks,
-.tracked-view {
+.tracked-view,
+.chat-messages,
+.chat-side {
   animation: rows-overflow linear both;
   animation-timeline: scroll(self block);
   animation-range: calc(100% - var(--text-fade)) 100%;
@@ -1851,6 +1853,173 @@ button.change-request-check:hover {
   border-radius: var(--border-radius);
   background: var(--tet-app-background);
   font-size: var(--tiny-font-size);
+}
+
+/* A contact's chat (`ChatView`): the messages, each its own scroller, beside the side column an issue's
+   tab has. */
+.chat-view {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 20px;
+  background: var(--tet-editor-background);
+  color: var(--tet-editor-foreground);
+}
+
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 20px 9px 20px 20px;
+  user-select: text;
+}
+
+.chat-side {
+  flex: 0 1 280px;
+  min-width: 180px;
+  overflow-y: auto;
+  padding: 20px 9px 20px 0;
+}
+
+/* A day's name over its first message. */
+.chat-day {
+  align-self: center;
+  margin: 12px 0 4px;
+  font-size: var(--small-font-size);
+  color: var(--tet-descriptionForeground);
+}
+
+/* A message and, on hover, its button: the contact's on the left, the user's own on the right. */
+.chat-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 75%;
+}
+
+.chat-row.own {
+  align-self: flex-end;
+}
+
+.chat-row-action {
+  flex: none;
+  visibility: hidden;
+}
+
+.chat-row:hover > .chat-row-action {
+  visibility: visible;
+}
+
+/* The contact's bordered as an issue's card, the user's own filled. */
+.chat-bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--tet-app-border);
+  border-radius: var(--island-radius);
+}
+
+.chat-bubble.own {
+  border-color: transparent;
+  background: var(--tet-textBlockQuote-background);
+}
+
+.chat-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-time {
+  align-self: flex-end;
+  font-size: var(--tiny-font-size);
+  color: var(--tet-descriptionForeground);
+}
+
+.chat-deleted {
+  font-style: italic;
+  color: var(--tet-descriptionForeground);
+}
+
+/* A message's media until it is fetched: its words, a press fetching it. */
+.chat-media-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--tet-app-border);
+  border-radius: var(--border-radius);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.chat-media-button:hover {
+  background: var(--tet-toolbar-hoverBackground);
+}
+
+.chat-media-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.chat-media {
+  max-width: 100%;
+  max-height: 320px;
+  border-radius: var(--border-radius);
+}
+
+.chat-media.chat-sticker {
+  max-height: 160px;
+}
+
+.chat-audio {
+  width: 280px;
+  max-width: 100%;
+}
+
+.chat-notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A contact's row: its initials where an issue's row has the avatar, its name and, in All Contacts,
+   its projects, over its newest message. */
+.contact-initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--tet-textBlockQuote-background);
+  font-size: var(--tiny-font-size);
+}
+
+.contact-name-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.contact-row.assigns {
+  cursor: default;
+}
+
+.chats-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px;
+  color: var(--tet-descriptionForeground);
 }
 
 /* Tab area ------------------------------------------------------------------------------- */
@@ -3678,6 +3847,46 @@ button.change-request-check:hover {
 .settings-info-row span:first-child {
   width: 85px;
   flex: none;
+}
+
+/* Settings' WhatsApp tab: the code to scan beside the steps that say how. */
+.whatsapp-link {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.whatsapp-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.whatsapp-steps ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.whatsapp-steps .dialog-detail {
+  margin: 0;
+}
+
+/* The code's place, held while none is there. The code brings its own white edge (`QrCode`). */
+.qr-frame {
+  flex: none;
+  width: 172px;
+  height: 172px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--tet-input-background);
+}
+
+.qr-code {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
 
 /* What refused an answer, wherever the answer was given (`DialogError`): the error mark's colour,

@@ -11,6 +11,7 @@ import { registerSbxIpc } from "./sbx";
 import { registerShellIpc } from "./shell";
 import { registerTrackedIpc } from "./tracked";
 import { registerTerminalsIpc } from "./terminals";
+import { registerWhatsAppIpc } from "./whatsapp";
 
 export type { IpcDeps } from "./deps";
 
@@ -29,4 +30,5 @@ export function registerIpc(deps: IpcDeps): void {
   registerTerminalsIpc(deps);
   registerShellIpc(deps);
   registerDropsIpc(deps);
+  registerWhatsAppIpc(deps);
 }

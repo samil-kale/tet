@@ -1,6 +1,6 @@
 import { errorMessage } from "../../shared/errors";
 import { type ProjectRef, refKeyOf } from "../../shared/types/project";
-import { isWorking, type TabDescriptor } from "../../shared/types/terminals";
+import { isWorking, type LinkRef, type TabDescriptor } from "../../shared/types/terminals";
 import type { SbxLocalStore } from "../sbx/sbx-local";
 import type { ResolvedRef } from "../store/resolved-ref";
 import type { SettingsStore } from "../store/settings";
@@ -10,8 +10,9 @@ import type { TerminalEnv } from "./pty";
 import { TabSessionManager, type SessionManagerCallbacks } from "./session-manager";
 
 export interface SessionRegistryCallbacks extends SessionManagerCallbacks {
-  /** What the project's issues and change requests show of their sessions changed (`tracked.ts`'s
-   *  `trackedSessions`): a link, a linked tab, the archive, a repository or worktree opened or closed. */
+  /** What the project's issues, change requests and contacts show of their sessions changed
+   *  (`tracked.ts`'s `linkedSessions`): a link, a linked tab, the archive, a repository or worktree
+   *  opened or closed. */
   onTrackedSessions: (projectId: string) => void;
   /** Whether a tab of an open repository or worktree works a turn (`isWorking`), on each change. */
   onWorking: (working: boolean) => void;
@@ -122,6 +123,12 @@ export class SessionManagerRegistry {
   /** Those of the project's repository and worktrees that are open. */
   forProject(projectId: string): TabSessionManager[] {
     return [...this.managers.values()].filter((manager) => manager.at.ref.projectId === projectId);
+  }
+
+  /** Takes the project's session linked to one off it, as when a contact is taken off the project
+   *  (TrackedLinks.forget). */
+  forgetLink(projectId: string, link: LinkRef): void {
+    this.trackedLinks.forget(projectId, link);
   }
 
   /** The tabs on screen belong to one repository or worktree at most. */

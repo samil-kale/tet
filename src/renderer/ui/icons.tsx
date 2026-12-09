@@ -17,11 +17,13 @@ import {
   Coffee,
   Columns2,
   Copy,
+  Download,
   Eraser,
   File,
   FileCode,
   FilePlus,
   FolderGit2,
+  FolderMinus,
   FolderPlus,
   GitBranch,
   GitGraph,
@@ -46,7 +48,9 @@ import {
   MessageCircleCheck,
   MessageCircleQuestionMark,
   MessageCircleX,
+  MessageSquare,
   MessageSquareText,
+  MessagesSquare,
   Package,
   Package2,
   Paperclip,
@@ -73,6 +77,7 @@ import {
   Undo2,
   User,
   UserPlus,
+  UsersRound,
   WholeWord,
   X,
   type LucideIcon,
@@ -502,6 +507,36 @@ export function TrashIcon(props: IconProps) {
 /** Lucide's `link` — the Issues section's source and a text box's link, drawn a little smaller: its diagonal reads large beside the bar's other buttons. */
 export function LinkIcon(props: IconProps) {
   return <Lucide {...props} icon={Link} extent={22} />;
+}
+
+/** Lucide's `messages-square` — the chats lane. */
+export function ChatsIcon(props: IconProps) {
+  return <Lucide {...props} icon={MessagesSquare} />;
+}
+
+/** Lucide's `message-square` — a contact's chat, as its tab. */
+export function ChatIcon(props: IconProps) {
+  return <Lucide {...props} icon={MessageSquare} />;
+}
+
+/** Lucide's `users-round` — the chats lane's switch to every contact. */
+export function ContactsIcon(props: IconProps) {
+  return <Lucide {...props} icon={UsersRound} />;
+}
+
+/** Lucide's `folder-plus` — a contact taken into the active project. */
+export function AddToProjectIcon(props: IconProps) {
+  return <Lucide {...props} icon={FolderPlus} />;
+}
+
+/** Lucide's `folder-minus` — a contact taken off the active project. */
+export function RemoveFromProjectIcon(props: IconProps) {
+  return <Lucide {...props} icon={FolderMinus} />;
+}
+
+/** Lucide's `download` — a message's media, fetched to show. */
+export function DownloadIcon(props: IconProps) {
+  return <Lucide {...props} icon={Download} />;
 }
 
 /** Lucide's `package-2` — the archive lane. */

@@ -14,7 +14,7 @@ import type { TabDescriptor, TabRef, TerminalStatus } from "../shared/types/term
 import { installPendingUpdate, startAutoUpdate } from "./update/auto-update";
 import { readCommands } from "./store/tet-json";
 import { issueOps, type TrackedDeps } from "./issues";
-import { sendTrackedToAgent, trackedOps, trackedSessions } from "./tracked";
+import { linkedSessions, sendTrackedToAgent, trackedOps } from "./tracked";
 import { prepareControl } from "./ctl/ctl-channel";
 import { ControlRecords } from "./ctl/ctl-records";
 import { startControlServer } from "./ctl/ctl-server";
@@ -46,7 +46,7 @@ import { SbxAccountStore } from "./sbx/sbx-accounts";
 import type { SandboxChannel } from "./sbx/sbx-status";
 import { SbxLocalStore } from "./sbx/sbx-local";
 import { anyAgentInstalled, checkRequirements } from "./requirements";
-import { prepareDataRoot, resolveDataRoot } from "./store/data-root";
+import { prepareDataRoot, resolveDataRoot, whatsappDir } from "./store/data-root";
 import { augmentAgentPath } from "./agents/agent-path";
 import type { TerminalEnv } from "./terminals/pty";
 import { accountEnv, sandboxAccountEnv } from "./terminals/account-env";
@@ -74,6 +74,7 @@ import { settingsAccessOf } from "./settings-access";
 import { SettingsStore } from "./store/settings";
 import { currentTheme } from "./store/theme";
 import { PLATFORM } from "./util/host-platform";
+import { WhatsApp } from "./whatsapp/whatsapp";
 
 dropOuterKept();
 
@@ -158,6 +159,11 @@ const environment: EnvStore = new EnvStore(
 );
 const sbxLocal = new SbxLocalStore(dataRoot);
 const sbxAccounts = new SbxAccountStore(dataRoot);
+const whatsapp = new WhatsApp(whatsappDir(dataRoot), {
+  status: (status) => send("whatsapp:status-changed", status),
+  changed: (change) => send("whatsapp:changed", change),
+  notice,
+});
 // Held until the window listens (send), like any notice this early.
 const overriding = new Set(
   environment
@@ -289,6 +295,7 @@ const projectDeps: ProjectDeps = {
   tabManagers,
   records,
   sbxLocal,
+  whatsapp,
   environment,
   openProjectRef,
   dataRoot,
@@ -399,7 +406,7 @@ async function startControl(): Promise<void> {
           send("editor:open", { ref, path: trackedFileName(opened), keep, background, tracked: opened }),
         sendTrackedToAgent: (ref, opened, agentId, sandboxOnly) =>
           sendTrackedToAgent(trackedDeps, tracked, ref, opened, agentId, sandboxOnly),
-        trackedSession: (projectId, { kind, number }) => trackedSessions(trackedDeps, projectId, kind)[number],
+        trackedSession: (projectId, { kind, number }) => linkedSessions(trackedDeps, projectId, kind)[number],
         shutdown,
         records,
         projectRefPath: (ref) => {
@@ -495,6 +502,7 @@ if (!app.requestSingleInstanceLock()) {
       tracked,
       notice,
       noticeProgress: appWindow.noticeProgress,
+      whatsapp,
       initialRequirements,
       openWorkspace,
       shutdown,
@@ -506,6 +514,7 @@ if (!app.requestSingleInstanceLock()) {
     startGitProcess();
     startAutoUpdate(installed, releasesUrl, dataRoot, notice, appWindow.noticeProgress);
     changeRequestWatch.start();
+    whatsapp.start();
 
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) {
@@ -551,6 +560,8 @@ function shutdown(relaunch: boolean): void {
       // Before the git process stops, so a command still running (a commit, a push) can end;
       // bounded as the tabs are, and one taking longer dies with the process.
       await Promise.race([repositories.disposeAll(), new Promise((resolve) => setTimeout(resolve, QUIT_TEARDOWN_TIMEOUT_MS))]);
+      // What the WhatsApp process has yet to write goes first, bounded the same way.
+      await Promise.race([whatsapp.stop(), new Promise((resolve) => setTimeout(resolve, QUIT_TEARDOWN_TIMEOUT_MS))]);
       stopGitProcess();
       stopExplorerProcess();
       await controlServer?.close();

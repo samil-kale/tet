@@ -13,7 +13,7 @@ import { findControlPort } from "../../src/main/ctl/ctl-port";
 import { tabControlToken } from "../../src/main/terminals/ctl-token";
 import * as gitModule from "../../src/main/git/git";
 import * as explorerReadModule from "../../src/main/git/explorer-read";
-import { serving, type UtilityMessage, type UtilityResponse } from "../../src/main/util/utility-host";
+import { serving, type EmittingModule, type UtilityMessage, type UtilityOutput } from "../../src/main/util/utility-host";
 import { UNCAUGHT_MARKER } from "../../src/main/uncaught";
 import { CONTROL_ENV } from "../../src/shared/ctl";
 import { HOST_SIDE } from "../../src/shared/ctl-side";
@@ -500,22 +500,54 @@ export async function serveOverHttp(bare: string, login: GitLogin): Promise<Http
 }
 
 /** What each utility process's bundle serves (git-host.ts, explorer-host.ts), by its file name. */
-const UTILITY_MODULES: Record<string, object> = { "git-host.js": gitModule, "explorer-host.js": explorerReadModule };
+const UTILITY_MODULES: Record<string, object | EmittingModule> = { "git-host.js": gitModule, "explorer-host.js": explorerReadModule };
 
-/** The electron stub's `utilityProcess` serving each module in this process, as its host would. */
-export function forkUtilitiesInProcess(): void {
+/** A utility process the fake forked: `exit` ends it unasked, as a crash would. */
+export interface FakeUtility {
+  name: string;
+  exit: (code: number) => void;
+}
+
+/** Every utility process the fake forked, oldest first. */
+export const forkedUtilities: FakeUtility[] = [];
+
+/**
+ * The electron stub's `utilityProcess` serving each module in this process, as its host would, and
+ * `modules` beside them (a test's own module for a bundle, an emitting one made fresh per fork).
+ */
+export function forkUtilitiesInProcess(modules: Record<string, object | EmittingModule> = {}): void {
   Object.assign(utilityProcess, {
     fork: (modulePath: string) => {
-      let listener: (message: UtilityResponse) => void = () => undefined;
-      const handle = serving(UTILITY_MODULES[path.basename(modulePath)], (response) => listener(response));
+      const name = path.basename(modulePath);
+      const listeners: ((message: UtilityOutput) => void)[] = [];
+      const exits: ((code: number) => void)[] = [];
+      const post = (message: UtilityOutput): void => listeners.forEach((listener) => listener(structuredClone(message)));
+      const module = modules[name] ?? UTILITY_MODULES[name];
+      const served: object = typeof module === "function" ? (module as EmittingModule)((event) => post({ event })) : module;
+      const handle = serving(served, post);
+      let ended = false;
+      const exit = (code: number): void => {
+        if (!ended) {
+          ended = true;
+          setImmediate(() => exits.forEach((listener) => listener(code)));
+        }
+      };
+      forkedUtilities.push({ name, exit });
       return {
-        on: (event: string, handler: (message: UtilityResponse) => void) => {
+        on: (event: string, handler: (value: never) => void) => {
           if (event === "message") {
-            listener = handler;
+            listeners.push(handler as (message: UtilityOutput) => void);
+          } else if (event === "exit") {
+            exits.push(handler as (code: number) => void);
           }
         },
-        postMessage: (message: UtilityMessage) => handle(structuredClone(message)),
-        kill: () => undefined,
+        postMessage: (message: UtilityMessage) => {
+          if (ended) {
+            throw new Error("The process has exited");
+          }
+          handle(structuredClone(message));
+        },
+        kill: () => exit(0),
       };
     },
   });

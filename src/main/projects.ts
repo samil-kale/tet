@@ -25,6 +25,7 @@ import { newWorktreeKey, projectDir, worktreeDir, worktreeFolders, worktreeKeyOf
 import { removeRefSandboxes } from "./sbx/sbx";
 import { releaseDropped } from "./sbx/sbx-mounts";
 import type { SbxLocalStore } from "./sbx/sbx-local";
+import type { WhatsApp } from "./whatsapp/whatsapp";
 import { PROFILE_DELETED, type EnvStore } from "./store/environment";
 import type { ProjectStore } from "./store/project-store";
 import type { SessionManagerRegistry } from "./terminals/session-registry";
@@ -41,6 +42,8 @@ export interface ProjectDeps {
   tabManagers: Pick<SessionManagerRegistry, "close" | "forProject">;
   records: Pick<ControlRecords, "forget">;
   sbxLocal: SbxLocalStore;
+  /** The WhatsApp contacts, which a removed project is taken off. */
+  whatsapp: Pick<WhatsApp, "forgetProject">;
   /** The environment profiles, one of which a project runs in (`Project.envProfile`). */
   environment: Pick<EnvStore, "profile" | "profiles" | "values">;
   /** Starts the git and terminals of the repository or a worktree; its project is the store's. */
@@ -407,6 +410,9 @@ async function removeNow(deps: ProjectDeps, projectId: string): Promise<GitComma
   deps.projectsChanged({ removed: closing });
   await Promise.all(closing.map((ref) => closeProjectRef(deps, ref)));
   deps.sbxLocal.forgetProject(projectId);
+  void deps.whatsapp
+    .forgetProject(projectId)
+    .catch((error: unknown) => logError("could not take a removed project off the WhatsApp contacts", error));
   if (there) {
     const unset = await git.unsetProjectId(project.path);
     if (!unset.ok) {

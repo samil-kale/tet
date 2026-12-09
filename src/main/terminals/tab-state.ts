@@ -4,11 +4,13 @@ import type { HandoverFiles, TabPlace } from "./tab-place";
 
 /** A tab as its session manager holds it, and what reads or sets its marks. */
 
-/** What `TabState.initialFile` holds: a file by its name and content, and the prompt its path ends. */
+/** What `TabState.initialFile` holds: a file by its name and content, and the prompt its path ends;
+ *  `attachments`, files of this machine handed along after it (a message's media). */
 export interface InitialFile {
   name: string;
   content: string;
   prompt: string;
+  attachments?: string[];
 }
 
 export interface TabState extends TabDescriptor {

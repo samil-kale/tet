@@ -4,6 +4,7 @@ import * as path from "node:path";
 import type { AgentId } from "../../shared/types/agents";
 import { projectRef, type Project, type ProjectRef } from "../../shared/types/project";
 import type { TrackedKind } from "../../shared/types/providers";
+import type { LinkKind } from "../../shared/types/terminals";
 import { onDisk, relativeInside } from "../util/path-inside";
 
 /**
@@ -17,6 +18,7 @@ import { onDisk, relativeInside } from "../util/path-inside";
  *   issue-sessions.json            the session linked to each issue, in the repository or a worktree (session-links.ts)
  *   change-requests-seen.json      the same of the change request tabs, and whose checks they showed failed
  *   change-request-sessions.json   the session linked to each change request (session-links.ts)
+ *   chat-sessions.json             the session linked to each WhatsApp contact, by TET's id of it
  *   drops/                         pasted or dropped content without a path, for host tabs
  *   sandboxes/                     what the sandboxes mount, and nothing else of ~/.tet
  *     repository/<agent>/          the repository's sandbox of the agent
@@ -49,20 +51,27 @@ export function archiveFile(dataRoot: string, projectId: string): string {
   return path.join(projectDir(dataRoot, projectId), "archive.json");
 }
 
-/** What the files of one kind are named after. */
-const KIND_FILE_NAMES: Record<TrackedKind, { seen: string; sessions: string }> = {
-  issue: { seen: "issues-seen.json", sessions: "issue-sessions.json" },
-  "change-request": { seen: "change-requests-seen.json", sessions: "change-request-sessions.json" },
+/** What the tabs of each kind showed is kept in. */
+const SEEN_FILE_NAMES: Record<TrackedKind, string> = {
+  issue: "issues-seen.json",
+  "change-request": "change-requests-seen.json",
+};
+
+/** The sessions linked to those of each kind are kept in. */
+const SESSION_FILE_NAMES: Record<LinkKind, string> = {
+  issue: "issue-sessions.json",
+  "change-request": "change-request-sessions.json",
+  chat: "chat-sessions.json",
 };
 
 /** The project's issues or change requests as their tabs last showed them (tracked-seen.ts). */
 export function seenFile(dataRoot: string, projectId: string, kind: TrackedKind): string {
-  return path.join(projectDir(dataRoot, projectId), KIND_FILE_NAMES[kind].seen);
+  return path.join(projectDir(dataRoot, projectId), SEEN_FILE_NAMES[kind]);
 }
 
-/** The session linked to each of the project's issues or change requests (session-links.ts). */
-export function sessionLinksFile(dataRoot: string, projectId: string, kind: TrackedKind): string {
-  return path.join(projectDir(dataRoot, projectId), KIND_FILE_NAMES[kind].sessions);
+/** The session linked to each of the project's issues, change requests or contacts (session-links.ts). */
+export function sessionLinksFile(dataRoot: string, projectId: string, kind: LinkKind): string {
+  return path.join(projectDir(dataRoot, projectId), SESSION_FILE_NAMES[kind]);
 }
 
 /** Where the project's host tabs keep pasted or dropped content without a path; its sandboxed tabs

@@ -18,6 +18,7 @@ import type { SandboxChannel } from "../sbx/sbx-status";
 import type { SbxLocalStore } from "../sbx/sbx-local";
 import type { SettingsAccess } from "../store/settings";
 import type { SessionManagerRegistry } from "../terminals/session-registry";
+import type { WhatsApp } from "../whatsapp/whatsapp";
 
 /** The singletons main.ts builds, for the renderer-facing IPC surface. */
 export interface IpcDeps {
@@ -55,6 +56,8 @@ export interface IpcDeps {
   changeRequests: ChangeRequestOps;
   /** tracked.ts's `trackedOps`, the same the control channel takes. */
   tracked: Record<TrackedKind, TrackedOps>;
+  /** The linked WhatsApp account and its chats. */
+  whatsapp: WhatsApp;
   /** Tells the user (Notices.tsx), as main.ts does; a handler with a dialog up answers it instead. */
   notice: (severity: NoticeSeverity, message: string) => void;
   /** A download's progress notice (Notices.tsx's `showProgress`), as the auto-update's. */

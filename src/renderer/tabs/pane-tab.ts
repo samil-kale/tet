@@ -1,6 +1,7 @@
 import type { AgentInfo } from "../../shared/types/agents";
 import type { TrackedKind } from "../../shared/types/providers";
 import type { TabDescriptor } from "../../shared/types/terminals";
+import { chatLabel } from "../editor/chat/use-contacts";
 import { isEditorTabId, type EditorTab } from "../editor/editor-tab";
 import { keepEditor } from "../editor/editor-views";
 import { baseName } from "../paths";
@@ -34,8 +35,11 @@ const TRACKED_LABELS: Record<TrackedKind, (number: number) => string> = {
 };
 
 /** An editor tab's name: its file, with the short commit id for a commit's file; an issue's or change
- *  request's number. */
-export function editorLabel({ path, commit, tracked }: EditorTab): string {
+ *  request's number; a chat's contact. */
+export function editorLabel({ path, commit, tracked, chat }: EditorTab): string {
+  if (chat !== undefined) {
+    return chatLabel(chat);
+  }
   return tracked ? TRACKED_LABELS[tracked.kind](tracked.number) : baseName(path) + (commit ? ` (${commit.sha.slice(0, 7)})` : "");
 }
 

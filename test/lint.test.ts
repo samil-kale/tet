@@ -41,6 +41,10 @@ const IMPORTS: Probe[] = [
   ["src/main/projects.ts", 'import "./ipc";', "no-restricted-imports"],
   ["src/main/tracked.ts", 'import "./change-requests/tracker";', null],
   ["src/main/issues.ts", 'import "./tracked";', "no-restricted-imports"],
+  ["src/main/chats.ts", 'import "./tracked";', null],
+  ["src/main/chats.ts", 'import "./whatsapp/whatsapp";', null],
+  ["src/main/chats.ts", 'import "./issues";', "no-restricted-imports"],
+  ["src/main/whatsapp/x.ts", 'import "../git/git-client";', "no-restricted-imports"],
   // Within an area's folder a file named as an area is the area's own, at any depth; leaving it counts.
   ["src/main/providers/github/x.ts", 'import "./issues";', null],
   ["src/main/providers/github/x.ts", 'import "../issues";', null],

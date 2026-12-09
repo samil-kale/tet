@@ -5,6 +5,7 @@ import { sameTracked } from "../../shared/types/providers";
 import { forget } from "../identity";
 import {
   nextEditorTabId,
+  setChatGoneHandler,
   setIssueGoneHandler,
   setTrackedTabHandler,
   setRevealHandler,
@@ -52,7 +53,9 @@ export function useEditorOpening(
   const openEditor = useCallback(
     (ref: ProjectRef, path: string, how: OpenEditor = {}) => {
       const refKey = refKeyOf(ref);
-      const open = editorTabsRef.current[refKey]?.find((tab) => showsSame(tab, { path, commit: how.commit, tracked: how.tracked }));
+      const open = editorTabsRef.current[refKey]?.find((tab) =>
+        showsSame(tab, { path, commit: how.commit, tracked: how.tracked, chat: how.chat }),
+      );
       const preview = how.keep ? undefined : previewEditorTab(ref);
       let tabId: string;
       if (open) {
@@ -75,7 +78,7 @@ export function useEditorOpening(
         setEditorTabs((current) => ({
           ...current,
           [refKey]: (current[refKey] ?? []).map((tab) =>
-            tab.tabId === tabId ? { ...tab, path, commit: how.commit, tracked: how.tracked } : tab,
+            tab.tabId === tabId ? { ...tab, path, commit: how.commit, tracked: how.tracked, chat: how.chat } : tab,
           ),
         }));
       } else {
@@ -83,7 +86,7 @@ export function useEditorOpening(
         openEditorFile(ref, tabId, path, how.keep !== true, how);
         setEditorTabs((current) => ({
           ...current,
-          [refKey]: [...(current[refKey] ?? []), { tabId, ref, path, commit: how.commit, tracked: how.tracked }],
+          [refKey]: [...(current[refKey] ?? []), { tabId, ref, path, commit: how.commit, tracked: how.tracked, chat: how.chat }],
         }));
       }
       if (!how.background) {
@@ -151,6 +154,22 @@ export function useEditorOpening(
       setIssueGoneHandler((projectId, number) => {
         for (const [refKey, tabs] of Object.entries(editorTabsRef.current)) {
           const gone = tabs.filter((tab) => tab.ref.projectId === projectId && sameTracked(tab.tracked, { kind: "issue", number }));
+          if (gone.length > 0) {
+            closeEditors(
+              refKey,
+              gone.map((tab) => tab.tabId),
+            );
+          }
+        }
+      }),
+    [closeEditors, editorTabsRef],
+  );
+
+  useEffect(
+    () =>
+      setChatGoneHandler((projectId, contactId) => {
+        for (const [refKey, tabs] of Object.entries(editorTabsRef.current)) {
+          const gone = tabs.filter((tab) => tab.ref.projectId === projectId && tab.chat === contactId);
           if (gone.length > 0) {
             closeEditors(
               refKey,

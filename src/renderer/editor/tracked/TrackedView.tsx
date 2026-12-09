@@ -2,7 +2,7 @@ import type { TrackedDetail } from "../../../shared/types/providers";
 import type { TrackedSession } from "../../../shared/types/terminals";
 import { sectionsOf } from "./tracked-fields";
 import { trackedThread } from "./tracked-thread";
-import { changeRequestOf, trackedNoun } from "./tracked-words";
+import { changeRequestOf, trackedNoun, trackedRefOf } from "./tracked-words";
 import { FieldSection, GroupSection, SessionSection } from "./SideColumn";
 import type { TextWriting, TrackedActions } from "./tracked-actions";
 import { CommentBox, ReviewThreadCard, TrackedCard, TrackedEventLine } from "./ThreadCards";
@@ -93,7 +93,7 @@ export function TrackedView({
             <CommentBox issue={issue} internalNotes={issue.internalNotes === true} actions={actions} writing={writing} />
           </div>
           <div className="tracked-side">
-            <SessionSection issue={issue} session={session} />
+            <SessionSection session={session} link={trackedRefOf(issue)} noun={trackedNoun(issue)} />
             {sectionsOf(issue.fields).map((section) =>
               "group" in section ? (
                 <GroupSection key={section.group} title={section.group} fields={section.fields} avatars={issue.avatars} actions={actions} />

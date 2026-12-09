@@ -680,7 +680,7 @@ describe("what is persisted", () => {
         id: editorTab.tabId,
         pane: "b",
         kind: "editor",
-        editor: { ...entry, commit: undefined, tracked: undefined },
+        editor: { ...entry, commit: undefined, tracked: undefined, chat: undefined },
       },
       { id: "sh", pane: "b", kind: "shell" },
     ]);
@@ -724,6 +724,18 @@ describe("what is persisted", () => {
       );
       assert.deepEqual(loadPersisted("l").tabs[0].editor?.tracked, tracked);
     }
+  });
+
+  it("brings back a contact's chat kept by its id alone", () => {
+    const entry = { path: "chat-7", chat: 7, preview: false, diff: false, markdownPreview: "off" };
+    const editorTab: EditorTab = { tabId: "tet:editor:x-3", ref: { projectId: "p" }, path: "chat-7", chat: 7 };
+    const layout = layoutOf("single", "a", { [editorTab.tabId]: "a" }, [editorTab]);
+    storage.set(
+      "tet.layout.terminals.c.layout",
+      serializeLayout(layout, [editorTab], () => entry as unknown as EditorEntry),
+    );
+    assert.equal(loadPersisted("c").tabs[0].editor?.chat, 7);
+    assert.equal(workingTreePathOf([editorTab], editorTab.tabId), null);
   });
 });
 

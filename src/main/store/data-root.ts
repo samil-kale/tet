@@ -28,3 +28,9 @@ export function prepareDataRoot(dataRoot: string): void {
 export function agentConfigDir(dataRoot: string, agentId: AgentId): string {
   return path.join(dataRoot, "config", agentId);
 }
+
+/** The linked WhatsApp account: its keys, its contacts and chats, their media (whatsapp/). Global and
+ *  kept from every sandbox, as it holds the user's customers. */
+export function whatsappDir(dataRoot: string): string {
+  return path.join(dataRoot, "whatsapp");
+}

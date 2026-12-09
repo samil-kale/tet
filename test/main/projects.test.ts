@@ -110,6 +110,8 @@ function open(onClose: (ref: ProjectRef) => void = () => undefined) {
   const switches: (readonly AgentId[])[] = [];
   /** Per change of SBX that moved an agent's home, those agents. */
   const moves: (readonly AgentId[])[] = [];
+  /** The projects taken off the WhatsApp contacts. */
+  const chatsForgotten: string[] = [];
   const tabs = {
     profileChanged: async (moved: readonly AgentId[]) => void switches.push(moved),
     homesChanged: async (moved: readonly AgentId[]) => void moves.push(moved),
@@ -121,6 +123,7 @@ function open(onClose: (ref: ProjectRef) => void = () => undefined) {
     tabManagers: { close: async (ref) => onClose(ref), forProject: () => [tabs] },
     records: { forget: () => undefined },
     sbxLocal: new SbxLocalStore(dataRoot),
+    whatsapp: { forgetProject: async (projectId) => void chatsForgotten.push(projectId) },
     environment,
     openProjectRef: (ref) => void repositories.open(resolveProjectRef(dataRoot, store, ref)),
     dataRoot,
@@ -134,7 +137,7 @@ function open(onClose: (ref: ProjectRef) => void = () => undefined) {
     await repositories.get({ projectId: added.project.id })!.refresh();
     return added.project.id;
   };
-  return { deps, store, repositories, environment, switches, moves, changes, told, notices, dataRoot, add };
+  return { deps, store, repositories, environment, switches, moves, changes, told, notices, dataRoot, add, chatsForgotten };
 }
 
 /** What an add answered, failing the test where it was refused. */
@@ -629,7 +632,7 @@ describe("a project removed", () => {
 
   it("takes its worktrees with their branches, TET's folder of it and its id; the rest stays", async () => {
     const repo = repository(["foreign"]);
-    const { deps, store, changes, dataRoot, add } = open();
+    const { deps, store, changes, dataRoot, add, chatsForgotten } = open();
     const id = await add(repo.main);
     const key = done(await addWorktree(deps, id, "own")).worktree!;
     deps.sbxLocal.restore(id, { environment: { TOKEN: "encrypted" } });
@@ -639,6 +642,7 @@ describe("a project removed", () => {
     assert.ok(!fs.existsSync(projectDir(dataRoot, id)));
     assert.equal(tetId(repo.main), undefined);
     assert.deepEqual(deps.sbxLocal.encrypted(id), { environment: {} });
+    assert.deepEqual(chatsForgotten, [id], "and the WhatsApp contacts forget it");
     assert.deepEqual(store.list(), []);
     assert.deepEqual(changes.slice(-2), [{ removed: [{ projectId: id, worktree: key }] }, { removed: [{ projectId: id }] }]);
     assert.ok(fs.existsSync(repo.main), "the repository's folder stays");

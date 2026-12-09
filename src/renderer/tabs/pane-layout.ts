@@ -753,7 +753,7 @@ function trackedOf(value: unknown): TrackedRef | undefined {
 
 /** A stored editor entry, read defensively: none where its file is not named. */
 function readEditorEntry(value: unknown): EditorEntry | undefined {
-  const { path, commit, tracked, issue, changeRequest, preview, diff, markdownPreview, viewState } = (value ?? {}) as Record<
+  const { path, commit, tracked, chat, issue, changeRequest, preview, diff, markdownPreview, viewState } = (value ?? {}) as Record<
     string,
     unknown
   >;
@@ -775,6 +775,7 @@ function readEditorEntry(value: unknown): EditorEntry | undefined {
         : typeof changeRequest === "number"
           ? { kind: "change-request", number: changeRequest }
           : undefined),
+    chat: typeof chat === "number" ? chat : undefined,
     preview: preview === true,
     diff: diff === true,
     markdownPreview: MARKDOWN_PREVIEW_MODES.find((mode) => mode === markdownPreview) ?? "off",

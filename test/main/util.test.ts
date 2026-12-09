@@ -17,8 +17,9 @@ import { showDesktopNotification, startNotifications } from "../../src/main/util
 import { onDisk, openInside, relativeInside, removeInside } from "../../src/main/util/path-inside";
 import { sameSet } from "../../src/main/util/same-set";
 import { killProcessTree, resolveCommand, runProcess } from "../../src/main/util/process";
-import { eventually, processAlive, tempDir, withEnv } from "../helpers";
+import { eventually, forkedUtilities, forkUtilitiesInProcess, processAlive, tempDir, withEnv } from "../helpers";
 import { isExecutableFile, isOpenableUrl } from "../../src/main/util/shell-open";
+import { utilityClient } from "../../src/main/util/utility-client";
 import { serving, type UtilityResponse } from "../../src/main/util/utility-host";
 import { directoryMissing } from "../../src/main/util/watch-dir";
 
@@ -388,6 +389,35 @@ describe("a module served to another process", () => {
     handle({ id: 7, method: "wait", args: ["search", undefined], signalAt: 1 });
     handle({ id: 7, abort: true });
     assert.deepEqual(await answered, { id: 7, value: "search aborted" });
+  });
+
+  it("tells the client what a module made with an emitter posts, and of an exit nobody asked for", async () => {
+    forkUtilitiesInProcess({
+      "events-host.js": (emit: (event: unknown) => void) => ({
+        ping: (label: string) => {
+          emit({ pong: label });
+          return label.length;
+        },
+        hang: () => new Promise(() => undefined),
+      }),
+    });
+    const events: unknown[] = [];
+    const exits: number[] = [];
+    const client = utilityClient<{ ping(label: string): number; hang(): Promise<never> }, unknown>("events", {
+      onEvent: (event) => events.push(event),
+      onExit: (code) => exits.push(code),
+    });
+    assert.equal(await client.api.ping("one"), 3);
+    assert.deepEqual(events, [{ pong: "one" }]);
+    const hanging = client.api.hang();
+    forkedUtilities[forkedUtilities.length - 1].exit(9);
+    await assert.rejects(hanging, /exit code 9/);
+    assert.deepEqual(exits, [9]);
+    // A stop is asked for: no exit is told, and the next call starts a fresh process.
+    assert.equal(await client.api.ping("two"), 3);
+    client.stop();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(exits, [9]);
   });
 });
 

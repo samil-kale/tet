@@ -1,7 +1,13 @@
 import { sameProjectRef, type ProjectRef } from "../../shared/types/project";
-import { TRACKED_KINDS, type TrackedKind, type TrackedRef } from "../../shared/types/providers";
-import type { TabDescriptor, TabRef, TrackedLinkChange } from "../../shared/types/terminals";
-import { linkSession, sessionLinks, unlinkSession } from "../store/session-links";
+import {
+  LINK_KINDS,
+  type LinkKind,
+  type LinkRef,
+  type TabDescriptor,
+  type TabRef,
+  type TrackedLinkChange,
+} from "../../shared/types/terminals";
+import { forgetLinkedSession, linkSession, sessionLinks, unlinkSession } from "../store/session-links";
 import { logFailure } from "../util/json-file";
 import type { TabState } from "./tab-state";
 
@@ -10,8 +16,8 @@ function isTab(at: TabRef, ref: ProjectRef, tabId: string): boolean {
 }
 
 /**
- * Every link between the project's issues and change requests and its sessions, in the repository and
- * its worktrees alike: each has one session, a session one of each kind. A session's link is kept by
+ * Every link between the project's issues, change requests and contacts and its sessions, in the
+ * repository and its worktrees alike: each has one session, a session one of each kind. A session's link is kept by
  * the store (session-links.ts); a tab that has no session yet, or waits to claim another, holds its
  * link here, per project and kind, until it claims one (`claimed`), and meanwhile stands in for the
  * linked session. What changes a link says so (`changed`), for every tab of the project to show it.
@@ -28,7 +34,7 @@ export class TrackedLinks {
   ) {}
 
   /** The project's waiting tabs of the kind, those closed meanwhile dropped. */
-  private waitingOf(projectId: string, kind: TrackedKind): Map<number, TabRef> {
+  private waitingOf(projectId: string, kind: LinkKind): Map<number, TabRef> {
     const key = `${kind}\u0000${projectId}`;
     let waiting = this.waiting.get(key);
     if (!waiting) {
@@ -51,7 +57,7 @@ export class TrackedLinks {
    *  it waits for, else its session's, unless another tab waits for that one. */
   linksOf(ref: ProjectRef, tabs: readonly TabState[]): Map<string, NonNullable<TabDescriptor["linked"]>> {
     const links = new Map<string, NonNullable<TabDescriptor["linked"]>>();
-    for (const kind of TRACKED_KINDS) {
+    for (const kind of LINK_KINDS) {
       for (const [tabId, number] of this.linksOfKind(ref, tabs, kind)) {
         links.set(tabId, { ...links.get(tabId), [kind]: number });
       }
@@ -60,7 +66,7 @@ export class TrackedLinks {
   }
 
   /** `linksOf` of one kind. The store is read once, and not at all for tabs without a session. */
-  private linksOfKind(ref: ProjectRef, tabs: readonly TabState[], kind: TrackedKind): Map<string, number> {
+  private linksOfKind(ref: ProjectRef, tabs: readonly TabState[], kind: LinkKind): Map<string, number> {
     const waiting = this.waitingOf(ref.projectId, kind);
     const linked = new Map<string, number>();
     for (const [number, at] of waiting) {
@@ -86,7 +92,7 @@ export class TrackedLinks {
    * its session where it has one, else the one it claims, waiting meanwhile. Answers what that changed
    * beside the link. Throws when the store cannot be written, nothing changed.
    */
-  link(ref: ProjectRef, tabId: string, sessionId: string | undefined, { kind, number }: TrackedRef): TrackedLinkChange {
+  link(ref: ProjectRef, tabId: string, sessionId: string | undefined, { kind, number }: LinkRef): TrackedLinkChange {
     const waiting = this.waitingOf(ref.projectId, kind);
     const waited = this.waitedBy(waiting, ref, tabId);
     const other = waiting.get(number);
@@ -114,7 +120,7 @@ export class TrackedLinks {
 
   /** Takes the tab, its session or its waiting, off one of the kind. Throws when the store cannot be
    *  written, nothing changed. */
-  unlink(ref: ProjectRef, tabId: string, sessionId: string | undefined, { kind, number }: TrackedRef): void {
+  unlink(ref: ProjectRef, tabId: string, sessionId: string | undefined, { kind, number }: LinkRef): void {
     if (sessionId !== undefined) {
       unlinkSession(this.dataRoot, ref, kind, number, sessionId);
     }
@@ -126,11 +132,19 @@ export class TrackedLinks {
     this.changed(ref.projectId);
   }
 
-  /** The tab claimed its session: the links it waited to make, of either kind, are made. A failure is
+  /** Takes whatever session or waiting tab of the project is linked to one, as when a contact is taken
+   *  off the project. A failure to write is logged: left behind, the link is only unused. */
+  forget(projectId: string, { kind, number }: LinkRef): void {
+    forgetLinkedSession(this.dataRoot, projectId, kind, number);
+    this.waitingOf(projectId, kind).delete(number);
+    this.changed(projectId);
+  }
+
+  /** The tab claimed its session: the links it waited to make, of every kind, are made. A failure is
    *  logged, as the claim goes on. */
   claimed(ref: ProjectRef, tabId: string, sessionId: string): void {
     let made = false;
-    for (const kind of TRACKED_KINDS) {
+    for (const kind of LINK_KINDS) {
       const waiting = this.waitingOf(ref.projectId, kind);
       const number = this.waitedBy(waiting, ref, tabId);
       if (number !== undefined) {

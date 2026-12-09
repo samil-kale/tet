@@ -152,6 +152,15 @@ export interface InvokeChannels {
   "archive:rename": TETApi["archive"]["rename"];
   "archive:delete": TETApi["archive"]["delete"];
   "archive:reorder": TETApi["archive"]["reorder"];
+  "whatsapp:status": TETApi["whatsapp"]["status"];
+  "whatsapp:link": TETApi["whatsapp"]["link"];
+  "whatsapp:unlink": TETApi["whatsapp"]["unlink"];
+  "whatsapp:contacts": TETApi["whatsapp"]["contacts"];
+  "whatsapp:messages": TETApi["whatsapp"]["messages"];
+  "whatsapp:update-contact": TETApi["whatsapp"]["updateContact"];
+  "whatsapp:media": TETApi["whatsapp"]["media"];
+  "whatsapp:send-to-agent": TETApi["whatsapp"]["sendToAgent"];
+  "whatsapp:open-media": TETApi["whatsapp"]["openMedia"];
   "agents:list": TETApi["agents"]["list"];
   "agents:askable": TETApi["agents"]["askable"];
   "agents:ask-models": TETApi["agents"]["askModels"];
@@ -178,6 +187,8 @@ export interface SendChannels {
   "repository:cancel-suggestion": TETApi["repository"]["cancelSuggestion"];
   "editor:report": TETApi["repository"]["reportEditor"];
   "editor:active": TETApi["repository"]["reportActiveEditor"];
+  "whatsapp:cancel-link": TETApi["whatsapp"]["cancelLink"];
+  "whatsapp:mark-read": TETApi["whatsapp"]["markRead"];
   "tabs:seen": TETApi["tabs"]["seen"];
   "tabs:restore": TETApi["tabs"]["restore"];
   "tabs:on-screen": TETApi["tabs"]["reportOnScreen"];
@@ -208,6 +219,8 @@ export interface EventChannels {
   "tabs:changed": Payload<TETApi["tabs"]["onTabs"]>;
   "archive:changed": Payload<TETApi["archive"]["onChanged"]>;
   "tracked:sessions-changed": Payload<TETApi["tracked"]["onSessionsChanged"]>;
+  "whatsapp:status-changed": Payload<TETApi["whatsapp"]["onStatus"]>;
+  "whatsapp:changed": Payload<TETApi["whatsapp"]["onChanged"]>;
   "tabs:output": Payload<TETApi["tabs"]["onOutput"]>;
   "tabs:status": Payload<TETApi["tabs"]["onStatus"]>;
   "tabs:startup-progress": Payload<TETApi["tabs"]["onStartupProgress"]>;

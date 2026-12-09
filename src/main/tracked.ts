@@ -3,7 +3,7 @@ import { effectivePrompt } from "../shared/prompts";
 import type { AgentId } from "../shared/types/agents";
 import { worktreeName, worktreeOf, type ProjectRef } from "../shared/types/project";
 import { capitalized, trackedFileName, type TrackedKind, type TrackedRef } from "../shared/types/providers";
-import type { HandoverResult, TabDescriptor, TrackedSession } from "../shared/types/terminals";
+import type { HandoverResult, LinkKind, LinkRef, TabDescriptor, TrackedSession } from "../shared/types/terminals";
 import {
   changeRequestFieldOptions,
   changeRequestImage,
@@ -33,6 +33,7 @@ import {
 } from "./issues";
 import { issueMarkdown } from "./providers/tracker";
 import { notOpenMessage, PROJECT_NOT_FOUND } from "./store/resolved-ref";
+import type { InitialFile } from "./terminals/tab-state";
 
 /**
  * What an issue and a change request do alike, by kind: the tab of either, the session linked to it
@@ -87,15 +88,15 @@ export function trackedOps(deps: TrackedDeps): Record<TrackedKind, TrackedOps> {
 }
 
 /**
- * The session linked to each of the project's issues or change requests, as its repository or
- * worktrees show it, on the strip or archived: read off its tab's descriptor (`TabDescriptor.linked`),
+ * The session linked to each of the project's issues, change requests or contacts, as its repository
+ * or worktrees show it, on the strip or archived: read off its tab's descriptor (`TabDescriptor.linked`),
  * so a rename or archive shows at once, and a tab waiting to link its session stands in for it
  * (tracked-links.ts). One no tab shows (a worktree closed, a session gone) is left out.
  */
-export function trackedSessions(
+export function linkedSessions(
   deps: Pick<TrackedDeps, "store" | "tabManagers">,
   projectId: string,
-  kind: TrackedKind,
+  kind: LinkKind,
 ): Record<number, TrackedSession> {
   const project = deps.store.get(projectId);
   if (!project) {
@@ -120,17 +121,17 @@ export function trackedSessions(
 }
 
 /**
- * A new tab of the agent in the repository or worktree, read from its host, the issue or change
- * request its first prompt; the tab shows it as a file, and its session is linked to it once it has
- * one. Refused for one that has a session: it has one. The caller checks that the agent takes a
- * prompt. `sandboxOnly`: opened from a sandbox, so it never runs on this machine
- * (`TabSessionManager.createTab`).
+ * A new tab of the agent in the repository or worktree, the file `read` gives its first prompt; the
+ * tab shows it as a file, and its session is linked to `link` once it has one. Refused for a link that
+ * has a session: `name` says whose. The caller checks that the agent takes a prompt. `sandboxOnly`:
+ * opened from a sandbox, so it never runs on this machine (`TabSessionManager.createTab`).
  */
-export async function sendTrackedToAgent(
+export async function sendLinkedToAgent(
   deps: Pick<TrackedDeps, "store" | "tabManagers">,
-  ops: Record<TrackedKind, TrackedOps>,
   ref: ProjectRef,
-  tracked: TrackedRef,
+  link: LinkRef,
+  name: string,
+  read: () => Promise<InitialFile>,
   agentId: AgentId,
   sandboxOnly = false,
 ): Promise<HandoverResult> {
@@ -139,24 +140,37 @@ export async function sendTrackedToAgent(
     if (!manager) {
       throw new Error(notOpenMessage(deps.store, ref));
     }
-    const op = ops[tracked.kind];
     const refuseTaken = (): void => {
-      if (tracked.number in trackedSessions(deps, ref.projectId, tracked.kind)) {
-        throw new Error(`${capitalized(op.nameOf(tracked.number))} has a session already`);
+      if (link.number in linkedSessions(deps, ref.projectId, link.kind)) {
+        throw new Error(`${capitalized(name)} has a session already`);
       }
     };
     refuseTaken();
-    const { content, prompt } = await op.agentFile(ref, tracked.number);
+    const file = await read();
     // Again after the read: another send may have taken it meanwhile, or the worktree closed.
     if (deps.tabManagers.get(ref) !== manager) {
       throw new Error(notOpenMessage(deps.store, ref));
     }
     refuseTaken();
-    const tab = manager.createTabOnFile(agentId, { name: trackedFileName(tracked), content, prompt }, sandboxOnly);
+    const tab = manager.createTabOnFile(agentId, file, sandboxOnly);
     // A fresh tab has no session yet, so this only notes it on the tab.
-    manager.link(tab.tabId, tracked);
+    manager.link(tab.tabId, link);
     return { ok: true, tab };
   } catch (error) {
     return failure(error);
   }
+}
+
+/** The issue or change request, read from its host, sent to an agent as `sendLinkedToAgent` says. */
+export function sendTrackedToAgent(
+  deps: Pick<TrackedDeps, "store" | "tabManagers">,
+  ops: Record<TrackedKind, TrackedOps>,
+  ref: ProjectRef,
+  tracked: TrackedRef,
+  agentId: AgentId,
+  sandboxOnly = false,
+): Promise<HandoverResult> {
+  const op = ops[tracked.kind];
+  const read = async (): Promise<InitialFile> => ({ name: trackedFileName(tracked), ...(await op.agentFile(ref, tracked.number)) });
+  return sendLinkedToAgent(deps, ref, tracked, op.nameOf(tracked.number), read, agentId, sandboxOnly);
 }

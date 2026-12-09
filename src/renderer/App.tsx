@@ -18,6 +18,9 @@ import { SbxSettingsDialog } from "./dialogs/SbxSettingsDialog";
 import { FilesLane } from "./lanes/files/FilesLane";
 import { GitLane } from "./lanes/git/GitLane";
 import { IssueList } from "./lanes/issues/IssueList";
+import { ContactList } from "./lanes/chats/ContactList";
+import { useWhatsAppStatus } from "./editor/chat/use-whatsapp";
+import { isLinked } from "../shared/types/chats";
 import { ChangeRequestList } from "./lanes/change-requests/ChangeRequestList";
 import { Notices, notify, showProgress, toggleCenter } from "./ui/Notices";
 import { NoticesCenter } from "./ui/NoticesCenter";
@@ -48,7 +51,7 @@ import { PLATFORM } from "./platform";
 import { DEFAULT_LAYOUT, inOrder, paneOf, tabsOnScreen } from "./tabs/pane-layout";
 import { NO_TABS } from "./tabs/layout-state";
 import { useProjectLayouts } from "./tabs/use-project-layouts";
-import { openTrackedTab, trackedNumberOf, workingTreePathOf, type EditorTab } from "./editor/editor-tab";
+import { chatOf, openTrackedTab, trackedNumberOf, workingTreePathOf, type EditorTab } from "./editor/editor-tab";
 import { editorLabel, kindOf, terminalLabel, type PaneTab } from "./tabs/pane-tab";
 import { commentOnSelection } from "./editor/annotate-views";
 import { canDiscardRefEdits } from "./editor/editor-views";
@@ -403,9 +406,13 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   });
 
   const activeState = (activeRefKey ? states[activeRefKey] : undefined) ?? EMPTY_REPOSITORY_STATE;
+  /** Where linking WhatsApp stands: the Chats lane waits for a link, dimmed meanwhile. */
+  const whatsapp = useWhatsAppStatus();
+  const chatsWaiting = whatsapp !== undefined && !isLinked(whatsapp);
+  const disabledLanes = useMemo(() => (chatsWaiting ? { chats: "link WhatsApp in Settings" } : {}), [chatsWaiting]);
   /** Git, files and archive need an active repository or worktree; without one, projects stands
-   *  in for whichever lane was shown. */
-  const effectiveLane = activeResolved ? shownLane : shownLane ? "projects" : null;
+   *  in for whichever lane was shown. Chats shows nothing until WhatsApp is linked. */
+  const effectiveLane = shownLane === "chats" && chatsWaiting ? null : activeResolved ? shownLane : shownLane ? "projects" : null;
   // The lanes reading the state keep the one they last showed while hidden: every push would
   // re-render their trees and lists for nobody.
   const gitLaneState = useHeldWhileHidden(activeState, effectiveLane === "git", activeRefKey);
@@ -483,7 +490,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
       </div>
 
       <div className="body">
-        <NavigationBar shownLane={shownLane} onToggleLane={toggleLane} onOpenSettings={openSettings} />
+        <NavigationBar shownLane={shownLane} disabledLanes={disabledLanes} onToggleLane={toggleLane} onOpenSettings={openSettings} />
         {/* Every lane, in a fixed order, each in the DOM at width 0 while not shown (so a slide
             has a box to transition) and mounted throughout, so hiding one keeps selection, filter,
             open folders and a running action's bar. */}
@@ -568,6 +575,17 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
                     openChangeRequest={trackedNumberOf("change-request", editorTabs[activeResolved.refKey], activeTabId)}
                     onOpenFile={openEditor}
                     onOpenAccounts={openAccounts}
+                  />
+                )}
+                {lane === "chats" && activeResolved && !chatsWaiting && (
+                  <ContactList
+                    resolved={activeResolved}
+                    shown={shown}
+                    projects={projects}
+                    loading={whatsapp?.state === "syncing"}
+                    openChat={chatOf(editorTabs[activeResolved.refKey], activeTabId)}
+                    activeTabId={activeTabId}
+                    onOpenFile={openEditor}
                   />
                 )}
                 {lane === "archive" && activeResolved && (

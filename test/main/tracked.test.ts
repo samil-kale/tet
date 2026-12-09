@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import type { TrackedOps } from "../../src/main/ctl/ctl-verb";
 import type { TrackedDeps } from "../../src/main/issues";
 import { PROJECT_NOT_FOUND } from "../../src/main/store/resolved-ref";
-import { sendTrackedToAgent, trackedOps, trackedSessions } from "../../src/main/tracked";
+import { sendTrackedToAgent, trackedOps, linkedSessions } from "../../src/main/tracked";
 import type { AgentId } from "../../src/shared/types/agents";
 import { projectRef, type Project, type ProjectRef } from "../../src/shared/types/project";
 import type { TrackedKind, TrackedRef } from "../../src/shared/types/providers";
@@ -87,11 +87,11 @@ describe("the sessions of a project's issues and change requests", () => {
       { ref: projectRef("p1", "k1"), tabs: [tab("d", { "change-request": 8 })] },
       { ref: projectRef("p2"), tabs: [tab("e", { issue: 5 })] },
     ]);
-    assert.deepEqual(trackedSessions(deps, "p1", "issue"), {
+    assert.deepEqual(linkedSessions(deps, "p1", "issue"), {
       3: { ref: projectRef("p1"), tabId: "a", agentId: "claude", title: "title of a", archived: false },
       4: { ref: projectRef("p1"), tabId: "c", agentId: "claude", title: "title of c", archived: true },
     });
-    assert.deepEqual(trackedSessions(deps, "p1", "change-request"), {
+    assert.deepEqual(linkedSessions(deps, "p1", "change-request"), {
       7: { ref: projectRef("p1"), tabId: "c", agentId: "claude", title: "title of c", archived: true },
       8: { ref: projectRef("p1", "k1"), worktree: "topic", tabId: "d", agentId: "claude", title: "title of d", archived: false },
     });
@@ -99,7 +99,7 @@ describe("the sessions of a project's issues and change requests", () => {
 
   it("are refused for a project TET does not have", () => {
     const { deps } = depsWith([]);
-    assert.throws(() => trackedSessions(deps, "p9", "issue"), new RegExp(PROJECT_NOT_FOUND));
+    assert.throws(() => linkedSessions(deps, "p9", "issue"), new RegExp(PROJECT_NOT_FOUND));
   });
 });
 

@@ -9,9 +9,15 @@ import type { ControlSide } from "../../shared/ctl-side";
 import { hasSandbox } from "../agents/agent";
 import type { AgentId } from "../../shared/types/agents";
 import type { ProjectCommand, ProjectRef } from "../../shared/types/project";
-import { TRACKED_KINDS, type TrackedRef } from "../../shared/types/providers";
 import type { ActionResult } from "../../shared/types/action";
-import type { HandoverResult, TrackedLinkResult, TabDescriptor, InspectedTab } from "../../shared/types/terminals";
+import {
+  LINK_KINDS,
+  type HandoverResult,
+  type LinkRef,
+  type TrackedLinkResult,
+  type TabDescriptor,
+  type InspectedTab,
+} from "../../shared/types/terminals";
 import type { ResolvedRef } from "../store/resolved-ref";
 import type { HostSetups } from "./host-setup";
 import type { TrackedLinks } from "./tracked-links";
@@ -567,9 +573,9 @@ export class TabSessionManager {
     }
     const handover = { from: tab.agentId, sessionId, files, within: actions?.root };
     const taking = this.addTab(agentId, { handover, ...(sandboxOnly && { sandboxOnly }) });
-    // The new session takes over this one's issue and change request once it has one: each has one
-    // session.
-    for (const kind of TRACKED_KINDS) {
+    // The new session takes over this one's issue, change request and contact once it has one: each
+    // has one session.
+    for (const kind of LINK_KINDS) {
       const number = linkedOfSession(this.dataRoot, this.at.ref, kind, sessionId);
       if (number !== undefined) {
         this.link(taking.tabId, { kind, number });
@@ -579,11 +585,11 @@ export class TabSessionManager {
   }
 
   /**
-   * Links the tab's session to the project's issue or change request in place of its own, taking it off
-   * any other of its kind: at once where it has one, else once it is claimed (reconcile;
+   * Links the tab's session to the project's issue, change request or contact in place of its own,
+   * taking it off any other of its kind: at once where it has one, else once it is claimed (reconcile;
    * TrackedLinks.link). Answers what that changed, or what refused it, as renameTab does.
    */
-  link(tabId: string, tracked: TrackedRef): TrackedLinkResult {
+  link(tabId: string, tracked: LinkRef): TrackedLinkResult {
     const tab = this.tabOf(tabId);
     if (!tab) {
       return { ok: false, error: "The tab is closed" };
@@ -600,9 +606,9 @@ export class TabSessionManager {
     }
   }
 
-  /** Takes the session of the tab, on the strip or archived, off the issue or change request, and the
-   *  link it waits to make. Answers what refused it. */
-  unlink(tabId: string, tracked: TrackedRef): ActionResult {
+  /** Takes the session of the tab, on the strip or archived, off the issue, change request or contact,
+   *  and the link it waits to make. Answers what refused it. */
+  unlink(tabId: string, tracked: LinkRef): ActionResult {
     const tab = this.tabOf(tabId) ?? this.archived.all().find((candidate) => candidate.tabId === tabId);
     if (!tab) {
       return { ok: false, error: "The tab is closed" };
