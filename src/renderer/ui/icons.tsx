@@ -14,7 +14,6 @@ import {
   CircleDot,
   CircleX,
   Code,
-  Coffee,
   Columns2,
   Copy,
   Eraser,
@@ -280,11 +279,6 @@ export function SeverityIcon({ severity, ...props }: IconProps & { severity: Not
  *  is, and stroked a little heavier. */
 export function BellIcon(props: IconProps) {
   return <Lucide {...props} icon={Bell} extent={17.5} stroke={2.6} />;
-}
-
-/** Lucide's `coffee` — the status bar's entry for keeping the computer awake (`GeneralSettings.keepAwake`). */
-export function CoffeeIcon(props: IconProps) {
-  return <Lucide {...props} icon={Coffee} />;
 }
 
 /** Lucide's `git-branch`. */

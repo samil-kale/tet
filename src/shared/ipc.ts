@@ -193,7 +193,6 @@ export interface EventChannels {
   "app:notice-progress": Payload<TETApi["onNoticeProgress"]>;
   "app:theme": Payload<TETApi["onTheme"]>;
   "app:background-gradient": Payload<TETApi["onBackgroundGradient"]>;
-  "settings:keep-awake": Payload<TETApi["settings"]["onKeepAwake"]>;
   "projects:changed": Payload<TETApi["projects"]["onChanged"]>;
   "env:changed": Payload<TETApi["env"]["onChanged"]>;
   "env:request": Payload<TETApi["env"]["onRequest"]>;

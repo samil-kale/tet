@@ -23,7 +23,6 @@ function access(shown: (settings: SettingsStore) => ThemeDefinition | undefined 
         calls.push(`shown ${theme.id}`);
       },
       showBackgroundGradient: (on) => calls.push(`gradient ${on}`),
-      send: (channel, payload) => calls.push(`${channel} ${JSON.stringify(payload)}`),
     },
     tabManagers: {
       themeChanged: () => calls.push("theme"),
@@ -59,12 +58,12 @@ describe("a settings change", () => {
     assert.equal(calls.includes("files"), true);
   });
 
-  it("reaches the computer's sleep and the status bar only where it changes keeping it awake", () => {
+  it("reaches the computer's sleep only where it changes keeping it awake", () => {
     const { settingsAccess, calls } = access();
     settingsAccess.patch({ files: { compactFolders: true } });
     assert.equal(calls.includes("keep awake"), false);
     assert.equal(settingsAccess.patch({ general: { keepAwake: false } }), false, "no restart");
-    assert.deepEqual(calls.slice(-2), ["keep awake", "settings:keep-awake false"]);
+    assert.deepEqual(calls.slice(-1), ["keep awake"]);
   });
 
   it("with no window yet applies no theme, and asks no restart", () => {

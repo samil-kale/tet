@@ -149,9 +149,6 @@ export interface TETApi {
     /** Writes the named keys and leaves the rest as stored (settings.ts's patch). A switch applies
      *  to agents set up after it. */
     patch: (edits: SettingsEdits) => Promise<void>;
-    /** `GeneralSettings.keepAwake` once written, from the dialog or tet-ctl (settings-access.ts's
-     *  patch). */
-    onKeepAwake: (listener: (on: boolean) => void) => Unsubscribe;
   };
   projects: {
     list: () => Promise<Project[]>;

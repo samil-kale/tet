@@ -57,7 +57,6 @@ const api: TETApi = {
   settings: {
     get: () => invoke("settings:get"),
     patch: (edits) => invoke("settings:patch", edits),
-    onKeepAwake: (listener) => subscribe("settings:keep-awake", listener),
   },
   projects: {
     list: () => invoke("projects:list"),
