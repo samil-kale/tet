@@ -303,6 +303,26 @@ describe("ContactStore", () => {
     assert.throws(() => again.setDone(id, `${address}:gone`, true));
   });
 
+  it("keeps a message's media gone across a restart and through a channel handing it again", () => {
+    const dir = tempDir("contacts-store");
+    const store = storeIn(dir);
+    const address = store.ensureWhatsApp(PN, undefined, PHONE);
+    const id = store.ownerOf(address);
+    const image = chat("a", 1, { media: { kind: "image" }, source: "{}" });
+    store.addMessages(address, [image, chat("b", 2)]);
+    const gone = (kept: ContactStore): string[] =>
+      kept
+        .messages(id, undefined, 10)
+        .messages.filter((message) => message.channel === "whatsapp" && message.mediaGone)
+        .map((message) => message.text);
+    store.setMediaGone(address, "a");
+    store.setMediaGone(address, "not kept");
+    store.addMessages(address, [image]);
+    assert.deepEqual(gone(store), ["a"]);
+    store.flush();
+    assert.deepEqual(gone(storeIn(dir)), ["a"]);
+  });
+
   it("hands an agent a WhatsApp message's day up to it, and a mail's thread", () => {
     const store = storeIn(tempDir("contacts-store"));
     const phone = store.ensureWhatsApp(PN, undefined, PHONE);
@@ -797,6 +817,24 @@ describe("whatsappConnection", () => {
     context.mock.timers.tick(2000);
     await disconnected;
     assert.equal(ended, true);
+  });
+
+  it("refuses a message's media kept as gone, without asking WhatsApp or the phone", async () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const address = store.ensureWhatsApp(PN, undefined, PHONE);
+    store.addMessages(address, [chat("a", 1, { media: { kind: "image" }, source: "{}" })]);
+    store.setMediaGone(address, "a");
+    const connection = whatsappConnection(
+      () => store,
+      () => tempDir("contacts-auth"),
+      () => undefined,
+      (what, error) => assert.fail(`${what}: ${String(error)}`),
+    );
+    const kept = store.message(store.ownerOf(address), `${address}:a`)?.message;
+    assert.equal(kept?.channel, "whatsapp");
+    await assert.rejects(connection.fetchMedia(address, kept), {
+      message: "WhatsApp's copy has expired and your phone no longer has it",
+    });
   });
 });
 

@@ -749,6 +749,16 @@ export class ContactStore {
     }
   }
 
+  /** A kept WhatsApp message's media can be fetched no more. One not kept is left. */
+  setMediaGone(addressId: number, messageId: string): void {
+    const message = this.messagesOf(addressId).find((kept) => kept.id === messageId);
+    if (message?.channel !== "whatsapp") {
+      return;
+    }
+    message.mediaGone = true;
+    this.touchAddress(addressId);
+  }
+
   /** The user saw the address's messages up to `at`, here or on the phone. */
   markAddressRead(addressId: number, at: number): void {
     const record = this.address(addressId);

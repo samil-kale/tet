@@ -46,7 +46,7 @@ export interface MediaRef {
 }
 
 /** A message's media or a mail's attachment not shown itself: its words, a press opening or fetching
- *  it, a right click its menu. */
+ *  it, a right click its menu; neither where it can be fetched no more. */
 export function MediaButton({
   title,
   words,
@@ -57,8 +57,8 @@ export function MediaButton({
   title: string;
   words: string;
   disabled?: boolean;
-  onClick: () => void;
-  onContextMenu: (event: React.MouseEvent) => void;
+  onClick?: () => void;
+  onContextMenu?: (event: React.MouseEvent) => void;
 }) {
   return (
     <button

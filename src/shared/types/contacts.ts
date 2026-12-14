@@ -54,6 +54,8 @@ export interface WhatsAppMessage extends MessageBase {
   /** Something TET shows no other way (a location, a contact card, a poll) is a word in brackets in
    *  `text`. */
   media?: MessageMedia;
+  /** Its media can be fetched no more: WhatsApp's copy expired and the phone no longer has it. */
+  mediaGone?: true;
   edited?: true;
   /** Deleted for everyone: no text and no media is left. */
   deleted?: true;

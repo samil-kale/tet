@@ -13,22 +13,29 @@ type MediaState = { kind: "idle" } | { kind: "loading" } | { kind: "shown"; data
  * A message's media: its words and a button to fetch it, then the picture, video or recording itself,
  * a picture opened in the system's own app on a click. A document opens there, as does media too large
  * to show here. Fetched only once asked for, as WhatsApp keeps it on its servers until then. A right
- * click opens its menu (`onMenu`).
+ * click opens its menu (`onMenu`). Media that can be fetched no more (`gone`) is its words alone.
  */
 function MediaView({
   contactId,
   messageId,
   media,
+  gone,
   onMenu,
 }: {
   contactId: number;
   messageId: string;
   media: MessageMedia;
+  gone: boolean;
   onMenu: (event: React.MouseEvent, media: MediaRef) => void;
 }) {
   const [state, setState] = useState<MediaState>({ kind: "idle" });
   const words = mediaWords(media);
   const onContextMenu = (event: React.MouseEvent): void => onMenu(event, { messageId });
+  if (gone) {
+    return (
+      <MediaButton title="WhatsApp's copy has expired and your phone no longer has it" words={`${words} · No longer available`} disabled />
+    );
+  }
   if (media.kind === "document") {
     return <MediaButton title="Open" words={words} onClick={() => void openMedia(contactId, messageId)} onContextMenu={onContextMenu} />;
   }
@@ -99,7 +106,15 @@ export const WhatsAppCard = memo(function WhatsAppCard({
         <span className="message-deleted">This message was deleted.</span>
       ) : (
         <>
-          {message.media && <MediaView contactId={contactId} messageId={message.id} media={message.media} onMenu={onMediaMenu} />}
+          {message.media && (
+            <MediaView
+              contactId={contactId}
+              messageId={message.id}
+              media={message.media}
+              gone={message.mediaGone === true}
+              onMenu={onMediaMenu}
+            />
+          )}
           {message.text && <span className="message-text">{message.text}</span>}
         </>
       )}

@@ -160,7 +160,7 @@ export function contactsModule(
       if (message.channel === "whatsapp") {
         const messages = storeOf().dayUpTo(contactId, messageId);
         let mediaPath: string | undefined;
-        if (message.media) {
+        if (message.media && !message.mediaGone) {
           try {
             mediaPath = (await whatsapp.fetchMedia(addressId, message)).path;
           } catch (error) {

@@ -63,6 +63,13 @@ const CLOSE_WAIT_MS = 2000;
  *  media again only on 404 and 410, so TET asks on this one itself. */
 const MEDIA_EXPIRED = 403;
 
+/** What the phone answers when asked for a message's media again and no longer has it
+ *  (`MediaRetryNotification`'s NOT_FOUND), as Baileys' error carries it. */
+const MEDIA_NOT_ON_PHONE = 404;
+
+/** Why a message's media can be fetched no more, as the user is told. */
+const MEDIA_GONE = "WhatsApp's copy has expired and your phone no longer has it";
+
 /** The HTTP status a Baileys error carries, as its Boom's `output.statusCode`. */
 function statusOf(error: unknown): number | undefined {
   return (error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
@@ -346,7 +353,8 @@ export function whatsappConnection(
     },
 
     /** A message's media, fetched to its own file once; asked of the phone again where WhatsApp's copy
-     *  or its link has expired, which takes the phone online. */
+     *  or its link has expired, which takes the phone online. One the phone no longer has either is
+     *  kept as gone (`mediaGone`), and not asked for again. */
     async fetchMedia(addressId: number, message: StoredWhatsAppMessage): Promise<FetchedMedia> {
       if (!message.media || !message.source) {
         throw new Error("The message has no media");
@@ -356,9 +364,24 @@ export function whatsappConnection(
       if (fs.existsSync(file)) {
         return { path: file, size: fs.statSync(file).size, mimetype, ...(fileName && { fileName }) };
       }
+      if (message.mediaGone) {
+        throw new Error(MEDIA_GONE);
+      }
       const connected = socket;
-      const reupload = (request: WAMessage): Promise<WAMessage> =>
-        connected ? connected.updateMediaMessage(request) : Promise.reject(new Error("WhatsApp is not connected"));
+      const reupload = async (request: WAMessage): Promise<WAMessage> => {
+        if (!connected) {
+          throw new Error("WhatsApp is not connected");
+        }
+        try {
+          return await connected.updateMediaMessage(request);
+        } catch (error) {
+          if (statusOf(error) !== MEDIA_NOT_ON_PHONE) {
+            throw error;
+          }
+          store().setMediaGone(addressId, message.id);
+          throw new Error(MEDIA_GONE, { cause: error });
+        }
+      };
       const download = (source: WAMessage): Promise<Buffer> =>
         downloadMediaMessage(source, "buffer", {}, { logger: SILENT, reuploadRequest: reupload });
       const source = sourceMessage(message.source);
