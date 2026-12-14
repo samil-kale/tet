@@ -848,10 +848,11 @@ describe("tet-ctl against the control server", () => {
         deleteSourceBranchChangeRequest: false,
       },
       prompts: {
-        texts: { commitMessage: "", handover: "", issue: "", changeRequest: "", changeRequestTab: "", chatMessage: "" },
+        texts: { commitMessage: "", handover: "", issue: "", changeRequest: "", changeRequestTab: "", contactMessage: "" },
         commitSuggesters: [],
       },
       environment: { encryptValues: true },
+      contacts: { newSenderDays: 30 },
     };
     for (const list of Object.values(calls) as unknown[][]) {
       list.length = 0;

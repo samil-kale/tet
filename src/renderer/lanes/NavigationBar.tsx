@@ -5,7 +5,7 @@ import { IconButton } from "../ui/IconButton";
 import {
   ArchiveIcon,
   ChangeRequestIcon,
-  ChatsIcon,
+  ContactsIcon,
   FilesIcon,
   GearIcon,
   GitIcon,
@@ -21,7 +21,7 @@ const LANE_TOGGLES: Record<Lane, { title: string; shortcut?: ShortcutId; Icon: (
   files: { title: "Files", shortcut: "toggleFiles", Icon: FilesIcon },
   issues: { title: "Issues", shortcut: "toggleIssues", Icon: IssuesIcon },
   "change-requests": { title: "Pull and Merge Requests", shortcut: "toggleChangeRequests", Icon: ChangeRequestIcon },
-  chats: { title: "Chats", Icon: ChatsIcon },
+  contacts: { title: "Contacts", Icon: ContactsIcon },
   archive: { title: "Archive", shortcut: "toggleArchive", Icon: ArchiveIcon },
 };
 

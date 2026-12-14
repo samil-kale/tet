@@ -38,7 +38,7 @@ export function SideSection({ title, action, children }: { title: string; action
   );
 }
 
-/** The session linked to the issue or chat (`TrackedSession`), first in the side column: as its tab,
+/** The session linked to the issue, change request or contact (`TrackedSession`), first in the side column: as its tab,
  *  its agent's icon and title, over the repository or worktree it is in and whether it is archived. A
  *  click brings it to the front, reopening an archived one; its button on hover takes it off `link`,
  *  named by `noun`. */

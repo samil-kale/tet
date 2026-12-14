@@ -18,7 +18,7 @@ import { onDisk, relativeInside } from "../util/path-inside";
  *   issue-sessions.json            the session linked to each issue, in the repository or a worktree (session-links.ts)
  *   change-requests-seen.json      the same of the change request tabs, and whose checks they showed failed
  *   change-request-sessions.json   the session linked to each change request (session-links.ts)
- *   chat-sessions.json             the session linked to each WhatsApp contact, by TET's id of it
+ *   contact-sessions.json          the session linked to each contact, by TET's id of it
  *   drops/                         pasted or dropped content without a path, for host tabs
  *   sandboxes/                     what the sandboxes mount, and nothing else of ~/.tet
  *     repository/<agent>/          the repository's sandbox of the agent
@@ -61,7 +61,7 @@ const SEEN_FILE_NAMES: Record<TrackedKind, string> = {
 const SESSION_FILE_NAMES: Record<LinkKind, string> = {
   issue: "issue-sessions.json",
   "change-request": "change-request-sessions.json",
-  chat: "chat-sessions.json",
+  contact: "contact-sessions.json",
 };
 
 /** The project's issues or change requests as their tabs last showed them (tracked-seen.ts). */

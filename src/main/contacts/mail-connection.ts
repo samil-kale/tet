@@ -1,0 +1,366 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { ImapFlow, type FetchMessageObject, type ImapFlowError, type ImapFlowOptions } from "imapflow";
+import { errorMessage } from "../../shared/errors";
+import type { MailAccount, MailSignIn } from "../../shared/types/contacts";
+import type { ContactStore } from "./contact-store";
+import { MAIL_HEADERS, MAX_MAIL_TEXT, headersOf, htmlToText, isBulk, mailIdOf, partsOf, personOf, threadOf } from "./mail-normalize";
+import { writeMedia } from "./media-file";
+import type { FetchedMedia, MailConnectResult, MailEvent, StoredMailMessage } from "./protocol";
+
+/** How often the folders not idled on are read for new mail. */
+const SYNC_EVERY_MS = 5 * 60 * 1000;
+
+/** The most of an address's older mails searched for at once: the newest. */
+const HISTORY_MAILS = 1000;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A file name as the system takes it: no separator, nothing it refuses. */
+function safeFileName(name: string): string {
+  // eslint-disable-next-line no-control-regex
+  return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim() || "attachment";
+}
+
+async function textOf(content: NodeJS.ReadableStream): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of content) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+/**
+ * The folders a mailbox's mail lies in: Gmail's All Mail alone where the server has it, else the
+ * inbox, the sent mail and the archive. The first is the one idled on.
+ */
+async function foldersOf(client: ImapFlow): Promise<string[]> {
+  const list = await client.list();
+  const all = list.find((folder) => folder.specialUse === "\\All");
+  if (all) {
+    return [all.path];
+  }
+  const inbox = list.find((folder) => folder.specialUse === "\\Inbox")?.path ?? "INBOX";
+  const others = ["\\Sent", "\\Archive"].flatMap((use) => list.find((folder) => folder.specialUse === use)?.path ?? []);
+  return [inbox, ...others];
+}
+
+/**
+ * The mail account's connection, in the contacts process (contacts-module.ts), over IMAP. It only
+ * reads: every folder is opened read-only (EXAMINE), so the server marks nothing seen, and nothing
+ * here writes, moves or sends. What it reads is taken into the store: the mails of every known
+ * address, and those of new senders in the inbox for the last `newSenderDays`, but a mailing list's or
+ * an automatic mail. Idles on the inbox for new mail, and reads the other folders every few minutes.
+ * `makeClient` stands in for ImapFlow in the tests.
+ */
+export function mailConnection(
+  store: () => ContactStore,
+  emit: (event: MailEvent) => void,
+  fail: (what: string, error: unknown) => void,
+  makeClient: (options: ImapFlowOptions) => ImapFlow = (options) => new ImapFlow(options),
+) {
+  let client: ImapFlow | undefined;
+  let account: MailAccount | undefined;
+  let days = 30;
+  let folders: string[] = [];
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let running: Promise<void> | undefined;
+  let again = false;
+
+  /** A fetched mail as kept; its text read from its text part, HTML read as text. */
+  const storedMail = async (
+    connected: ImapFlow,
+    folder: string,
+    uidValidity: string,
+    message: FetchMessageObject,
+  ): Promise<StoredMailMessage | undefined> => {
+    const envelope = message.envelope;
+    if (!envelope) {
+      return undefined;
+    }
+    const headers = headersOf(message.headers);
+    const parts = partsOf(message.bodyStructure);
+    let text = "";
+    if (parts.text) {
+      const { content } = await connected.download(String(message.uid), parts.text.part, { uid: true, maxBytes: MAX_MAIL_TEXT });
+      const read = content ? await textOf(content) : "";
+      text = (parts.text.html ? htmlToText(read) : read.trim()).slice(0, MAX_MAIL_TEXT);
+    }
+    const from = personOf(envelope.from?.[0]);
+    const date = envelope.date ?? message.internalDate;
+    const at = date === undefined ? NaN : new Date(date).getTime();
+    return {
+      channel: "mail",
+      id: mailIdOf(envelope.messageId, uidValidity, message.uid),
+      at: Number.isFinite(at) ? at : Date.now(),
+      fromMe: from.email.toLowerCase() === account?.email.toLowerCase(),
+      text,
+      subject: envelope.subject ?? "",
+      from,
+      to: (envelope.to ?? []).map(personOf),
+      cc: (envelope.cc ?? []).map(personOf),
+      attachments: parts.attachments,
+      folder,
+      uid: message.uid,
+      uidValidity,
+      thread: threadOf(envelope.inReplyTo, headers),
+    };
+  };
+
+  /**
+   * The mails of `uids` in the selected folder, each to every known address it names; where it names
+   * none, from a new sender to a folder that takes them (`newSenders`), its sender made one. `read`
+   * marks them seen in TET, as what a first look finds.
+   */
+  const take = async (
+    connected: ImapFlow,
+    folder: string,
+    uidValidity: string,
+    uids: number[],
+    { newSenders, read }: { newSenders: boolean; read: boolean },
+  ): Promise<void> => {
+    if (uids.length === 0) {
+      return;
+    }
+    const fetched: FetchMessageObject[] = [];
+    // Collected first: ImapFlow runs no other command while a fetch streams.
+    for await (const message of connected.fetch(
+      uids,
+      { uid: true, envelope: true, bodyStructure: true, internalDate: true, headers: MAIL_HEADERS },
+      { uid: true },
+    )) {
+      fetched.push(message);
+    }
+    const own = account?.email.toLowerCase();
+    for (const message of fetched) {
+      const envelope = message.envelope;
+      if (!envelope) {
+        continue;
+      }
+      const from = personOf(envelope.from?.[0]);
+      const people = [...(envelope.from ?? []), ...(envelope.to ?? []), ...(envelope.cc ?? [])]
+        .map(personOf)
+        .filter((person) => person.email !== "" && person.email.toLowerCase() !== own);
+      const addresses = new Set(people.flatMap((person) => store().mailAddressOf(person.email) ?? []));
+      if (addresses.size === 0) {
+        if (!newSenders || from.email === "" || from.email.toLowerCase() === own || isBulk(headersOf(message.headers))) {
+          continue;
+        }
+        addresses.add(store().ensureMail(from.email, from.name));
+      }
+      const stored = await storedMail(connected, folder, uidValidity, message);
+      if (stored) {
+        addresses.forEach((id) => store().addMessages(id, [stored], read));
+      }
+    }
+  };
+
+  /** Each folder's mails since it was last read; a folder read the first time, or anew, from the
+   *  last `days` on. */
+  const readFolders = async (connected: ImapFlow): Promise<void> => {
+    // The first, idled on, last: its selection stays.
+    for (const folder of [...folders].reverse()) {
+      const lock = await connected.getMailboxLock(folder, { readOnly: true });
+      try {
+        const mailbox = connected.mailbox;
+        if (!mailbox) {
+          continue;
+        }
+        const uidValidity = String(mailbox.uidValidity);
+        const stored = store().folderState(folder);
+        // Where the server numbered its mails anew, nothing read before counts.
+        const since = stored?.uidValidity === uidValidity ? stored.lastUid : undefined;
+        const found =
+          since === undefined
+            ? await connected.search({ since: new Date(Date.now() - days * DAY_MS) }, { uid: true })
+            : mailbox.uidNext > since + 1
+              ? await connected.search({ uid: `${since + 1}:*` }, { uid: true })
+              : [];
+        // `n:*` names the newest mail even where it is older than `n`.
+        const uids = (found || []).filter((uid) => since === undefined || uid > since);
+        await take(connected, folder, uidValidity, uids, { newSenders: folder === folders[0], read: since === undefined });
+        const lastUid = uids.reduce((newest, uid) => Math.max(newest, uid), Math.max(mailbox.uidNext - 1, since ?? 0));
+        store().setFolderState(folder, { uidValidity, lastUid });
+      } finally {
+        lock.release();
+      }
+    }
+  };
+
+  /** The older mails of every address whose contact the user touched, searched for once. */
+  const readHistory = async (connected: ImapFlow): Promise<void> => {
+    for (const address of store().mailAddresses()) {
+      if (!address.kept || address.history) {
+        continue;
+      }
+      for (const folder of folders) {
+        const lock = await connected.getMailboxLock(folder, { readOnly: true });
+        try {
+          const mailbox = connected.mailbox;
+          if (!mailbox) {
+            continue;
+          }
+          const email = address.email;
+          const found = await connected.search({ or: [{ from: email }, { to: email }, { cc: email }] }, { uid: true });
+          const uids = (found || []).sort((a, b) => a - b).slice(-HISTORY_MAILS);
+          await take(connected, folder, String(mailbox.uidValidity), uids, { newSenders: false, read: true });
+        } finally {
+          lock.release();
+        }
+      }
+      store().setHistory(address.id);
+    }
+    // Back on the folder idled on.
+    if (folders.length > 0) {
+      (await connected.getMailboxLock(folders[0], { readOnly: true })).release();
+    }
+  };
+
+  const sync = async (): Promise<void> => {
+    const connected = client;
+    if (!connected) {
+      return;
+    }
+    await readFolders(connected);
+    await readHistory(connected);
+    store().prune(days, Date.now());
+  };
+
+  /** Reads the account again now, or right after the read under way. */
+  const syncSoon = (): void => {
+    if (!client) {
+      return;
+    }
+    if (running) {
+      again = true;
+      return;
+    }
+    running = sync()
+      .catch((error: unknown) => fail("could not read the mail account", error))
+      .finally(() => {
+        running = undefined;
+        if (again) {
+          again = false;
+          syncSoon();
+        }
+      });
+  };
+
+  const disconnect = async (): Promise<void> => {
+    if (timer) {
+      clearInterval(timer);
+      timer = undefined;
+    }
+    const ending = client;
+    client = undefined;
+    if (ending) {
+      try {
+        await ending.logout();
+      } catch {
+        ending.close();
+      }
+    }
+    await running;
+  };
+
+  return {
+    /** Signs in and reads the account, then keeps it read; answers whether the server took the login. */
+    async connect(signIn: MailSignIn, newSenderDays: number): Promise<MailConnectResult> {
+      await disconnect();
+      const started = makeClient({
+        host: signIn.host,
+        port: signIn.port,
+        secure: signIn.port === 993,
+        auth: { user: signIn.email, pass: signIn.password },
+        logger: false,
+        clientInfo: { name: "TET" },
+      });
+      // ImapFlow tells of a failing socket as an event: unheard, it would end the process.
+      started.on("error", (error: unknown) => fail("the mail connection failed", error));
+      try {
+        await started.connect();
+      } catch (error) {
+        const failed = error as ImapFlowError;
+        return { ok: false, refused: failed.authenticationFailed === true, error: failed.responseText || errorMessage(error) };
+      }
+      try {
+        folders = await foldersOf(started);
+      } catch (error) {
+        started.close();
+        return { ok: false, refused: false, error: errorMessage(error) };
+      }
+      client = started;
+      account = { email: signIn.email, host: signIn.host, port: signIn.port };
+      days = newSenderDays;
+      started.on("close", () => {
+        if (client === started) {
+          client = undefined;
+          if (timer) {
+            clearInterval(timer);
+            timer = undefined;
+          }
+          emit({ type: "close" });
+        }
+      });
+      started.on("exists", () => syncSoon());
+      timer = setInterval(syncSoon, SYNC_EVERY_MS);
+      syncSoon();
+      return { ok: true, folders };
+    },
+
+    disconnect,
+
+    /** Signed out: the mails and attachments deleted; the addresses and contacts kept. */
+    async wipe(): Promise<void> {
+      await disconnect();
+      account = undefined;
+      store().wipe("mail");
+    },
+
+    /** How far back a new sender's mails are taken, from the next read on. */
+    setNewSenderDays(newSenderDays: number): void {
+      days = newSenderDays;
+    },
+
+    syncSoon,
+
+    /** A mail's attachment, fetched to its own file once. */
+    async fetchAttachment(addressId: number, message: StoredMailMessage, part: string): Promise<FetchedMedia> {
+      const attachment = message.attachments.find((entry) => entry.part === part);
+      if (!attachment) {
+        throw new Error("The mail has no such attachment");
+      }
+      const mimetype = attachment.mimetype ?? "application/octet-stream";
+      const file = path.join(
+        store().mediaDir(addressId),
+        safeFileName(message.id),
+        safeFileName(part),
+        safeFileName(attachment.fileName ?? `attachment-${part}`),
+      );
+      if (fs.existsSync(file)) {
+        return { path: file, size: fs.statSync(file).size, mimetype };
+      }
+      const connected = client;
+      if (!connected) {
+        throw new Error("The mail account is not connected");
+      }
+      const lock = await connected.getMailboxLock(message.folder, { readOnly: true });
+      try {
+        const mailbox = connected.mailbox;
+        if (!mailbox || String(mailbox.uidValidity) !== message.uidValidity) {
+          throw new Error("The mail is no longer on the server");
+        }
+        const { content } = await connected.download(String(message.uid), part, { uid: true, decodeText: false });
+        if (!content) {
+          throw new Error("The mail is no longer on the server");
+        }
+        await writeMedia(file, content);
+      } finally {
+        lock.release();
+      }
+      return { path: file, size: fs.statSync(file).size, mimetype };
+    },
+  };
+}
+
+export type MailConnection = ReturnType<typeof mailConnection>;

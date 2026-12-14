@@ -93,8 +93,8 @@ export interface EditorSnapshot {
   commit?: CommitSide;
   /** An issue or change request, which no change of the repository touches. */
   tracked?: TrackedRef;
-  /** A contact's chat, which its tab draws from WhatsApp's store alone (`ChatView`). */
-  chat?: number;
+  /** A contact, which its tab draws from the contacts' store alone (`ContactView`). */
+  contact?: number;
   /** What its tab draws (`TrackedView`), once read: an issue's, or a change request's
    *  (`isChangeRequest`). */
   trackedDetail?: TrackedDetail;
@@ -324,9 +324,9 @@ export function editorEntry(tabId: string): EditorEntry | undefined {
   if (!view) {
     return undefined;
   }
-  const { path, commit, tracked, chat, preview, diff, markdownPreview } = view.snapshot;
+  const { path, commit, tracked, contact, preview, diff, markdownPreview } = view.snapshot;
   const viewState = view.pendingViewState ?? (view.models && activeEditor(view)?.saveViewState()) ?? undefined;
-  return { path, commit, tracked, chat, preview, diff, markdownPreview, viewState };
+  return { path, commit, tracked, contact, preview, diff, markdownPreview, viewState };
 }
 
 /** A match in a tab already open (`App.openEditor`), which needs no new read. */
@@ -535,7 +535,7 @@ export function editorContent(tabId: string): string | undefined {
  * before the tab is drawn, whose host attaches the element made here.
  */
 export function openEditorFile(ref: ProjectRef, tabId: string, path: string, preview: boolean, how: OpenEditor): void {
-  const { commit, tracked, chat, diff } = how.restored ?? how;
+  const { commit, tracked, contact, diff } = how.restored ?? how;
   let view = views.get(tabId);
   if (!view) {
     const host = document.createElement("div");
@@ -595,7 +595,7 @@ export function openEditorFile(ref: ProjectRef, tabId: string, path: string, pre
     commit,
     tracked,
     trackedDetail: undefined,
-    chat,
+    contact,
     markdownPreview: isMarkdown(path) ? (how.restored?.markdownPreview ?? markdownPreviewByDefault.get()) : "off",
     sideBySide: diffDefaults.sideBySide.get(),
     unchangedCollapsed: diffDefaults.unchangedCollapsed.get(),
@@ -605,8 +605,8 @@ export function openEditorFile(ref: ProjectRef, tabId: string, path: string, pre
   applyDiffOptions(view);
   const current = view;
   const read =
-    chat !== undefined
-      ? Promise.resolve(chatFile(path))
+    contact !== undefined
+      ? Promise.resolve(contactFile(path))
       : tracked !== undefined
         ? readTrackedFile(view, seq, path, tracked)
         : commit
@@ -621,8 +621,8 @@ export function openEditorFile(ref: ProjectRef, tabId: string, path: string, pre
       // An issue's or change request's error names it and its project already.
       notify("error", tracked === undefined ? `${file.path}: ${file.error}` : file.error);
     }
-    // An issue, a change request and a chat draw their own view, no editor.
-    const text = editorKind(file) === "text" && tracked === undefined && chat === undefined;
+    // An issue, a change request and a contact draw their own view, no editor.
+    const text = editorKind(file) === "text" && tracked === undefined && contact === undefined;
     publish(current, { file, loading: false, building: text });
     if (text) {
       void showText(current, seq, file);
@@ -652,8 +652,8 @@ async function readCommitFile(ref: ProjectRef, path: string, commit: CommitSide)
   };
 }
 
-/** A chat as the editor tab holds a file: empty, so `editorContent` hands an agent nothing of it. */
-function chatFile(path: string): FileContent {
+/** A contact as the editor tab holds a file: empty, so `editorContent` hands an agent nothing of it. */
+function contactFile(path: string): FileContent {
   return { path, content: "", mtimeMs: 0, binary: false, tooLarge: false, readOnly: true };
 }
 

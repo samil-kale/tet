@@ -1,0 +1,282 @@
+import { useEffect, useState } from "react";
+import {
+  addressWords,
+  contactName,
+  type Contact,
+  type ContactAddress,
+  type ContactChange,
+  type ContactField,
+} from "../../../shared/types/contacts";
+import type { Project } from "../../../shared/types/project";
+import type { TrackedSession } from "../../../shared/types/terminals";
+import { prompt, refusal, singleField } from "../../ui/Dialog";
+import { Dropdown } from "../../ui/Dropdown";
+import { Field, TextAreaField, TextField } from "../../ui/Field";
+import { IconButton } from "../../ui/IconButton";
+import { CloseIcon, GearIcon, MailIcon, PencilIcon, PlusIcon, WhatsAppIcon } from "../../ui/icons";
+import { notify } from "../../ui/Notices";
+import { contactGone } from "../editor-tab";
+import { SessionSection, SideSection } from "../tracked/SideColumn";
+
+/** Takes a change of the contact; answers what refused it. */
+async function changeContact(contactId: number, change: ContactChange): Promise<string | undefined> {
+  return refusal(await window.tet.contacts.update(contactId, change));
+}
+
+/** The name a contact shows without one of TET's: the one its channels give, or an address. */
+function channelName(contact: Contact): string {
+  return contactName({ name: "", addresses: contact.addresses });
+}
+
+/** The question renaming a contact asks, wherever it is offered: empty gives its channel's name back. */
+export async function askContactName(contact: Contact): Promise<void> {
+  await prompt({
+    title: "Rename Contact",
+    detail: `Only TET shows this name. Empty restores ${channelName(contact)}.`,
+    confirmLabel: "Rename",
+    value: contact.name,
+    ready: () => true,
+    render: singleField("Name"),
+    submit: (typed) => (typed.trim() === contact.name ? Promise.resolve(undefined) : changeContact(contact.id, { name: typed.trim() })),
+  });
+}
+
+interface ContactEdits {
+  name: string;
+  company: string;
+  notes: string;
+}
+
+/** The question changing what TET keeps of a contact: its name, company and notes. */
+async function askContactEdits(contact: Contact): Promise<void> {
+  await prompt<ContactEdits>({
+    title: "Edit Contact",
+    confirmLabel: "Save",
+    value: { name: contact.name, company: contact.company, notes: contact.notes },
+    ready: () => true,
+    render: ({ value, onChange, error, busy, field }) => (
+      <>
+        <TextField
+          label="Name in TET"
+          placeholder={channelName(contact)}
+          value={value.name}
+          onChange={(name) => onChange((current) => ({ ...current, name }))}
+          disabled={busy}
+          ref={field}
+          error={error}
+        />
+        <TextField
+          label="Company"
+          value={value.company}
+          onChange={(company) => onChange((current) => ({ ...current, company }))}
+          disabled={busy}
+        />
+        <TextAreaField
+          label="Notes"
+          value={value.notes}
+          onChange={(notes) => onChange((current) => ({ ...current, notes }))}
+          disabled={busy}
+          sizeKey="contact-notes-height"
+        />
+      </>
+    ),
+    submit: ({ name, company, notes }) => changeContact(contact.id, { name: name.trim(), company: company.trim(), notes: notes.trim() }),
+  });
+}
+
+/** The question merging a contact into another, picked from `contacts`, none picked at first. The one
+ *  merged is gone after: its tabs close everywhere. */
+export async function askMergeContact(contact: Contact, contacts: readonly Contact[]): Promise<void> {
+  const others = contacts
+    .filter((other) => other.id !== contact.id)
+    .map((other) => ({ value: String(other.id), label: contactName(other) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  await prompt<string>({
+    title: "Merge Contact",
+    detail: `${contactName(contact)} joins the contact picked: its addresses, messages, projects and fields move there. Name, company and notes stay the picked contact's, unless it has none. Detach in the contact's tab splits an address off again.`,
+    confirmLabel: "Merge",
+    value: "",
+    ready: (value) => value !== "",
+    render: ({ value, onChange, error, busy }) => (
+      <Field label="Into" error={error}>
+        <Dropdown value={value} options={others} onChange={onChange} disabled={busy} />
+      </Field>
+    ),
+    submit: async (into) => {
+      const refused = refusal(await window.tet.contacts.merge(contact.id, Number(into)));
+      if (refused === undefined) {
+        contactGone(contact.id);
+      }
+      return refused;
+    },
+  });
+}
+
+/** The question adding a mail address to the contact. An address another contact has merges that one
+ *  in, its tabs closing everywhere. */
+async function askMailAddress(contact: Contact): Promise<void> {
+  await prompt<string>({
+    title: "Add Email Address",
+    detail: `TET reads the mails from and to this address and shows them in ${contactName(contact)}'s tab. A contact with this address already joins this one.`,
+    confirmLabel: "Add",
+    value: "",
+    ready: (value) => value.trim() !== "",
+    render: singleField("Email address"),
+    submit: async (email) => {
+      const result = await window.tet.contacts.addMailAddress(contact.id, email.trim());
+      if (result.ok && result.merged !== undefined) {
+        contactGone(result.merged);
+      }
+      return refusal(result);
+    },
+  });
+}
+
+/** The question adding a field to the contact, or changing the one at `index`. A name another field
+ *  has is refused in the dialog, whatever its case. */
+async function askField(contact: Contact, index?: number): Promise<void> {
+  const current = index === undefined ? undefined : contact.fields[index];
+  await prompt<ContactField>({
+    title: current ? "Edit Field" : "Add Field",
+    detail:
+      "Kept in TET with the contact, like its notes, and handed to the agent with every message. Filter contacts finds a contact by it.",
+    confirmLabel: current ? "Save" : "Add",
+    value: current ?? { key: "", value: "" },
+    ready: (value) => value.key.trim() !== "" && value.value.trim() !== "",
+    render: ({ value, onChange, error, busy, field }) => (
+      <>
+        <TextField
+          label="Name"
+          value={value.key}
+          onChange={(key) => onChange((typed) => ({ ...typed, key }))}
+          disabled={busy}
+          ref={field}
+          error={error}
+        />
+        <TextField
+          label="Value"
+          value={value.value}
+          onChange={(text) => onChange((typed) => ({ ...typed, value: text }))}
+          disabled={busy}
+        />
+      </>
+    ),
+    submit: ({ key, value }) => {
+      const typed = { key: key.trim(), value: value.trim() };
+      const taken = contact.fields.some((other, at) => at !== index && other.key.toLowerCase() === typed.key.toLowerCase());
+      if (taken) {
+        return Promise.resolve(`The contact has a field ${typed.key} already.`);
+      }
+      const fields = index === undefined ? [...contact.fields, typed] : contact.fields.map((other, at) => (at === index ? typed : other));
+      return changeContact(contact.id, { fields });
+    },
+  });
+}
+
+/** Takes the field at `index` off the contact; a notice when main refuses. */
+async function removeField(contact: Contact, index: number): Promise<void> {
+  const refused = await changeContact(contact.id, { fields: contact.fields.filter((_field, at) => at !== index) });
+  if (refused !== undefined) {
+    notify("error", refused);
+  }
+}
+
+/** The address taken off the contact into one of its own; a notice when main refuses. */
+async function detach(contact: Contact, address: ContactAddress): Promise<void> {
+  const refused = refusal(await window.tet.contacts.detach(contact.id, address.id));
+  if (refused !== undefined) {
+    notify("error", refused);
+  }
+}
+
+/** The projects by id, as main last listed them, for naming a contact's. */
+function useProjectNames(): ReadonlyMap<string, string> {
+  const [projects, setProjects] = useState<readonly Project[]>([]);
+  useEffect(() => {
+    void window.tet.projects.list().then(setProjects);
+    return window.tet.projects.onChanged(({ projects: changed }) => setProjects(changed));
+  }, []);
+  return new Map(projects.map((project) => [project.id, project.name]));
+}
+
+/**
+ * A contact's side column, as an issue's: the session linked to the contact in this project, what TET
+ * keeps of it, the addresses it writes from, its fields and its notes. The fields and notes go to the
+ * agent with every message sent to one.
+ */
+export function ContactSide({ contact, session }: { contact: Contact; session: TrackedSession | undefined }) {
+  const projectNames = useProjectNames();
+  const projects = contact.projects.flatMap((id) => projectNames.get(id) ?? []);
+  const rows: [string, string][] = [
+    ["Name in TET", contact.name],
+    ["Company", contact.company],
+    ["Projects", projects.join(", ")],
+  ];
+  const detachable = contact.addresses.length > 1;
+  return (
+    <div className="tracked-side">
+      <SessionSection session={session} link={{ kind: "contact", number: contact.id }} noun="Contact" />
+      <SideSection
+        title="Contact"
+        action={
+          <IconButton title={`Edit ${contactName(contact)}...`} onClick={() => void askContactEdits(contact)}>
+            <GearIcon />
+          </IconButton>
+        }
+      >
+        {rows.map(([name, value]) => (
+          <div key={name} className="tracked-side-row">
+            <span className="tracked-side-name">{name}</span>
+            <span className={value ? undefined : "tracked-none"}>{value || "None"}</span>
+          </div>
+        ))}
+      </SideSection>
+      <SideSection
+        title="Addresses"
+        action={
+          <IconButton title="Add Email Address..." onClick={() => void askMailAddress(contact)}>
+            <PlusIcon />
+          </IconButton>
+        }
+      >
+        {contact.addresses.map((address) => (
+          <div key={address.id} className="contact-side-row" title={address.label || undefined}>
+            {address.channel === "mail" ? <MailIcon className="line-icon" /> : <WhatsAppIcon className="line-icon" />}
+            <span className="contact-side-value">{addressWords(address)}</span>
+            {detachable && (
+              <IconButton title="Detach" onClick={() => void detach(contact, address)}>
+                <CloseIcon />
+              </IconButton>
+            )}
+          </div>
+        ))}
+      </SideSection>
+      <SideSection
+        title="Metadata"
+        action={
+          <IconButton title="Add Field..." onClick={() => void askField(contact)}>
+            <PlusIcon />
+          </IconButton>
+        }
+      >
+        {contact.fields.length === 0 && <span className="tracked-none">None</span>}
+        {contact.fields.map((field, index) => (
+          <div key={field.key} className="contact-side-row">
+            <span className="tracked-side-name">{field.key}</span>
+            <span className="contact-side-value">{field.value}</span>
+            <IconButton title="Edit Field..." onClick={() => void askField(contact, index)}>
+              <PencilIcon />
+            </IconButton>
+            <IconButton title="Remove Field" onClick={() => void removeField(contact, index)}>
+              <CloseIcon />
+            </IconButton>
+          </div>
+        ))}
+      </SideSection>
+      <SideSection title="Notes">
+        <span className={contact.notes ? "contact-notes" : "tracked-none"}>{contact.notes || "None"}</span>
+        <span className="tracked-none">Metadata and notes go to the agent with every message.</span>
+      </SideSection>
+    </div>
+  );
+}

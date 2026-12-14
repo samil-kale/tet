@@ -67,24 +67,24 @@ export interface OpenEditor {
   commit?: CommitSide;
   /** The project's issue or change request, as `trackedFileName`: no file of the tree. */
   tracked?: TrackedRef;
-  /** A WhatsApp contact's chat, by TET's id of it, as `chatFileName`: no file of the tree. */
-  chat?: number;
+  /** A contact, by TET's id of it, as `contactFileName`: no file of the tree. */
+  contact?: number;
 }
 
-/** What a contact's chat is called as a file: in its tab, and in the layout that brings it back. */
-export function chatFileName(contactId: number): string {
-  return `chat-${contactId}`;
+/** What a contact's tab is called as a file: in its tab, and in the layout that brings it back. */
+export function contactFileName(contactId: number): string {
+  return `contact-${contactId}`;
 }
 
-/** Opens a contact's chat in an editor tab as `open` opens a file: by its `chatFileName`. Answers what
+/** Opens a contact in an editor tab as `open` opens a file: by its `contactFileName`. Answers what
  *  `open` does. */
-export function openChatTab<T>(
+export function openContactTab<T>(
   open: (ref: ProjectRef, path: string, how: OpenEditor) => T,
   ref: ProjectRef,
   contactId: number,
-  how: Omit<OpenEditor, "chat" | "tracked"> = {},
+  how: Omit<OpenEditor, "contact" | "tracked"> = {},
 ): T {
-  return open(ref, chatFileName(contactId), { ...how, chat: contactId });
+  return open(ref, contactFileName(contactId), { ...how, contact: contactId });
 }
 
 /** Opens the project's issue or change request in an editor tab as `open` opens a file: by its
@@ -109,7 +109,7 @@ export interface EditorEntry {
   path: string;
   commit?: CommitSide;
   tracked?: TrackedRef;
-  chat?: number;
+  contact?: number;
   preview: boolean;
   diff: boolean;
   markdownPreview: MarkdownPreviewMode;
@@ -126,8 +126,8 @@ export interface EditorTab {
   commit?: CommitSide;
   /** Set for an issue or change request, whose `path` is only its `trackedFileName`. */
   tracked?: TrackedRef;
-  /** Set for a contact's chat, whose `path` is only its `chatFileName`. */
-  chat?: number;
+  /** Set for a contact, whose `path` is only its `contactFileName`. */
+  contact?: number;
 }
 
 /** Closes every tab of an issue that is gone, in the repository and its worktrees. Set by `useEditorOpening`. */
@@ -146,21 +146,22 @@ export function issueGone(projectId: string, number: number): void {
   issueGoneHandler?.(projectId, number);
 }
 
-/** Closes every tab of a contact's chat in the project's repository and worktrees, as it is taken off
- *  the project. Set by `useEditorOpening`. */
-let chatGoneHandler: ((projectId: string, contactId: number) => void) | undefined;
+/** Closes every tab of a contact in the project's repository and worktrees, as it is taken off the
+ *  project, or in every project, as it is merged into another (no `projectId`). Set by
+ *  `useEditorOpening`. */
+let contactGoneHandler: ((contactId: number, projectId?: string) => void) | undefined;
 
-export function setChatGoneHandler(handler: (projectId: string, contactId: number) => void): () => void {
-  chatGoneHandler = handler;
+export function setContactGoneHandler(handler: (contactId: number, projectId?: string) => void): () => void {
+  contactGoneHandler = handler;
   return () => {
-    if (chatGoneHandler === handler) {
-      chatGoneHandler = undefined;
+    if (contactGoneHandler === handler) {
+      contactGoneHandler = undefined;
     }
   };
 }
 
-export function chatGone(projectId: string, contactId: number): void {
-  chatGoneHandler?.(projectId, contactId);
+export function contactGone(contactId: number, projectId?: string): void {
+  contactGoneHandler?.(contactId, projectId);
 }
 
 /** Shows a tab opened on an issue or change request or linked to one, its repository or worktree made
@@ -189,8 +190,8 @@ export async function sendTrackedToAgent(ref: ProjectRef, tracked: TrackedRef, a
 
 /** A new tab of the agent in the repository or worktree, shown, the contact's message its first prompt;
  *  a notice when it cannot be made. */
-export async function sendChatToAgent(ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId): Promise<void> {
-  const result = await window.tet.whatsapp.sendToAgent(ref, contactId, messageId, agentId);
+export async function sendContactToAgent(ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId): Promise<void> {
+  const result = await window.tet.contacts.sendToAgent(ref, contactId, messageId, agentId);
   if (result.ok) {
     trackedTabHandler?.(ref, result.tab.tabId);
   } else {
@@ -211,7 +212,7 @@ export async function openTrackedSession({ ref, tabId, archived }: TrackedSessio
   trackedTabHandler?.(ref, tabId);
 }
 
-/** A session taken off the issue, change request or chat; a notice when it cannot be. */
+/** A session taken off the issue, change request or contact; a notice when it cannot be. */
 export async function unlinkTrackedSession({ ref, tabId }: TrackedSession, link: LinkRef): Promise<void> {
   const result = await window.tet.tabs.unlink(ref, tabId, link);
   if (!result.ok) {
@@ -262,22 +263,22 @@ export function subscribeTracked(kind: TrackedKind, listener: (projectId: string
 }
 
 /** What an editor tab shows, beside its path. */
-type EditorSource = Pick<EditorTab, "commit" | "tracked" | "chat">;
+type EditorSource = Pick<EditorTab, "commit" | "tracked" | "contact">;
 
 /** Whether an editor tab shows the working tree's file: a commit's file, an issue, a change request and
- *  a chat are not in it. */
-export function inWorkingTree({ commit, tracked, chat }: EditorSource): boolean {
-  return !commit && tracked === undefined && chat === undefined;
+ *  a contact are not in it. */
+export function inWorkingTree({ commit, tracked, contact }: EditorSource): boolean {
+  return !commit && tracked === undefined && contact === undefined;
 }
 
 /** Whether `tab` shows what `wanted` names: a path is open once per repository or worktree, a
- *  commit's file once per commit, an issue, a change request or a chat once. */
+ *  commit's file once per commit, an issue, a change request or a contact once. */
 export function showsSame(tab: EditorTab, wanted: EditorSource & { path: string }): boolean {
   return (
     tab.path === wanted.path &&
     tab.commit?.sha === wanted.commit?.sha &&
     sameTracked(tab.tracked, wanted.tracked) &&
-    tab.chat === wanted.chat
+    tab.contact === wanted.contact
   );
 }
 
@@ -294,9 +295,9 @@ export function trackedNumberOf(kind: TrackedKind, tabs: EditorTab[] | undefined
   return tracked?.kind === kind ? tracked.number : null;
 }
 
-/** The contact whose chat tab `tabId` shows, the one its section marks open. */
-export function chatOf(tabs: EditorTab[] | undefined, tabId: string | undefined): number | null {
-  return tabs?.find((candidate) => candidate.tabId === tabId)?.chat ?? null;
+/** The contact whose tab `tabId` shows, the one its section marks open. */
+export function contactOfTab(tabs: EditorTab[] | undefined, tabId: string | undefined): number | null {
+  return tabs?.find((candidate) => candidate.tabId === tabId)?.contact ?? null;
 }
 
 export function isEditorTabId(tabId: string): boolean {

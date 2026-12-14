@@ -44,7 +44,10 @@ import {
   ListTree,
   ListX,
   LoaderCircle,
+  Mail,
+  Merge,
   LogIn,
+  MessageCircle,
   MessageCircleCheck,
   MessageCircleQuestionMark,
   MessageCircleX,
@@ -509,19 +512,34 @@ export function LinkIcon(props: IconProps) {
   return <Lucide {...props} icon={Link} extent={22} />;
 }
 
-/** Lucide's `messages-square` — the chats lane. */
-export function ChatsIcon(props: IconProps) {
+/** Lucide's `messages-square` — the Contacts lane. */
+export function ContactsIcon(props: IconProps) {
   return <Lucide {...props} icon={MessagesSquare} />;
 }
 
-/** Lucide's `message-square` — a contact's chat, as its tab. */
-export function ChatIcon(props: IconProps) {
+/** Lucide's `message-square` — a contact, as its tab. */
+export function ContactIcon(props: IconProps) {
   return <Lucide {...props} icon={MessageSquare} />;
 }
 
-/** Lucide's `users-round` — the chats lane's switch to every contact. */
-export function ContactsIcon(props: IconProps) {
+/** Lucide's `users-round` — the Contacts lane's switch to every contact. */
+export function AllContactsIcon(props: IconProps) {
   return <Lucide {...props} icon={UsersRound} />;
+}
+
+/** Lucide's `message-circle` — a contact's WhatsApp number. */
+export function WhatsAppIcon(props: IconProps) {
+  return <Lucide {...props} icon={MessageCircle} />;
+}
+
+/** Lucide's `mail` — a contact's email address. */
+export function MailIcon(props: IconProps) {
+  return <Lucide {...props} icon={Mail} />;
+}
+
+/** Lucide's `merge` — a contact merged into another. */
+export function MergeIcon(props: IconProps) {
+  return <Lucide {...props} icon={Merge} />;
 }
 
 /** Lucide's `folder-plus` — a contact taken into the active project. */

@@ -3,7 +3,7 @@ import type { ProjectRef } from "../../shared/types/project";
 import { ImageView } from "./ImageView";
 import { isChangeRequest } from "../../shared/types/providers";
 import { TrackedView } from "./tracked/TrackedView";
-import { ChatView } from "./chat/ChatView";
+import { ContactView } from "./contact/ContactView";
 import { numberOf } from "./tracked/tracked-words";
 import { trackedNoun } from "./tracked/tracked-words";
 import type { TrackedActions } from "./tracked/tracked-actions";
@@ -120,7 +120,7 @@ interface EditorHostProps {
  */
 export const EditorHost = memo(function EditorHost({ at, tabId, active, visible, focused }: EditorHostProps) {
   const snapshot = useEditorStore(tabId, whole);
-  const { path, tracked, trackedDetail, chat, file, building, saving, dirty, diff, markdownPreview, sideBySide, unchangedCollapsed } =
+  const { path, tracked, trackedDetail, contact, file, building, saving, dirty, diff, markdownPreview, sideBySide, unchangedCollapsed } =
     snapshot;
   const frame = useRef<HTMLDivElement>(null);
   const split = useRef<HTMLDivElement>(null);
@@ -215,10 +215,10 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
   // As an issue's bar opens its own (`TrackedBar`).
   const sendMenu = useAnchoredMenu((rect) => ({ x: rect.left - 6, y: rect.bottom + BAR_MENU_DROP, edgeGap: BAR_MENU_EDGE }), true);
 
-  if (chat !== undefined) {
+  if (contact !== undefined) {
     return (
       <div className={`editor-tab${active ? "" : " hidden"}`}>
-        <ChatView at={at} contactId={chat} onScreen={visible && active} />
+        <ContactView at={at} contactId={contact} onScreen={visible && active} />
       </div>
     );
   }

@@ -1,0 +1,849 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
+import type {
+  Channel,
+  Contact,
+  ContactAddress,
+  ContactChange,
+  ContactField,
+  ContactMessage,
+  ContactMessages,
+  MailMessage,
+  MessageCursor,
+  MessagePreview,
+  WhatsAppMessage,
+} from "../../shared/types/contacts";
+import { hasStrings, isRecord, readJson, writeJson } from "../util/json-file";
+import type { StoredMailMessage, StoredMessage, StoredWhatsAppMessage } from "./protocol";
+
+/** The most messages kept of one address: the newest. */
+export const MAX_MESSAGES = 5000;
+
+/** How long a change waits for others before it is written, so a history sync writes each address once. */
+const WRITE_DELAY_MS = 1000;
+
+/** How many addresses' messages stay read: those of the open tabs and the newest written. */
+const CACHED_ADDRESSES = 30;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A contact as `contacts.json` keeps it: what TET knows of it, and its addresses by id. */
+interface ContactRecord {
+  name: string;
+  company: string;
+  notes: string;
+  fields: ContactField[];
+  projects: string[];
+  addresses: number[];
+}
+
+/** What every address keeps: the name its channel gives it, when the user last saw its messages (a
+ *  message of the contact's after it is unread), and its newest message. */
+interface AddressBase {
+  label: string;
+  readAt: number;
+  last?: MessagePreview;
+}
+
+/** A WhatsApp address: every id WhatsApp names it by, and the number either holds. */
+interface WhatsAppRecord extends AddressBase {
+  channel: "whatsapp";
+  jids: string[];
+  phone?: string;
+}
+
+/** An email address: `history` once its older mails were searched for. */
+interface MailRecord extends AddressBase {
+  channel: "mail";
+  email: string;
+  history?: true;
+}
+
+type AddressRecord = WhatsAppRecord | MailRecord;
+
+/** Where reading a mail folder stopped: its UIDVALIDITY, and the newest uid read. */
+export interface FolderState {
+  uidValidity: string;
+  lastUid: number;
+}
+
+/** A mail address as the mail connection asks after it: whether its contact is one the user touched,
+ *  whose history is then searched for. */
+export interface MailAddressState {
+  id: number;
+  email: string;
+  history: boolean;
+  kept: boolean;
+}
+
+interface ContactsFile {
+  nextId: number;
+  nextAddressId: number;
+  contacts: Record<string, ContactRecord>;
+  addresses: Record<string, AddressRecord>;
+  /** The names the phone's address book gives, by WhatsApp's id: an address first seen later takes its own. */
+  names: Record<string, string>;
+  /** Each mail folder read, by its path. */
+  folders: Record<string, FolderState>;
+}
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
+}
+
+function fieldsOf(value: unknown): ContactField[] {
+  return Array.isArray(value) ? value.filter((entry): entry is ContactField => hasStrings(entry, "key", "value")) : [];
+}
+
+function previewOf(value: unknown): MessagePreview | undefined {
+  if (!isRecord(value) || typeof value.at !== "number" || typeof value.text !== "string") {
+    return undefined;
+  }
+  return {
+    channel: value.channel === "mail" ? "mail" : "whatsapp",
+    at: value.at,
+    fromMe: value.fromMe === true,
+    text: value.text,
+    ...(typeof value.media === "string" && { media: value.media as MessagePreview["media"] }),
+  };
+}
+
+function addressRecordOf(value: unknown): AddressRecord | undefined {
+  if (!hasStrings(value, "label")) {
+    return undefined;
+  }
+  const last = previewOf(value.last);
+  const base = { label: value.label as string, readAt: typeof value.readAt === "number" ? value.readAt : 0, ...(last && { last }) };
+  if (value.channel === "mail" && typeof value.email === "string") {
+    return { channel: "mail", email: value.email, ...base, ...(value.history === true && { history: true }) };
+  }
+  if (value.channel === "whatsapp") {
+    return { channel: "whatsapp", jids: strings(value.jids), ...(typeof value.phone === "string" && { phone: value.phone }), ...base };
+  }
+  return undefined;
+}
+
+function contactRecordOf(value: unknown): ContactRecord | undefined {
+  if (!hasStrings(value, "name", "company", "notes") || !Array.isArray(value.addresses)) {
+    return undefined;
+  }
+  return {
+    name: value.name as string,
+    company: value.company as string,
+    notes: value.notes as string,
+    fields: fieldsOf(value.fields),
+    projects: strings(value.projects),
+    addresses: value.addresses.filter((id): id is number => Number.isInteger(id)),
+  };
+}
+
+function messageOf(value: unknown): StoredMessage | undefined {
+  if (!hasStrings(value, "id", "text") || typeof value.at !== "number" || (value.channel !== "whatsapp" && value.channel !== "mail")) {
+    return undefined;
+  }
+  return value as unknown as StoredMessage;
+}
+
+/** Whether the user touched the contact: named it, kept something of it, put it in a project or
+ *  merged two of them. One untouched is only someone who wrote. */
+function isKept(record: ContactRecord): boolean {
+  return (
+    record.name !== "" ||
+    record.company !== "" ||
+    record.notes !== "" ||
+    record.fields.length > 0 ||
+    record.projects.length > 0 ||
+    record.addresses.length > 1
+  );
+}
+
+function previewOfMessage(message: StoredMessage): MessagePreview {
+  if (message.channel === "mail") {
+    return { channel: "mail", at: message.at, fromMe: message.fromMe, text: message.subject || message.text.split("\n", 1)[0] };
+  }
+  return {
+    channel: "whatsapp",
+    at: message.at,
+    fromMe: message.fromMe,
+    text: message.text,
+    ...(message.media && { media: message.media.kind }),
+  };
+}
+
+/** The order of a contact's messages: by time, then by id. */
+function compare(a: { at: number; id: string }, b: { at: number; id: string }): number {
+  return a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+/** TET's id of a message (`MessageBase.id`): its address and its channel's own id. */
+export function messageIdOf(addressId: number, ownId: string): string {
+  return `${addressId}:${ownId}`;
+}
+
+/** The address and the channel's own id `messageIdOf` made into one; undefined for anything else. */
+export function parseMessageId(id: string): { addressId: number; ownId: string } | undefined {
+  const at = id.indexOf(":");
+  const addressId = Number(id.slice(0, at));
+  return at > 0 && Number.isInteger(addressId) ? { addressId, ownId: id.slice(at + 1) } : undefined;
+}
+
+/** A message as the window gets it: its address named, without what fetching its media takes or
+ *  where it lies on the server. */
+function shown(addressId: number, message: StoredMessage): ContactMessage {
+  const id = messageIdOf(addressId, message.id);
+  if (message.channel === "mail") {
+    const copy: Partial<StoredMailMessage> & MailMessage = { ...message, id, addressId };
+    delete copy.folder;
+    delete copy.uid;
+    delete copy.uidValidity;
+    delete copy.thread;
+    return copy;
+  }
+  const copy: Partial<StoredWhatsAppMessage> & WhatsAppMessage = { ...message, id, addressId };
+  delete copy.source;
+  return copy;
+}
+
+/**
+ * The contacts and their messages, under `~/.tet/contacts/`: `contacts.json`, and a file of messages
+ * per address (`messages/<address id>.json`, oldest first, the newest `MAX_MESSAGES` kept), so moving
+ * an address to another contact moves no message. Run in the contacts process alone, which writes them
+ * a moment after they change (`flush` writes at once). A file that cannot be read starts empty.
+ */
+export class ContactStore {
+  private readonly file: ContactsFile;
+  /** Each WhatsApp address's id by every id WhatsApp names it by. */
+  private readonly jids = new Map<string, number>();
+  /** Each mail address's id by its address, lower case. */
+  private readonly emails = new Map<string, number>();
+  /** Each address's contact. */
+  private readonly owners = new Map<number, number>();
+  /** Each address's messages as read, newest used last. */
+  private readonly cache = new Map<number, StoredMessage[]>();
+  private readonly dirtyAddresses = new Set<number>();
+  /** The contacts whose messages changed since the last write. */
+  private readonly messagesChanged = new Set<number>();
+  private contactsDirty = false;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(
+    private readonly dir: string,
+    /** Told once changes are written: the contacts whose messages changed among them. */
+    private readonly changed: (contactIds: number[]) => void = () => undefined,
+    /** Told of a write that failed a moment after its change, nobody waiting on it. */
+    private readonly failed: (error: unknown) => void = () => undefined,
+  ) {
+    const parsed = readJson(this.contactsFile());
+    const file: ContactsFile = { nextId: 1, nextAddressId: 1, contacts: {}, addresses: {}, names: {}, folders: {} };
+    if (isRecord(parsed)) {
+      for (const [id, value] of Object.entries(isRecord(parsed.addresses) ? parsed.addresses : {})) {
+        const record = addressRecordOf(value);
+        if (/^[1-9]\d*$/.test(id) && record) {
+          file.addresses[id] = record;
+          file.nextAddressId = Math.max(file.nextAddressId, Number(id) + 1);
+        }
+      }
+      for (const [id, value] of Object.entries(isRecord(parsed.contacts) ? parsed.contacts : {})) {
+        const record = contactRecordOf(value);
+        if (/^[1-9]\d*$/.test(id) && record) {
+          // An address belongs to one contact: the first naming it.
+          record.addresses = record.addresses.filter((address) => file.addresses[address] && !this.owners.has(address));
+          if (record.addresses.length > 0) {
+            file.contacts[id] = record;
+            file.nextId = Math.max(file.nextId, Number(id) + 1);
+            record.addresses.forEach((address) => this.owners.set(address, Number(id)));
+          }
+        }
+      }
+      for (const key of ["nextId", "nextAddressId"] as const) {
+        const stored = parsed[key];
+        if (typeof stored === "number" && stored > file[key]) {
+          file[key] = stored;
+        }
+      }
+      for (const [jid, name] of Object.entries(isRecord(parsed.names) ? parsed.names : {})) {
+        if (typeof name === "string") {
+          file.names[jid] = name;
+        }
+      }
+      for (const [folder, state] of Object.entries(isRecord(parsed.folders) ? parsed.folders : {})) {
+        if (hasStrings(state, "uidValidity") && typeof state.lastUid === "number") {
+          file.folders[folder] = { uidValidity: state.uidValidity as string, lastUid: state.lastUid };
+        }
+      }
+    }
+    this.file = file;
+    for (const [id, record] of Object.entries(file.addresses)) {
+      if (!this.owners.has(Number(id))) {
+        // An address no contact names is a contact of its own.
+        this.newContact([Number(id)]);
+      }
+      if (record.channel === "whatsapp") {
+        record.jids.forEach((jid) => this.jids.set(jid, Number(id)));
+      } else {
+        this.emails.set(record.email.toLowerCase(), Number(id));
+      }
+    }
+  }
+
+  private contactsFile(): string {
+    return path.join(this.dir, "contacts.json");
+  }
+
+  private messagesDir(): string {
+    return path.join(this.dir, "messages");
+  }
+
+  private messagesFile(addressId: number): string {
+    return path.join(this.messagesDir(), `${addressId}.json`);
+  }
+
+  /** Where an address's fetched media and attachments lie. */
+  mediaDir(addressId: number): string {
+    return path.join(this.dir, "media", String(addressId));
+  }
+
+  private record(id: number): ContactRecord {
+    const record = this.file.contacts[id];
+    if (!record) {
+      throw new Error("No such contact");
+    }
+    return record;
+  }
+
+  private address(id: number): AddressRecord {
+    const record = this.file.addresses[id];
+    if (!record) {
+      throw new Error("No such address");
+    }
+    return record;
+  }
+
+  private newContact(addresses: number[]): number {
+    const id = this.file.nextId++;
+    this.file.contacts[id] = { name: "", company: "", notes: "", fields: [], projects: [], addresses };
+    addresses.forEach((address) => this.owners.set(address, id));
+    this.touchContacts();
+    return id;
+  }
+
+  private newAddress(record: AddressRecord): number {
+    const id = this.file.nextAddressId++;
+    this.file.addresses[id] = record;
+    this.newContact([id]);
+    return id;
+  }
+
+  private contactOf(id: number, record: ContactRecord): Contact {
+    const addresses = record.addresses.map((addressId) => [addressId, this.address(addressId)] as const);
+    const last = addresses
+      .flatMap(([, address]) => address.last ?? [])
+      .reduce<MessagePreview | undefined>((newest, preview) => (!newest || preview.at > newest.at ? preview : newest), undefined);
+    return {
+      id,
+      name: record.name,
+      company: record.company,
+      notes: record.notes,
+      fields: record.fields.map((field) => ({ ...field })),
+      projects: [...record.projects],
+      addresses: addresses.map(([addressId, address]): ContactAddress =>
+        address.channel === "mail"
+          ? { id: addressId, channel: "mail", email: address.email, label: address.label }
+          : { id: addressId, channel: "whatsapp", ...(address.phone && { phone: address.phone }), label: address.label },
+      ),
+      ...(last && { last }),
+      unread: addresses.some(([, address]) => address.last !== undefined && !address.last.fromMe && address.last.at > address.readAt),
+    };
+  }
+
+  /** Every contact, newest message first. */
+  contacts(): Contact[] {
+    return Object.entries(this.file.contacts)
+      .map(([id, record]) => this.contactOf(Number(id), record))
+      .sort((a, b) => (b.last?.at ?? 0) - (a.last?.at ?? 0) || a.id - b.id);
+  }
+
+  contact(id: number): Contact {
+    return this.contactOf(id, this.record(id));
+  }
+
+  /** The contact an address belongs to. */
+  ownerOf(addressId: number): number {
+    const owner = this.owners.get(addressId);
+    if (owner === undefined) {
+      throw new Error("No such address");
+    }
+    return owner;
+  }
+
+  /** The id of the address WhatsApp names by `jid` (or `altJid`), none where it is not yet one. */
+  whatsappAddressOf(jid: string, altJid?: string): number | undefined {
+    return this.jids.get(jid) ?? (altJid === undefined ? undefined : this.jids.get(altJid));
+  }
+
+  /**
+   * The WhatsApp address named by `jid` (and `altJid`, its other id), made at its first sight with a
+   * contact of its own: each id it is named by is noted, so either finds it again. `phone` is the
+   * number either id holds.
+   */
+  ensureWhatsApp(jid: string, altJid: string | undefined, phone: string | undefined): number {
+    let id = this.whatsappAddressOf(jid, altJid);
+    if (id === undefined) {
+      const label = this.file.names[jid] ?? (altJid === undefined ? "" : (this.file.names[altJid] ?? ""));
+      id = this.newAddress({ channel: "whatsapp", jids: [], label, readAt: 0 });
+    }
+    const record = this.address(id);
+    if (record.channel !== "whatsapp") {
+      throw new Error("Not a WhatsApp address");
+    }
+    for (const known of altJid === undefined ? [jid] : [jid, altJid]) {
+      if (!this.jids.has(known)) {
+        this.jids.set(known, id);
+        record.jids.push(known);
+      }
+    }
+    if (phone && !record.phone) {
+      record.phone = phone;
+    }
+    this.touchContacts();
+    return id;
+  }
+
+  /** The name the phone's address book (or the contact) gives `jid`, kept for an address seen later. */
+  setWhatsAppName(jid: string, name: string): void {
+    if (this.file.names[jid] !== name) {
+      this.file.names[jid] = name;
+      this.touchContacts();
+    }
+    const id = this.jids.get(jid);
+    if (id !== undefined && this.address(id).label !== name) {
+      this.address(id).label = name;
+      this.touchContacts();
+    }
+  }
+
+  /** A name the address's owner gives itself, taken where none is known. */
+  offerName(addressId: number, name: string): void {
+    const record = this.address(addressId);
+    if (!record.label) {
+      record.label = name;
+      this.touchContacts();
+    }
+  }
+
+  /** The id of the mail address, none where it is not yet one. */
+  mailAddressOf(email: string): number | undefined {
+    return this.emails.get(email.toLowerCase());
+  }
+
+  /** The mail address, made at its first sight with a contact of its own; `name` as its mails give it. */
+  ensureMail(email: string, name: string): number {
+    const known = this.mailAddressOf(email);
+    if (known !== undefined) {
+      this.offerName(known, name);
+      return known;
+    }
+    const id = this.newAddress({ channel: "mail", email, label: name, readAt: 0 });
+    this.emails.set(email.toLowerCase(), id);
+    return id;
+  }
+
+  /** Every mail address, and whether its contact is one the user touched (`isKept`). */
+  mailAddresses(): MailAddressState[] {
+    return Object.entries(this.file.addresses).flatMap(([id, record]) =>
+      record.channel === "mail"
+        ? [{ id: Number(id), email: record.email, history: record.history === true, kept: isKept(this.record(this.ownerOf(Number(id)))) }]
+        : [],
+    );
+  }
+
+  /** The mail address's older mails were searched for. */
+  setHistory(addressId: number): void {
+    const record = this.address(addressId);
+    if (record.channel === "mail" && !record.history) {
+      record.history = true;
+      this.touchContacts();
+    }
+  }
+
+  folderState(folder: string): FolderState | undefined {
+    return this.file.folders[folder];
+  }
+
+  setFolderState(folder: string, state: FolderState): void {
+    this.file.folders[folder] = state;
+    this.touchContacts();
+  }
+
+  private messagesOf(addressId: number): StoredMessage[] {
+    let messages = this.cache.get(addressId);
+    if (messages) {
+      this.cache.delete(addressId);
+    } else {
+      const parsed = readJson(this.messagesFile(addressId));
+      messages = Array.isArray(parsed) ? parsed.flatMap((entry) => messageOf(entry) ?? []) : [];
+    }
+    this.cache.set(addressId, messages);
+    for (const [cached] of this.cache) {
+      if (this.cache.size <= CACHED_ADDRESSES) {
+        break;
+      }
+      if (!this.dirtyAddresses.has(cached)) {
+        this.cache.delete(cached);
+      }
+    }
+    return messages;
+  }
+
+  /**
+   * Messages of the address, new or newer than those kept, merged in by id, oldest first. Its preview
+   * follows its newest; one of the user's own marks it read up to it, and so does `read`, for what a
+   * first look at an address finds.
+   */
+  addMessages(addressId: number, added: StoredMessage[], read = false): void {
+    if (added.length === 0) {
+      return;
+    }
+    const byId = new Map(this.messagesOf(addressId).map((message) => [message.id, message]));
+    for (const message of added) {
+      byId.set(message.id, { ...byId.get(message.id), ...message });
+    }
+    const messages = [...byId.values()].sort(compare).slice(-MAX_MESSAGES);
+    this.cache.set(addressId, messages);
+    this.touchAddress(addressId);
+    const record = this.address(addressId);
+    const newest = messages[messages.length - 1];
+    if (!record.last || newest.at >= record.last.at) {
+      record.last = previewOfMessage(newest);
+    }
+    const readUpTo = added.filter((message) => read || message.fromMe).reduce((at, message) => Math.max(at, message.at), 0);
+    if (readUpTo > record.readAt) {
+      record.readAt = readUpTo;
+    }
+    this.touchContacts();
+  }
+
+  /** A kept WhatsApp message changed: edited to `text`, or deleted for everyone. One not kept is left. */
+  changeMessage(addressId: number, messageId: string, change: { text: string } | { deleted: true }): void {
+    const messages = this.messagesOf(addressId);
+    const index = messages.findIndex((message) => message.id === messageId);
+    const message = messages[index];
+    if (message?.channel !== "whatsapp") {
+      return;
+    }
+    messages[index] =
+      "deleted" in change
+        ? { channel: "whatsapp", id: message.id, at: message.at, fromMe: message.fromMe, text: "", deleted: true }
+        : { ...message, text: change.text, edited: true };
+    this.touchAddress(addressId);
+    if (index === messages.length - 1) {
+      this.address(addressId).last = previewOfMessage(messages[index]);
+      this.touchContacts();
+    }
+  }
+
+  /** A chat WhatsApp's history names, without a message of its own yet: its time, and whether it was read. */
+  addChat(addressId: number, at: number, read: boolean): void {
+    if (read) {
+      this.markAddressRead(addressId, at);
+    }
+  }
+
+  /** The user saw the address's messages up to `at`, here or on the phone. */
+  markAddressRead(addressId: number, at: number): void {
+    const record = this.address(addressId);
+    if (at > record.readAt) {
+      record.readAt = at;
+      this.touchContacts();
+    }
+  }
+
+  /** The user saw the contact's messages up to `at`. */
+  markRead(contactId: number, at: number): void {
+    this.record(contactId).addresses.forEach((address) => this.markAddressRead(address, at));
+  }
+
+  /**
+   * The newest `limit` of the contact's messages before `before` (the newest without), of every
+   * address or of `channel`'s alone, oldest first. A mail kept under two of its addresses shows once.
+   */
+  messages(contactId: number, before: MessageCursor | undefined, limit: number, channel?: Channel): ContactMessages {
+    const mails = new Set<string>();
+    const all = this.record(contactId)
+      .addresses.filter((addressId) => channel === undefined || this.address(addressId).channel === channel)
+      .flatMap((addressId) => this.messagesOf(addressId).map((message) => shown(addressId, message)))
+      .sort(compare)
+      .filter((message) => {
+        if (message.channel !== "mail") {
+          return true;
+        }
+        const own = parseMessageId(message.id)?.ownId ?? message.id;
+        if (mails.has(own)) {
+          return false;
+        }
+        mails.add(own);
+        return true;
+      });
+    const end = before === undefined ? -1 : all.findIndex((message) => compare(message, before) >= 0);
+    const until = end === -1 ? all.length : end;
+    const start = Math.max(0, until - limit);
+    return { messages: all.slice(start, until), more: start > 0 };
+  }
+
+  /** One of the contact's messages as kept, with its address; undefined for one no longer kept. */
+  message(contactId: number, messageId: string): { addressId: number; message: StoredMessage } | undefined {
+    const parsed = parseMessageId(messageId);
+    if (!parsed || !this.record(contactId).addresses.includes(parsed.addressId)) {
+      return undefined;
+    }
+    const message = this.messagesOf(parsed.addressId).find((kept) => kept.id === parsed.ownId);
+    return message && { addressId: parsed.addressId, message };
+  }
+
+  /** The WhatsApp messages of the day `messageId` was sent on, up to it, of its address. */
+  dayUpTo(contactId: number, messageId: string): WhatsAppMessage[] {
+    const found = this.message(contactId, messageId);
+    if (found?.message.channel !== "whatsapp") {
+      throw new Error("The message is no longer kept");
+    }
+    const messages = this.messagesOf(found.addressId);
+    const index = messages.indexOf(found.message);
+    const day = new Date(found.message.at).toDateString();
+    let start = index;
+    while (start > 0 && new Date(messages[start - 1].at).toDateString() === day) {
+      start--;
+    }
+    return messages.slice(start, index + 1).flatMap((message) => {
+      const kept = shown(found.addressId, message);
+      return kept.channel === "whatsapp" ? [kept] : [];
+    });
+  }
+
+  /** The mails of the contact `messageId` answers (In-Reply-To, References), oldest first, it last. */
+  threadUpTo(contactId: number, messageId: string): MailMessage[] {
+    const found = this.message(contactId, messageId);
+    if (found?.message.channel !== "mail") {
+      throw new Error("The mail is no longer kept");
+    }
+    const selected = found.message;
+    const answered = new Set(selected.thread);
+    const before = new Map<string, MailMessage>();
+    for (const addressId of this.record(contactId).addresses) {
+      for (const message of this.messagesOf(addressId)) {
+        if (message.channel === "mail" && answered.has(message.id) && message.at <= selected.at && !before.has(message.id)) {
+          before.set(message.id, shown(addressId, message) as MailMessage);
+        }
+      }
+    }
+    return [...[...before.values()].sort(compare), shown(found.addressId, selected) as MailMessage];
+  }
+
+  update(contactId: number, change: ContactChange): void {
+    const record = this.record(contactId);
+    if (change.name !== undefined) {
+      record.name = change.name.trim();
+    }
+    if (change.company !== undefined) {
+      record.company = change.company.trim();
+    }
+    if (change.notes !== undefined) {
+      record.notes = change.notes;
+    }
+    if (change.fields !== undefined) {
+      const keys = new Set<string>();
+      record.fields = [];
+      for (const { key, value } of change.fields) {
+        const trimmed = key.trim();
+        if (trimmed && !keys.has(trimmed.toLowerCase())) {
+          keys.add(trimmed.toLowerCase());
+          record.fields.push({ key: trimmed, value: value.trim() });
+        }
+      }
+    }
+    if (change.projects !== undefined) {
+      record.projects = [...new Set(change.projects)];
+    }
+    this.touchContacts();
+  }
+
+  /**
+   * `fromId` taken into `intoId`, and gone: its addresses and projects join, a name or company the
+   * other lacks fills it, both notes are kept, and its fields join where the other has none of the name.
+   */
+  merge(fromId: number, intoId: number): void {
+    if (fromId === intoId) {
+      throw new Error("A contact cannot be merged into itself");
+    }
+    const from = this.record(fromId);
+    const into = this.record(intoId);
+    into.addresses.push(...from.addresses);
+    from.addresses.forEach((address) => this.owners.set(address, intoId));
+    into.name ||= from.name;
+    into.company ||= from.company;
+    into.notes = [into.notes, from.notes].filter(Boolean).join("\n\n");
+    const keys = new Set(into.fields.map((field) => field.key.toLowerCase()));
+    into.fields.push(...from.fields.filter((field) => !keys.has(field.key.toLowerCase())));
+    into.projects = [...new Set([...into.projects, ...from.projects])];
+    delete this.file.contacts[fromId];
+    this.messagesChanged.add(intoId);
+    this.touchContacts();
+  }
+
+  /** The address taken off the contact into one of its own, its messages with it; answers that
+   *  contact's id. A contact keeps one address at least. */
+  detach(contactId: number, addressId: number): number {
+    const record = this.record(contactId);
+    if (!record.addresses.includes(addressId)) {
+      throw new Error("The address is not the contact's");
+    }
+    if (record.addresses.length === 1) {
+      throw new Error("A contact keeps one address at least");
+    }
+    record.addresses = record.addresses.filter((address) => address !== addressId);
+    const detached = this.newContact([addressId]);
+    this.messagesChanged.add(contactId);
+    this.messagesChanged.add(detached);
+    return detached;
+  }
+
+  /**
+   * The mail address added to the contact: made where it is none yet; taken from the contact holding
+   * it, which is merged in, answered as `merged`. Nothing changes where it is the contact's already.
+   */
+  addMailAddress(contactId: number, email: string): { merged?: number } {
+    this.record(contactId);
+    const known = this.mailAddressOf(email);
+    if (known === undefined) {
+      const id = this.file.nextAddressId++;
+      this.file.addresses[id] = { channel: "mail", email, label: "", readAt: 0 };
+      this.emails.set(email.toLowerCase(), id);
+      this.record(contactId).addresses.push(id);
+      this.owners.set(id, contactId);
+      this.touchContacts();
+      return {};
+    }
+    const owner = this.ownerOf(known);
+    if (owner === contactId) {
+      return {};
+    }
+    this.merge(owner, contactId);
+    return { merged: owner };
+  }
+
+  /** A removed project, taken off every contact. */
+  forgetProject(projectId: string): void {
+    for (const record of Object.values(this.file.contacts)) {
+      if (record.projects.includes(projectId)) {
+        record.projects = record.projects.filter((project) => project !== projectId);
+        this.touchContacts();
+      }
+    }
+  }
+
+  /** An address's messages and media gone; the address stays. */
+  private dropMessages(addressId: number): void {
+    this.cache.delete(addressId);
+    this.dirtyAddresses.delete(addressId);
+    fs.rmSync(this.messagesFile(addressId), { force: true });
+    fs.rmSync(this.mediaDir(addressId), { recursive: true, force: true });
+    const record = this.address(addressId);
+    delete record.last;
+    record.readAt = 0;
+    if (record.channel === "mail") {
+      delete record.history;
+    }
+    this.messagesChanged.add(this.ownerOf(addressId));
+  }
+
+  /**
+   * A contact the user never touched (`isKept`), known by one mail address alone, whose newest mail is
+   * older than `days`: gone with its mails, as someone who wrote once and was let be. Answers how
+   * many went.
+   */
+  prune(days: number, now: number): number {
+    const limit = now - days * DAY_MS;
+    let pruned = 0;
+    for (const [id, record] of Object.entries(this.file.contacts)) {
+      const address = record.addresses.length === 1 ? this.address(record.addresses[0]) : undefined;
+      if (address?.channel !== "mail" || isKept(record) || (address.last?.at ?? 0) >= limit) {
+        continue;
+      }
+      const addressId = record.addresses[0];
+      this.dropMessages(addressId);
+      this.messagesChanged.delete(Number(id));
+      this.emails.delete(address.email.toLowerCase());
+      this.owners.delete(addressId);
+      delete this.file.addresses[addressId];
+      delete this.file.contacts[id];
+      pruned++;
+    }
+    if (pruned > 0) {
+      this.touchContacts();
+    }
+    return pruned;
+  }
+
+  /** Every message and media of the channel gone, as unlinking WhatsApp or signing out of mail leaves
+   *  it: the addresses and contacts stay, with what the user typed of them. */
+  wipe(channel: Channel): void {
+    for (const [id, record] of Object.entries(this.file.addresses)) {
+      if (record.channel === channel) {
+        this.dropMessages(Number(id));
+      }
+    }
+    if (channel === "mail") {
+      this.file.folders = {};
+    }
+    this.contactsDirty = true;
+    this.flush();
+  }
+
+  private touchAddress(addressId: number): void {
+    this.dirtyAddresses.add(addressId);
+    this.messagesChanged.add(this.ownerOf(addressId));
+    this.schedule();
+  }
+
+  private touchContacts(): void {
+    this.contactsDirty = true;
+    this.schedule();
+  }
+
+  private schedule(): void {
+    this.timer ??= setTimeout(() => {
+      this.timer = undefined;
+      try {
+        this.flush();
+      } catch (error) {
+        this.failed(error);
+      }
+    }, WRITE_DELAY_MS);
+  }
+
+  /** Writes what changed now; throws when a file cannot be written, the rest kept for the next try. */
+  flush(): void {
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = undefined;
+    }
+    const addresses = [...this.dirtyAddresses];
+    if (addresses.length > 0) {
+      fs.mkdirSync(this.messagesDir(), { recursive: true });
+    }
+    for (const id of addresses) {
+      writeJson(this.messagesFile(id), this.cache.get(id) ?? []);
+      this.dirtyAddresses.delete(id);
+    }
+    const contacts = this.contactsDirty;
+    if (contacts) {
+      fs.mkdirSync(this.dir, { recursive: true });
+      writeJson(this.contactsFile(), this.file);
+      this.contactsDirty = false;
+    }
+    const changed = [...this.messagesChanged].filter((id) => this.file.contacts[id] !== undefined);
+    this.messagesChanged.clear();
+    if (addresses.length > 0 || contacts || changed.length > 0) {
+      this.changed(changed);
+    }
+  }
+}

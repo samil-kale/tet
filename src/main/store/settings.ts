@@ -2,9 +2,17 @@ import * as path from "node:path";
 import { DEFAULT_THEME_IDS, type ThemeKind } from "../../shared/themes";
 import { DEFAULT_PROMPTS } from "../../shared/prompts";
 import { EXPLORER_SORT_ORDERS } from "../../shared/types/files";
-import { COLOR_SCHEMES, PROMPT_IDS, withSettings } from "../../shared/types/settings";
+import { COLOR_SCHEMES, NEW_SENDER_DAYS, PROMPT_IDS, withSettings } from "../../shared/types/settings";
 import type { SuggesterEntry } from "../../shared/types/agents";
-import type { AppSettings, FilesSettings, GeneralSettings, PromptSettings, PromptTexts, SettingsEdits } from "../../shared/types/settings";
+import type {
+  AppSettings,
+  ContactsSettings,
+  FilesSettings,
+  GeneralSettings,
+  PromptSettings,
+  PromptTexts,
+  SettingsEdits,
+} from "../../shared/types/settings";
 import { isRecord, readJson, recordOf, writeJson } from "../util/json-file";
 
 const DEFAULTS: AppSettings = {
@@ -47,6 +55,9 @@ const DEFAULTS: AppSettings = {
   },
   environment: {
     encryptValues: true,
+  },
+  contacts: {
+    newSenderDays: 30,
   },
 };
 
@@ -112,7 +123,15 @@ function normalize(stored: unknown): AppSettings {
     git: switches(recordOf(value.git), DEFAULTS.git),
     prompts: prompts(recordOf(value.prompts)),
     environment: switches(recordOf(value.environment), DEFAULTS.environment),
+    contacts: contacts(recordOf(value.contacts)),
   };
+}
+
+/** A count of days that is no whole number in range takes its default. */
+function contacts(value: Record<string, unknown>): ContactsSettings {
+  const days = value.newSenderDays;
+  const valid = typeof days === "number" && Number.isInteger(days) && days >= NEW_SENDER_DAYS.min && days <= NEW_SENDER_DAYS.max;
+  return { newSenderDays: valid ? days : DEFAULTS.contacts.newSenderDays };
 }
 
 function general(value: Record<string, unknown>): GeneralSettings {

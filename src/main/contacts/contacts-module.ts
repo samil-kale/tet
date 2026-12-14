@@ -1,0 +1,173 @@
+import * as path from "node:path";
+import { makeWASocket } from "baileys";
+import type { ImapFlow, ImapFlowOptions } from "imapflow";
+import { errorMessage } from "../../shared/errors";
+import type {
+  Channel,
+  Contact,
+  ContactChange,
+  ContactMessages,
+  MailSignIn,
+  MessageCursor,
+  WhatsAppAccount,
+} from "../../shared/types/contacts";
+import { ContactStore } from "./contact-store";
+import { mailConnection } from "./mail-connection";
+import type { AgentMessage, FetchedMedia, HostEvent, MailConnectResult } from "./protocol";
+import { whatsappConnection } from "./whatsapp-connection";
+
+/**
+ * The contacts and the channels they write on, served in the contacts process (contacts-host.ts):
+ * the store (contact-store.ts), the WhatsApp account's connection (whatsapp-connection.ts) and the
+ * mail account's (mail-connection.ts). `open` names its folder before any other call. TET only reads:
+ * nothing here sends a message, a read receipt or a presence, nor marks a mail seen. `makeSocket` and
+ * `makeClient` stand in for Baileys' and ImapFlow in the tests.
+ */
+export function contactsModule(
+  emit: (event: HostEvent) => void,
+  makeSocket: typeof makeWASocket = makeWASocket,
+  makeClient?: (options: ImapFlowOptions) => ImapFlow,
+) {
+  let dir: string | undefined;
+  let store: ContactStore | undefined;
+
+  const storeOf = (): ContactStore => {
+    if (!store) {
+      throw new Error("The contacts' folder is not open");
+    }
+    return store;
+  };
+
+  const fail = (what: string, error: unknown): void => emit({ type: "error", message: `${what}: ${errorMessage(error)}` });
+
+  const whatsapp = whatsappConnection(
+    storeOf,
+    () => path.join(dir ?? "", "whatsapp", "auth"),
+    (event) => emit({ type: "whatsapp", event }),
+    fail,
+    makeSocket,
+  );
+  const mail = mailConnection(storeOf, (event) => emit({ type: "mail", event }), fail, makeClient);
+
+  const found = (contactId: number, messageId: string) => {
+    const kept = storeOf().message(contactId, messageId);
+    if (!kept) {
+      throw new Error("The message is no longer kept");
+    }
+    return kept;
+  };
+
+  /** A change the user made written at once; a contact they touched has its older mails read. */
+  const changed = (): void => {
+    storeOf().flush();
+    mail.syncSoon();
+  };
+
+  return {
+    /** Names the folder the contacts are kept in; they are read from there. */
+    open(folder: string): void {
+      if (dir === folder) {
+        return;
+      }
+      dir = folder;
+      store = new ContactStore(
+        folder,
+        (messages) => emit({ type: "changed", contacts: storeOf().contacts(), messages }),
+        (error) => fail("could not write the contacts", error),
+      );
+    },
+
+    whatsappConnect: (): Promise<void> => whatsapp.connect(),
+    whatsappLogout: (): Promise<void> => whatsapp.logout(),
+    whatsappWipe: (): Promise<void> => whatsapp.wipe(),
+    whatsappAccount: (): WhatsAppAccount | undefined => whatsapp.account(),
+
+    mailConnect: (signIn: MailSignIn, newSenderDays: number): Promise<MailConnectResult> => mail.connect(signIn, newSenderDays),
+    mailWipe: (): Promise<void> => mail.wipe(),
+    mailSetNewSenderDays: (days: number): void => mail.setNewSenderDays(days),
+
+    /** Closes both connections, their logins kept, and writes what is pending. */
+    async disconnect(): Promise<void> {
+      await whatsapp.disconnect();
+      await mail.disconnect();
+      store?.flush();
+    },
+
+    contacts: (): Contact[] => storeOf().contacts(),
+
+    messages: (contactId: number, before: MessageCursor | undefined, limit: number, channel?: Channel): ContactMessages =>
+      storeOf().messages(contactId, before, limit, channel),
+
+    updateContact(contactId: number, change: ContactChange): void {
+      storeOf().update(contactId, change);
+      changed();
+    },
+
+    merge(fromId: number, intoId: number): void {
+      storeOf().merge(fromId, intoId);
+      changed();
+    },
+
+    /** Answers the id of the contact the address now is. */
+    detach(contactId: number, addressId: number): number {
+      const detached = storeOf().detach(contactId, addressId);
+      changed();
+      return detached;
+    },
+
+    /** Answers the contact merged in, where the address was another's. */
+    addMailAddress(contactId: number, email: string): { merged?: number } {
+      const added = storeOf().addMailAddress(contactId, email);
+      changed();
+      return added;
+    },
+
+    markRead(contactId: number, at: number): void {
+      storeOf().markRead(contactId, at);
+      storeOf().flush();
+    },
+
+    forgetProject(projectId: string): void {
+      storeOf().forgetProject(projectId);
+      storeOf().flush();
+    },
+
+    /** A WhatsApp message's media, or a mail's attachment by its `part`, fetched to a file. */
+    async fetchMedia(contactId: number, messageId: string, part?: string): Promise<FetchedMedia> {
+      const { addressId, message } = found(contactId, messageId);
+      return message.channel === "whatsapp"
+        ? whatsapp.fetchMedia(addressId, message)
+        : mail.fetchAttachment(addressId, message, part ?? "");
+    },
+
+    /** What an agent is handed of a message: the contact, the messages it is read with, its files. */
+    async agentMessage(contactId: number, messageId: string): Promise<AgentMessage> {
+      const { addressId, message } = found(contactId, messageId);
+      const contact = storeOf().contact(contactId);
+      if (message.channel === "whatsapp") {
+        const messages = storeOf().dayUpTo(contactId, messageId);
+        let mediaPath: string | undefined;
+        if (message.media) {
+          try {
+            mediaPath = (await whatsapp.fetchMedia(addressId, message)).path;
+          } catch (error) {
+            fail("could not fetch a message's media for an agent", error);
+          }
+        }
+        return { channel: "whatsapp", contact, messages, ...(mediaPath && { mediaPath }) };
+      }
+      const attachmentPaths: string[] = [];
+      for (const { part } of message.attachments) {
+        try {
+          attachmentPaths.push((await mail.fetchAttachment(addressId, message, part)).path);
+        } catch (error) {
+          fail("could not fetch a mail's attachment for an agent", error);
+        }
+      }
+      return { channel: "mail", contact, messages: storeOf().threadUpTo(contactId, messageId), attachmentPaths };
+    },
+  };
+}
+
+/** What the contacts process serves. */
+export type ContactsModule = ReturnType<typeof contactsModule>;

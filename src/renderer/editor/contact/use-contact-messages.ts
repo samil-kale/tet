@@ -1,34 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChatMessage } from "../../../shared/types/chats";
-import { onChatChanged } from "./use-contacts";
+import type { Channel, ContactMessage } from "../../../shared/types/contacts";
+import { onMessagesChanged } from "./use-contacts";
 
-/** How many messages a read brings: the newest at first, older ones as the chat scrolls up. */
+/** How many messages a read brings: the newest at first, older ones as the timeline scrolls up. */
 const PAGE = 100;
 
-/** A chat's messages as its tab shows them, and how it asks for more. */
-export interface ChatMessagesState {
-  messages: readonly ChatMessage[];
+/** A contact's messages as its tab shows them, and how it asks for more. */
+export interface ContactMessagesState {
+  messages: readonly ContactMessage[];
   /** Older ones are kept than those read. */
   more: boolean;
   loadOlder: () => void;
 }
 
 /**
- * The contact's messages, oldest first: the newest page at first, read again whole as WhatsApp
- * changes the chat (`onChatChanged`), older pages added in front as asked. A read overtaken by a
- * later one is dropped.
+ * The contact's messages of every channel, or of `channel` alone, oldest first: the newest page at
+ * first, read again whole as a channel changes them (`onMessagesChanged`), older pages added in front
+ * as asked. A read overtaken by a later one is dropped.
  */
-export function useChatMessages(contactId: number): ChatMessagesState {
-  const [messages, setMessages] = useState<readonly ChatMessage[]>([]);
+export function useContactMessages(contactId: number, channel?: Channel): ContactMessagesState {
+  const [messages, setMessages] = useState<readonly ContactMessage[]>([]);
   const [more, setMore] = useState(false);
-  const shown = useRef<readonly ChatMessage[]>([]);
+  const shown = useRef<readonly ContactMessage[]>([]);
   const seq = useRef(0);
   const loadingOlder = useRef(false);
 
   const readNewest = useCallback(
     (count: number): void => {
       const own = ++seq.current;
-      void window.tet.whatsapp.messages(contactId, undefined, count).then((page) => {
+      void window.tet.contacts.messages(contactId, undefined, count, channel).then((page) => {
         if (own === seq.current) {
           shown.current = page.messages;
           setMessages(page.messages);
@@ -36,7 +36,7 @@ export function useChatMessages(contactId: number): ChatMessagesState {
         }
       });
     },
-    [contactId],
+    [contactId, channel],
   );
 
   useEffect(() => {
@@ -44,9 +44,9 @@ export function useChatMessages(contactId: number): ChatMessagesState {
     setMessages([]);
     setMore(false);
     readNewest(PAGE);
-    return onChatChanged((contactIds) => {
+    return onMessagesChanged((contactIds) => {
       if (contactIds.includes(contactId)) {
-        // As many as are shown, so a chat scrolled back keeps what it showed.
+        // As many as are shown, so a timeline scrolled back keeps what it showed.
         readNewest(Math.max(PAGE, shown.current.length));
       }
     });
@@ -59,8 +59,8 @@ export function useChatMessages(contactId: number): ChatMessagesState {
     }
     loadingOlder.current = true;
     const own = seq.current;
-    void window.tet.whatsapp
-      .messages(contactId, oldest.at, PAGE)
+    void window.tet.contacts
+      .messages(contactId, { at: oldest.at, id: oldest.id }, PAGE, channel)
       .then((page) => {
         if (own === seq.current) {
           shown.current = [...page.messages, ...shown.current];
@@ -71,7 +71,7 @@ export function useChatMessages(contactId: number): ChatMessagesState {
       .finally(() => {
         loadingOlder.current = false;
       });
-  }, [contactId]);
+  }, [contactId, channel]);
 
   return { messages, more, loadOlder };
 }

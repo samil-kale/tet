@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { ActionResult } from "../../shared/types/action";
-import { useContacts } from "../editor/chat/use-contacts";
-import { useWhatsAppStatus } from "../editor/chat/use-whatsapp";
+import { reaches } from "../../shared/types/contacts";
+import { useContacts } from "../editor/contact/use-contacts";
+import { useWhatsAppStatus } from "../editor/contact/use-whatsapp";
 import { confirmed, refusal } from "../ui/Dialog";
 import { DialogError, FieldColumn, FieldGroup, FieldRow } from "../ui/Field";
 import { QrCode } from "../ui/QrCode";
@@ -15,9 +16,9 @@ interface WhatsAppSettingsProps {
 }
 
 /**
- * The Settings' WhatsApp tab: links TET as a device of the user's WhatsApp, as WhatsApp Web is, and
- * unlinks it. Both act at once, as signing in to an account does. Shown unlinked, it asks for a code
- * at once, and leaving the tab before the phone scanned one stops linking.
+ * Settings' WhatsApp under Contacts: links TET as a device of the user's WhatsApp, as WhatsApp Web is,
+ * and unlinks it. Both act at once, as signing in to an account does. Shown unlinked, it asks for a
+ * code at once, and leaving it before the phone scanned one stops linking.
  */
 export function WhatsAppSettings({ onBusy, onWaiting }: WhatsAppSettingsProps) {
   const status = useWhatsAppStatus();
@@ -55,7 +56,8 @@ export function WhatsAppSettings({ onBusy, onWaiting }: WhatsAppSettingsProps) {
     const answer = await confirmed({
       title: "Unlink WhatsApp",
       message: "Unlink WhatsApp from TET?",
-      detail: "TET leaves your phone's linked devices and deletes the chats it loaded. Names, notes and projects stay for the next link.",
+      detail:
+        "TET leaves your phone's linked devices and drops the chats it loaded. Names, metadata, notes and projects stay for the next link.",
       confirmLabel: "Unlink",
     });
     if (answer) {
@@ -70,11 +72,7 @@ export function WhatsAppSettings({ onBusy, onWaiting }: WhatsAppSettingsProps) {
     const expired = status.state === "linking" && status.expired === true;
     const qr = status.state === "linking" ? status.qr : undefined;
     return (
-      <FieldColumn>
-        <p className="dialog-message">
-          Shows your chats in the Chats lane, so you can hand a customer's message to an agent. TET only reads: you answer in WhatsApp
-          itself.
-        </p>
+      <FieldColumn fill>
         <FieldGroup label="Link WhatsApp">
           <div className="whatsapp-link">
             <div className="qr-frame">{qr !== undefined && !expired && <QrCode value={qr} label="Code to link WhatsApp" />}</div>
@@ -96,25 +94,26 @@ export function WhatsAppSettings({ onBusy, onWaiting }: WhatsAppSettingsProps) {
             </div>
           </div>
         </FieldGroup>
-        <p className="dialog-detail">
-          TET links the way WhatsApp Web does, through Baileys, which WhatsApp does not support: WhatsApp may restrict a number linked this
-          way.
-        </p>
         <DialogError message={error} />
       </FieldColumn>
     );
   }
   const account = status.account;
   return (
-    <FieldColumn>
+    <FieldColumn fill>
       <FieldGroup label="WhatsApp">
-        <p className="dialog-message">
-          {status.state === "syncing"
-            ? "Linked. Loading your chats..."
-            : status.connected
-              ? "Linked. Your chats are in the Chats lane."
-              : "Linked. Reconnecting..."}
-        </p>
+        <FieldRow className="account-status">
+          <span>
+            {status.state === "syncing"
+              ? "Linked. Loading your chats..."
+              : status.connected
+                ? "Linked. Chats show in your contacts' tabs."
+                : "Linked. Reconnecting..."}
+          </span>
+          <button type="button" className="button secondary" disabled={busy} onClick={() => void unlink()}>
+            Unlink
+          </button>
+        </FieldRow>
         {account && (
           <>
             <div className="settings-info-row">
@@ -128,19 +127,9 @@ export function WhatsAppSettings({ onBusy, onWaiting }: WhatsAppSettingsProps) {
           </>
         )}
         <div className="settings-info-row">
-          <span>Contacts</span>
-          <span>{contacts.length}</span>
+          <span>Chats</span>
+          <span>{contacts.filter((contact) => reaches(contact, "whatsapp")).length}</span>
         </div>
-      </FieldGroup>
-      <FieldGroup label="Unlink">
-        <FieldRow>
-          <button type="button" className="button secondary" disabled={busy} onClick={() => void unlink()}>
-            Unlink
-          </button>
-        </FieldRow>
-        <p className="dialog-detail">
-          Removes TET from your phone's linked devices and greys out the Chats lane. Names, notes and projects stay for the next link.
-        </p>
       </FieldGroup>
       <DialogError message={error} />
     </FieldColumn>

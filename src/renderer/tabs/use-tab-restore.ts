@@ -61,7 +61,7 @@ export function useTabRestore(
           openEditorFile(ref, id, editor.path, editor.preview && previewEditorTab(ref) === undefined, {
             restored: editor,
           });
-          editors.push({ tabId: id, ref, path: editor.path, commit: editor.commit, tracked: editor.tracked, chat: editor.chat });
+          editors.push({ tabId: id, ref, path: editor.path, commit: editor.commit, tracked: editor.tracked, contact: editor.contact });
         } else if (kind === "shell") {
           const shown = history[id];
           if (typeof shown === "string") {

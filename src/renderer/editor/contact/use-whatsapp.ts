@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import type { WhatsAppStatus } from "../../../shared/types/chats";
+import type { WhatsAppStatus } from "../../../shared/types/contacts";
 import { createStore, useStore } from "../../ui/store";
 
 /** Where linking WhatsApp stands, as main last said; undefined until it answered. */

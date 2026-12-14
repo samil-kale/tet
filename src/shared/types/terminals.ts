@@ -4,11 +4,10 @@ import type { ProjectRef } from "./project";
 import { TRACKED_KINDS } from "./providers";
 
 /**
- * What a session can be linked to: one of the project's issues or change requests, or a WhatsApp
- * contact, by TET's id of it (`ChatContact.id`). In a project each has one session, a session one of
- * each kind.
+ * What a session can be linked to: one of the project's issues or change requests, or a contact, by
+ * TET's id of it (`Contact.id`). In a project each has one session, a session one of each kind.
  */
-export const LINK_KINDS = [...TRACKED_KINDS, "chat"] as const;
+export const LINK_KINDS = [...TRACKED_KINDS, "contact"] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
 
 /** One a session is linked to: of the kind, its number. */

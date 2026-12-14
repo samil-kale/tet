@@ -1,6 +1,6 @@
 import { errorMessage } from "../../shared/errors";
 import { type ProjectRef, refKeyOf } from "../../shared/types/project";
-import { isWorking, type LinkRef, type TabDescriptor } from "../../shared/types/terminals";
+import { isWorking, type LinkKind, type LinkRef, type TabDescriptor } from "../../shared/types/terminals";
 import type { SbxLocalStore } from "../sbx/sbx-local";
 import type { ResolvedRef } from "../store/resolved-ref";
 import type { SettingsStore } from "../store/settings";
@@ -129,6 +129,12 @@ export class SessionManagerRegistry {
    *  (TrackedLinks.forget). */
   forgetLink(projectId: string, link: LinkRef): void {
     this.trackedLinks.forget(projectId, link);
+  }
+
+  /** Links the project's session of one to another of the kind, as when a contact is merged into
+   *  another (TrackedLinks.move). */
+  moveLink(projectId: string, kind: LinkKind, from: number, to: number): void {
+    this.trackedLinks.move(projectId, kind, from, to);
   }
 
   /** The tabs on screen belong to one repository or worktree at most. */

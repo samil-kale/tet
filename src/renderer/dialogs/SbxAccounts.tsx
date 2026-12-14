@@ -86,7 +86,7 @@ export function SbxAccounts({
   return (
     <FieldColumn fill className="sbx-account">
       <FieldGroup label="Docker account">
-        <FieldRow className="sbx-account-status">
+        <FieldRow className="account-status">
           <span>
             {!signedIn ? (
               "Not signed in to Docker"

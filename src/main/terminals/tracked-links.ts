@@ -140,6 +140,26 @@ export class TrackedLinks {
     this.changed(projectId);
   }
 
+  /** The project's session or waiting tab linked to `from` linked to `to` instead, as when a contact
+   *  is merged into another; forgotten where `to` has one of its own. A failure to write is logged:
+   *  left behind, the link is only unused. */
+  move(projectId: string, kind: LinkKind, from: number, to: number): void {
+    const links = sessionLinks(this.dataRoot, projectId, kind);
+    const waiting = this.waitingOf(projectId, kind);
+    const taken = to in links || waiting.has(to);
+    const session = links[from];
+    if (session && !taken) {
+      logFailure(`move the session of a ${kind}`, () => linkSession(this.dataRoot, session.ref, kind, to, session.sessionId));
+    }
+    forgetLinkedSession(this.dataRoot, projectId, kind, from);
+    const tab = waiting.get(from);
+    waiting.delete(from);
+    if (tab && !taken) {
+      waiting.set(to, tab);
+    }
+    this.changed(projectId);
+  }
+
   /** The tab claimed its session: the links it waited to make, of every kind, are made. A failure is
    *  logged, as the claim goes on. */
   claimed(ref: ProjectRef, tabId: string, sessionId: string): void {

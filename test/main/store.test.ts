@@ -836,6 +836,17 @@ describe("the stores", () => {
     fs.writeFileSync(file, JSON.stringify({ environment: { encryptValues: false }, general: { keepAwake: false } }));
     assert.deepEqual(new SettingsStore(dir).get().environment, { encryptValues: false });
     assert.equal(new SettingsStore(dir).get().general.keepAwake, false);
+    assert.equal(settings.contacts.newSenderDays, 30, "a new sender counts for 30 days unless set");
+    for (const [newSenderDays, read] of [
+      [7, 7],
+      [0, 30],
+      [366, 30],
+      [2.5, 30],
+      ["7", 30],
+    ] as const) {
+      fs.writeFileSync(file, JSON.stringify({ contacts: { newSenderDays } }));
+      assert.equal(new SettingsStore(dir).get().contacts.newSenderDays, read, `${JSON.stringify(newSenderDays)} is read as ${read}`);
+    }
     assert.equal(settings.general.colorScheme, "system");
     assert.equal(settings.general.darkTheme, "solarized", "an unknown id is left standing for the readers to fall back from");
     assert.equal(settings.general.lightTheme, "light-modern");
@@ -847,7 +858,7 @@ describe("the stores", () => {
     });
     assert.deepEqual(
       settings.prompts.texts,
-      { commitMessage: "", handover: "", issue: "", changeRequest: "", changeRequestTab: "", chatMessage: "" },
+      { commitMessage: "", handover: "", issue: "", changeRequest: "", changeRequestTab: "", contactMessage: "" },
       "TET's own text spelled out is stored as none",
     );
     assert.deepEqual(
@@ -861,7 +872,7 @@ describe("the stores", () => {
     assert.equal(effectivePrompt(settings.prompts.texts, "commitMessage"), DEFAULT_PROMPTS.commitMessage);
     assert.equal(
       effectivePrompt(
-        { commitMessage: "write a subject", handover: "", issue: "", changeRequest: "", changeRequestTab: "", chatMessage: "" },
+        { commitMessage: "write a subject", handover: "", issue: "", changeRequest: "", changeRequestTab: "", contactMessage: "" },
         "commitMessage",
       ),
       "write a subject",

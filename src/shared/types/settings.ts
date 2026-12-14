@@ -6,7 +6,7 @@ export const COLOR_SCHEMES = ["system", "light", "dark"] as const;
 export type ColorScheme = (typeof COLOR_SCHEMES)[number];
 
 /** The lanes left of the tab area, in their fixed order. */
-export const LANES = ["projects", "files", "git", "issues", "change-requests", "chats", "archive"] as const;
+export const LANES = ["projects", "files", "git", "issues", "change-requests", "contacts", "archive"] as const;
 
 export type Lane = (typeof LANES)[number];
 
@@ -93,7 +93,7 @@ export const GIT_SETTING_IDS = [
 ] as const satisfies readonly (keyof GitSettings)[];
 
 /** What TET asks of an agent (prompts.ts), in the Prompts tab's picker. */
-export const PROMPT_IDS = ["commitMessage", "handover", "issue", "changeRequest", "changeRequestTab", "chatMessage"] as const;
+export const PROMPT_IDS = ["commitMessage", "handover", "issue", "changeRequest", "changeRequestTab", "contactMessage"] as const;
 
 export type PromptId = (typeof PROMPT_IDS)[number];
 
@@ -114,6 +114,16 @@ export interface EnvironmentSettings {
   encryptValues: boolean;
 }
 
+/** The Contacts tab; its accounts have stores of their own (contacts/mail-accounts.ts, WhatsApp's keys). */
+export interface ContactsSettings {
+  /** How many days back a mail from someone TET does not know yet makes them a contact; one never
+   *  touched goes again once their last mail is older. */
+  newSenderDays: number;
+}
+
+/** The range `newSenderDays` is kept in. */
+export const NEW_SENDER_DAYS = { min: 1, max: 365 } as const;
+
 /** What TET keeps about itself, not about a repository; written whole, one object per tab of the
  *  settings dialog that has values here (Info has none). A new setting joins its tab's object, never
  *  the top level. The dialog holds no setting of a project: those are tet.json's, edited where they
@@ -125,6 +135,7 @@ export interface AppSettings {
   git: GitSettings;
   prompts: PromptSettings;
   environment: EnvironmentSettings;
+  contacts: ContactsSettings;
 }
 
 /**
@@ -139,6 +150,7 @@ export interface SettingsEdits {
   git?: Partial<GitSettings>;
   prompts?: Partial<Omit<PromptSettings, "texts">> & { texts?: Partial<PromptTexts> };
   environment?: Partial<EnvironmentSettings>;
+  contacts?: Partial<ContactsSettings>;
 }
 
 /** `edits` laid over `base`, by that rule. */
@@ -150,6 +162,7 @@ export function withSettings<T extends SettingsEdits>(base: T, edits: SettingsEd
     ...(edits.files && { files: { ...base.files, ...edits.files } }),
     ...(edits.git && { git: { ...base.git, ...edits.git } }),
     ...(edits.environment && { environment: { ...base.environment, ...edits.environment } }),
+    ...(edits.contacts && { contacts: { ...base.contacts, ...edits.contacts } }),
     ...(edits.prompts && {
       prompts: {
         ...base.prompts,

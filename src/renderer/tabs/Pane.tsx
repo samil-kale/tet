@@ -19,8 +19,8 @@ import { sendTabTrackedToAgent } from "../editor/tracked/tracked-views";
 import { trackedSessionEntry } from "../editor/tracked/TrackedBar";
 import { trackedSessionsOf, useWatchedSessions } from "../editor/tracked/use-tracked-sessions";
 import { IconButton } from "../ui/IconButton";
-import { ChangeRequestIcon, ChatIcon, CloseIcon, FilesIcon, IssuesIcon, PlusIcon, ShieldIcon, type IconProps } from "../ui/icons";
-import { chatLabel, useContacts } from "../editor/chat/use-contacts";
+import { ChangeRequestIcon, ContactIcon, CloseIcon, FilesIcon, IssuesIcon, PlusIcon, ShieldIcon, type IconProps } from "../ui/icons";
+import { contactLabel, useContacts } from "../editor/contact/use-contacts";
 import { TabMark } from "../ui/TabMark";
 import { ProgressBar } from "../ui/ProgressBar";
 import { useDragReorder } from "../ui/drag-reorder";
@@ -80,16 +80,16 @@ interface PaneProps {
   onDropArchived: (paneId: PaneId, tabId: string) => void;
   /** An issue's or change request's row dropped on a pane: its tab opened there (`TabArea`). */
   onDropTracked: (paneId: PaneId, tracked: TrackedRef) => void;
-  /** The issue, change request or chat a tab's session is linked to, opened (`TabArea`). */
+  /** The issue, change request or contact a tab's session is linked to, opened (`TabArea`). */
   onOpenLinked: (link: LinkRef) => void;
 }
 
-/** What an editor tab on an issue, change request or chat shows as its icon, and a linked tab's menu
+/** What an editor tab on an issue, change request or contact shows as its icon, and a linked tab's menu
  *  offers to open it as. */
 const LINK_FACES: Record<LinkKind, { Icon: (props: IconProps) => React.ReactNode; open: string }> = {
   issue: { Icon: IssuesIcon, open: "Open Issue" },
   "change-request": { Icon: ChangeRequestIcon, open: "Open Pull/Merge Request" },
-  chat: { Icon: ChatIcon, open: "Open Chat" },
+  contact: { Icon: ContactIcon, open: "Open Contact" },
 };
 
 /** A drag's pointer over a pane. `noZone`: it frames the pane alone, whatever snap zone lies under
@@ -119,11 +119,11 @@ const EditorTabLabel = memo(function EditorTabLabel({ tabId, label }: { tabId: s
   return <span className={`tab-label${preview ? " preview" : ""}`}>{tracked ?? label}</span>;
 });
 
-/** A chat tab's label: its contact's name as the contacts now read, in italics while it is the preview. */
-const ChatTabLabel = memo(function ChatTabLabel({ tabId, contactId }: { tabId: string; contactId: number }) {
+/** A contact's tab label: its name as the contacts now read, in italics while it is the preview. */
+const ContactTabLabel = memo(function ContactTabLabel({ tabId, contactId }: { tabId: string; contactId: number }) {
   const preview = useEditorPreview(tabId);
   useContacts();
-  return <span className={`tab-label${preview ? " preview" : ""}`}>{chatLabel(contactId)}</span>;
+  return <span className={`tab-label${preview ? " preview" : ""}`}>{contactLabel(contactId)}</span>;
 });
 
 export const Pane = memo(function Pane({
@@ -347,16 +347,16 @@ export const Pane = memo(function Pane({
     const kinded = kindOf(tab);
     switch (kinded.kind) {
       case "editor": {
-        const { path, commit, tracked, chat } = kinded.tab;
-        const LinkIcon = chat !== undefined ? ChatIcon : tracked && LINK_FACES[tracked.kind].Icon;
+        const { path, commit, tracked, contact } = kinded.tab;
+        const LinkIcon = contact !== undefined ? ContactIcon : tracked && LINK_FACES[tracked.kind].Icon;
         return {
           label:
-            chat !== undefined ? (
-              <ChatTabLabel tabId={tab.tabId} contactId={chat} />
+            contact !== undefined ? (
+              <ContactTabLabel tabId={tab.tabId} contactId={contact} />
             ) : (
               <EditorTabLabel tabId={tab.tabId} label={editorLabel(kinded.tab)} />
             ),
-          tooltip: chat !== undefined ? chatLabel(chat) : path + (commit ? ` (${commit.sha.slice(0, 7)})` : ""),
+          tooltip: contact !== undefined ? contactLabel(contact) : path + (commit ? ` (${commit.sha.slice(0, 7)})` : ""),
           icon: LinkIcon ? <LinkIcon className="line-icon" /> : <FilesIcon className="line-icon" />,
           sandboxed: false,
           inactive: false,

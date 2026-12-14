@@ -59,7 +59,18 @@ import type {
   SbxStoredLocal,
 } from "./types/sbx";
 import type { AppSettings, SettingsEdits } from "./types/settings";
-import type { ChatContact, ChatContactChange, ChatMediaResult, ChatMessages, WhatsAppStatus } from "./types/chats";
+import type {
+  AddressAdded,
+  Channel,
+  Contact,
+  ContactChange,
+  ContactMessages,
+  MailSignIn,
+  MailStatus,
+  MediaResult,
+  MessageCursor,
+  WhatsAppStatus,
+} from "./types/contacts";
 import type {
   HandoverResult,
   LinkKind,
@@ -493,8 +504,40 @@ export interface TETApi {
     /** The repository's or worktree's full list of archived tabs on every change. */
     onChanged: (listener: (payload: { ref: ProjectRef; tabs: TabDescriptor[] }) => void) => Unsubscribe;
   };
-  /** The linked WhatsApp account (Settings' WhatsApp tab) and its contacts and chats (the Chats lane).
-   *  TET only reads: nothing here sends WhatsApp anything. */
+  /** The contacts and their messages over every channel (the Contacts lane, a contact's tab). TET only
+   *  reads: nothing here sends a contact anything. */
+  contacts: {
+    /** Every contact, newest message first. */
+    list: () => Promise<Contact[]>;
+    /** The contacts as they now are, and those whose messages changed. */
+    onChanged: (listener: (change: { contacts: Contact[]; messages: number[] }) => void) => Unsubscribe;
+    /** The newest `limit` messages of the contact sent before `before`, of every channel or `channel`
+     *  alone. */
+    messages: (contactId: number, before: MessageCursor | undefined, limit: number, channel?: Channel) => Promise<ContactMessages>;
+    /** Takes TET's name, the company, the notes, the fields or the projects of a contact; a project left
+     *  out forgets the contact's session there. */
+    update: (contactId: number, change: ContactChange) => Promise<ActionResult>;
+    /** `fromId` merged into `intoId`, its addresses, projects and sessions with it; `fromId` is gone. */
+    merge: (fromId: number, intoId: number) => Promise<ActionResult>;
+    /** The address taken off the contact into a new one of its own, its messages with it. */
+    detach: (contactId: number, addressId: number) => Promise<ActionResult>;
+    /** The mail address added to the contact; the contact holding it already is merged in, named by
+     *  `merged`. */
+    addMailAddress: (contactId: number, email: string) => Promise<AddressAdded>;
+    /** The user saw the contact's messages up to `at`. */
+    markRead: (contactId: number, at: number) => void;
+    /** A new tab of the agent in the repository or worktree, the message, what it is read with and the
+     *  contact its first prompt, its media or attachments handed along; the tab's session is linked to
+     *  the contact once it has one. Refused for a contact not in the project or with a session there
+     *  already. */
+    sendToAgent: (ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) => Promise<HandoverResult>;
+    /** A WhatsApp message's media, fetched once and shown from a data URL; too large for one, it is opened. */
+    media: (contactId: number, messageId: string) => Promise<MediaResult>;
+    /** A message's media, or a mail's attachment by its `part`, with the system's own app; refused where
+     *  it could not be fetched. */
+    openMedia: (contactId: number, messageId: string, part?: string) => Promise<ActionResult>;
+  };
+  /** The linked WhatsApp account (Settings' Contacts tab). */
   whatsapp: {
     status: () => Promise<WhatsAppStatus>;
     /** Every change of `status`: a new code to scan, linked, connected or not, unlinked. */
@@ -503,27 +546,19 @@ export interface TETApi {
     link: () => Promise<ActionResult>;
     /** Stops linking before the phone scanned a code. */
     cancelLink: () => void;
-    /** Removes TET from the phone's linked devices and deletes its chats; the contacts stay. */
+    /** Removes TET from the phone's linked devices and deletes its messages; the contacts stay. */
     unlink: () => Promise<ActionResult>;
-    /** Every contact, newest chat first. */
-    contacts: () => Promise<ChatContact[]>;
-    /** The contacts as they now are, and those whose messages changed. */
-    onChanged: (listener: (change: { contacts: ChatContact[]; chats: number[] }) => void) => Unsubscribe;
-    /** The newest `limit` messages of the contact sent before `before` (ms; the newest without). */
-    messages: (contactId: number, before: number | undefined, limit: number) => Promise<ChatMessages>;
-    /** Takes TET's name, the company, the notes or the projects of a contact; a project left out
-     *  forgets the contact's session there. */
-    updateContact: (contactId: number, change: ChatContactChange) => Promise<ActionResult>;
-    /** The user saw the chat up to `at`. */
-    markRead: (contactId: number, at: number) => void;
-    /** A new tab of the agent in the repository or worktree, the message and that day's before it its
-     *  first prompt, its media handed along; the tab's session is linked to the contact once it has
-     *  one. Refused for a contact not in the project or with a session there already. */
-    sendToAgent: (ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) => Promise<HandoverResult>;
-    /** A message's media, fetched once and shown from a data URL; too large for one, it is opened. */
-    media: (contactId: number, messageId: string) => Promise<ChatMediaResult>;
-    /** A message's media with the system's own app; refused where it could not be fetched. */
-    openMedia: (contactId: number, messageId: string) => Promise<ActionResult>;
+  };
+  /** The mail account TET reads over IMAP (Settings' Contacts tab). */
+  mail: {
+    status: () => Promise<MailStatus>;
+    /** Every change of `status`: signed in or out, connected or not, the password refused. */
+    onStatus: (listener: (status: MailStatus) => void) => Unsubscribe;
+    /** Signs in at once, as a host's account does; refused with the server's words where it did not
+     *  take the login. */
+    signIn: (signIn: MailSignIn) => Promise<ActionResult>;
+    /** Signs out at once, deleting the mails read; the contacts stay. */
+    signOut: () => Promise<ActionResult>;
   };
   agents: {
     list: () => Promise<AgentInfo[]>;

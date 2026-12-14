@@ -47,12 +47,15 @@ export function FilterControl({ title, value, options, isPicked, onPick, onClear
   );
 }
 
-/** The state a section narrows to, or none: `states` by the names its list shows. */
+/** The state a section narrows to, or none: `states` by the names its list shows. Titled State, or
+ *  `title` where it narrows to another such one, as a contact's channel. */
 export function StateFilter<S extends string>({
+  title = "State",
   states,
   value,
   onChange,
 }: {
+  title?: string;
   states: Readonly<Record<string, S>>;
   value: S | undefined;
   onChange: (state: S | undefined) => void;
@@ -61,7 +64,7 @@ export function StateFilter<S extends string>({
   const name = names.find((entry) => states[entry] === value);
   return (
     <FilterControl
-      title="State"
+      title={title}
       value={name}
       options={names.map((entry) => ({ name: entry }))}
       isPicked={(option) => option === name}

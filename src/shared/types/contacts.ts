@@ -1,0 +1,232 @@
+import type { ActionDone, ActionRefused } from "./action";
+
+/** The channels a contact writes on: WhatsApp, and email. */
+export const CHANNELS = ["whatsapp", "mail"] as const;
+
+export type Channel = (typeof CHANNELS)[number];
+
+/** What a WhatsApp message carries besides text: a voice message is a recorded audio, apart from a sent file. */
+export type MediaKind = "image" | "video" | "audio" | "voice" | "document" | "sticker";
+
+/** A WhatsApp message's media, as WhatsApp describes it: fetched only once asked for (`contacts.media`). */
+export interface MessageMedia {
+  kind: MediaKind;
+  mimetype?: string;
+  fileName?: string;
+  /** A recording's length. */
+  seconds?: number;
+  /** Bytes, as the sender's phone said. */
+  size?: number;
+}
+
+/** A mail's attachment, as its structure names it: fetched only once opened (`contacts.openMedia`). */
+export interface MailAttachment {
+  /** Its part of the mail, as IMAP numbers them ("2", "1.2"). */
+  part: string;
+  fileName?: string;
+  mimetype?: string;
+  /** Bytes, as the mail's structure says, encoded. */
+  size?: number;
+}
+
+/** Someone a mail names: their name as written there, "" for none, and their address. */
+export interface MailPerson {
+  name: string;
+  email: string;
+}
+
+/** What every message has: TET's id of it, unique within its contact (`<address id>:<the channel's
+ *  own id>`), the address it came by, when it was sent in ms, and whether the user wrote it. */
+interface MessageBase {
+  id: string;
+  addressId: number;
+  at: number;
+  fromMe: boolean;
+  /** Its text; for WhatsApp, its media's caption, "" for neither. */
+  text: string;
+}
+
+/** One WhatsApp message: the contact's, or the user's own, written on the phone. */
+export interface WhatsAppMessage extends MessageBase {
+  channel: "whatsapp";
+  /** Something TET shows no other way (a location, a contact card, a poll) is a word in brackets in
+   *  `text`. */
+  media?: MessageMedia;
+  edited?: true;
+  /** Deleted for everyone: no text and no media is left. */
+  deleted?: true;
+}
+
+/** One mail of the contact's, or the user's own to them: its text alone, any HTML read as text. */
+export interface MailMessage extends MessageBase {
+  channel: "mail";
+  subject: string;
+  from: MailPerson;
+  to: MailPerson[];
+  cc: MailPerson[];
+  attachments: MailAttachment[];
+}
+
+export type ContactMessage = WhatsAppMessage | MailMessage;
+
+/** A contact's newest message, as its row shows it: a mail by its subject. */
+export interface MessagePreview {
+  channel: Channel;
+  at: number;
+  fromMe: boolean;
+  text: string;
+  media?: MediaKind;
+}
+
+/**
+ * One way a contact writes: a WhatsApp number (none where WhatsApp hides it) or an email address,
+ * with the name the channel gives it — the phone's address book, a mail's sender — "" for none. Its id
+ * is TET's own and stays with it when it moves to another contact.
+ */
+export type ContactAddress =
+  { id: number; channel: "whatsapp"; phone?: string; label: string } | { id: number; channel: "mail"; email: string; label: string };
+
+/** A value the user keeps of a contact, named by them: a user id, a customer number. */
+export interface ContactField {
+  key: string;
+  value: string;
+}
+
+/**
+ * A person writing to the user, on one channel or several: their addresses, and what TET keeps of
+ * them. Its id is TET's own, given at its first sight and kept, so a project's files hold a number,
+ * never an address or a name.
+ */
+export interface Contact {
+  id: number;
+  /** TET's name for it, "" for none (`contactName`). */
+  name: string;
+  company: string;
+  notes: string;
+  fields: ContactField[];
+  /** The ids of the projects it is assigned to. */
+  projects: string[];
+  /** Never empty. */
+  addresses: ContactAddress[];
+  last?: MessagePreview;
+  /** Whether a message of the contact came after the user last saw it. */
+  unread: boolean;
+}
+
+/** What the user changes of a contact; a field left out stays. */
+export interface ContactChange {
+  /** "" gives the channel's name back. */
+  name?: string;
+  company?: string;
+  notes?: string;
+  fields?: ContactField[];
+  projects?: string[];
+}
+
+/** Where a page of a contact's messages ends: before this message, as they are ordered. */
+export interface MessageCursor {
+  at: number;
+  id: string;
+}
+
+/** A page of a contact's messages, oldest first, and whether older ones are kept. */
+export interface ContactMessages {
+  messages: ContactMessage[];
+  more: boolean;
+}
+
+/** A WhatsApp message's media, fetched: shown from its data URL, or too large for one and opened by
+ *  the system's own app (`contacts.openMedia`). */
+export type MediaResult = (ActionDone & ({ dataUrl: string } | { tooLarge: true })) | ActionRefused;
+
+/** What adding a mail address to a contact came to: done, naming the contact merged in where the address
+ *  was another's (its tabs to close), or refused. */
+export type AddressAdded = (ActionDone & { merged?: number }) | ActionRefused;
+
+/** The linked WhatsApp account: its number, the name it shows, the device TET is linked as on the phone. */
+export interface WhatsAppAccount {
+  phone: string;
+  name: string;
+  device: string;
+}
+
+/**
+ * Where linking WhatsApp stands: nothing linked; linking, showing the phone a code that expires
+ * (a new one asked for by linking again); linked and loading the chats the phone hands over; linked,
+ * connected or reconnecting (its account known once connected).
+ */
+export type WhatsAppStatus =
+  | { state: "unlinked" }
+  | { state: "linking"; qr?: string; expired?: boolean }
+  | { state: "syncing"; account: WhatsAppAccount }
+  | { state: "linked"; account?: WhatsAppAccount; connected: boolean };
+
+/** Whether WhatsApp is linked: its chats are there, loaded or loading. */
+export function isLinked(status: WhatsAppStatus): boolean {
+  return status.state === "linked" || status.state === "syncing";
+}
+
+/** The mail account TET reads, over IMAP, signed in as its address. */
+export interface MailAccount {
+  email: string;
+  host: string;
+  port: number;
+}
+
+/** What signing in takes: the account and its password, an app password where the host asks for one. */
+export interface MailSignIn extends MailAccount {
+  password: string;
+}
+
+/**
+ * Where the mail account stands: none signed in; signed in, connected or reconnecting, reading the
+ * folders named once connected; or refused, the server no longer taking the password, until the user
+ * signs in again.
+ */
+export type MailStatus =
+  { state: "signedOut" } | { state: "signedIn"; account: MailAccount; connected: boolean; folders: string[]; refused?: true };
+
+/** An address in words: a number with its plus, an email address as it is. */
+export function addressWords(address: ContactAddress): string {
+  if (address.channel === "mail") {
+    return address.email;
+  }
+  return address.phone ? `+${address.phone}` : "Hidden number";
+}
+
+/** The name a contact is shown by: TET's, else the one its first named address gives, else its first
+ *  address. */
+export function contactName(contact: Pick<Contact, "name" | "addresses">): string {
+  if (contact.name) {
+    return contact.name;
+  }
+  const labelled = contact.addresses.find((address) => address.label);
+  if (labelled) {
+    return labelled.label;
+  }
+  return contact.addresses.length > 0 ? addressWords(contact.addresses[0]) : "Unknown";
+}
+
+/** Whether the contact writes on the channel. */
+export function reaches(contact: Pick<Contact, "addresses">, channel: Channel): boolean {
+  return contact.addresses.some((address) => address.channel === channel);
+}
+
+/** A WhatsApp message's media in words, where it is not shown itself: "[Image]", "[Voice message 0:12]". */
+export function mediaWords(media: Pick<MessageMedia, "kind" | "fileName" | "seconds">): string {
+  const length = media.seconds ? ` ${Math.floor(media.seconds / 60)}:${String(media.seconds % 60).padStart(2, "0")}` : "";
+  switch (media.kind) {
+    case "image":
+      return "[Image]";
+    case "video":
+      return `[Video${length}]`;
+    case "audio":
+      return `[Audio${length}]`;
+    case "voice":
+      return `[Voice message${length}]`;
+    case "document":
+      return media.fileName ? `[Document: ${media.fileName}]` : "[Document]";
+    case "sticker":
+      return "[Sticker]";
+  }
+}

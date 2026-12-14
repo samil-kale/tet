@@ -1,31 +1,32 @@
 import { memo, useMemo, useRef, useState } from "react";
-import type { ChatContact } from "../../../shared/types/chats";
+import type { Channel, Contact } from "../../../shared/types/contacts";
 import type { Project, ProjectRef } from "../../../shared/types/project";
-import { initialsOf } from "../../editor/chat/chat-words";
-import { askContactName } from "../../editor/chat/ChatSide";
-import { useContacts } from "../../editor/chat/use-contacts";
-import { chatGone, openChatTab, openTrackedSession, type OpenEditor } from "../../editor/editor-tab";
+import { initialsOf } from "../../editor/contact/contact-words";
+import { askContactName, askMergeContact } from "../../editor/contact/ContactSide";
+import { useContacts } from "../../editor/contact/use-contacts";
+import { contactGone, openContactTab, openTrackedSession, type OpenEditor } from "../../editor/editor-tab";
 import { trackedSessionsOf, useTrackedSessions } from "../../editor/tracked/use-tracked-sessions";
 import type { ResolvedRef } from "../../resolved-ref";
 import { ActionLink } from "../../ui/ActionLink";
 import { SEPARATOR, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
+import { StateFilter } from "../../ui/FilterControl";
 import { FilterField } from "../../ui/FilterField";
 import { IconButton } from "../../ui/IconButton";
-import { AddToProjectIcon, ChatsIcon, ContactsIcon, RemoveFromProjectIcon } from "../../ui/icons";
+import { AddToProjectIcon, AllContactsIcon, ContactsIcon, MailIcon, MergeIcon, RemoveFromProjectIcon, WhatsAppIcon } from "../../ui/icons";
 import { useStoredChoice } from "../../ui/layout-storage";
 import { notify } from "../../ui/Notices";
 import { Section } from "../../ui/Section";
 import { RowSpacer, TWO_LINE_ROW_HEIGHT, useWindowedRows } from "../../ui/use-windowed-rows";
-import { CONTACT_VIEWS, contactRows, withProject, type ContactRow, type ContactView } from "./contact-rows";
+import { CHANNEL_NAMES, CONTACT_LIST_VIEWS, contactRows, withProject, type ContactListView, type ContactRow } from "./contact-rows";
 
 /** Assigns the contact to the active project or takes it off; a notice when main refuses. Taken off,
- *  its chat's tabs in the project close, as its session there is no longer linked to it. */
-async function assign(contact: ChatContact, projectId: string, assigned: boolean): Promise<void> {
-  const result = await window.tet.whatsapp.updateContact(contact.id, { projects: withProject(contact, projectId, assigned) });
+ *  its tabs in the project close, as its session there is no longer linked to it. */
+async function assign(contact: Contact, projectId: string, assigned: boolean): Promise<void> {
+  const result = await window.tet.contacts.update(contact.id, { projects: withProject(contact, projectId, assigned) });
   if (!result.ok) {
     notify("error", result.error);
   } else if (!assigned) {
-    chatGone(projectId, contact.id);
+    contactGone(contact.id, projectId);
   }
 }
 
@@ -36,17 +37,19 @@ function ContactRowView({
   onOpen,
   onMenu,
   onAssign,
+  onMerge,
 }: {
   row: ContactRow;
-  view: ContactView;
-  /** Its chat, or its session, is the focused pane's active tab. */
+  view: ContactListView;
+  /** Its tab, or its session, is the focused pane's active tab. */
   active: boolean;
   onOpen: (how: OpenEditor) => void;
   onMenu: (event: React.MouseEvent) => void;
   onAssign: (assigned: boolean) => void;
+  onMerge: () => void;
 }) {
   const { contact } = row;
-  // All Contacts only assigns: a chat opens from the project's own list.
+  // All Contacts only assigns and merges: a contact opens from the project's own list.
   const opens = view === "contacts";
   return (
     <div
@@ -56,38 +59,47 @@ function ContactRowView({
       onDoubleClick={opens ? () => onOpen({ keep: true }) : undefined}
       onContextMenu={onMenu}
     >
-      <span className="contact-initials">{initialsOf(row.name)}</span>
       <span className="list-main">
         <span className="contact-name-line">
           <span className="list-label">{row.name}</span>
           {view === "all" && row.projectNames && <span className="list-extra">{row.projectNames}</span>}
         </span>
         <span className="tracked-detail-line">
+          {row.channels.map((channel) =>
+            channel === "mail" ? <MailIcon key={channel} className="line-icon" /> : <WhatsAppIcon key={channel} className="line-icon" />,
+          )}
           <span className="list-detail">{row.detail}</span>
           {contact.unread && <span className="row-dot" />}
         </span>
       </span>
       {view === "all" && (
-        <IconButton title={row.inProject ? "Remove from Project" : "Add to Project"} isolated onClick={() => onAssign(!row.inProject)}>
-          {row.inProject ? <RemoveFromProjectIcon /> : <AddToProjectIcon />}
-        </IconButton>
+        <>
+          <IconButton title="Merge Into..." className="contact-merge" isolated onClick={onMerge}>
+            <MergeIcon />
+          </IconButton>
+          <IconButton title={row.inProject ? "Remove from Project" : "Add to Project"} isolated onClick={() => onAssign(!row.inProject)}>
+            {row.inProject ? <RemoveFromProjectIcon /> : <AddToProjectIcon />}
+          </IconButton>
+        </>
       )}
+      <span className="user-avatar">{initialsOf(row.name)}</span>
     </div>
   );
 }
 
 /**
- * The WhatsApp contacts: those assigned to the active project ("Contacts"), whose chats open here as
- * a file does — a click in the preview tab, a double click kept — or every one ("All Contacts"),
- * only to assign them. A contact can be in several projects; its session is the project's own. While
- * WhatsApp hands over the chats after linking, the bar runs.
+ * The contacts, of every channel: those assigned to the active project ("Contacts"), which open here as
+ * a file does — a click in the preview tab, a double click kept — or every one ("All Contacts"), to
+ * assign them and merge one into another, narrowed to a channel where one is picked. A contact can be
+ * in several projects; its session is the project's own. While WhatsApp hands over the chats after
+ * linking, the bar runs.
  */
 export const ContactList = memo(function ContactList({
   resolved,
   shown,
   projects,
   loading,
-  openChat,
+  openContact,
   activeTabId,
   onOpenFile,
 }: {
@@ -97,27 +109,29 @@ export const ContactList = memo(function ContactList({
   /** WhatsApp is handing over the chats. */
   loading: boolean;
   /** The contact of the focused pane's active tab — its row is marked. */
-  openChat: number | null;
+  openContact: number | null;
   /** The focused pane's active tab: the row of the contact its session is linked to is marked too. */
   activeTabId: string | undefined;
   onOpenFile: (ref: ProjectRef, path: string, how?: OpenEditor) => void;
 }) {
   const { projectId } = resolved.ref;
   const contacts = useContacts();
-  const [view, setView] = useStoredChoice<ContactView>("chats-view", CONTACT_VIEWS, "contacts");
+  const [view, setView] = useStoredChoice<ContactListView>("contacts-view", CONTACT_LIST_VIEWS, "contacts");
   const [filter, setFilter] = useState("");
+  const [channel, setChannel] = useState<Channel | undefined>(undefined);
   const projectNames = useMemo(() => new Map(projects.map((project) => [project.id, project.name])), [projects]);
+  const shownChannel = view === "all" ? channel : undefined;
   const rows = useMemo(
-    () => contactRows(contacts, view, projectId, projectNames, filter),
-    [contacts, view, projectId, projectNames, filter],
+    () => contactRows(contacts, view, projectId, projectNames, filter, shownChannel),
+    [contacts, view, projectId, projectNames, filter, shownChannel],
   );
-  const sessions = useTrackedSessions("chat", projectId);
+  const sessions = useTrackedSessions("contact", projectId);
   const scroller = useRef<HTMLDivElement>(null);
   const windowing = useWindowedRows(scroller, rows.length, "--two-line-row-height", TWO_LINE_ROW_HEIGHT);
   const menu = useContextMenu<ContactRow>();
 
-  const open = (contact: ChatContact, how: OpenEditor = {}): void => {
-    openChatTab(onOpenFile, resolved.ref, contact.id, how);
+  const open = (contact: Contact, how: OpenEditor = {}): void => {
+    openContactTab(onOpenFile, resolved.ref, contact.id, how);
   };
 
   const menuEntries = ({ contact, inProject }: ContactRow): ContextMenuEntry[] => {
@@ -126,11 +140,12 @@ export const ContactList = memo(function ContactList({
         inProject
           ? { label: "Remove from Project", run: () => void assign(contact, projectId, false) }
           : { label: "Add to Project", run: () => void assign(contact, projectId, true) },
+        { label: "Merge Into...", run: () => void askMergeContact(contact, contacts) },
         SEPARATOR,
         { label: "Rename...", run: () => void askContactName(contact) },
       ];
     }
-    const session = trackedSessionsOf("chat", projectId)[contact.id];
+    const session = trackedSessionsOf("contact", projectId)[contact.id];
     return [
       { label: "Open", run: () => open(contact, { keep: true }) },
       ...(session ? [{ label: "Open Session", run: () => void openTrackedSession(session) }] : []),
@@ -140,7 +155,7 @@ export const ContactList = memo(function ContactList({
     ];
   };
 
-  const other: ContactView = view === "contacts" ? "all" : "contacts";
+  const other: ContactListView = view === "contacts" ? "all" : "contacts";
   return (
     <div className={`lane-content${shown ? "" : " hidden"}`}>
       <Section
@@ -149,22 +164,27 @@ export const ContactList = memo(function ContactList({
         busy={loading}
         actions={
           <IconButton title={other === "all" ? "All Contacts" : "Contacts"} onClick={() => setView(other)}>
-            {other === "all" ? <ContactsIcon /> : <ChatsIcon />}
+            {other === "all" ? <AllContactsIcon /> : <ContactsIcon />}
           </IconButton>
         }
       >
         <div className="filter-list">
           <FilterField placeholder="Filter contacts..." value={filter} onChange={setFilter} />
+          {view === "all" && (
+            <div className="filter-bar">
+              <StateFilter title="Channel" states={CHANNEL_NAMES} value={channel} onChange={setChannel} />
+            </div>
+          )}
           <div className="tree" ref={scroller}>
-            {rows.length === 0 && filter === "" && (
-              <div className="chats-empty">
+            {rows.length === 0 && filter === "" && shownChannel === undefined && (
+              <div className="contacts-empty">
                 {view === "contacts" ? (
                   <>
                     <span>No contacts in this project yet.</span>
                     <ActionLink onClick={() => setView("all")}>Add them from All Contacts</ActionLink>
                   </>
                 ) : (
-                  <span>{loading ? "Loading your chats..." : "No chats yet."}</span>
+                  <span>{loading ? "Loading your chats..." : "No contacts yet."}</span>
                 )}
               </div>
             )}
@@ -174,10 +194,11 @@ export const ContactList = memo(function ContactList({
                 key={row.contact.id}
                 row={row}
                 view={view}
-                active={row.contact.id === openChat || (activeTabId !== undefined && sessions[row.contact.id]?.tabId === activeTabId)}
+                active={row.contact.id === openContact || (activeTabId !== undefined && sessions[row.contact.id]?.tabId === activeTabId)}
                 onOpen={(how) => open(row.contact, how)}
                 onMenu={(event) => menu.open(event, row)}
                 onAssign={(assigned) => void assign(row.contact, projectId, assigned)}
+                onMerge={() => void askMergeContact(row.contact, contacts)}
               />
             ))}
             <RowSpacer height={windowing.after} />

@@ -3,29 +3,11 @@ import * as path from "node:path";
 import { errorMessage } from "../../shared/errors";
 import type { ActionResult } from "../../shared/types/action";
 import type { NoticeSeverity } from "../../shared/types/app";
-import type {
-  ChatContact,
-  ChatContactChange,
-  ChatMediaResult,
-  ChatMessages,
-  WhatsAppAccount,
-  WhatsAppStatus,
-} from "../../shared/types/chats";
+import type { WhatsAppAccount, WhatsAppStatus } from "../../shared/types/contacts";
 import { logError } from "../util/error-log";
-import type { UtilityApi } from "../util/utility-client";
-import type { AgentChat, CloseReason, FetchedMedia, HostEvent } from "./protocol";
-import { whatsappClient } from "./whatsapp-client";
-import type { WhatsAppModule } from "./whatsapp-module";
-
-/** The largest media shown in its chat; a larger one opens in the system's own app. */
-export const MAX_SHOWN_MEDIA_BYTES = 20 * 1024 * 1024;
-
-/** The first wait before connecting again, doubled per failure up to `MAX_RETRY_MS`. */
-const FIRST_RETRY_MS = 1000;
-const MAX_RETRY_MS = 5 * 60 * 1000;
-
-/** Failures in a row after which the user is told the connection is down. */
-const FAILURES_TOLD = 5;
+import type { ContactsProcess } from "./contacts-client";
+import type { CloseReason, WhatsAppEvent } from "./protocol";
+import { Reconnect } from "./reconnect";
 
 /** How long a new link waits for the phone to say it handed over its chats before it counts as done. */
 const SYNC_TIMEOUT_MS = 2 * 60 * 1000;
@@ -33,32 +15,29 @@ const SYNC_TIMEOUT_MS = 2 * 60 * 1000;
 /** What the WhatsApp account tells the window. */
 export interface WhatsAppEvents {
   status: (status: WhatsAppStatus) => void;
-  changed: (change: { contacts: ChatContact[]; chats: number[] }) => void;
   notice: (severity: NoticeSeverity, message: string) => void;
 }
 
 /**
- * The linked WhatsApp account, kept in `~/.tet/whatsapp` (`dir`) by a process of its own
- * (whatsapp-module.ts): linking, staying connected, unlinking. Connected at start where a link is
- * kept, and again after every connection lost or a process gone, waiting longer each time; never
- * after the phone unlinked it or another client took its place. What the user is told names no
- * contact and no message.
+ * The linked WhatsApp account, connected in the contacts process (whatsapp-connection.ts), its keys in
+ * `authDir`: linking, staying connected, unlinking. Connected at start where a link is kept, and again
+ * after every connection lost or a process gone, waiting longer each time; never after the phone
+ * unlinked it or another client took its place. What the user is told names no contact and no message.
  */
 export class WhatsApp {
   private current: WhatsAppStatus = { state: "unlinked" };
-  private readonly client: ReturnType<typeof whatsappClient>;
-  private opened: Promise<void> | undefined;
-  private retry: ReturnType<typeof setTimeout> | undefined;
+  private readonly reconnect = new Reconnect(
+    () => void this.connect(),
+    () => this.events.notice("warning", "WhatsApp cannot connect; TET keeps trying"),
+  );
   private syncTimer: ReturnType<typeof setTimeout> | undefined;
-  private failures = 0;
   private stopped = false;
 
   constructor(
-    private readonly dir: string,
+    private readonly process: ContactsProcess,
+    private readonly authDir: string,
     private readonly events: WhatsAppEvents,
-  ) {
-    this.client = whatsappClient({ onEvent: (event) => this.onEvent(event), onExit: () => this.onExit() });
-  }
+  ) {}
 
   status(): WhatsAppStatus {
     return this.current;
@@ -75,18 +54,7 @@ export class WhatsApp {
 
   /** Whether a link is kept: the keys Baileys saved once the phone scanned a code. */
   private keysKept(): boolean {
-    return fs.existsSync(path.join(this.dir, "auth", "creds.json"));
-  }
-
-  /** The process, its folder named first; started again after it ended. */
-  private async api(): Promise<UtilityApi<WhatsAppModule>> {
-    const api = this.client.api;
-    this.opened ??= api.open(this.dir).catch((error: unknown) => {
-      this.opened = undefined;
-      throw error;
-    });
-    await this.opened;
-    return api;
+    return fs.existsSync(path.join(this.authDir, "creds.json"));
   }
 
   /** Connects where a link is kept; nothing starts otherwise. */
@@ -98,12 +66,9 @@ export class WhatsApp {
   }
 
   private async connect(): Promise<void> {
-    if (this.retry) {
-      clearTimeout(this.retry);
-      this.retry = undefined;
-    }
+    this.reconnect.cancel();
     try {
-      await (await this.api()).connect();
+      await (await this.process.api()).whatsappConnect();
     } catch (error) {
       logError("could not connect to WhatsApp", error);
       this.connectLater();
@@ -112,21 +77,13 @@ export class WhatsApp {
 
   /** Connects again after a wait that grows with each failure in a row. */
   private connectLater(): void {
-    if (this.stopped || this.retry || this.current.state === "unlinked" || this.current.state === "linking") {
+    if (this.stopped || this.current.state === "unlinked" || this.current.state === "linking") {
       return;
     }
-    this.failures++;
-    if (this.failures === FAILURES_TOLD) {
-      this.events.notice("warning", "WhatsApp cannot connect; TET keeps trying");
-    }
-    const wait = Math.min(FIRST_RETRY_MS * 2 ** (this.failures - 1), MAX_RETRY_MS);
-    this.retry = setTimeout(() => {
-      this.retry = undefined;
-      void this.connect();
-    }, wait);
+    this.reconnect.later();
   }
 
-  private onEvent(event: HostEvent): void {
+  onEvent(event: WhatsAppEvent): void {
     switch (event.type) {
       case "qr":
         this.setStatus({ state: "linking", qr: event.qr });
@@ -142,18 +99,12 @@ export class WhatsApp {
       case "close":
         this.closed(event.reason);
         break;
-      case "changed":
-        this.events.changed({ contacts: event.contacts, chats: event.chats });
-        break;
-      case "error":
-        logError(event.message);
-        break;
     }
   }
 
   /** Connected; right after a scan the phone hands over its chats first. */
   private connected(account: WhatsAppAccount, newLogin: boolean): void {
-    this.failures = 0;
+    this.reconnect.succeeded();
     if (newLogin || this.current.state === "syncing") {
       this.setStatus({ state: "syncing", account });
       this.syncTimer ??= setTimeout(() => {
@@ -201,9 +152,8 @@ export class WhatsApp {
     return "account" in this.current && this.current.account ? { account: this.current.account } : {};
   }
 
-  /** The process ended unasked: started again where linked. */
-  private onExit(): void {
-    this.opened = undefined;
+  /** The contacts process ended unasked: connected again where linked. */
+  onExit(): void {
     if (this.stopped) {
       return;
     }
@@ -218,7 +168,7 @@ export class WhatsApp {
   /** The keys and chats deleted, nothing linked; `told` says why, where the user did not ask. */
   private async forget(told: string | undefined): Promise<void> {
     try {
-      await (await this.api()).wipe();
+      await (await this.process.api()).whatsappWipe();
     } catch (error) {
       logError("could not delete WhatsApp's link", error);
     }
@@ -234,10 +184,10 @@ export class WhatsApp {
       return { ok: false, error: "WhatsApp is linked already" };
     }
     try {
-      const api = await this.api();
-      await api.wipe();
+      const api = await this.process.api();
+      await api.whatsappWipe();
       this.setStatus({ state: "linking" });
-      await api.connect();
+      await api.whatsappConnect();
       return { ok: true };
     } catch (error) {
       this.setStatus({ state: "unlinked" });
@@ -255,9 +205,9 @@ export class WhatsApp {
   /** Removes TET from the phone's linked devices and deletes the keys and chats; the contacts stay. */
   async unlink(): Promise<ActionResult> {
     try {
-      const api = await this.api();
-      await api.logout();
-      await api.wipe();
+      const api = await this.process.api();
+      await api.whatsappLogout();
+      await api.whatsappWipe();
       this.setStatus({ state: "unlinked" });
       return { ok: true };
     } catch (error) {
@@ -265,67 +215,12 @@ export class WhatsApp {
     }
   }
 
-  async contacts(): Promise<ChatContact[]> {
-    return (await this.api()).contacts();
-  }
-
-  async messages(contactId: number, before: number | undefined, limit: number): Promise<ChatMessages> {
-    return (await this.api()).messages(contactId, before, limit);
-  }
-
-  async updateContact(contactId: number, change: ChatContactChange): Promise<void> {
-    await (await this.api()).updateContact(contactId, change);
-  }
-
-  async markRead(contactId: number, at: number): Promise<void> {
-    await (await this.api()).markRead(contactId, at);
-  }
-
-  /** A removed project taken off every contact; nothing to do where no contact was ever kept. */
-  async forgetProject(projectId: string): Promise<void> {
-    if (fs.existsSync(path.join(this.dir, "contacts.json"))) {
-      await (await this.api()).forgetProject(projectId);
-    }
-  }
-
-  async fetchMedia(contactId: number, messageId: string): Promise<FetchedMedia> {
-    return (await this.api()).fetchMedia(contactId, messageId);
-  }
-
-  /** A message's media to show in its chat: its data URL, or too large for one. */
-  async media(contactId: number, messageId: string): Promise<ChatMediaResult> {
-    try {
-      const media = await this.fetchMedia(contactId, messageId);
-      if (media.size > MAX_SHOWN_MEDIA_BYTES) {
-        return { ok: true, tooLarge: true };
-      }
-      const content = await fs.promises.readFile(media.path);
-      return { ok: true, dataUrl: `data:${media.mimetype};base64,${content.toString("base64")}` };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  }
-
-  async agentChat(contactId: number, messageId: string): Promise<AgentChat> {
-    return (await this.api()).agentChat(contactId, messageId);
-  }
-
-  /** At quit: what is pending written, the connection closed, the process ended. */
-  async stop(): Promise<void> {
+  /** At quit: nothing connects again. */
+  stop(): void {
     this.stopped = true;
-    if (this.retry) {
-      clearTimeout(this.retry);
-    }
+    this.reconnect.cancel();
     if (this.syncTimer) {
       clearTimeout(this.syncTimer);
     }
-    if (this.opened) {
-      try {
-        await this.client.api.disconnect();
-      } catch (error) {
-        logError("could not close WhatsApp's connection", error);
-      }
-    }
-    this.client.stop();
   }
 }

@@ -31,6 +31,7 @@ function access(shown: (settings: SettingsStore) => ThemeDefinition | undefined 
     },
     repositories: { announceFilesChanged: () => calls.push("files") },
     keepAwake: { settingChanged: () => calls.push("keep awake") },
+    mail: { newSenderDaysChanged: () => calls.push("new sender days") },
   });
   return { settings, settingsAccess, calls };
 }
@@ -65,6 +66,15 @@ describe("a settings change", () => {
     assert.equal(calls.includes("keep awake"), false);
     assert.equal(settingsAccess.patch({ general: { keepAwake: false } }), false, "no restart");
     assert.deepEqual(calls.slice(-2), ["keep awake", "settings:keep-awake false"]);
+  });
+
+  it("reaches the mail account only where it changes how far back a new sender counts", () => {
+    const { settings, settingsAccess, calls } = access();
+    settingsAccess.patch({ files: { compactFolders: true } });
+    assert.equal(calls.includes("new sender days"), false);
+    settingsAccess.patch({ contacts: { newSenderDays: 7 } });
+    assert.equal(settings.get().contacts.newSenderDays, 7);
+    assert.equal(calls.includes("new sender days"), true);
   });
 
   it("with no window yet applies no theme, and asks no restart", () => {

@@ -1,4 +1,5 @@
 import { resolveTheme, themeKey } from "../shared/themes";
+import type { Mail } from "./contacts/mail";
 import type { RepositoryManager } from "./git/repository";
 import type { SettingsAccess, SettingsStore } from "./store/settings";
 import { currentTheme } from "./store/theme";
@@ -13,6 +14,7 @@ export interface SettingsAccessDeps {
   tabManagers: Pick<SessionManagerRegistry, "themeChanged" | "idleReminderChanged">;
   repositories: Pick<RepositoryManager, "announceFilesChanged">;
   keepAwake: Pick<KeepAwake, "settingChanged">;
+  mail: Pick<Mail, "newSenderDaysChanged">;
 }
 
 /**
@@ -61,6 +63,9 @@ export function settingsAccessOf(deps: SettingsAccessDeps): SettingsAccess {
       if (edits.general?.keepAwake !== undefined) {
         deps.keepAwake.settingChanged();
         deps.window.send("settings:keep-awake", settings.get().general.keepAwake);
+      }
+      if (edits.contacts?.newSenderDays !== undefined) {
+        deps.mail.newSenderDaysChanged();
       }
       return restartRequired;
     },

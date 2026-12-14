@@ -51,8 +51,9 @@ project's tabs.
   2. The areas, apart from each other but `sbx/` using `agents/`: `git/` (the git process and
      everything talking to it, and the Explorer's walk and search in their own process), `agents/` (each agent and what drives one: hooks, readiness, PATH,
      the install check, asking), `sbx/` (the `sbx` CLI), `providers/` (each host a folder, a file per
-     group of `GitProvider` as `AgentDefinition`'s), `update/` (the auto-update), `whatsapp/` (the
-     linked WhatsApp account and its chats, kept by a `utilityProcess` of its own).
+     group of `GitProvider` as `AgentDefinition`'s), `update/` (the auto-update), `contacts/` (the
+     contacts, each one person's WhatsApp chat and mails, read from the linked WhatsApp account and
+     the mail account by a `utilityProcess` of its own).
   3. `terminals/`: pty, sessions, where a tab runs and the side it runs on (`TabSide`), its
      control token.
   4. `ctl/` (`tet-ctl`): drives the tabs through `ControlTerminals`; the caller's side
@@ -61,7 +62,7 @@ project's tabs.
      `requirements.ts`, `issues.ts` (the issue tracker), `change-requests/` (making, reading and
      writing pull or merge requests on the repository's own remote; `watch.ts` tells of them) and
      `tracked.ts`, what both do alike, by `TrackedKind` (`trackedOps`, their sessions), and
-     `chats.ts`, a contact's message sent to an agent as an issue is.
+     `contact-sessions.ts`, a contact's message sent to an agent as an issue is.
   6. The wiring: `ipc/` (the `TETApi` handlers, registrars by area, each taking only the
      singletons it touches) and, flat, the startup (`main.ts`, `uncaught.ts`), the window
      (`window.ts`) and `settings-access.ts`.
@@ -79,7 +80,7 @@ project's tabs.
      tree it lists, icons — and, in `annotate/`, what a terminal's and an editor's annotations share.
   2. `editor/`: the editor tab — monaco + shiki, the tab's model and opening a file in one; in
      `tracked/` an issue's or change request's tab, and what the Issues and change requests sections
-     share of them; in `chat/` a WhatsApp contact's tab, and what the Chats lane shares of it.
+     share of them; in `contact/` a contact's tab, and what the Contacts lane shares of it.
   3. `tabs/`: the tab area — panes, split view, the terminals (xterm, link providers), hosting
      editor tabs beside them (`pane-tab.ts` tells terminals and editors apart).
   4. `git/`: running a git action from the views above it (`run-action.ts`), and the questions and
@@ -129,14 +130,14 @@ change, and every agent added, fits it. The one file TET writes elsewhere is sbx
   askpass/                         for TET's git runs and its host tabs
   update/
   config/<agent>/                  a host tab's setup, once per agent (HostSetups)
-  whatsapp/                        the linked account's keys (auth/), its contacts, their messages and fetched media
+  contacts/                        the contacts, each address's messages and fetched media, the linked WhatsApp's keys (whatsapp/auth/)
   projects/<id>/                   id: the repository's `tet.id`
     archive.json                   the sessions kept archived in the repository and its worktrees
     issues-seen.json               each issue's update as its tab showed it, and since when others count as unread
     issue-sessions.json            the session linked to each issue, in the repository or a worktree
     change-requests-seen.json      the same of the change requests, and whose checks their tab showed failed
     change-request-sessions.json   the session linked to each change request
-    chat-sessions.json             the session linked to each WhatsApp contact, by TET's id of it
+    contact-sessions.json          the session linked to each contact, by TET's id of it
     drops/                         pasted or dropped content without a path, for host tabs
     sandboxes/repository/<agent>/  the repository's sandbox of the agent, mounted whole
       sessions/                    the host side of its session mounts
@@ -149,7 +150,7 @@ change, and every agent added, fits it. The one file TET writes elsewhere is sbx
 - **Machine-wide or per project, nothing between.** The top level holds what is global or secret;
   `projects/<id>/` only what a sandbox may see — never a setting, a token or an sbx value; its JSON
   files hold session ids and issue or change request numbers or contact ids with timestamps alone
-  (a contact's number, name and messages stay in `whatsapp/`). Removing a project deletes its folder.
+  (a contact's addresses, name and messages stay in `contacts/`). Removing a project deletes its folder.
 - **A sandbox sees its agent folder, and nothing else of `~/.tet`** — but the worktree it runs in,
   and a worktree or path handed to it (dropped, or by `worktree-agent-merge`), mounted as a drop.
   What a sandboxed tab needs from TET lies in `sandboxes/<repository|key>/<agent>/`, mounted whole;
@@ -204,8 +205,8 @@ others.
 - Every HTTP request goes through Electron's `net.fetch`, never the global `fetch`; code the tests
   run under node takes it as a parameter defaulting to `net.fetch` (`resumableDownload`). One that
   reads a redirect instead of following it uses `net.request`, the same stack. The one exception is
-  the WhatsApp process (`whatsapp-host.ts`): Baileys opens its own WebSocket and fetches media
-  itself.
+  the contacts process (`contacts-host.ts`): Baileys opens its own WebSocket and fetches media
+  itself, ImapFlow its own TLS socket.
 - A file another process reads (hook settings, launchers) is written beside the target and renamed
   into place.
 
@@ -267,8 +268,8 @@ per-line decision is for an agent.
   them a tab: the projects (with their worktrees, and the Commands), files, git, the project's
   issues (read from its tracker, written from an issue's tab and the section's new issue, rename and
   delete), its repository's pull or merge requests (read from its own remote, written from their
-  tab and opened from the section's new one, as from Branches), the WhatsApp chats (read only,
-  dimmed until WhatsApp is linked in Settings) and the archived tabs (taken off the strip, their
+  tab and opened from the section's new one, as from Branches), the contacts (their WhatsApp chats and mails,
+  read only, dimmed until WhatsApp is linked or email signed in, in Settings) and the archived tabs (taken off the strip, their
   sessions kept). Only one is ever shown; the toggles swap it, each closing it on its
   own click (`use-lanes.ts`). No pinning, no reordering. Which lane is shown and its width are the
   window's layout storage. The tab strip is the agent, shell and editor tabs of the repository or a
@@ -286,10 +287,11 @@ per-line decision is for an agent.
   new kind of row in one, comes with an *offer* to add its drag — the user decides. An Issues,
   change requests or Archive row opens instead: the pane or snap zone it drops on takes its tab.
 - An issue or change request reaches an agent through "Send to Agent" (its row's menu, its tab's
-  menu and bar), a contact's message from its bubble: a new tab of the agent picked, with it as the
+  menu and bar), a contact's message or mail from its row in the contact's tab: a new tab of the agent picked, with it as the
   first prompt. Each has one session per project, and a session one of each kind: once linked, those
   places offer "Open Session", and the session's tab "Open Issue", "Open Pull/Merge Request" or
-  "Open Chat". TET only reads WhatsApp: it sends nothing there, not even a read receipt.
+  "Open Contact". TET only reads WhatsApp and mail: it sends nothing there, not even a read receipt,
+  and opens every mail folder read-only, so no mail turns seen.
 - **Split view**: up to four panes in fixed presets, reached only by dragging a tab onto a snap
   zone. Every rule is in `src/renderer/tabs/pane-layout.ts`, the state in
   `use-project-layouts.ts`, called from `App`.
@@ -309,7 +311,7 @@ per-line decision is for an agent.
   user's call: propose those places and ask before building it.
 - **Nothing is written until Save**; Cancel and Escape drop edits. Exceptions, acting at once:
   signing in or out of an account (Docker in the SBX dialog, a host's in Add Repository and
-  Settings), linking or unlinking WhatsApp, and Add Repository's namespace pick. A setting reaches an agent at its setup
+  Settings, the mail account in Settings), linking or unlinking WhatsApp, and Add Repository's namespace pick. A setting reaches an agent at its setup
   (`AgentPaths`), so it applies to tabs started afterwards; the theme and the idle reminder redo the
   host setup, once per agent (`HostSetups`).
 - **One progress indicator per section** (`ProgressBar.tsx`): a new slow reason feeds the existing

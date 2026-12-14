@@ -1,0 +1,906 @@
+import * as assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { Readable } from "node:stream";
+import { afterEach, describe, it } from "node:test";
+import { WAMessageStubType, type WAMessage, type WAMessageUpdate } from "baileys";
+import type { ImapFlow, MessageStructureObject } from "imapflow";
+import { ContactStore } from "../../src/main/contacts/contact-store";
+import { Contacts } from "../../src/main/contacts/contacts";
+import type { MailAccountStore } from "../../src/main/contacts/mail-accounts";
+import { mailConnection } from "../../src/main/contacts/mail-connection";
+import type { HostEvent, MailConnectResult, StoredMailMessage, StoredWhatsAppMessage } from "../../src/main/contacts/protocol";
+import { incomingMessage, isDirectChat, messageChange, phoneOf } from "../../src/main/contacts/whatsapp-normalize";
+import type { MailAccount, MailStatus, WhatsAppStatus } from "../../src/shared/types/contacts";
+import { forkedUtilities, forkUtilitiesInProcess, tempDir } from "../helpers";
+
+/** contacts/: what of WhatsApp's messages and the mail account's mails is kept and how
+ *  (whatsapp-normalize.ts, contact-store.ts, mail-connection.ts), and the channels linking, signing in
+ *  and staying connected (whatsapp.ts, mail.ts, contacts.ts) over a faked process. */
+
+const PHONE = "4915112345678";
+const PN = `${PHONE}@s.whatsapp.net`;
+const LID = "98765432101234@lid";
+const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+const ME = "me@example.com";
+
+/** A message of a chat as Baileys hands it, as `M1`. */
+function waMessage(remoteJid: string, message: WAMessage["message"], fields: Partial<WAMessage> & { fromMe?: boolean } = {}): WAMessage {
+  const { fromMe = false, ...rest } = fields;
+  return { key: { remoteJid, id: "M1", fromMe }, messageTimestamp: 1_700_000_000, message, ...rest };
+}
+
+describe("whatsapp-normalize", () => {
+  it("keeps a person's chat, by number or LID, and nothing else", () => {
+    assert.equal(isDirectChat(PN), true);
+    assert.equal(isDirectChat(LID), true);
+    for (const jid of ["120363000000000000@g.us", "status@broadcast", "123@newsletter", undefined]) {
+      assert.equal(isDirectChat(jid), false, String(jid));
+    }
+  });
+
+  it("reads the number off a number's id, with or without its device, and none off a LID", () => {
+    assert.equal(phoneOf(PN), PHONE);
+    assert.equal(phoneOf(`${PHONE}:3@s.whatsapp.net`), PHONE);
+    assert.equal(phoneOf(LID), undefined);
+  });
+
+  it("reads a text, its time in ms and the name its sender gives", () => {
+    const read = incomingMessage(waMessage(PN, { conversation: "Hello" }, { pushName: "Mira" }));
+    assert.deepEqual(read, {
+      jid: PN,
+      pushName: "Mira",
+      message: { channel: "whatsapp", id: "M1", at: 1_700_000_000_000, fromMe: false, text: "Hello" },
+    });
+  });
+
+  it("takes a LID's chat with the number WhatsApp sends beside it, and not the user's own name", () => {
+    const message = waMessage(LID, { conversation: "Hi" }, { fromMe: true, pushName: "Me" });
+    message.key.remoteJidAlt = PN;
+    const read = incomingMessage(message);
+    assert.equal(read?.jid, LID);
+    assert.equal(read?.altJid, PN);
+    assert.equal(read?.pushName, undefined);
+    assert.equal(read?.message.fromMe, true);
+  });
+
+  it("refuses a group's message, a reaction and a system notice", () => {
+    assert.equal(incomingMessage(waMessage("120363000000000000@g.us", { conversation: "Hi all" })), undefined);
+    assert.equal(incomingMessage(waMessage(PN, { reactionMessage: { text: "+1" } })), undefined);
+    assert.equal(incomingMessage(waMessage(PN, null, { messageStubType: WAMessageStubType.REVOKE })), undefined);
+  });
+
+  it("reads media as its kind with what fetching it takes, a caption as its text", () => {
+    const image = incomingMessage(waMessage(PN, { imageMessage: { caption: "The error", mimetype: "image/jpeg" } }));
+    assert.equal(image?.message.text, "The error");
+    assert.deepEqual(image?.message.media, { kind: "image", mimetype: "image/jpeg" });
+    assert.ok(image?.message.source);
+    const voice = incomingMessage(waMessage(PN, { audioMessage: { ptt: true, seconds: 12, mimetype: "audio/ogg" } }));
+    assert.deepEqual(voice?.message.media, { kind: "voice", mimetype: "audio/ogg", seconds: 12 });
+    const document = incomingMessage(waMessage(PN, { documentMessage: { fileName: "offer.pdf" } }));
+    assert.deepEqual(document?.message.media, { kind: "document", fileName: "offer.pdf" });
+  });
+
+  it("unwraps a disappearing message, and words what it shows no other way", () => {
+    assert.equal(
+      incomingMessage(waMessage(PN, { ephemeralMessage: { message: { conversation: "Gone soon" } } }))?.message.text,
+      "Gone soon",
+    );
+    assert.equal(incomingMessage(waMessage(PN, { locationMessage: { degreesLatitude: 1 } }))?.message.text, "[Location]");
+    assert.equal(incomingMessage(waMessage(PN, { pollCreationMessage: { name: "When?" } }))?.message.text, "[Poll] When?");
+  });
+
+  it("reads an edit as its new text and a revoke as deleted", () => {
+    const key = { remoteJid: PN, id: "M1", fromMe: false };
+    const edit: WAMessageUpdate = { key, update: { message: { editedMessage: { message: { conversation: "Fixed" } } } } };
+    assert.deepEqual(messageChange(edit), { jid: PN, id: "M1", text: "Fixed" });
+    const revoke: WAMessageUpdate = { key, update: { message: null, messageStubType: WAMessageStubType.REVOKE } };
+    assert.deepEqual(messageChange(revoke), { jid: PN, id: "M1", deleted: true });
+    assert.equal(messageChange({ key, update: {} }), undefined);
+  });
+});
+
+/** A WhatsApp message at `minutes` past a fixed day's noon. */
+function chat(id: string, minutes: number, fields: Partial<StoredWhatsAppMessage> = {}): StoredWhatsAppMessage {
+  return { channel: "whatsapp", id, at: new Date(2026, 9, 1, 12, minutes).getTime(), fromMe: false, text: id, ...fields };
+}
+
+/** A mail at `minutes` past a fixed day's noon. */
+function mail(id: string, minutes: number, fields: Partial<StoredMailMessage> = {}): StoredMailMessage {
+  return {
+    channel: "mail",
+    id,
+    at: new Date(2026, 9, 1, 12, minutes).getTime(),
+    fromMe: false,
+    text: id,
+    subject: id,
+    from: { name: "Mira", email: "mira@acme.example" },
+    to: [{ name: "", email: ME }],
+    cc: [],
+    attachments: [],
+    folder: "INBOX",
+    uid: minutes,
+    uidValidity: "7",
+    thread: [],
+    ...fields,
+  };
+}
+
+const stores: ContactStore[] = [];
+
+/** A store in `dir`, written out after the test. */
+function storeIn(dir: string): ContactStore {
+  const store = new ContactStore(dir);
+  stores.push(store);
+  return store;
+}
+
+afterEach(() => {
+  for (const store of stores.splice(0)) {
+    store.flush();
+  }
+});
+
+describe("ContactStore", () => {
+  it("gives a WhatsApp address one id for both its ids, and a contact of its own, kept across a restart", () => {
+    const dir = tempDir("contacts-store");
+    const store = storeIn(dir);
+    const id = store.ensureWhatsApp(LID, PN, PHONE);
+    assert.equal(store.ensureWhatsApp(PN, undefined, undefined), id);
+    assert.notEqual(store.ensureWhatsApp("491700000000@s.whatsapp.net", undefined, "491700000000"), id);
+    store.flush();
+    const again = storeIn(dir);
+    assert.equal(again.whatsappAddressOf(PN), id);
+    assert.deepEqual(again.contact(again.ownerOf(id)).addresses, [{ id, channel: "whatsapp", phone: PHONE, label: "" }]);
+  });
+
+  it("knows a mail address whatever its case, named as its mails give it until it has a name", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const id = store.ensureMail("Mira@Acme.example", "");
+    assert.equal(store.ensureMail("mira@acme.example", "Mira K."), id);
+    assert.equal(store.mailAddressOf("MIRA@acme.example"), id);
+    assert.equal(store.contact(store.ownerOf(id)).addresses[0].label, "Mira K.");
+  });
+
+  it("merges messages by id, oldest first, the newest its preview, and never hands out where they came from", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const address = store.ensureWhatsApp(PN, undefined, PHONE);
+    const id = store.ownerOf(address);
+    store.addMessages(address, [chat("b", 2), chat("a", 1, { source: "{}" })]);
+    store.addMessages(address, [chat("b", 2, { text: "b again" })]);
+    const { messages, more } = store.messages(id, undefined, 10);
+    assert.deepEqual(
+      messages.map((message) => [message.id, message.addressId, message.text]),
+      [
+        [`${address}:a`, address, "a"],
+        [`${address}:b`, address, "b again"],
+      ],
+    );
+    assert.equal(more, false);
+    assert.ok(messages.every((message) => !("source" in message)));
+    assert.equal(store.contact(id).last?.text, "b again");
+  });
+
+  it("reads older pages before a message, never dropping one sent in the same millisecond", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const address = store.ensureWhatsApp(PN, undefined, PHONE);
+    const id = store.ownerOf(address);
+    store.addMessages(address, [...[1, 2, 3, 4].map((minute) => chat(`m${minute}`, minute)), chat("m4b", 4)]);
+    const newest = store.messages(id, undefined, 2);
+    assert.deepEqual(
+      newest.messages.map((message) => message.text),
+      ["m4", "m4b"],
+    );
+    assert.equal(newest.more, true);
+    const older = store.messages(id, newest.messages[0], 2);
+    assert.deepEqual(
+      older.messages.map((message) => message.text),
+      ["m2", "m3"],
+    );
+  });
+
+  it("lists a contact's messages of every channel as one, or of one, a mail kept twice shown once", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const phone = store.ensureWhatsApp(PN, undefined, PHONE);
+    const first = store.ensureMail("mira@acme.example", "Mira");
+    const second = store.ensureMail("mira@home.example", "Mira");
+    const id = store.ownerOf(phone);
+    store.merge(store.ownerOf(first), id);
+    store.merge(store.ownerOf(second), id);
+    store.addMessages(phone, [chat("w1", 1), chat("w2", 3)]);
+    store.addMessages(first, [mail("both", 2)]);
+    store.addMessages(second, [mail("both", 2), mail("home", 4)]);
+    assert.deepEqual(
+      store.messages(id, undefined, 10).messages.map((message) => message.text),
+      ["w1", "both", "w2", "home"],
+    );
+    assert.deepEqual(
+      store.messages(id, undefined, 10, "mail").messages.map((message) => message.text),
+      ["both", "home"],
+    );
+  });
+
+  it("counts a contact unread until seen, or answered, and keeps that through a merge", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const phone = store.ensureWhatsApp(PN, undefined, PHONE);
+    const email = store.ensureMail("mira@acme.example", "");
+    store.addMessages(phone, [chat("a", 1)]);
+    assert.equal(store.contact(store.ownerOf(phone)).unread, true);
+    store.markRead(store.ownerOf(phone), chat("a", 1).at);
+    assert.equal(store.contact(store.ownerOf(phone)).unread, false);
+    store.addMessages(email, [mail("m", 2)]);
+    store.merge(store.ownerOf(email), store.ownerOf(phone));
+    assert.equal(store.contact(store.ownerOf(phone)).unread, true, "the mail is still unread");
+    store.addMessages(phone, [chat("b", 3, { fromMe: true })]);
+    assert.equal(store.contact(store.ownerOf(phone)).unread, true, "an answer on WhatsApp reads no mail");
+    store.addMessages(email, [mail("re", 4, { fromMe: true })]);
+    assert.equal(store.contact(store.ownerOf(phone)).unread, false);
+  });
+
+  it("hands an agent a WhatsApp message's day up to it, and a mail's thread", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const phone = store.ensureWhatsApp(PN, undefined, PHONE);
+    const email = store.ensureMail("mira@acme.example", "");
+    const id = store.ownerOf(phone);
+    store.merge(store.ownerOf(email), id);
+    const yesterday = chat("y", 0, { at: new Date(2026, 8, 30, 18).getTime() });
+    store.addMessages(phone, [yesterday, chat("a", 1), chat("b", 2), chat("c", 3)]);
+    assert.deepEqual(
+      store.dayUpTo(id, `${phone}:b`).map((message) => message.text),
+      ["a", "b"],
+    );
+    store.addMessages(email, [mail("q", 1), mail("other", 2), mail("answer", 3, { thread: ["q"] }), mail("later", 4, { thread: ["q"] })]);
+    assert.deepEqual(
+      store.threadUpTo(id, `${email}:answer`).map((message) => message.text),
+      ["q", "answer"],
+    );
+  });
+
+  it("merges a contact into another: addresses, projects and fields joined, the other's name kept", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const into = store.ownerOf(store.ensureWhatsApp(PN, undefined, PHONE));
+    const email = store.ensureMail("mira@acme.example", "");
+    const from = store.ownerOf(email);
+    store.update(into, { name: "Mira", notes: "Calls on Fridays", projects: ["p1"], fields: [{ key: "userId", value: "u-1" }] });
+    store.update(from, {
+      name: "M. Kovač",
+      company: "Acme",
+      notes: "Pays late",
+      projects: ["p1", "p2"],
+      fields: [
+        { key: "UserId", value: "u-2" },
+        { key: "plan", value: "pro" },
+      ],
+    });
+    store.merge(from, into);
+    const merged = store.contact(into);
+    assert.deepEqual(
+      [merged.name, merged.company, merged.notes, merged.projects],
+      ["Mira", "Acme", "Calls on Fridays\n\nPays late", ["p1", "p2"]],
+    );
+    assert.deepEqual(merged.fields, [
+      { key: "userId", value: "u-1" },
+      { key: "plan", value: "pro" },
+    ]);
+    assert.deepEqual(
+      merged.addresses.map((address) => address.id),
+      [merged.addresses[0].id, email],
+    );
+    assert.equal(store.ownerOf(email), into);
+    assert.throws(() => store.contact(from));
+    assert.throws(() => store.merge(into, into));
+  });
+
+  it("detaches an address into a contact of its own, its messages with it, but never a contact's last", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const phone = store.ensureWhatsApp(PN, undefined, PHONE);
+    const email = store.ensureMail("mira@acme.example", "");
+    const id = store.ownerOf(phone);
+    store.merge(store.ownerOf(email), id);
+    store.update(id, { name: "Mira", projects: ["p1"] });
+    store.addMessages(email, [mail("m", 1)]);
+    const detached = store.detach(id, email);
+    assert.deepEqual(
+      store.contact(id).addresses.map((address) => address.id),
+      [phone],
+    );
+    const own = store.contact(detached);
+    assert.deepEqual([own.name, own.projects], ["", []]);
+    assert.deepEqual(
+      store.messages(detached, undefined, 10).messages.map((message) => message.text),
+      ["m"],
+    );
+    assert.throws(() => store.detach(id, phone), /one address at least/);
+  });
+
+  it("adds a mail address to a contact, merging in the contact that had it", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const id = store.ownerOf(store.ensureWhatsApp(PN, undefined, PHONE));
+    assert.deepEqual(store.addMailAddress(id, "mira@acme.example"), {});
+    assert.equal(store.ownerOf(store.mailAddressOf("mira@acme.example") ?? 0), id);
+    const other = store.ownerOf(store.ensureMail("mira@home.example", ""));
+    assert.deepEqual(store.addMailAddress(id, "Mira@Home.example"), { merged: other });
+    assert.equal(store.contact(id).addresses.length, 3);
+    assert.deepEqual(store.addMailAddress(id, "mira@acme.example"), {}, "an address of its own changes nothing");
+  });
+
+  it("lets a mail sender the user never touched go once their last mail is older than the days", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const now = new Date(2026, 10, 15).getTime();
+    const old = store.ensureMail("old@shop.example", "");
+    const recent = store.ensureMail("new@shop.example", "");
+    const named = store.ensureMail("named@shop.example", "");
+    const phone = store.ensureWhatsApp(PN, undefined, PHONE);
+    store.addMessages(old, [mail("o", 1)]);
+    store.addMessages(recent, [mail("r", 1, { at: now - DAY_MS })]);
+    store.addMessages(named, [mail("n", 1)]);
+    store.addMessages(phone, [chat("w", 1)]);
+    store.update(store.ownerOf(named), { name: "Named" });
+    assert.equal(store.prune(30, now), 1);
+    assert.equal(store.mailAddressOf("old@shop.example"), undefined);
+    assert.deepEqual(
+      store
+        .contacts()
+        .map((contact) => contact.addresses[0].id)
+        .sort(),
+      [recent, named, phone].sort(),
+    );
+  });
+
+  it("drops one channel's messages and media, keeping every contact with what the user typed", () => {
+    const dir = tempDir("contacts-store");
+    const store = storeIn(dir);
+    const phone = store.ensureWhatsApp(PN, undefined, PHONE);
+    const email = store.ensureMail("mira@acme.example", "");
+    const id = store.ownerOf(phone);
+    store.merge(store.ownerOf(email), id);
+    store.update(id, { name: "Mira", company: "Acme", notes: "Calls on Fridays", projects: ["p1"] });
+    store.addMessages(phone, [chat("w", 1)]);
+    store.addMessages(email, [mail("m", 2)]);
+    store.setFolderState("INBOX", { uidValidity: "7", lastUid: 2 });
+    fs.mkdirSync(store.mediaDir(phone), { recursive: true });
+    store.wipe("whatsapp");
+    assert.equal(fs.existsSync(store.mediaDir(phone)), false);
+    assert.deepEqual(
+      store.messages(id, undefined, 10).messages.map((message) => message.text),
+      ["m"],
+    );
+    store.wipe("mail");
+    assert.equal(store.folderState("INBOX"), undefined);
+    const again = storeIn(dir);
+    const contact = again.contact(id);
+    assert.deepEqual([contact.name, contact.company, contact.notes, contact.projects], ["Mira", "Acme", "Calls on Fridays", ["p1"]]);
+    assert.equal(contact.addresses.length, 2);
+    assert.equal(contact.last, undefined);
+    assert.deepEqual(again.messages(id, undefined, 10).messages, []);
+  });
+
+  it("takes a removed project off every contact", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const first = store.ownerOf(store.ensureWhatsApp(PN, undefined, PHONE));
+    const second = store.ownerOf(store.ensureMail("mira@acme.example", ""));
+    store.update(first, { projects: ["p1", "p2"] });
+    store.update(second, { projects: ["p1"] });
+    store.forgetProject("p1");
+    assert.deepEqual(store.contact(first).projects, ["p2"]);
+    assert.deepEqual(store.contact(second).projects, []);
+  });
+});
+
+/** A mail on the faked server. */
+interface ServerMail {
+  folder: string;
+  uid: number;
+  from: string;
+  to?: string[];
+  at: Date;
+  subject?: string;
+  text?: string;
+  headers?: string;
+  /** Sent with an attachment, `offer.pdf`, as part 2. */
+  attachment?: string;
+}
+
+/** An IMAP server faked as ImapFlow speaks to it: its folders, its mails, what it was asked. */
+function fakeServer(folders: { path: string; specialUse?: string }[], mails: ServerMail[], refuse = false) {
+  const log: string[] = [];
+  const of = (path: string): ServerMail[] => mails.filter((entry) => entry.folder === path);
+  const make = (): ImapFlow => {
+    let selected: string | undefined;
+    const opened: { mailbox: false | { path: string; uidValidity: bigint; uidNext: number } } = { mailbox: false };
+    const client = Object.assign(new EventEmitter(), opened, {
+      connect: async () => {
+        if (refuse) {
+          throw Object.assign(new Error("Command failed"), { authenticationFailed: true, responseText: "Invalid credentials" });
+        }
+      },
+      list: async () => folders,
+      getMailboxLock: async (path: string, options?: { readOnly?: boolean }) => {
+        log.push(`${options?.readOnly ? "examine" : "select"} ${path}`);
+        selected = path;
+        client.mailbox = { path, uidValidity: 7n, uidNext: Math.max(0, ...of(path).map((entry) => entry.uid)) + 1 };
+        return { path, release: () => undefined };
+      },
+      search: async (query: { since?: Date; uid?: string; or?: { from?: string; to?: string }[] }) => {
+        log.push(`search ${selected} ${Object.keys(query).join(",")}`);
+        const inFolder = of(selected ?? "");
+        const newest = Math.max(0, ...inFolder.map((entry) => entry.uid));
+        return inFolder
+          .filter((entry) => {
+            if (query.since) {
+              return entry.at >= query.since;
+            }
+            if (query.uid) {
+              return entry.uid >= Number(query.uid.split(":")[0]) || entry.uid === newest;
+            }
+            const email = query.or?.[0]?.from ?? "";
+            return entry.from === email || (entry.to ?? [ME]).includes(email);
+          })
+          .map((entry) => entry.uid);
+      },
+      fetch: async function* (uids: number[]) {
+        for (const uid of uids) {
+          const entry = of(selected ?? "").find((candidate) => candidate.uid === uid);
+          if (!entry) {
+            continue;
+          }
+          const text: MessageStructureObject = { type: "text/plain", part: "1" };
+          const structure = entry.attachment
+            ? ({
+                type: "multipart/mixed",
+                childNodes: [
+                  text,
+                  { type: "application/pdf", part: "2", disposition: "attachment", dispositionParameters: { filename: "offer.pdf" } },
+                ],
+              } as MessageStructureObject)
+            : ({ type: "text/plain" } as MessageStructureObject);
+          yield {
+            uid,
+            envelope: {
+              date: entry.at,
+              subject: entry.subject ?? "",
+              messageId: `<${entry.folder}-${uid}@mail.example>`,
+              from: [{ name: "", address: entry.from }],
+              to: (entry.to ?? [ME]).map((address) => ({ name: "", address })),
+              cc: [],
+            },
+            bodyStructure: structure,
+            headers: Buffer.from(entry.headers ?? ""),
+            internalDate: entry.at,
+          };
+        }
+      },
+      download: async (uid: string, part: string) => {
+        log.push(`download ${selected} ${uid} ${part}`);
+        const entry = of(selected ?? "").find((candidate) => candidate.uid === Number(uid));
+        const content = part === "2" ? (entry?.attachment ?? "") : (entry?.text ?? "");
+        return { meta: {}, content: Readable.from([Buffer.from(content)]) };
+      },
+      logout: async () => undefined,
+      close: () => undefined,
+    });
+    return client as unknown as ImapFlow;
+  };
+  return { log, make };
+}
+
+const SIGN_IN = { email: ME, host: "imap.example.com", port: 993, password: "app-pass" };
+const INBOX = { path: "INBOX", specialUse: "\\Inbox" };
+const SENT = { path: "Sent", specialUse: "\\Sent" };
+
+/** Signs in to the faked server and reads it once, the connection closed after. */
+async function readOnce(store: ContactStore, server: ReturnType<typeof fakeServer>, days = 30): Promise<MailConnectResult> {
+  const connection = mailConnection(
+    () => store,
+    () => undefined,
+    (what, error) => assert.fail(`${what}: ${String(error)}`),
+    server.make,
+  );
+  const result = await connection.connect(SIGN_IN, days);
+  // Waits for the read under way.
+  await connection.disconnect();
+  return result;
+}
+
+describe("mailConnection", () => {
+  const recent = (days: number): Date => new Date(Date.now() - days * DAY_MS);
+
+  it("reads every folder read-only, taking new senders from the inbox alone, never a list's or the user's own", async () => {
+    const store = storeIn(tempDir("contacts-mail"));
+    const server = fakeServer(
+      [INBOX, SENT, { path: "Junk", specialUse: "\\Junk" }],
+      [
+        { folder: "INBOX", uid: 1, from: "mira@acme.example", at: recent(2), subject: "Login fails", text: "It fails." },
+        { folder: "INBOX", uid: 2, from: "news@shop.example", at: recent(2), headers: "List-Unsubscribe: <mailto:off@shop.example>\r\n" },
+        { folder: "INBOX", uid: 3, from: ME, to: ["bob@other.example"], at: recent(2) },
+        { folder: "Sent", uid: 1, from: ME, to: ["stranger@other.example"], at: recent(2) },
+        { folder: "Junk", uid: 1, from: "spam@other.example", at: recent(2) },
+      ],
+    );
+    assert.deepEqual(await readOnce(store, server), { ok: true, folders: ["INBOX", "Sent"] });
+    assert.deepEqual(
+      store.contacts().map((contact) => contact.addresses.map((address) => address.channel === "mail" && address.email)),
+      [["mira@acme.example"]],
+    );
+    const [mira] = store.contacts();
+    const [message] = store.messages(mira.id, undefined, 10).messages;
+    assert.equal(message.channel === "mail" && message.subject, "Login fails");
+    assert.equal(message.text, "It fails.");
+    assert.equal(mira.unread, false, "what a first look finds counts as read");
+    assert.ok(
+      server.log
+        .filter((entry) => / (INBOX|Sent|Junk)$/.test(entry) && !entry.startsWith("search"))
+        .every((entry) => entry.startsWith("examine")),
+      "never opened to write",
+    );
+    assert.ok(!server.log.some((entry) => entry.includes("Junk")));
+    assert.deepEqual(store.folderState("INBOX"), { uidValidity: "7", lastUid: 3 });
+  });
+
+  it("reads only what came since, in every folder for a known address, as unread", async () => {
+    const store = storeIn(tempDir("contacts-mail"));
+    const mails: ServerMail[] = [{ folder: "INBOX", uid: 1, from: "mira@acme.example", at: recent(2) }];
+    const server = fakeServer([INBOX, SENT], mails);
+    await readOnce(store, server);
+    mails.push(
+      { folder: "INBOX", uid: 2, from: "mira@acme.example", at: recent(1), text: "Still failing" },
+      { folder: "Sent", uid: 1, from: ME, to: ["mira@acme.example"], at: recent(0), text: "Which browser?" },
+    );
+    server.log.length = 0;
+    await readOnce(store, server);
+    assert.ok(server.log.includes("search INBOX uid"), "the inbox from its last mail on");
+    const [mira] = store.contacts();
+    assert.equal(store.messages(mira.id, undefined, 10).messages.length, 3);
+    assert.equal(mira.unread, false, "the user's answer reads what came before it");
+    mails.push({ folder: "INBOX", uid: 3, from: "mira@acme.example", at: new Date(Date.now() + MINUTE_MS), text: "Chrome" });
+    await readOnce(store, server);
+    assert.equal(store.contact(mira.id).unread, true);
+  });
+
+  it("searches a touched contact's older mails once, as read", async () => {
+    const store = storeIn(tempDir("contacts-mail"));
+    const address = store.ensureMail("old@acme.example", "");
+    store.update(store.ownerOf(address), { name: "Old Customer" });
+    const server = fakeServer([INBOX], [{ folder: "INBOX", uid: 1, from: "old@acme.example", at: recent(400), text: "Back then" }]);
+    await readOnce(store, server);
+    const id = store.ownerOf(address);
+    assert.deepEqual(
+      store.messages(id, undefined, 10).messages.map((message) => message.text),
+      ["Back then"],
+    );
+    assert.equal(store.contact(id).unread, false);
+    assert.deepEqual(store.mailAddresses(), [{ id: address, email: "old@acme.example", history: true, kept: true }]);
+    server.log.length = 0;
+    await readOnce(store, server);
+    assert.ok(!server.log.includes("search INBOX or"));
+  });
+
+  it("reads Gmail's All Mail alone where the server has it", async () => {
+    const store = storeIn(tempDir("contacts-mail"));
+    const server = fakeServer(
+      [INBOX, { path: "[Gmail]/All Mail", specialUse: "\\All" }, { path: "[Gmail]/Sent Mail", specialUse: "\\Sent" }],
+      [],
+    );
+    assert.deepEqual(await readOnce(store, server), { ok: true, folders: ["[Gmail]/All Mail"] });
+  });
+
+  it("answers a login the server refused as refused, in its words", async () => {
+    const store = storeIn(tempDir("contacts-mail"));
+    assert.deepEqual(await readOnce(store, fakeServer([INBOX], [], true)), { ok: false, refused: true, error: "Invalid credentials" });
+  });
+
+  it("fetches an attachment once, to a file of its own", async () => {
+    const store = storeIn(tempDir("contacts-mail"));
+    const server = fakeServer([INBOX], [{ folder: "INBOX", uid: 1, from: "mira@acme.example", at: recent(1), attachment: "%PDF" }]);
+    const connection = mailConnection(
+      () => store,
+      () => undefined,
+      (what, error) => assert.fail(`${what}: ${String(error)}`),
+      server.make,
+    );
+    await connection.connect(SIGN_IN, 30);
+    await eventuallyRead(store);
+    const [mira] = store.contacts();
+    const [shown] = store.messages(mira.id, undefined, 10).messages;
+    assert.deepEqual(shown.channel === "mail" && shown.attachments, [{ part: "2", fileName: "offer.pdf", mimetype: "application/pdf" }]);
+    const kept = store.message(mira.id, shown.id);
+    assert.ok(kept?.message.channel === "mail");
+    const fetched = await connection.fetchAttachment(kept.addressId, kept.message, "2");
+    assert.equal(path.basename(fetched.path), "offer.pdf");
+    assert.equal(fs.readFileSync(fetched.path, "utf8"), "%PDF");
+    await connection.fetchAttachment(kept.addressId, kept.message, "2");
+    assert.equal(server.log.filter((entry) => entry.endsWith(" 2")).length, 1, "fetched once");
+    await connection.disconnect();
+  });
+});
+
+/** Waits until the store keeps a mail, as a read under way takes its first. */
+async function eventuallyRead(store: ContactStore): Promise<void> {
+  for (let tries = 0; tries < 200 && !store.contacts().some((contact) => contact.last); tries++) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+/** The contacts process faked: the calls the channels make of it, and the events it posts. */
+interface FakeHost {
+  emit: (event: HostEvent) => void;
+  calls: string[];
+  mailResult: MailConnectResult;
+}
+
+/** The mail account's store, kept in memory. */
+function accountsWith(stored?: { account: MailAccount; password: string }): Pick<MailAccountStore, "get" | "password" | "set" | "remove"> {
+  let kept = stored;
+  return {
+    get: () => kept?.account,
+    password: async () => kept?.password,
+    set: async (account, password) => {
+      kept = { account, password };
+    },
+    remove: () => {
+      kept = undefined;
+    },
+  };
+}
+
+/** The contacts in a fresh folder, their process served by `FakeHost` in this process. */
+function contactsWith(accounts = accountsWith(), newSenderDays = () => 30) {
+  const host: FakeHost = { emit: () => undefined, calls: [], mailResult: { ok: true, folders: ["INBOX"] } };
+  forkUtilitiesInProcess({
+    "contacts-host.js": (emit: (event: unknown) => void) => {
+      host.emit = emit;
+      const call =
+        (name: string) =>
+        (...args: unknown[]) => {
+          // The folder `open` names differs per test; a sign-in by its password alone, the rest are numbers.
+          const shown =
+            name === "open"
+              ? []
+              : args.map((arg) => (typeof arg === "object" ? (arg as { password: string }).password : String(arg as number)));
+          host.calls.push([name, ...shown].join(" "));
+          return name === "mailConnect" ? host.mailResult : undefined;
+        };
+      return Object.fromEntries(
+        [
+          "open",
+          "whatsappConnect",
+          "whatsappLogout",
+          "whatsappWipe",
+          "whatsappAccount",
+          "mailConnect",
+          "mailWipe",
+          "mailSetNewSenderDays",
+          "disconnect",
+        ].map((name) => [name, call(name)]),
+      );
+    },
+  });
+  const whatsappStates: string[] = [];
+  const mailStates: MailStatus[] = [];
+  const notices: string[] = [];
+  const contacts = new Contacts(tempDir("contacts"), accounts, newSenderDays, {
+    changed: () => undefined,
+    whatsappStatus: (status: WhatsAppStatus) =>
+      whatsappStates.push(status.state === "linked" ? `linked${status.connected ? "" : " (offline)"}` : status.state),
+    mailStatus: (status) => mailStates.push(status),
+    notice: (_severity, message) => notices.push(message),
+  });
+  return { contacts, whatsapp: contacts.whatsapp, mail: contacts.mail, host, whatsappStates, mailStates, notices, accounts };
+}
+
+/** Lets the calls and answers in flight settle. */
+async function settle(): Promise<void> {
+  for (let round = 0; round < 10; round++) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+const ACCOUNT = { phone: PHONE, name: "Me", device: "TET" };
+
+function whatsappEvent(event: Extract<HostEvent, { type: "whatsapp" }>["event"]): HostEvent {
+  return { type: "whatsapp", event };
+}
+
+describe("WhatsApp", () => {
+  it("links through a code, then loads the chats the phone hands over", async () => {
+    const { contacts, whatsapp, host, whatsappStates } = contactsWith();
+    assert.deepEqual(await whatsapp.link(), { ok: true });
+    host.emit(whatsappEvent({ type: "qr", qr: "code" }));
+    assert.deepEqual(whatsapp.status(), { state: "linking", qr: "code" });
+    // The phone scanned it: the connection restarts once, then opens as a new login.
+    host.emit(whatsappEvent({ type: "close", reason: "restartRequired" }));
+    host.emit(whatsappEvent({ type: "open", account: ACCOUNT, newLogin: true }));
+    host.emit(whatsappEvent({ type: "synced" }));
+    assert.deepEqual(whatsappStates, ["linking", "linking", "syncing", "linked"]);
+    await settle();
+    assert.deepEqual(host.calls, ["open", "whatsappWipe", "whatsappConnect", "whatsappConnect"]);
+    await contacts.stop();
+  });
+
+  it("tells a code expired when the phone scanned none in time", async () => {
+    const { contacts, whatsapp, host } = contactsWith();
+    await whatsapp.link();
+    host.emit(whatsappEvent({ type: "close", reason: "lost" }));
+    assert.deepEqual(whatsapp.status(), { state: "linking", expired: true });
+    await contacts.stop();
+  });
+
+  it("connects again after a lost connection, waiting longer each time", async (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const { contacts, whatsapp, host } = contactsWith();
+    await whatsapp.link();
+    host.emit(whatsappEvent({ type: "open", account: ACCOUNT, newLogin: false }));
+    host.emit(whatsappEvent({ type: "close", reason: "lost" }));
+    assert.deepEqual(whatsapp.status(), { state: "linked", account: ACCOUNT, connected: false });
+    const connects = (): number => host.calls.filter((call) => call === "whatsappConnect").length;
+    assert.equal(connects(), 1);
+    context.mock.timers.tick(1000);
+    await settle();
+    assert.equal(connects(), 2);
+    host.emit(whatsappEvent({ type: "close", reason: "lost" }));
+    context.mock.timers.tick(1000);
+    await settle();
+    assert.equal(connects(), 2);
+    context.mock.timers.tick(1000);
+    await settle();
+    assert.equal(connects(), 3);
+    await contacts.stop();
+  });
+
+  it("forgets the link the phone took back, and tells so", async () => {
+    const { contacts, whatsapp, host, notices } = contactsWith();
+    await whatsapp.link();
+    host.emit(whatsappEvent({ type: "open", account: ACCOUNT, newLogin: false }));
+    host.emit(whatsappEvent({ type: "close", reason: "loggedOut" }));
+    await settle();
+    assert.deepEqual(whatsapp.status(), { state: "unlinked" });
+    assert.equal(host.calls.filter((call) => call === "whatsappWipe").length, 2);
+    assert.deepEqual(notices, ["WhatsApp was unlinked on the phone"]);
+    await contacts.stop();
+  });
+
+  it("stays off when another client took its place", async (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const { contacts, whatsapp, host, notices } = contactsWith();
+    await whatsapp.link();
+    host.emit(whatsappEvent({ type: "open", account: ACCOUNT, newLogin: false }));
+    host.emit(whatsappEvent({ type: "close", reason: "replaced" }));
+    context.mock.timers.tick(MINUTE_MS * 10);
+    await settle();
+    assert.deepEqual(whatsapp.status(), { state: "linked", account: ACCOUNT, connected: false });
+    assert.equal(host.calls.filter((call) => call === "whatsappConnect").length, 1);
+    assert.equal(notices.length, 1);
+    await contacts.stop();
+  });
+
+  it("unlinks: logged out on the phone, the keys and chats deleted", async () => {
+    const { contacts, whatsapp, host } = contactsWith();
+    await whatsapp.link();
+    host.emit(whatsappEvent({ type: "open", account: ACCOUNT, newLogin: false }));
+    assert.deepEqual(await whatsapp.unlink(), { ok: true });
+    assert.deepEqual(whatsapp.status(), { state: "unlinked" });
+    assert.deepEqual(host.calls.slice(-2), ["whatsappLogout", "whatsappWipe"]);
+    await contacts.stop();
+  });
+});
+
+const MAIL_ACCOUNT: MailAccount = { email: ME, host: "imap.example.com", port: 993 };
+
+describe("Mail", () => {
+  it("signs in once the server took the login, keeping the account and its password", async () => {
+    const accounts = accountsWith();
+    const { contacts, mail, host } = contactsWith(accounts);
+    assert.deepEqual(await mail.signIn({ ...MAIL_ACCOUNT, email: ` ${ME} `, password: "app-pass" }), { ok: true });
+    assert.deepEqual(accounts.get(), MAIL_ACCOUNT);
+    assert.equal(await accounts.password(), "app-pass");
+    assert.deepEqual(mail.status(), { state: "signedIn", account: MAIL_ACCOUNT, connected: true, folders: ["INBOX"] });
+    assert.deepEqual(host.calls, ["open", "mailConnect app-pass 30"]);
+    await contacts.stop();
+  });
+
+  it("answers a refused login in the server's words, keeping nothing", async () => {
+    const accounts = accountsWith();
+    const { contacts, mail, host } = contactsWith(accounts);
+    host.mailResult = { ok: false, refused: true, error: "Invalid credentials" };
+    assert.deepEqual(await mail.signIn({ ...MAIL_ACCOUNT, password: "wrong" }), { ok: false, error: "Invalid credentials" });
+    assert.equal(accounts.get(), undefined);
+    assert.deepEqual(mail.status(), { state: "signedOut" });
+    await contacts.stop();
+  });
+
+  it("refuses an incomplete sign-in before asking the server", async () => {
+    const { contacts, mail, host } = contactsWith();
+    assert.deepEqual(await mail.signIn({ ...MAIL_ACCOUNT, email: "me", password: "app-pass" }), {
+      ok: false,
+      error: "Enter the email address.",
+    });
+    assert.deepEqual(await mail.signIn({ ...MAIL_ACCOUNT, port: 0, password: "app-pass" }), {
+      ok: false,
+      error: "Enter a port between 1 and 65535.",
+    });
+    assert.deepEqual(host.calls, []);
+    await contacts.stop();
+  });
+
+  it("stops at a password the server refuses later, saying so once", async (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const { contacts, mail, host, notices } = contactsWith(accountsWith({ account: MAIL_ACCOUNT, password: "old" }));
+    host.mailResult = { ok: false, refused: true, error: "Invalid credentials" };
+    contacts.start();
+    await settle();
+    assert.deepEqual(mail.status(), { state: "signedIn", account: MAIL_ACCOUNT, connected: false, folders: [], refused: true });
+    assert.deepEqual(notices, ["The mail server refused the password; sign in again"]);
+    context.mock.timers.tick(MINUTE_MS * 10);
+    await settle();
+    assert.equal(host.calls.filter((call) => call.startsWith("mailConnect")).length, 1);
+    await contacts.stop();
+  });
+
+  it("connects again after a lost connection, telling once it failed five times in a row", async (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const { contacts, mail, host, notices } = contactsWith(accountsWith({ account: MAIL_ACCOUNT, password: "app-pass" }));
+    contacts.start();
+    await settle();
+    assert.deepEqual(mail.status(), { state: "signedIn", account: MAIL_ACCOUNT, connected: true, folders: ["INBOX"] });
+    host.mailResult = { ok: false, refused: false, error: "timed out" };
+    host.emit({ type: "mail", event: { type: "close" } });
+    assert.deepEqual(mail.status(), { state: "signedIn", account: MAIL_ACCOUNT, connected: false, folders: ["INBOX"] });
+    for (const wait of [1000, 2000, 4000]) {
+      context.mock.timers.tick(wait);
+      await settle();
+      assert.deepEqual(notices, []);
+    }
+    context.mock.timers.tick(8000);
+    await settle();
+    assert.equal(host.calls.filter((call) => call.startsWith("mailConnect")).length, 5);
+    assert.deepEqual(notices, ["Email cannot connect; TET keeps trying"]);
+    host.mailResult = { ok: true, folders: ["INBOX"] };
+    context.mock.timers.tick(16000);
+    await settle();
+    assert.deepEqual(mail.status(), { state: "signedIn", account: MAIL_ACCOUNT, connected: true, folders: ["INBOX"] });
+    await contacts.stop();
+  });
+
+  it("connects again after the process ended unasked", async (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const { contacts, mail, host } = contactsWith(accountsWith({ account: MAIL_ACCOUNT, password: "app-pass" }));
+    contacts.start();
+    await settle();
+    forkedUtilities
+      .filter((utility) => utility.name === "contacts-host.js")
+      .at(-1)
+      ?.exit(1);
+    await settle();
+    assert.deepEqual(mail.status(), { state: "signedIn", account: MAIL_ACCOUNT, connected: false, folders: ["INBOX"] });
+    context.mock.timers.tick(1000);
+    await settle();
+    assert.deepEqual(host.calls.slice(-2), ["open", "mailConnect app-pass 30"], "opened anew before connecting");
+    await contacts.stop();
+  });
+
+  it("signs out: the mails dropped, the account forgotten", async () => {
+    const accounts = accountsWith({ account: MAIL_ACCOUNT, password: "app-pass" });
+    const { contacts, mail, host } = contactsWith(accounts);
+    contacts.start();
+    await settle();
+    assert.deepEqual(await mail.signOut(), { ok: true });
+    assert.equal(accounts.get(), undefined);
+    assert.deepEqual(mail.status(), { state: "signedOut" });
+    assert.equal(host.calls.at(-1), "mailWipe");
+    await contacts.stop();
+  });
+
+  it("hands the connected account a changed count of days", async () => {
+    let days = 30;
+    const { contacts, mail, host } = contactsWith(accountsWith({ account: MAIL_ACCOUNT, password: "app-pass" }), () => days);
+    contacts.start();
+    await settle();
+    days = 7;
+    mail.newSenderDaysChanged();
+    await settle();
+    assert.equal(host.calls.at(-1), "mailSetNewSenderDays 7");
+    await contacts.stop();
+  });
+});

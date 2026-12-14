@@ -218,10 +218,17 @@ const processBorder = (folder) => ({
 const MAIN_LAYERS = [
   { util: [] },
   { store: ["*"] },
-  { git: [], agents: [], sbx: ["agents"], providers: [], update: [], whatsapp: [] },
+  { git: [], agents: [], sbx: ["agents"], providers: [], update: [], contacts: [] },
   { terminals: [] },
   { ctl: [] },
-  { projects: [], requirements: [], issues: [], "change-requests": ["issues"], tracked: ["issues", "change-requests"], chats: ["tracked"] },
+  {
+    projects: [],
+    requirements: [],
+    issues: [],
+    "change-requests": ["issues"],
+    tracked: ["issues", "change-requests"],
+    "contact-sessions": ["tracked"],
+  },
   {
     ipc: ["*"],
     main: ["*"],
@@ -384,7 +391,7 @@ export default tseslint.config(
   },
   ...layerConfigs("renderer", RENDERER_LAYERS, (area) => [NODE_BUILTIN, ...(area === "lanes" ? [LANE_FOLDER] : [])]),
   {
-    // The utility processes (git-host.ts, explorer-host.ts, whatsapp-host.ts) and the CLI run without electron;
+    // The utility processes (git-host.ts, explorer-host.ts, contacts-host.ts) and the CLI run without electron;
     // `shared/` runs in every process. None of them may import it, and the utility processes may
     // import nothing from the rest of main either but the util/ files listed here, each held to the
     // same — util/utility-client.ts is the main-process side of that boundary.
@@ -396,11 +403,15 @@ export default tseslint.config(
       "src/main/git/explorer-host.ts",
       "src/main/git/image-type.ts",
       "src/main/git/odf-text.ts",
-      "src/main/whatsapp/whatsapp-host.ts",
-      "src/main/whatsapp/whatsapp-module.ts",
-      "src/main/whatsapp/chat-store.ts",
-      "src/main/whatsapp/normalize.ts",
-      "src/main/whatsapp/protocol.ts",
+      "src/main/contacts/contacts-host.ts",
+      "src/main/contacts/contacts-module.ts",
+      "src/main/contacts/contact-store.ts",
+      "src/main/contacts/whatsapp-connection.ts",
+      "src/main/contacts/whatsapp-normalize.ts",
+      "src/main/contacts/mail-connection.ts",
+      "src/main/contacts/mail-normalize.ts",
+      "src/main/contacts/media-file.ts",
+      "src/main/contacts/protocol.ts",
       "src/main/util/linked-git-dir.ts",
       "src/main/util/host-platform.ts",
       "src/main/util/path-inside.ts",

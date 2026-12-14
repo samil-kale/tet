@@ -50,6 +50,7 @@
     "eslint": "^10.8.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "fflate": "^0.8.3",
+    "imapflow": "^2.12.4",
     "jsonc-parser": "^3.3.1",
     "linkify-it": "^6.1.0",
     "lucide-react": "^1.48.0",

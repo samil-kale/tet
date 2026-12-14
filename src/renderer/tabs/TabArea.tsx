@@ -4,7 +4,7 @@ import type { AgentInfo } from "../../shared/types/agents";
 import type { ProjectRef } from "../../shared/types/project";
 import type { TrackedRef } from "../../shared/types/providers";
 import type { LinkRef } from "../../shared/types/terminals";
-import { openChatTab, openTrackedTab, type OpenEditor } from "../editor/editor-tab";
+import { openContactTab, openTrackedTab, type OpenEditor } from "../editor/editor-tab";
 import type { ResolvedRef } from "../resolved-ref";
 import { sameList } from "../identity";
 import { disposeTerminal } from "./terminal-views";
@@ -285,12 +285,12 @@ export const TabArea = memo(function TabArea({
     [onDragEnd, onOpenEditor, resolved.ref, showIn],
   );
 
-  /** A tab's "Open Issue", "Open Pull/Merge Request" or "Open Chat": what its session is linked to,
+  /** A tab's "Open Issue", "Open Pull/Merge Request" or "Open Contact": what its session is linked to,
    *  in the preview tab. */
   const onOpenLinked = useCallback(
     ({ kind, number }: LinkRef) => {
-      if (kind === "chat") {
-        openChatTab(onOpenEditor, resolved.ref, number);
+      if (kind === "contact") {
+        openContactTab(onOpenEditor, resolved.ref, number);
       } else {
         openTrackedTab(onOpenEditor, resolved.ref, { kind, number });
       }

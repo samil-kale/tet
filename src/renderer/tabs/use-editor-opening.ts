@@ -5,7 +5,7 @@ import { sameTracked } from "../../shared/types/providers";
 import { forget } from "../identity";
 import {
   nextEditorTabId,
-  setChatGoneHandler,
+  setContactGoneHandler,
   setIssueGoneHandler,
   setTrackedTabHandler,
   setRevealHandler,
@@ -54,7 +54,7 @@ export function useEditorOpening(
     (ref: ProjectRef, path: string, how: OpenEditor = {}) => {
       const refKey = refKeyOf(ref);
       const open = editorTabsRef.current[refKey]?.find((tab) =>
-        showsSame(tab, { path, commit: how.commit, tracked: how.tracked, chat: how.chat }),
+        showsSame(tab, { path, commit: how.commit, tracked: how.tracked, contact: how.contact }),
       );
       const preview = how.keep ? undefined : previewEditorTab(ref);
       let tabId: string;
@@ -78,7 +78,7 @@ export function useEditorOpening(
         setEditorTabs((current) => ({
           ...current,
           [refKey]: (current[refKey] ?? []).map((tab) =>
-            tab.tabId === tabId ? { ...tab, path, commit: how.commit, tracked: how.tracked, chat: how.chat } : tab,
+            tab.tabId === tabId ? { ...tab, path, commit: how.commit, tracked: how.tracked, contact: how.contact } : tab,
           ),
         }));
       } else {
@@ -86,7 +86,7 @@ export function useEditorOpening(
         openEditorFile(ref, tabId, path, how.keep !== true, how);
         setEditorTabs((current) => ({
           ...current,
-          [refKey]: [...(current[refKey] ?? []), { tabId, ref, path, commit: how.commit, tracked: how.tracked, chat: how.chat }],
+          [refKey]: [...(current[refKey] ?? []), { tabId, ref, path, commit: how.commit, tracked: how.tracked, contact: how.contact }],
         }));
       }
       if (!how.background) {
@@ -167,9 +167,9 @@ export function useEditorOpening(
 
   useEffect(
     () =>
-      setChatGoneHandler((projectId, contactId) => {
+      setContactGoneHandler((contactId, projectId) => {
         for (const [refKey, tabs] of Object.entries(editorTabsRef.current)) {
-          const gone = tabs.filter((tab) => tab.ref.projectId === projectId && tab.chat === contactId);
+          const gone = tabs.filter((tab) => tab.contact === contactId && (projectId === undefined || tab.ref.projectId === projectId));
           if (gone.length > 0) {
             closeEditors(
               refKey,

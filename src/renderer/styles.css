@@ -974,8 +974,8 @@ button.status-bar-item:hover,
 .popup-items,
 .change-request-checks,
 .tracked-view,
-.chat-messages,
-.chat-side {
+.contact-messages,
+.contact-side {
   animation: rows-overflow linear both;
   animation-timeline: scroll(self block);
   animation-range: calc(100% - var(--text-fade)) 100%;
@@ -1855,9 +1855,9 @@ button.change-request-check:hover {
   font-size: var(--tiny-font-size);
 }
 
-/* A contact's chat (`ChatView`): the messages, each its own scroller, beside the side column an issue's
-   tab has. */
-.chat-view {
+/* A contact's tab (`ContactView`): the messages of every channel, each its own scroller, beside the
+   side column an issue's tab has. */
+.contact-view {
   display: flex;
   flex: 1;
   min-height: 0;
@@ -1866,7 +1866,7 @@ button.change-request-check:hover {
   color: var(--tet-editor-foreground);
 }
 
-.chat-messages {
+.contact-messages {
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -1878,7 +1878,7 @@ button.change-request-check:hover {
   user-select: text;
 }
 
-.chat-side {
+.contact-side {
   flex: 0 1 280px;
   min-width: 180px;
   overflow-y: auto;
@@ -1886,7 +1886,7 @@ button.change-request-check:hover {
 }
 
 /* A day's name over its first message. */
-.chat-day {
+.message-day {
   align-self: center;
   margin: 12px 0 4px;
   font-size: var(--small-font-size);
@@ -1894,28 +1894,28 @@ button.change-request-check:hover {
 }
 
 /* A message and, on hover, its button: the contact's on the left, the user's own on the right. */
-.chat-row {
+.message-row {
   display: flex;
   align-items: center;
   gap: 6px;
   max-width: 75%;
 }
 
-.chat-row.own {
+.message-row.own {
   align-self: flex-end;
 }
 
-.chat-row-action {
+.message-row-action {
   flex: none;
   visibility: hidden;
 }
 
-.chat-row:hover > .chat-row-action {
+.message-row:hover > .message-row-action {
   visibility: visible;
 }
 
 /* The contact's bordered as an issue's card, the user's own filled. */
-.chat-bubble {
+.message-bubble {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1925,29 +1925,29 @@ button.change-request-check:hover {
   border-radius: var(--island-radius);
 }
 
-.chat-bubble.own {
+.message-bubble.own {
   border-color: transparent;
   background: var(--tet-textBlockQuote-background);
 }
 
-.chat-text {
+.message-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.chat-time {
+.message-time {
   align-self: flex-end;
   font-size: var(--tiny-font-size);
   color: var(--tet-descriptionForeground);
 }
 
-.chat-deleted {
+.message-deleted {
   font-style: italic;
   color: var(--tet-descriptionForeground);
 }
 
 /* A message's media until it is fetched: its words, a press fetching it. */
-.chat-media-button {
+.message-media-button {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1959,49 +1959,118 @@ button.change-request-check:hover {
   cursor: pointer;
 }
 
-.chat-media-button:hover {
+.message-media-button:hover {
   background: var(--tet-toolbar-hoverBackground);
 }
 
-.chat-media-button:disabled {
+.message-media-button:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
-.chat-media {
+.message-media {
   max-width: 100%;
   max-height: 320px;
   border-radius: var(--border-radius);
 }
 
-.chat-media.chat-sticker {
+.message-media.message-sticker {
   max-height: 160px;
 }
 
-.chat-audio {
+.message-audio {
   width: 280px;
   max-width: 100%;
 }
 
-.chat-notes {
+/* An address or a field of the contact (`ContactSide`): its channel's icon or its name, its value,
+   and the buttons changing it at the end, shown on hover. */
+.contact-side-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.contact-side-value {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.contact-side-row > .icon-button {
+  visibility: hidden;
+}
+
+.contact-side-row:hover > .icon-button {
+  visibility: visible;
+}
+
+/* The channel switch at the end of a contact's bar (`ContactView`). */
+.contact-channel-tabs {
+  display: flex;
+  flex: none;
+  gap: var(--action-gap);
+  padding-right: 4px;
+}
+
+.contact-notes {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-/* A contact's row: its initials where an issue's row has the avatar, its name and, in All Contacts,
-   its projects, over its newest message. */
-.contact-initials {
+/* A mail in a contact's timeline (`MailCard`): bordered as the contact's bubble, its subject, who
+   wrote it to whom, its text and its attachments. */
+.mail-card {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--tet-textBlockQuote-background);
-  font-size: var(--tiny-font-size);
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--tet-app-border);
+  border-radius: var(--island-radius);
 }
 
+.mail-card.own {
+  border-color: transparent;
+  background: var(--tet-textBlockQuote-background);
+}
+
+.mail-subject {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.mail-people {
+  font-size: var(--small-font-size);
+  color: var(--tet-descriptionForeground);
+  overflow-wrap: anywhere;
+}
+
+/* A long text folded to its first lines, fading out over its last rather than being cut off. */
+.message-text.folded {
+  max-height: calc(8 * 1.4em);
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, var(--tet-foreground) calc(100% - var(--text-fade)), transparent);
+}
+
+.mail-unfold {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--tet-textLink-foreground);
+  cursor: pointer;
+}
+
+.mail-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A contact's row: its name and, in All Contacts, its projects, over its channels and newest message;
+   its avatar on the right, as an issue's row has. */
 .contact-name-line {
   display: flex;
   align-items: baseline;
@@ -2013,7 +2082,16 @@ button.change-request-check:hover {
   cursor: default;
 }
 
-.chats-empty {
+/* All Contacts' merge, shown on hover; adding to the project stays, as the row's purpose there. */
+.contact-row .contact-merge {
+  visibility: hidden;
+}
+
+.contact-row:hover .contact-merge {
+  visibility: visible;
+}
+
+.contacts-empty {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -3494,11 +3572,13 @@ button.change-request-check:hover {
   margin-bottom: 0;
 }
 
-.sbx-account-status {
+/* An account's status and its sign-out beside it: the Docker account's, the linked WhatsApp's, the
+   mail account's. */
+.account-status {
   align-items: center;
 }
 
-.sbx-account-status > span {
+.account-status > span {
   flex: 1;
   min-width: 0;
 }
@@ -3625,11 +3705,11 @@ button.change-request-check:hover {
 }
 
 /* A checkbox's label in a field group is a control's, not the group's label; so is what the Info
-   tab's row says beside its name, and what SBX's governance and Docker account say. */
+   tab's row says beside its name, what SBX's governance says and an account's status. */
 .dialog-field .checkbox-label > span,
 .dialog-field .settings-info-row > span:last-child,
 .dialog-field .sbx-governance span,
-.dialog-field .sbx-account-status span {
+.dialog-field .account-status span {
   color: var(--tet-foreground);
 }
 

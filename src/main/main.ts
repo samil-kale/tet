@@ -3,6 +3,8 @@ import { app, BrowserWindow, Menu } from "electron";
 import { AGENTS, homesOf, listAskModels, listInstalledAgents, withAgentHomes } from "./agents";
 import { agentEnv, agentHomes } from "./agents/homes";
 import { AccountStore } from "./providers/accounts";
+import { Contacts } from "./contacts/contacts";
+import { MailAccountStore } from "./contacts/mail-accounts";
 import { RepoCache } from "./providers/repo-cache";
 import { GitLoginStore } from "./git/git-logins";
 import { CONTROL_ENV } from "../shared/ctl";
@@ -46,7 +48,7 @@ import { SbxAccountStore } from "./sbx/sbx-accounts";
 import type { SandboxChannel } from "./sbx/sbx-status";
 import { SbxLocalStore } from "./sbx/sbx-local";
 import { anyAgentInstalled, checkRequirements } from "./requirements";
-import { prepareDataRoot, resolveDataRoot, whatsappDir } from "./store/data-root";
+import { contactsDir, prepareDataRoot, resolveDataRoot } from "./store/data-root";
 import { augmentAgentPath } from "./agents/agent-path";
 import type { TerminalEnv } from "./terminals/pty";
 import { accountEnv, sandboxAccountEnv } from "./terminals/account-env";
@@ -74,7 +76,6 @@ import { settingsAccessOf } from "./settings-access";
 import { SettingsStore } from "./store/settings";
 import { currentTheme } from "./store/theme";
 import { PLATFORM } from "./util/host-platform";
-import { WhatsApp } from "./whatsapp/whatsapp";
 
 dropOuterKept();
 
@@ -159,9 +160,10 @@ const environment: EnvStore = new EnvStore(
 );
 const sbxLocal = new SbxLocalStore(dataRoot);
 const sbxAccounts = new SbxAccountStore(dataRoot);
-const whatsapp = new WhatsApp(whatsappDir(dataRoot), {
-  status: (status) => send("whatsapp:status-changed", status),
-  changed: (change) => send("whatsapp:changed", change),
+const contacts = new Contacts(contactsDir(dataRoot), new MailAccountStore(dataRoot), () => settings.get().contacts.newSenderDays, {
+  changed: (change) => send("contacts:changed", change),
+  whatsappStatus: (status) => send("whatsapp:status-changed", status),
+  mailStatus: (status) => send("mail:status-changed", status),
   notice,
 });
 // Held until the window listens (send), like any notice this early.
@@ -295,7 +297,7 @@ const projectDeps: ProjectDeps = {
   tabManagers,
   records,
   sbxLocal,
-  whatsapp,
+  contacts,
   environment,
   openProjectRef,
   dataRoot,
@@ -304,7 +306,7 @@ const projectDeps: ProjectDeps = {
   notice,
 };
 
-const settingsAccess = settingsAccessOf({ settings, window: appWindow, tabManagers, repositories, keepAwake });
+const settingsAccess = settingsAccessOf({ settings, window: appWindow, tabManagers, repositories, keepAwake, mail: contacts.mail });
 
 const trackedDeps: TrackedDeps = { accounts, dataRoot, repositories, settings: settingsAccess, store, tabManagers };
 const changeRequestDeps: ChangeRequestDeps = { accounts, agentEnv: projectAgentEnv, repositories, settings: settingsAccess, store };
@@ -502,7 +504,7 @@ if (!app.requestSingleInstanceLock()) {
       tracked,
       notice,
       noticeProgress: appWindow.noticeProgress,
-      whatsapp,
+      contacts,
       initialRequirements,
       openWorkspace,
       shutdown,
@@ -514,7 +516,7 @@ if (!app.requestSingleInstanceLock()) {
     startGitProcess();
     startAutoUpdate(installed, releasesUrl, dataRoot, notice, appWindow.noticeProgress);
     changeRequestWatch.start();
-    whatsapp.start();
+    contacts.start();
 
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) {
@@ -560,8 +562,8 @@ function shutdown(relaunch: boolean): void {
       // Before the git process stops, so a command still running (a commit, a push) can end;
       // bounded as the tabs are, and one taking longer dies with the process.
       await Promise.race([repositories.disposeAll(), new Promise((resolve) => setTimeout(resolve, QUIT_TEARDOWN_TIMEOUT_MS))]);
-      // What the WhatsApp process has yet to write goes first, bounded the same way.
-      await Promise.race([whatsapp.stop(), new Promise((resolve) => setTimeout(resolve, QUIT_TEARDOWN_TIMEOUT_MS))]);
+      // What the contacts process has yet to write goes first, bounded the same way.
+      await Promise.race([contacts.stop(), new Promise((resolve) => setTimeout(resolve, QUIT_TEARDOWN_TIMEOUT_MS))]);
       stopGitProcess();
       stopExplorerProcess();
       await controlServer?.close();

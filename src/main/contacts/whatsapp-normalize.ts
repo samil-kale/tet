@@ -12,10 +12,10 @@ import {
   type WAMessage,
   type WAMessageUpdate,
 } from "baileys";
-import type { ChatMedia } from "../../shared/types/chats";
-import type { StoredMessage } from "./protocol";
+import type { MessageMedia } from "../../shared/types/contacts";
+import type { StoredWhatsAppMessage } from "./protocol";
 
-/** The most of a message's text kept: a pasted log cut there, never a chat's whole store. */
+/** The most of a message's text kept: a pasted log cut there, never an address's whole store. */
 const MAX_TEXT = 32 * 1024;
 
 /** One person's chat: a phone number's, or the LID WhatsApp hides it behind. A group, a status, a
@@ -40,7 +40,7 @@ export interface IncomingMessage {
   jid: string;
   altJid?: string;
   pushName?: string;
-  message: StoredMessage;
+  message: StoredWhatsAppMessage;
 }
 
 /** What changes a kept message: a new text, or deleted for everyone. */
@@ -73,10 +73,10 @@ function lengthOf(value: number | Long | null | undefined): number | undefined {
 }
 
 function media(
-  kind: ChatMedia["kind"],
+  kind: MessageMedia["kind"],
   content: { mimetype?: string | null; fileLength?: number | Long | null },
-  extra: Partial<ChatMedia> = {},
-): ChatMedia {
+  extra: Partial<MessageMedia> = {},
+): MessageMedia {
   return {
     kind,
     ...(content.mimetype && { mimetype: content.mimetype }),
@@ -88,7 +88,7 @@ function media(
 /** A message's text and media. */
 interface Content {
   text: string;
-  media?: ChatMedia;
+  media?: MessageMedia;
 }
 
 /** How each kind of content TET shows reads, by its type; any other is a "[Message]". */
@@ -122,7 +122,7 @@ const READERS: Partial<Record<keyof proto.IMessage, (content: proto.IMessage) =>
   pollCreationMessageV3: ({ pollCreationMessageV3: poll }) => ({ text: textOf(`[Poll] ${poll?.name ?? ""}`.trim()) }),
 };
 
-function secondsOf(value: number | null | undefined): Partial<ChatMedia> {
+function secondsOf(value: number | null | undefined): Partial<MessageMedia> {
   const seconds = lengthOf(value);
   return seconds === undefined ? {} : { seconds };
 }
@@ -148,7 +148,8 @@ export function incomingMessage(message: WAMessage): IncomingMessage | undefined
   if (!content) {
     return undefined;
   }
-  const stored: StoredMessage = {
+  const stored: StoredWhatsAppMessage = {
+    channel: "whatsapp",
     id: key.id,
     at: toNumber(message.messageTimestamp ?? 0) * 1000,
     fromMe: key.fromMe === true,

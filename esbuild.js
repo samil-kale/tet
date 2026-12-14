@@ -53,7 +53,7 @@ const noElectron = {
 
 /** Baileys' optional packages, never installed: each is loaded inside a try, and only for sending
  *  (thumbnails, link previews, audio), which TET never does; ws's and pino's own optional ones alike. */
-const WHATSAPP_OPTIONAL = [
+const CONTACTS_OPTIONAL = [
   "sharp",
   "jimp",
   "better-sqlite3",
@@ -76,8 +76,8 @@ const baileysCore = {
   },
 };
 
-/** A module for a utilityProcess: git's CLI wrapper, the Explorer's walk and search, or the linked
- *  WhatsApp account. These modules run without electron (eslint.config.mjs). */
+/** A module for a utilityProcess: git's CLI wrapper, the Explorer's walk and search, or the contacts
+ *  with their WhatsApp and mail accounts. These modules run without electron (eslint.config.mjs). */
 /** @returns {import('esbuild').BuildOptions} */
 function hostConfig(folder, name, { external = [], plugins = [] } = {}) {
   return {
@@ -190,7 +190,7 @@ const testConfig = {
   // has none (helpers/ finds the binary through its own require).
   alias: { electron: "./test/helpers/electron-stub.js", "original-fs": "node:fs" },
   // baileys-core is loaded from its package, which finds its WebAssembly beside it.
-  external: ["node-pty", "esbuild", "baileys-core", ...WHATSAPP_OPTIONAL],
+  external: ["node-pty", "esbuild", "baileys-core", ...CONTACTS_OPTIONAL],
 };
 
 function copyStaticAssets() {
@@ -203,7 +203,7 @@ function copyStaticAssets() {
   for (const file of ["Inter-OFL.txt", "JetBrainsMono-OFL.txt"]) {
     fs.copyFileSync(path.join(__dirname, "src", "renderer", "assets", "fonts", file), path.join(dist, file));
   }
-  // What the WhatsApp host's baileys-core reads (the `baileysCore` plugin).
+  // What the contacts host's baileys-core reads (the `baileysCore` plugin).
   const wasm = path.join(__dirname, "node_modules", "baileys-core", "dist", "wasm");
   fs.mkdirSync(path.join(dist, "wasm"), { recursive: true });
   for (const file of fs.readdirSync(wasm)) {
@@ -228,7 +228,7 @@ async function build() {
     mainConfig,
     hostConfig("git", "git"),
     hostConfig("git", "explorer"),
-    hostConfig("whatsapp", "whatsapp", { external: WHATSAPP_OPTIONAL, plugins: [baileysCore] }),
+    hostConfig("contacts", "contacts", { external: CONTACTS_OPTIONAL, plugins: [baileysCore] }),
     cliConfig("tet-ctl"),
     cliConfig("tet-update"),
     preloadConfig("preload"),

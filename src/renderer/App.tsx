@@ -18,9 +18,10 @@ import { SbxSettingsDialog } from "./dialogs/SbxSettingsDialog";
 import { FilesLane } from "./lanes/files/FilesLane";
 import { GitLane } from "./lanes/git/GitLane";
 import { IssueList } from "./lanes/issues/IssueList";
-import { ContactList } from "./lanes/chats/ContactList";
-import { useWhatsAppStatus } from "./editor/chat/use-whatsapp";
-import { isLinked } from "../shared/types/chats";
+import { ContactList } from "./lanes/contacts/ContactList";
+import { useWhatsAppStatus } from "./editor/contact/use-whatsapp";
+import { useMailStatus } from "./editor/contact/use-mail";
+import { isLinked } from "../shared/types/contacts";
 import { ChangeRequestList } from "./lanes/change-requests/ChangeRequestList";
 import { Notices, notify, showProgress, toggleCenter } from "./ui/Notices";
 import { NoticesCenter } from "./ui/NoticesCenter";
@@ -51,7 +52,7 @@ import { PLATFORM } from "./platform";
 import { DEFAULT_LAYOUT, inOrder, paneOf, tabsOnScreen } from "./tabs/pane-layout";
 import { NO_TABS } from "./tabs/layout-state";
 import { useProjectLayouts } from "./tabs/use-project-layouts";
-import { chatOf, openTrackedTab, trackedNumberOf, workingTreePathOf, type EditorTab } from "./editor/editor-tab";
+import { contactOfTab, openTrackedTab, trackedNumberOf, workingTreePathOf, type EditorTab } from "./editor/editor-tab";
 import { editorLabel, kindOf, terminalLabel, type PaneTab } from "./tabs/pane-tab";
 import { commentOnSelection } from "./editor/annotate-views";
 import { canDiscardRefEdits } from "./editor/editor-views";
@@ -406,13 +407,18 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   });
 
   const activeState = (activeRefKey ? states[activeRefKey] : undefined) ?? EMPTY_REPOSITORY_STATE;
-  /** Where linking WhatsApp stands: the Chats lane waits for a link, dimmed meanwhile. */
+  /** Where the channels stand: the Contacts lane waits for WhatsApp linked or the mail account signed
+   *  in, dimmed meanwhile. */
   const whatsapp = useWhatsAppStatus();
-  const chatsWaiting = whatsapp !== undefined && !isLinked(whatsapp);
-  const disabledLanes = useMemo(() => (chatsWaiting ? { chats: "link WhatsApp in Settings" } : {}), [chatsWaiting]);
+  const mail = useMailStatus();
+  const contactsWaiting = whatsapp !== undefined && !isLinked(whatsapp) && mail?.state === "signedOut";
+  const disabledLanes = useMemo(
+    () => (contactsWaiting ? { contacts: "link WhatsApp or sign in to email in Settings" } : {}),
+    [contactsWaiting],
+  );
   /** Git, files and archive need an active repository or worktree; without one, projects stands
-   *  in for whichever lane was shown. Chats shows nothing until WhatsApp is linked. */
-  const effectiveLane = shownLane === "chats" && chatsWaiting ? null : activeResolved ? shownLane : shownLane ? "projects" : null;
+   *  in for whichever lane was shown. Contacts shows nothing until a channel is there. */
+  const effectiveLane = shownLane === "contacts" && contactsWaiting ? null : activeResolved ? shownLane : shownLane ? "projects" : null;
   // The lanes reading the state keep the one they last showed while hidden: every push would
   // re-render their trees and lists for nobody.
   const gitLaneState = useHeldWhileHidden(activeState, effectiveLane === "git", activeRefKey);
@@ -577,13 +583,13 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
                     onOpenAccounts={openAccounts}
                   />
                 )}
-                {lane === "chats" && activeResolved && !chatsWaiting && (
+                {lane === "contacts" && activeResolved && !contactsWaiting && (
                   <ContactList
                     resolved={activeResolved}
                     shown={shown}
                     projects={projects}
                     loading={whatsapp?.state === "syncing"}
-                    openChat={chatOf(editorTabs[activeResolved.refKey], activeTabId)}
+                    openContact={contactOfTab(editorTabs[activeResolved.refKey], activeTabId)}
                     activeTabId={activeTabId}
                     onOpenFile={openEditor}
                   />
