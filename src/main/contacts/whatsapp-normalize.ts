@@ -5,6 +5,7 @@ import {
   isPnUser,
   jidNormalizedUser,
   normalizeMessageContent,
+  PSA_WID,
   toNumber,
   WAMessageStubType,
   type Contact,
@@ -18,10 +19,19 @@ import type { StoredWhatsAppMessage } from "./protocol";
 /** The most of a message's text kept: a pasted log cut there, never an address's whole store. */
 const MAX_TEXT = 32 * 1024;
 
+/** WhatsApp's own account, telling of its service in a chat of its own: no one, and WhatsApp answers
+ *  no query about it, not even for its profile picture. */
+const ANNOUNCEMENTS = jidNormalizedUser(PSA_WID);
+
+/** Whether the id is WhatsApp's own account (`ANNOUNCEMENTS`). */
+export function isAnnouncements(jid: string): boolean {
+  return jidNormalizedUser(jid) === ANNOUNCEMENTS;
+}
+
 /** One person's chat: a phone number's, or the LID WhatsApp hides it behind. A group, a status, a
- *  broadcast, a channel or a bot is none. */
+ *  broadcast, a channel, a bot or WhatsApp's own account is none. */
 export function isDirectChat(jid: string | null | undefined): jid is string {
-  return !!jid && (isPnUser(jid) === true || isLidUser(jid) === true);
+  return !!jid && (isPnUser(jid) === true || isLidUser(jid) === true) && !isAnnouncements(jid);
 }
 
 /** A user's id without its device, as every chat of theirs names them. */

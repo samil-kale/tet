@@ -20,7 +20,7 @@ import { trackedSessionEntry } from "../editor/tracked/TrackedBar";
 import { trackedSessionsOf, useWatchedSessions } from "../editor/tracked/use-tracked-sessions";
 import { IconButton } from "../ui/IconButton";
 import { ChangeRequestIcon, ContactsIcon, CloseIcon, FilesIcon, IssuesIcon, PlusIcon, ShieldIcon, type IconProps } from "../ui/icons";
-import { contactLabel, useContacts } from "../editor/contact/use-contacts";
+import { contactLabel, useContacts, useShownBy } from "../editor/contact/use-contacts";
 import { TabMark } from "../ui/TabMark";
 import { ProgressBar } from "../ui/ProgressBar";
 import { useDragReorder } from "../ui/drag-reorder";
@@ -119,10 +119,12 @@ const EditorTabLabel = memo(function EditorTabLabel({ tabId, label }: { tabId: s
   return <span className={`tab-label${preview ? " preview" : ""}`}>{tracked ?? label}</span>;
 });
 
-/** A contact's tab label: its name as the contacts now read, in italics while it is the preview. */
+/** A contact's tab label: the name it is shown by as the contacts now read, in italics while it is the
+ *  preview. */
 const ContactTabLabel = memo(function ContactTabLabel({ tabId, contactId }: { tabId: string; contactId: number }) {
   const preview = useEditorPreview(tabId);
   useContacts();
+  useShownBy();
   return <span className={`tab-label${preview ? " preview" : ""}`}>{contactLabel(contactId)}</span>;
 });
 

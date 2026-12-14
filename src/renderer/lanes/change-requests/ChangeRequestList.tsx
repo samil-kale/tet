@@ -30,7 +30,7 @@ import { Section } from "../../ui/Section";
 import { useAgents } from "../../ui/use-agents";
 import { useDropTarget } from "../../ui/use-drop-target";
 import { useScrollMore } from "../../ui/use-scroll-more";
-import { useTrackedRows } from "../../editor/tracked/use-tracked-rows";
+import { trackedNumber, useTrackedRows } from "../../editor/tracked/use-tracked-rows";
 import { ChangeRequestFilterBar } from "./ChangeRequestFilterBar";
 import { useChangeRequests } from "./use-change-requests";
 
@@ -145,7 +145,7 @@ export const ChangeRequestList = memo(function ChangeRequestList({
   const seen = useSeen("change-request", projectId);
   const unread = (row: Row): boolean => isChangeRequestUnread(row, seen);
   // Keyed by the page count too, as the Issues section's rows.
-  const shownRows = useTrackedRows(items, rowsKey ?? {});
+  const shownRows = useTrackedRows(items, rowsKey ?? {}, trackedNumber);
   const scroller = useScrollMore(more);
   const menu = useContextMenu<Row>();
   const agents = useAgents();

@@ -175,7 +175,8 @@ describe("sendContactToAgent", () => {
     assert.equal(made.length, 1);
     assert.equal(made[0].file.name, "contact-7.md");
     assert.deepEqual(made[0].file.attachments, [CHAT.channel === "whatsapp" && CHAT.mediaPath]);
-    assert.match(made[0].file.prompt, /The file:$/);
+    assert.match(made[0].file.prompt, /ask the user whether to mark the message done/);
+    assert.match(made[0].file.prompt, /`tet-ctl contacts-set-done 7 <message-id> on`, its id quoted for your shell: 1:c\n\nThe file:$/);
     assert.deepEqual(links, [{ kind: "contact", number: 7 }]);
   });
 

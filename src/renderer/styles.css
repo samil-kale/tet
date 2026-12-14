@@ -68,6 +68,17 @@ body {
     var(--tet-app-background);
 }
 
+/* index.html's filters: out of the layout, as an inline svg would add a line to the body. */
+.svg-filters {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+#foreground-tint feFlood {
+  flood-color: var(--tet-foreground);
+}
+
 button {
   font: inherit;
   color: inherit;
@@ -819,13 +830,19 @@ button.status-bar-item:hover,
   bottom: 0;
 }
 
-/* Takes the leftover width, so the row's buttons stay at its right edge. */
-.list-main {
-  flex: 1;
+/* A row's label with what follows it on its line: the whole row, or a two-line row's first line (a
+   contact's name and, in All Contacts, its projects). */
+.list-main,
+.contact-name-line {
   display: flex;
   align-items: baseline;
   gap: 7px;
   min-width: 0;
+}
+
+/* Takes the leftover width, so the row's buttons stay at its right edge. */
+.list-main {
+  flex: 1;
 }
 
 .list-label {
@@ -1781,10 +1798,22 @@ button.change-request-check:hover {
   gap: 6px;
 }
 
-/* A group's field and its value on one line (`GroupSection`). */
+/* A group's field and its value on one line (`GroupSection`), and a contact's address or field
+   (`ContactSide`): its channel's icon or its name, its value, the buttons changing it at the end. */
 .tracked-side-row {
   display: flex;
   gap: 8px;
+}
+
+.tracked-side-row:has(> .icon-button, > .line-icon) {
+  align-items: center;
+}
+
+/* A value taking the row's room up to its buttons. */
+.tracked-side-value {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* A session linked to the issue (`SessionsSection`): its agent's icon, then its title over where it
@@ -1816,12 +1845,21 @@ button.change-request-check:hover {
 
 /* Centred on the row's two lines, the icon and text staying at the top. */
 .tracked-session > .icon-button {
-  visibility: hidden;
   align-self: center;
   margin-left: auto;
 }
 
-.tracked-session:hover > .icon-button {
+/* The buttons a row shows on hover alone, keeping their place: a session's in a side column, a
+   contact's address's or field's, All Contacts' merge. */
+.tracked-session > .icon-button,
+.tracked-side-row > .icon-button,
+.contact-row .contact-merge {
+  visibility: hidden;
+}
+
+.tracked-session:hover > .icon-button,
+.tracked-side-row:hover > .icon-button,
+.contact-row:hover .contact-merge {
   visibility: visible;
 }
 
@@ -1885,6 +1923,11 @@ button.change-request-check:hover {
   color: var(--tet-descriptionForeground);
 }
 
+/* A message marked done: the terminal's ANSI green in place of the accent a toggle that is on takes. */
+.icon-button.message-done.active:not(:disabled) {
+  color: var(--tet-terminal-ansiGreen);
+}
+
 /* Inset as an issue's text in its card (`.markdown-body.compact`, whose last paragraph's margin is
    the bottom's). */
 .message-card-body {
@@ -1940,32 +1983,48 @@ button.change-request-check:hover {
   max-height: 160px;
 }
 
+/* A picture opens on a click, as the button it replaces does. */
+img.message-media {
+  cursor: pointer;
+}
+
+/* A recording's player: Chromium's, standing bare in its card as a recording has no words beside
+   it. Its parts are Chromium's pictures, out of reach of `color`, so `#foreground-tint` paints the
+   player whole in the foreground. Chromium's menu stays its own, drawn above the page where no
+   filter reaches. As tall as Chromium's controls: a lower box clips their hover. */
 .message-audio {
   width: 280px;
   max-width: 100%;
+  height: 32px;
+  filter: url(#foreground-tint);
 }
 
-/* An address or a field of the contact (`ContactSide`): its channel's icon or its name, its value,
-   and the buttons changing it at the end, shown on hover. */
-.contact-side-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* Without Chromium's pill, and its play button's box at the card's inset, as an action button at
+   the end of the card's head. */
+.message-audio::-webkit-media-controls-enclosure {
+  border-radius: 0;
+  background: none;
 }
 
-.contact-side-value {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  user-select: text;
+.message-audio::-webkit-media-controls-panel {
+  padding-inline: 0;
 }
 
-.contact-side-row > .icon-button {
-  visibility: hidden;
+/* The time in the app's font, its digits of one width so the timeline beside it holds still. */
+.message-audio::-webkit-media-controls-current-time-display,
+.message-audio::-webkit-media-controls-time-remaining-display,
+video.message-media::-webkit-media-controls-current-time-display,
+video.message-media::-webkit-media-controls-time-remaining-display {
+  font-family: var(--tet-font-family);
+  font-size: var(--tet-font-size);
+  font-variant-numeric: tabular-nums;
 }
 
-.contact-side-row:hover > .icon-button {
-  visibility: visible;
+/* Whole in the tint, without Chromium's glow, which over a video keeps the time readable. */
+.message-audio::-webkit-media-controls-current-time-display,
+.message-audio::-webkit-media-controls-time-remaining-display {
+  opacity: 1;
+  text-shadow: none;
 }
 
 /* The channel switch at the end of a contact's bar (`ContactView`). */
@@ -2017,35 +2076,25 @@ button.change-request-check:hover {
   gap: 6px;
 }
 
-/* A contact's row: its name and, in All Contacts, its projects, over its channels and newest message;
-   its avatar on the right, as an issue's row has. */
-.contact-name-line {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-}
-
+/* A contact's row in All Contacts, which only assigns and merges: it opens nothing. */
 .contact-row.assigns {
   cursor: default;
 }
 
-/* All Contacts' merge, shown on hover; adding to the project stays, as the row's purpose there. */
-.contact-row .contact-merge {
-  visibility: hidden;
+/* A contact's large picture, where the pointer rests on its avatar (`LargePicture`): floats as the
+   menus do, its size fixed so the small picture standing in takes the place the large one fills. */
+.contact-picture-popup {
+  position: fixed;
+  z-index: 27;
+  overflow: hidden;
+  pointer-events: none;
 }
 
-.contact-row:hover .contact-merge {
-  visibility: visible;
-}
-
-.contacts-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 8px;
-  color: var(--tet-descriptionForeground);
+.contact-picture-popup img {
+  display: block;
+  width: 240px;
+  height: 240px;
+  object-fit: cover;
 }
 
 /* Tab area ------------------------------------------------------------------------------- */
@@ -2407,13 +2456,14 @@ button.change-request-check:hover {
 }
 
 /* What floats over the window reads alike: the menus, the status bar's lists, the notification
-   center, the toasts and the annotate mode's island and popup. */
+   center, the toasts, the annotate mode's island and popup, and a contact's large picture. */
 .context-menu,
 .notices-center,
 .status-list,
 .notice,
 .annotate-island,
-.annotate-popup {
+.annotate-popup,
+.contact-picture-popup {
   color: var(--tet-menu-foreground);
   background: var(--tet-menu-background);
   border: 1px solid var(--tet-app-border);
@@ -2426,7 +2476,8 @@ button.change-request-check:hover {
 .status-list,
 .notices,
 .annotate-island,
-.annotate-popup {
+.annotate-popup,
+.contact-picture-popup {
   box-shadow: 0 4px 12px var(--tet-popup-shadow);
 }
 

@@ -1,6 +1,7 @@
 import { SBX_SKILLS_KINDS } from "./sbx-rules";
 import type { ThemeKind } from "./themes";
 import type { AgentId } from "./types/agents";
+import { CHANNELS, type Contact, type ContactMessage, type MailStatus, type WhatsAppStatus } from "./types/contacts";
 import { NOTICE_SEVERITIES, type EditorListing, type EditorReport, type NoticeReport } from "./types/app";
 import type { EnvVarInfo } from "./types/environment";
 import { EXPLORER_SORT_ORDERS, type ExplorerListing } from "./types/files";
@@ -23,7 +24,7 @@ import {
   type TrackedOption,
 } from "./types/providers";
 import type { SbxProblems, SbxProjectSettings, SbxStatus, SbxStoredLocal } from "./types/sbx";
-import { COLOR_SCHEMES, GIT_SETTING_IDS, NOTIFICATION_IDS, PROMPT_IDS, type AppSettings } from "./types/settings";
+import { COLOR_SCHEMES, GIT_SETTING_IDS, NEW_SENDER_DAYS, NOTIFICATION_IDS, PROMPT_IDS, type AppSettings } from "./types/settings";
 import { TERMINAL_STATUSES, type InspectedTab, type TabDescriptor, type TrackedSession } from "./types/terminals";
 
 /**
@@ -74,6 +75,7 @@ export const CONTROL_GROUPS = [
   "App",
   "Settings",
   "Projects",
+  "Contacts",
   "Worktrees",
   "Repository",
   "Tabs",
@@ -191,6 +193,12 @@ export const CONTROL_FLAGS: Readonly<Record<string, "switch" | "value">> = {
   color: "value",
   default: "switch",
   as: "value",
+  all: "switch",
+  channel: "value",
+  limit: "value",
+  before: "value",
+  company: "value",
+  notes: "value",
 };
 
 /** What `--color` takes a profile's color off with. */
@@ -343,6 +351,14 @@ const VERBS = [
     usage: "settings-set-keep-awake <on|off>",
     summary: "Switch keeping the computer awake while an agent works, and a minute after; the display may still turn off. Applies at once.",
     positionals: ["value"],
+  },
+  {
+    verb: "settings-set-contacts",
+    group: "Settings",
+    usage: `settings-set-contacts newSenderDays <${NEW_SENDER_DAYS.min}-${NEW_SENDER_DAYS.max}>`,
+    summary:
+      "How many days back a mail from someone TET does not know yet makes them a contact; one never touched goes again once their last mail is older. Applies at once.",
+    positionals: ["id", "value"],
   },
   {
     verb: "projects-list",
@@ -717,6 +733,40 @@ const VERBS = [
     sandbox: "ownProject",
   },
   {
+    verb: "contacts-send-to-agent",
+    group: "Tabs",
+    usage: "contacts-send-to-agent <id> <message-id> --agent <id> [--background] [TARGET]",
+    summary:
+      "Open a tab of an agent (see agents-list) on a message of the project's contact (its id from contacts-read), as Send to Agent in the contact's tab does, and bring it to the front. Refused for a contact that has a session in the project (contacts-session): a contact has one per project.",
+    positionals: ["contact", "messageId"],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "contacts-link-session",
+    group: "Tabs",
+    usage: "contacts-link-session <id> <tab-id> [TARGET]",
+    summary:
+      "Link a tab's session to the project's contact, as issues-link-session links one to an issue. A session has at most one of each: an issue, a pull or merge request and a contact.",
+    positionals: ["contact", "tabId"],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "contacts-unlink-session",
+    group: "Tabs",
+    usage: "contacts-unlink-session <id> <tab-id> [TARGET]",
+    summary: "Take a tab's session off the project's contact.",
+    positionals: ["contact", "tabId"],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "contacts-session",
+    group: "Tabs",
+    usage: "contacts-session <id> [--project <id>]",
+    summary: "The session linked to the project's contact, as issues-session answers an issue's.",
+    positionals: ["contact"],
+    sandbox: "ownProject",
+  },
+  {
     verb: "commands-list",
     group: "Tabs",
     usage: "commands-list [--project <id>]",
@@ -1016,6 +1066,123 @@ const VERBS = [
     sandbox: "ownProject",
   },
   {
+    verb: "contacts-status",
+    group: "Contacts",
+    usage: "contacts-status",
+    summary:
+      "Where the linked WhatsApp account and the mail account stand, as Settings shows them: the contacts' messages are read from them. TET only reads them, it sends nothing.",
+    positionals: [],
+    sandbox: "any",
+  },
+  {
+    verb: "contacts-list",
+    group: "Contacts",
+    usage: `contacts-list [--all] [--channel <${CHANNELS.join("|")}>] [--project <id>]`,
+    summary:
+      "The project's contacts, newest message first, as the Contacts section lists them: id, name (TET's, \"\" for none), company, notes, fields, projects, addresses, the newest message and whether it is unread. --all lists every contact, as All Contacts does; --channel those writing on it.",
+    positionals: [],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "contacts-unread",
+    group: "Contacts",
+    usage: "contacts-unread [--project <id>]",
+    summary: "The project's contacts with a message since their tab last showed them (id, the name shown, the newest message).",
+    positionals: [],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "contacts-read",
+    group: "Contacts",
+    usage: `contacts-read <id> [--limit <count>] [--before <cursor>] [--channel <${CHANNELS.join("|")}>]`,
+    summary:
+      "A contact and its newest messages of every channel, oldest first (default 50); `older`, where there are more, is the --before that reads the ones before them. Reading marks nothing read (contacts-mark-read).",
+    positionals: ["contact"],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "contacts-mark-read",
+    group: "Contacts",
+    usage: "contacts-mark-read <id>",
+    summary:
+      "Count the contact's messages as seen, as its tab does on screen. In TET alone: WhatsApp and the mail account are told nothing.",
+    positionals: ["contact"],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "contacts-set-done",
+    group: "Contacts",
+    usage: "contacts-set-done <id> <message-id> <on|off>",
+    summary: "Mark a message of the contact (its id from contacts-read) done, or no longer, as the check in the contact's tab does.",
+    positionals: ["contact", "messageId", "value"],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "contacts-update",
+    group: "Contacts",
+    usage: "contacts-update <id> [--name <text>] [--company <text>] [--notes <text>]",
+    summary:
+      "Change what TET keeps of a contact: an empty --name gives back the name its channel gives, an empty --company or --notes empties it.",
+    positionals: ["contact"],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "contacts-set-field",
+    group: "Contacts",
+    usage: "contacts-set-field <id> <name> <value>",
+    summary: "Add a field to a contact (a user id, a customer number), or change the value of the one of that name, in any case.",
+    positionals: ["contact", "field", "value"],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "contacts-remove-field",
+    group: "Contacts",
+    usage: "contacts-remove-field <id> <name>",
+    summary: "Take the field of that name, in any case, off a contact.",
+    positionals: ["contact", "field"],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "contacts-add-to-project",
+    group: "Contacts",
+    usage: "contacts-add-to-project <id> [--project <id>]",
+    summary: "Assign a contact to the project, for its section to list it and its messages to go to the project's agents.",
+    positionals: ["contact"],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "contacts-remove-from-project",
+    group: "Contacts",
+    usage: "contacts-remove-from-project <id> [--project <id>]",
+    summary: "Take a contact off the project; its session there is no longer linked to it.",
+    positionals: ["contact"],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "contacts-merge",
+    group: "Contacts",
+    usage: "contacts-merge <id> --into <id>",
+    summary:
+      "Merge a contact into another, as Merge Into... does: its addresses, messages, projects, fields and sessions move there; name, company and notes stay the other's, unless it has none. contacts-detach splits an address off again.",
+    positionals: ["contact"],
+  },
+  {
+    verb: "contacts-detach",
+    group: "Contacts",
+    usage: "contacts-detach <id> <address-id>",
+    summary:
+      "Split an address (its id from contacts-list) off a contact into a contact of its own, its messages along; refused for a contact's last address.",
+    positionals: ["contact", "addressId"],
+  },
+  {
+    verb: "contacts-add-mail-address",
+    group: "Contacts",
+    usage: "contacts-add-mail-address <id> <email>",
+    summary:
+      "Add an email address to a contact; TET reads the mails from and to it. A contact that has the address already is merged into this one (`merged`).",
+    positionals: ["contact", "email"],
+  },
+  {
     verb: "tabs-run-command",
     group: "Tabs",
     usage: "tabs-run-command <name> [--background] [TARGET]",
@@ -1104,6 +1271,14 @@ const VERBS = [
     summary:
       "Open the project's pull or merge request in the preview tab of the repository or a worktree and bring it to the front, as issues-open opens an issue.",
     positionals: ["number"],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "contacts-open",
+    group: "Editor",
+    usage: "contacts-open <id> [--keep] [--background] [TARGET]",
+    summary: "Open a contact in the preview tab of the repository or a worktree and bring it to the front, as issues-open opens an issue.",
+    positionals: ["contact"],
     sandbox: "ownProject",
   },
   {
@@ -1222,6 +1397,7 @@ export type ControlResults = EveryVerb<{
   "settings-set-git": SettingSaved;
   "settings-set-commit-suggesters": SettingSaved;
   "settings-set-keep-awake": SettingSaved;
+  "settings-set-contacts": SettingSaved;
   "projects-list": Project[];
   "repository-get": RepositoryState;
   "projects-add": Project;
@@ -1333,6 +1509,25 @@ export type ControlResults = EveryVerb<{
   "change-requests-comment": { commented: number };
   "change-requests-approve": { approved: number };
   "change-requests-merge": { autoMerge: number } | { merged: number };
+  "contacts-status": { whatsapp: WhatsAppStatus; mail: MailStatus };
+  "contacts-list": Contact[];
+  "contacts-unread": ({ id: number; name: string } & Pick<Contact, "last">)[];
+  "contacts-read": { contact: Contact; messages: ContactMessage[]; older?: string };
+  "contacts-mark-read": { read: number };
+  "contacts-set-done": { messageId: string; done: boolean };
+  "contacts-update": { updated: number };
+  "contacts-set-field": { set: string; value: string };
+  "contacts-remove-field": { removed: string };
+  "contacts-add-to-project": { added: number; projectId: string };
+  "contacts-remove-from-project": { removed: number; projectId: string };
+  "contacts-merge": { merged: number; into: number };
+  "contacts-detach": { detached: number; contact: number };
+  "contacts-add-mail-address": { added: string; merged?: number };
+  "contacts-open": { opened: number; keep: boolean };
+  "contacts-send-to-agent": TabDescriptor;
+  "contacts-link-session": { linked: number; tabId: string; movedFrom: number | undefined; replacedSession: true | undefined };
+  "contacts-unlink-session": { unlinked: number; tabId: string };
+  "contacts-session": ControlTrackedSession;
 }>;
 
 /** `tet-ctl`'s exit codes, for an agent to branch on. */

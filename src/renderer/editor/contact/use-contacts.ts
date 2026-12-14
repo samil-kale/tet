@@ -1,9 +1,12 @@
 import { useEffect } from "react";
-import { contactName, type Contact } from "../../../shared/types/contacts";
+import type { Contact } from "../../../shared/types/contacts";
+import { layoutChoice } from "../../ui/layout-storage";
 import { createStore, useStore } from "../../ui/store";
+import { SHOWN_BY, shownName, type ContactShownBy } from "./contact-words";
 
-/** Every contact, newest message first, as main last said. */
-const contacts = createStore<readonly Contact[]>([]);
+/** Every contact, newest message first, as main last said; undefined until main first answered. */
+const contacts = createStore<readonly Contact[] | undefined>(undefined);
+const NO_CONTACTS: readonly Contact[] = [];
 /** What listens to messages changing, by the contact's id (`onMessagesChanged`). */
 const messageListeners = new Set<(contactIds: readonly number[]) => void>();
 let watching = false;
@@ -26,6 +29,12 @@ function watch(): void {
 
 /** Every contact, for every view alike. */
 export function useContacts(): readonly Contact[] {
+  return useListedContacts() ?? NO_CONTACTS;
+}
+
+/** The same, undefined until main first answered: for the rows that unfold only once some were there
+ *  before them (`useTrackedRows`). */
+export function useListedContacts(): readonly Contact[] | undefined {
   useEffect(watch, []);
   return useStore(contacts);
 }
@@ -35,11 +44,32 @@ export function contactOf(list: readonly Contact[], id: number): Contact | undef
   return list.find((contact) => contact.id === id);
 }
 
-/** What a contact's tab is called: its name as last read, "Contact" until the contacts are read. Read
- *  once, not followed: a view that shows it calls `useContacts` to draw it again. */
+/** What contacts are shown by, as the Contacts section's header switches it: one for the window, in
+ *  layout storage. */
+const storedShownBy = layoutChoice<ContactShownBy>("contacts-shown-by", SHOWN_BY, "name");
+const shownBy = createStore<ContactShownBy>(storedShownBy.get());
+
+/** What contacts are shown by, for a view to draw them again on the switch. */
+export function useShownBy(): ContactShownBy {
+  return useStore(shownBy);
+}
+
+/** The same, read once: for a question asked now. */
+export function currentShownBy(): ContactShownBy {
+  return shownBy.get();
+}
+
+export function setShownBy(next: ContactShownBy): void {
+  storedShownBy.set(next);
+  shownBy.set(next);
+}
+
+/** What a contact's tab is called: the name it is shown by as last read, "Contact" until the contacts
+ *  are read. Read once, not followed: a view that shows it calls `useContacts` and `useShownBy` to draw
+ *  it again. */
 export function contactLabel(contactId: number): string {
-  const contact = contactOf(contacts.get(), contactId);
-  return contact ? contactName(contact) : "Contact";
+  const contact = contactOf(contacts.get() ?? NO_CONTACTS, contactId);
+  return contact ? shownName(contact, shownBy.get()) : "Contact";
 }
 
 /** Calls `listener` with the contacts whose messages changed, until the answer is called. */

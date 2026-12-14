@@ -12,6 +12,15 @@ import { profileNameKey } from "../../shared/env-rules";
 import type { EnvProfile } from "../../shared/types/environment";
 import { projectRef } from "../../shared/types/project";
 import type { AgentId, AskModelsResult } from "../../shared/types/agents";
+import type {
+  Channel,
+  Contact,
+  ContactChange,
+  ContactMessages,
+  MailStatus,
+  MessageCursor,
+  WhatsAppStatus,
+} from "../../shared/types/contacts";
 import type { EditorListing, EditorReport, NoticeMark, NoticeReport, NoticeSeverity } from "../../shared/types/app";
 import type { ExplorerListing, ExplorerSettings } from "../../shared/types/files";
 import type { CheckoutTarget, GitActionResult, GitCommandResult, RepositoryState } from "../../shared/types/git";
@@ -37,7 +46,7 @@ import type {
   TrackedRef,
 } from "../../shared/types/providers";
 import type { ActionResult } from "../../shared/types/action";
-import type { HandoverResult, TrackedSession, TrackedLinkResult, TabDescriptor, TabRef } from "../../shared/types/terminals";
+import type { HandoverResult, LinkRef, TrackedSession, TrackedLinkResult, TabDescriptor, TabRef } from "../../shared/types/terminals";
 import type { AgentDefinition } from "../agents/agent";
 import type { IssueTrackerInfo, TrackedOption } from "../../shared/types/providers";
 import type { ListPage } from "../providers/provider";
@@ -263,6 +272,30 @@ export interface ChangeRequestOps {
   merge(projectId: string, number: number, whenChecksPass: boolean): Promise<void>;
 }
 
+/** What the Contacts section and a contact's tab do of the contacts, for `tet-ctl`'s contact verbs
+ *  (contact-sessions.ts's `contactOps`); each throws what refused it (`refusable`). */
+export interface ContactOps {
+  /** Every contact, newest message first. */
+  list(): Promise<Contact[]>;
+  /** A page of the contact's messages before `before`, oldest first; of the channel alone where one
+   *  is given. */
+  messages(contactId: number, before: MessageCursor | undefined, limit: number, channel?: Channel): Promise<ContactMessages>;
+  /** Taken off a project, its session there is no longer linked to it. */
+  update(contactId: number, change: ContactChange): Promise<void>;
+  /** `fromId` merged into `intoId`, its sessions moving along. */
+  merge(fromId: number, intoId: number): Promise<void>;
+  /** Answers the id of the contact the address became. */
+  detach(contactId: number, addressId: number): Promise<number>;
+  /** Answers the contact merged in, where another one had the address. */
+  addMailAddress(contactId: number, email: string): Promise<{ merged?: number }>;
+  /** Its messages until `at` counted as seen. */
+  markRead(contactId: number, at: number): Promise<void>;
+  /** The message marked done, or no longer. */
+  setDone(contactId: number, messageId: string, done: boolean): Promise<void>;
+  /** Where the linked WhatsApp account and the mail account stand. */
+  status(): { whatsapp: WhatsAppStatus; mail: MailStatus };
+}
+
 /**
  * Handed over by main.ts, not imported: no electron or node-pty here, so test/main/ctl.test.ts
  * runs the server under plain node with these faked. The same singletons ipc/ holds: a second
@@ -338,8 +371,22 @@ export interface ControlDeps {
   openTracked(ref: ProjectRef, tracked: TrackedRef, keep: boolean, background: boolean): void;
   /** `sandboxOnly` as for `ControlTerminals.createTab`. */
   sendTrackedToAgent(ref: ProjectRef, tracked: TrackedRef, agentId: AgentId, sandboxOnly: boolean): Promise<HandoverResult>;
-  /** tracked.ts's: the session linked to the project's issue or change request, as its tab shows it. */
-  trackedSession(projectId: string, tracked: TrackedRef): TrackedSession | undefined;
+  /** tracked.ts's: the session linked to the project's issue, change request or contact, as its tab
+   *  shows it. */
+  trackedSession(projectId: string, tracked: LinkRef): TrackedSession | undefined;
+  /** contact-sessions.ts's, over the contacts the window's IPC reads. */
+  contacts: ContactOps;
+  /** Opens the contact in the repository's or worktree's preview tab, or a kept tab, and brings it to
+   *  the front unless `background`. */
+  openContact(ref: ProjectRef, contactId: number, keep: boolean, background: boolean): void;
+  /** contact-sessions.ts's; `sandboxOnly` as for `ControlTerminals.createTab`. */
+  sendContactToAgent(
+    ref: ProjectRef,
+    contactId: number,
+    messageId: string,
+    agentId: AgentId,
+    sandboxOnly: boolean,
+  ): Promise<HandoverResult>;
   /** main.ts's teardown: ends every session and quits, optionally relaunching. */
   shutdown(relaunch: boolean): void;
   /** Its process starts with the first resize that draws it. */
@@ -387,11 +434,12 @@ export interface ControlTerminals {
   seenPaths(tabId: string, hostPaths: string[]): Promise<string[]>;
   /** The agent's refusal, or nothing when it went through. */
   renameTab(tabId: string, title: string): Promise<ActionResult>;
-  /** Links the tab's session to the project's issue or change request, or the one it gets; answers
-   *  what refused it. */
-  link(tabId: string, tracked: TrackedRef): TrackedLinkResult;
-  /** Takes the tab's session off the project's issue or change request; answers what refused it. */
-  unlink(tabId: string, tracked: TrackedRef): ActionResult;
+  /** Links the tab's session to the project's issue, change request or contact, or the one it gets;
+   *  answers what refused it. */
+  link(tabId: string, tracked: LinkRef): TrackedLinkResult;
+  /** Takes the tab's session off the project's issue, change request or contact; answers what refused
+   *  it. */
+  unlink(tabId: string, tracked: LinkRef): ActionResult;
   /** `at` is when the hook fired, not arrived (ControlRequest.at). An unknown tab is no error: it
    *  may have closed while its CLI ended the turn. */
   hookEvent(tabId: string, event: HookEvent, payload: string, at: number | undefined, side: CallerSide): HookOutcome;

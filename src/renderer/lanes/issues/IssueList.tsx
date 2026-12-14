@@ -30,7 +30,7 @@ import { useAgents } from "../../ui/use-agents";
 import { useDropTarget } from "../../ui/use-drop-target";
 import { RowSpacer, TWO_LINE_ROW_HEIGHT, useWindowedRows } from "../../ui/use-windowed-rows";
 import { IssueFilterBar } from "./IssueFilterBar";
-import { useTrackedRows } from "../../editor/tracked/use-tracked-rows";
+import { trackedNumber, useTrackedRows } from "../../editor/tracked/use-tracked-rows";
 import { useScrollMore } from "../../ui/use-scroll-more";
 import { useIssues } from "./use-issues";
 
@@ -180,7 +180,7 @@ export const IssueList = memo(function IssueList({
   const seen = useSeen("issue", projectId);
   const unread = (issue: Issue): boolean => isUnread(issue, seen);
   // Keyed by the page count too: the rows a page more brings come as they are, the tracker added none.
-  const shownRows = useTrackedRows(issues, rowsKey ?? {});
+  const shownRows = useTrackedRows(issues, rowsKey ?? {}, trackedNumber);
   const scroller = useScrollMore(more);
   // Not while a row unfolds or folds away: it is then no fixed height.
   const windowing = useWindowedRows(

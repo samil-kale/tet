@@ -72,6 +72,8 @@ export interface FetchedMedia {
   path: string;
   size: number;
   mimetype: string;
+  /** The sender's name of the file, where it gave one that the file is not kept under. */
+  fileName?: string;
 }
 
 /** What connecting to the mail server came to: connected, reading the folders named, or not, and

@@ -4,7 +4,7 @@ import type { TrackedRow } from "../../../shared/types/providers";
 /** How long a row takes to unfold or fold away; the stylesheet's `.tracked-item` transition. */
 const ROW_MS = 350;
 
-export interface TrackedRowItem<T extends TrackedRow = TrackedRow> {
+export interface TrackedRowItem<T = TrackedRow> {
   item: T;
   /** New to the host's list since the one before: it unfolds. */
   entering: boolean;
@@ -12,20 +12,30 @@ export interface TrackedRowItem<T extends TrackedRow = TrackedRow> {
   leaving: boolean;
 }
 
-function settled<T extends TrackedRow>(items: readonly T[] | undefined): TrackedRowItem<T>[] {
+/** An issue's or change request's row, by its number. */
+export function trackedNumber(row: TrackedRow): number {
+  return row.number;
+}
+
+function settled<T>(items: readonly T[] | undefined): TrackedRowItem<T>[] {
   return (items ?? []).map((item) => ({ item, entering: false, leaving: false }));
 }
 
 /**
- * `items` as rows after `previous`: a row new to the list enters, one gone from it stays leaving
- * after the row it stood behind, one that comes back while leaving unfolds again from where it is.
+ * `items` as rows after `previous`, each known by `keyOf`: a row new to the list enters, one gone from
+ * it stays leaving after the row it stood behind, one that comes back while leaving unfolds again from
+ * where it is.
  */
-export function mergeTrackedRows<T extends TrackedRow>(previous: readonly TrackedRowItem<T>[], items: readonly T[]): TrackedRowItem<T>[] {
-  const before = new Map(previous.map((row) => [row.item.number, row]));
-  const rows = items.map((item): TrackedRowItem<T> => ({ item, entering: before.get(item.number)?.entering ?? true, leaving: false }));
+export function mergeTrackedRows<T>(
+  previous: readonly TrackedRowItem<T>[],
+  items: readonly T[],
+  keyOf: (item: T) => number,
+): TrackedRowItem<T>[] {
+  const before = new Map(previous.map((row) => [keyOf(row.item), row]));
+  const rows = items.map((item): TrackedRowItem<T> => ({ item, entering: before.get(keyOf(item))?.entering ?? true, leaving: false }));
   let at = 0;
   for (const row of previous) {
-    const found = rows.findIndex((kept) => kept.item.number === row.item.number);
+    const found = rows.findIndex((kept) => keyOf(kept.item) === keyOf(row.item));
     if (found !== -1) {
       at = found + 1;
       continue;
@@ -37,17 +47,17 @@ export function mergeTrackedRows<T extends TrackedRow>(previous: readonly Tracke
 }
 
 /**
- * The rows of the Issues section and of the change requests section: what the host added or removed
- * enters or leaves, in `ROW_MS`.
+ * The rows of the Issues section, the change requests section and the Contacts section, each known by
+ * `keyOf`: what the host or the contacts added or removed enters or leaves, in `ROW_MS`.
  * The first list and the first under a changed filter come as they are, as they change nothing on
  * the host. Worked out in render, so a row gone never paints without its leaving.
  */
-export function useTrackedRows<T extends TrackedRow>(items: T[] | undefined, filter: object): TrackedRowItem<T>[] {
+export function useTrackedRows<T>(items: readonly T[] | undefined, filter: object, keyOf: (item: T) => number): TrackedRowItem<T>[] {
   const filterKey = JSON.stringify(filter);
   const [state, setState] = useState(() => ({ items, filterKey, rows: settled(items) }));
   if (state.items !== items) {
     const changed = state.items !== undefined && state.filterKey === filterKey;
-    setState({ items, filterKey, rows: changed ? mergeTrackedRows(state.rows, items ?? []) : settled(items) });
+    setState({ items, filterKey, rows: changed ? mergeTrackedRows(state.rows, items ?? [], keyOf) : settled(items) });
   }
 
   const { rows } = state;

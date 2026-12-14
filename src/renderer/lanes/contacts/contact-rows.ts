@@ -1,5 +1,5 @@
 import { addressWords, CHANNELS, contactName, reaches, type Channel, type Contact } from "../../../shared/types/contacts";
-import { previewLine } from "../../editor/contact/contact-words";
+import { previewLine, shownName, type ContactShownBy } from "../../editor/contact/contact-words";
 
 /** What the Contacts lane lists: the project's contacts, or every one, to assign and merge them. */
 export type ContactListView = "contacts" | "all";
@@ -41,7 +41,8 @@ function matches(contact: Contact, words: readonly string[]): boolean {
 
 /**
  * The rows of the Contacts lane, newest message first as main lists them: the active project's
- * contacts, or every one, of `channel` alone where one is picked; those the filter's words match.
+ * contacts, or every one, of `channel` alone where one is picked; those the filter's words match. Each
+ * named as `shownBy` says, its tooltip giving its name and company both.
  */
 export function contactRows(
   contacts: readonly Contact[],
@@ -50,6 +51,7 @@ export function contactRows(
   projectNames: ReadonlyMap<string, string>,
   filter: string,
   channel: Channel | undefined,
+  shownBy: ContactShownBy,
 ): ContactRow[] {
   const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
   return contacts
@@ -60,7 +62,7 @@ export function contactRows(
         matches(contact, words),
     )
     .map((contact) => {
-      const name = contactName(contact);
+      const name = shownName(contact, shownBy);
       const names = contact.projects.flatMap((id) => projectNames.get(id) ?? []).join(", ");
       const addresses = contact.addresses.map(addressWords);
       return {
@@ -70,9 +72,16 @@ export function contactRows(
         projectNames: names,
         channels: view === "all" ? CHANNELS.filter((each) => reaches(contact, each)) : contact.last ? [contact.last.channel] : [],
         detail: view === "all" ? addresses.join(", ") : previewLine(contact.last),
-        tooltip: [name, ...(contact.company ? [contact.company] : []), ...addresses, `Projects: ${names || "none"}`].join("\n"),
+        tooltip: [contactName(contact), ...(contact.company ? [contact.company] : []), ...addresses, `Projects: ${names || "none"}`].join(
+          "\n",
+        ),
       };
     });
+}
+
+/** A row by its contact, as it unfolds and folds away (`useTrackedRows`). */
+export function contactIdOf(row: ContactRow): number {
+  return row.contact.id;
 }
 
 /** The contact's projects with the active one added or taken off. */

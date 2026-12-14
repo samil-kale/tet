@@ -15,6 +15,7 @@ import { startControlServer } from "../../src/main/ctl/ctl-server";
 import { verbs } from "../../src/main/ctl/ctl-verbs";
 import { ControlError, type ControlDeps, type ControlTerminals } from "../../src/main/ctl/ctl-verb";
 import type { EnvAsk } from "../../src/main/ctl/env-requests";
+import type { Contact, ContactMessage } from "../../src/shared/types/contacts";
 import type { EnvProfile, EnvProfileEdit } from "../../src/shared/types/environment";
 import { START_PROFILE } from "../../src/main/store/environment";
 import { tabControlToken } from "../../src/main/terminals/ctl-token";
@@ -103,6 +104,12 @@ interface Calls {
   issueLinks: string[];
   /** What each issue verb that reads or writes the tracker asked, as `verb:projectId:details`. */
   issueCalls: string[];
+  /** What each contact verb asked of the contacts, as `call:contactId:details`. */
+  contactCalls: string[];
+  /** `[refKey, contactId, keep, background]` per contact opened. */
+  contactsOpened: [string, number, boolean, boolean][];
+  /** `[refKey, contactId, messageId, agentId, sandboxOnly]` per tab opened on a contact's message. */
+  contactAgents: [string, number, string, string, boolean][];
   added: string[];
   removed: string[];
   /** `[projectId, profileId]` per environment profile applied to a project. */
@@ -201,6 +208,69 @@ let pushRefused: { error: string; loginUrl?: string } | undefined;
 const LAST_PICKED = { assignee: "mira", reviewer: "jan" };
 
 let calls: Calls;
+
+/** The faked contacts: Mira is PROJECT's, on WhatsApp and mail, unread; Jan OTHER's, named by his
+ *  mail alone; Ole no project's. */
+let contactList: Contact[];
+
+function contacts(): Contact[] {
+  return [
+    {
+      id: 1,
+      name: "Mira",
+      company: "Keller Cars",
+      notes: "",
+      fields: [{ key: "Customer", value: "K-7" }],
+      projects: [PROJECT.id],
+      addresses: [
+        { id: 11, channel: "whatsapp", phone: "49151000000", label: "Mira K." },
+        { id: 12, channel: "mail", email: "mira@example.com", label: "" },
+      ],
+      last: { channel: "whatsapp", at: 2000, fromMe: false, text: "Is it ready?" },
+      unread: true,
+    },
+    {
+      id: 2,
+      name: "",
+      company: "",
+      notes: "",
+      fields: [],
+      projects: [OTHER.id],
+      addresses: [{ id: 21, channel: "mail", email: "jan@example.com", label: "Jan" }],
+      last: { channel: "mail", at: 1000, fromMe: false, text: "Invoice" },
+      unread: true,
+    },
+    {
+      id: 3,
+      name: "Ole",
+      company: "",
+      notes: "",
+      fields: [],
+      projects: [],
+      addresses: [{ id: 31, channel: "mail", email: "ole@example.com", label: "" }],
+      unread: false,
+    },
+  ];
+}
+
+/** Mira's messages, oldest first. */
+const MIRA_MESSAGES: ContactMessage[] = [
+  { channel: "whatsapp", id: "11:a", addressId: 11, at: 1000, fromMe: false, text: "Hello" },
+  {
+    channel: "mail",
+    id: "12:b",
+    addressId: 12,
+    at: 1500,
+    fromMe: true,
+    text: "Almost",
+    subject: "Your car",
+    from: { name: "", email: "desk@example.com" },
+    to: [{ name: "", email: "mira@example.com" }],
+    cc: [],
+    attachments: [],
+  },
+  { channel: "whatsapp", id: "11:c", addressId: 11, at: 2000, fromMe: false, text: "Is it ready?" },
+];
 
 /** The faked store: the names it keeps in its start profile, the default, and in another. */
 let envNames: string[];
@@ -642,15 +712,74 @@ function deps(): ControlDeps {
       calls.issueAgents.push([refKeyOf(ref), number, agentId, sandboxOnly]);
       return number === 404 ? { ok: false, error: "404 Not Found" } : { ok: true, tab: tab("tab-issue") };
     },
-    // Issue 7 has a session in the repository on the strip, issue 8 an archived one in the worktree.
+    // Issue 7 has a session in the repository on the strip, issue 8 an archived one in the worktree;
+    // Mira one in the repository.
     trackedSession: (projectId, { kind, number }) =>
-      projectId !== PROJECT.id || kind !== "issue"
-        ? undefined
-        : number === 7
-          ? { ref: { projectId }, tabId: "tab-2", agentId: "claude", title: "Fix it", archived: false }
-          : number === 8
-            ? { ref: WORKTREE, worktree: "four", tabId: "s-old", agentId: "claude", title: "", archived: true }
-            : undefined,
+      kind === "contact" && projectId === PROJECT.id && number === 1
+        ? { ref: { projectId }, tabId: "tab-2", agentId: "claude", title: "Mira's car", archived: false }
+        : projectId !== PROJECT.id || kind !== "issue"
+          ? undefined
+          : number === 7
+            ? { ref: { projectId }, tabId: "tab-2", agentId: "claude", title: "Fix it", archived: false }
+            : number === 8
+              ? { ref: WORKTREE, worktree: "four", tabId: "s-old", agentId: "claude", title: "", archived: true }
+              : undefined,
+    contacts: {
+      list: async () => structuredClone(contactList),
+      // As the store: oldest first, those before the cursor, of the channel alone where one is given.
+      messages: async (contactId, before, limit, channel) => {
+        calls.contactCalls.push(`messages:${contactId}:${before ? `${before.at}:${before.id}` : "-"}:${limit}:${channel ?? "all"}`);
+        const kept = (contactId === 1 ? MIRA_MESSAGES : []).filter(
+          (message) => (before === undefined || message.at < before.at) && (channel === undefined || message.channel === channel),
+        );
+        return { messages: kept.slice(-limit), more: kept.length > limit };
+      },
+      update: async (contactId, change) => {
+        calls.contactCalls.push(`update:${contactId}:${JSON.stringify(change)}`);
+      },
+      merge: async (fromId, intoId) => {
+        calls.contactCalls.push(`merge:${fromId}:${intoId}`);
+      },
+      // As the store, which refuses an address the contact has not.
+      detach: async (contactId, addressId) => {
+        if (addressId === 99) {
+          throw new Error("The contact has no such address");
+        }
+        calls.contactCalls.push(`detach:${contactId}:${addressId}`);
+        return 4;
+      },
+      // Jan's address merges him in.
+      addMailAddress: async (contactId, email) => {
+        calls.contactCalls.push(`add-mail-address:${contactId}:${email}`);
+        return email === "jan@example.com" ? { merged: 2 } : {};
+      },
+      markRead: async (contactId, at) => {
+        calls.contactCalls.push(`read:${contactId}:${at}`);
+      },
+      // As the store, which refuses a message it no longer keeps.
+      setDone: async (contactId, messageId, done) => {
+        if (messageId === "11:gone") {
+          throw new Error("The message is no longer kept");
+        }
+        calls.contactCalls.push(`done:${contactId}:${messageId}:${done}`);
+      },
+      status: () => ({
+        whatsapp: { state: "linking", qr: "2@code-to-scan", expired: true },
+        mail: {
+          state: "signedIn",
+          account: { email: "desk@example.com", host: "imap.example.com", port: 993 },
+          connected: true,
+          folders: ["INBOX"],
+        },
+      }),
+    },
+    openContact: (ref, contactId, keep, background) => {
+      calls.contactsOpened.push([refKeyOf(ref), contactId, keep, background]);
+    },
+    sendContactToAgent: async (ref, contactId, messageId, agentId, sandboxOnly) => {
+      calls.contactAgents.push([refKeyOf(ref), contactId, messageId, agentId, sandboxOnly]);
+      return messageId === "11:gone" ? { ok: false, error: "The message is not known" } : { ok: true, tab: tab("tab-contact") };
+    },
     shutdown: (relaunch) => {
       calls.shutdown.push(relaunch);
     },
@@ -791,6 +920,9 @@ describe("tet-ctl against the control server", () => {
       issueAgents: [],
       issueLinks: [],
       issueCalls: [],
+      contactCalls: [],
+      contactsOpened: [],
+      contactAgents: [],
       added: [],
       removed: [],
       profilesApplied: [],
@@ -859,6 +991,7 @@ describe("tet-ctl against the control server", () => {
     }
     tab2Session = undefined;
     tab2Working = false;
+    contactList = contacts();
     editorListing = EDITOR_LISTING;
     worktreeEditors = [];
     merging = { checkedOut: "main", changes: [], markers: [], deleteRefused: { ok: false, needsConfirmation: "uncommitted" } };
@@ -1062,6 +1195,16 @@ describe("tet-ctl against the control server", () => {
     assert.equal(settings.general.keepAwake, false);
     assertUsage(await tetCtl(["settings-set-keep-awake", "yes"]), /unknown value: yes/);
     assert.equal(settings.general.keepAwake, false);
+  });
+
+  it("sets how many days back a new sender's mail makes a contact, within its range", async () => {
+    assert.deepEqual((await tetCtl(["settings-set-contacts", "newSenderDays", "60"])).result, { saved: true, restartRequired: false });
+    assert.equal(settings.contacts.newSenderDays, 60);
+    for (const days of ["0", "366", "x"]) {
+      assertUsage(await tetCtl(["settings-set-contacts", "newSenderDays", days]), /whole days from 1 to 365/, days);
+    }
+    assertUsage(await tetCtl(["settings-set-contacts", "oldSenderDays", "60"]), /unknown contacts setting: oldSenderDays/);
+    assert.equal(settings.contacts.newSenderDays, 60);
   });
 
   it("sets a prompt's text, puts TET's own back without one, and refuses an unknown id", async () => {
@@ -1495,6 +1638,176 @@ describe("tet-ctl against the control server", () => {
     assert.equal((await tetCtl(["issues-session", "9"])).result, null);
   });
 
+  it("lists the project's contacts, every one with --all, those of a channel with --channel", async () => {
+    const ids = async (args: string[]): Promise<number[]> => ((await tetCtl(args)).result as Contact[]).map(({ id }) => id);
+    assert.deepEqual(await ids(["contacts-list"]), [1]);
+    assert.deepEqual(await ids(["contacts-list", "--project", OTHER.id]), [2]);
+    assert.deepEqual(await ids(["contacts-list", "--all"]), [1, 2, 3]);
+    assert.deepEqual(await ids(["contacts-list", "--all", "--channel", "whatsapp"]), [1]);
+    assertUsage(await tetCtl(["contacts-list", "--channel", "fax"]), /unknown channel: fax/);
+  });
+
+  it("answers the project's unread contacts by the name they are shown by", async () => {
+    assert.deepEqual((await tetCtl(["contacts-unread"])).result, [
+      { id: 1, name: "Mira", last: { channel: "whatsapp", at: 2000, fromMe: false, text: "Is it ready?" } },
+    ]);
+    assert.deepEqual((await tetCtl(["contacts-unread", "--project", OTHER.id])).result, [
+      { id: 2, name: "Jan", last: { channel: "mail", at: 1000, fromMe: false, text: "Invoice" } },
+    ]);
+  });
+
+  it("reads a contact's newest messages, and with their `older` the ones before them", async () => {
+    const newest = (await tetCtl(["contacts-read", "1", "--limit", "2"])).result as {
+      contact: Contact;
+      messages: ContactMessage[];
+      older?: string;
+    };
+    assert.equal(newest.contact.id, 1);
+    assert.deepEqual(
+      newest.messages.map(({ id }) => id),
+      ["12:b", "11:c"],
+    );
+    assert.equal(newest.older, "1500:12:b");
+    const before = (await tetCtl(["contacts-read", "1", "--limit", "2", "--before", "1500:12:b"])).result;
+    assert.deepEqual(before, { contact: newest.contact, messages: [MIRA_MESSAGES[0]] });
+    await tetCtl(["contacts-read", "1", "--channel", "mail"]);
+    assert.deepEqual(calls.contactCalls, ["messages:1:-:2:all", "messages:1:1500:12:b:2:all", "messages:1:-:50:mail"]);
+    assertUsage(await tetCtl(["contacts-read", "1", "--before", "12b"]), /not a cursor/);
+    assertUsage(await tetCtl(["contacts-read", "four"]), /not a contact id: four/);
+    assertUsage(await tetCtl(["contacts-read", "9"]), /unknown contact: 9/);
+  });
+
+  it("marks a contact read until its newest message", async () => {
+    assert.deepEqual((await tetCtl(["contacts-mark-read", "1"])).result, { read: 1 });
+    // Ole has no message to mark.
+    assert.deepEqual((await tetCtl(["contacts-mark-read", "3"])).result, { read: 3 });
+    assert.deepEqual(calls.contactCalls, ["read:1:2000"]);
+  });
+
+  it("marks a contact's message done and no longer", async () => {
+    assert.deepEqual((await tetCtl(["contacts-set-done", "1", "11:c", "on"])).result, { messageId: "11:c", done: true });
+    assert.deepEqual((await tetCtl(["contacts-set-done", "1", "11:c", "off"])).result, { messageId: "11:c", done: false });
+    assertUsage(await tetCtl(["contacts-set-done", "1", "11:c", "yes"]), /on, off/);
+    assertUsage(await tetCtl(["contacts-set-done", "1", "11:gone", "on"]), /no longer kept/);
+    assert.deepEqual(calls.contactCalls, ["done:1:11:c:true", "done:1:11:c:false"]);
+  });
+
+  it("changes what TET keeps of a contact, an empty text emptying its own", async () => {
+    assert.deepEqual((await tetCtl(["contacts-update", "1", "--name", "", "--notes", "Calls back"])).result, { updated: 1 });
+    assertUsage(await tetCtl(["contacts-update", "1"]), /nothing to change/);
+    assert.deepEqual(calls.contactCalls, ['update:1:{"name":"","notes":"Calls back"}']);
+  });
+
+  it("sets a contact's field, one of the same name in any case taking the new value, and removes one", async () => {
+    assert.deepEqual((await tetCtl(["contacts-set-field", "1", "customer", "K-8"])).result, { set: "customer", value: "K-8" });
+    await tetCtl(["contacts-set-field", "1", "Plan", "Pro"]);
+    assert.deepEqual((await tetCtl(["contacts-remove-field", "1", "CUSTOMER"])).result, { removed: "CUSTOMER" });
+    assertUsage(await tetCtl(["contacts-remove-field", "1", "Plan"]), /contact 1 has no field Plan/);
+    assert.deepEqual(calls.contactCalls, [
+      'update:1:{"fields":[{"key":"customer","value":"K-8"}]}',
+      'update:1:{"fields":[{"key":"Customer","value":"K-7"},{"key":"Plan","value":"Pro"}]}',
+      'update:1:{"fields":[]}',
+    ]);
+  });
+
+  it("assigns a contact to the project and takes it off, changing nothing where it already is", async () => {
+    assert.deepEqual((await tetCtl(["contacts-add-to-project", "3"])).result, { added: 3, projectId: PROJECT.id });
+    await tetCtl(["contacts-add-to-project", "1"]);
+    assert.deepEqual((await tetCtl(["contacts-remove-from-project", "1"])).result, { removed: 1, projectId: PROJECT.id });
+    await tetCtl(["contacts-remove-from-project", "3"]);
+    assert.deepEqual(calls.contactCalls, [`update:3:{"projects":["${PROJECT.id}"]}`, 'update:1:{"projects":[]}']);
+  });
+
+  it("merges a contact into another, detaches an address and adds a mail address", async () => {
+    assert.deepEqual((await tetCtl(["contacts-merge", "3", "--into", "1"])).result, { merged: 3, into: 1 });
+    assertUsage(await tetCtl(["contacts-merge", "1", "--into", "1"]), /into itself/);
+    assertUsage(await tetCtl(["contacts-merge", "1", "--into", "9"]), /unknown contact: 9/);
+    assertUsage(await tetCtl(["contacts-merge", "1"]), /missing contact id/);
+    assert.deepEqual((await tetCtl(["contacts-detach", "1", "12"])).result, { detached: 12, contact: 4 });
+    assertUsage(await tetCtl(["contacts-detach", "1", "99"]), /no such address/);
+    assert.deepEqual((await tetCtl(["contacts-add-mail-address", "3", "ole@example.org"])).result, { added: "ole@example.org" });
+    assert.deepEqual((await tetCtl(["contacts-add-mail-address", "1", "jan@example.com"])).result, {
+      added: "jan@example.com",
+      merged: 2,
+    });
+    assert.deepEqual(calls.contactCalls, [
+      "merge:3:1",
+      "detach:1:12",
+      "add-mail-address:3:ole@example.org",
+      "add-mail-address:1:jan@example.com",
+    ]);
+  });
+
+  it("answers where WhatsApp and the mail account stand, without the code that links a phone", async () => {
+    assert.deepEqual((await tetCtl(["contacts-status"])).result, {
+      whatsapp: { state: "linking", expired: true },
+      mail: {
+        state: "signedIn",
+        account: { email: "desk@example.com", host: "imap.example.com", port: 993 },
+        connected: true,
+        folders: ["INBOX"],
+      },
+    });
+  });
+
+  it("opens any contact in the preview tab, kept or in the background on request", async () => {
+    assert.deepEqual((await tetCtl(["contacts-open", "3"])).result, { opened: 3, keep: false });
+    assert.deepEqual((await tetCtl(["contacts-open", "1", "--keep", "--background", "--worktree", "four"])).result, {
+      opened: 1,
+      keep: true,
+    });
+    assert.deepEqual(calls.contactsOpened, [
+      [PROJECT.id, 3, false, false],
+      [refKeyOf(WORKTREE), 1, true, true],
+    ]);
+  });
+
+  it("opens a tab of an agent on a message of the project's contact and brings it to the front", async () => {
+    assert.deepEqual((await tetCtl(["contacts-send-to-agent", "1", "11:c", "--agent", "claude"])).result, tab("tab-contact"));
+    assert.deepEqual(calls.shown, [[PROJECT.id, "tab-contact"]]);
+    assertUsage(await tetCtl(["contacts-send-to-agent", "3", "31:a", "--agent", "claude"]), /contact 3 is not in one/);
+    assertUsage(await tetCtl(["contacts-send-to-agent", "1", "11:c", "--agent", "shell"]), /a shell tab takes no contact/);
+    assertUsage(await tetCtl(["contacts-send-to-agent", "1", "11:gone", "--agent", "claude"]), /The message is not known/);
+    assert.equal((await tetCtl(["contacts-send-to-agent", "1", "--agent", "claude"])).status, EXIT_CODES.usage, "no message");
+    assert.deepEqual(calls.contactAgents, [
+      [PROJECT.id, 1, "11:c", "claude", false],
+      [PROJECT.id, 1, "11:gone", "claude", false],
+    ]);
+  });
+
+  it("links a tab's session to the project's contact, takes it off and answers it", async () => {
+    assert.deepEqual((await tetCtl(["contacts-link-session", "1", "tab-2"])).result, { linked: 1, tabId: "tab-2", movedFrom: 3 });
+    assertUsage(await tetCtl(["contacts-link-session", "3", "tab-2"]), /contact 3 is not in one/);
+    assert.deepEqual((await tetCtl(["contacts-unlink-session", "1", "tab-2"])).result, { unlinked: 1, tabId: "tab-2" });
+    assert.deepEqual(calls.issueLinks, ["link:contact:tab-2:1", "unlink:contact:tab-2:1"]);
+    assert.deepEqual((await tetCtl(["contacts-session", "1"])).result, {
+      tabId: "tab-2",
+      agentId: "claude",
+      title: "Mira's car",
+      archived: false,
+    });
+    assert.equal((await tetCtl(["contacts-session", "1", "--project", OTHER.id])).result, null);
+  });
+
+  it("reaches from a sandbox its own project's contacts alone", async () => {
+    assertRefused(await tetCtl(["contacts-list", "--all"], FROM_SANDBOX), /--all answers on this machine alone/, "contacts-list --all");
+    assert.deepEqual(
+      ((await tetCtl(["contacts-list"], FROM_SANDBOX)).result as Contact[]).map(({ id }) => id),
+      [1],
+    );
+    for (const args of [
+      ["contacts-read", "3"],
+      ["contacts-update", "3", "--notes", "x"],
+      ["contacts-add-to-project", "3"],
+      ["contacts-open", "3"],
+    ]) {
+      assertUsage(await tetCtl(args, FROM_SANDBOX), /unknown contact: 3/, args[0]);
+    }
+    assert.deepEqual([calls.contactCalls, calls.contactsOpened], [[], []]);
+    await tetCtl(["contacts-send-to-agent", "1", "11:c", "--agent", "claude"], FROM_SANDBOX);
+    assert.deepEqual(calls.contactAgents, [[PROJECT.id, 1, "11:c", "claude", true]]);
+  });
+
   it("reports a saved command that does not exist", async () => {
     assertUsage(await tetCtl(["tabs-run-command", "deploy"]), /no saved command named deploy/);
   });
@@ -1706,6 +2019,10 @@ describe("tet-ctl against the control server", () => {
       ["settings-set-explorer", "sortOrder", "type"],
       ["settings-set-git", "pushOnCommit", "on"],
       ["settings-set-commit-suggesters", "claude"],
+      ["settings-set-contacts", "newSenderDays", "60"],
+      ["contacts-merge", "1", "--into", "2"],
+      ["contacts-detach", "1", "12"],
+      ["contacts-add-mail-address", "1", "mira@example.org"],
       ["app-restart", "--confirm"],
       ["env-request", "GITLAB_TOKEN"],
       ["env-list"],
@@ -1916,7 +2233,29 @@ describe("tet-ctl against the control server", () => {
     const tabVerbs = [["tabs-list"], ["tabs-close", "tab-2"], ["tabs-archive", "tab-2"], ["archive-list"], ["archive-reopen", "s-sbx"]];
     tab2Session = "s2";
     const changeRequestVerbs = [["change-requests-create", "A title"]];
-    for (const args of [...tabVerbs, ["sbx-get"], ["sbx-set-environment", "MODE=1"], ...issueVerbs, ...changeRequestVerbs]) {
+    const contactVerbs = [
+      ["contacts-list"],
+      ["contacts-unread"],
+      ["contacts-read", "1"],
+      ["contacts-mark-read", "1"],
+      ["contacts-set-done", "1", "11:c", "on"],
+      ["contacts-update", "1", "--notes", "x"],
+      ["contacts-set-field", "1", "Plan", "Pro"],
+      ["contacts-remove-field", "1", "Customer"],
+      ["contacts-add-to-project", "1"],
+      ["contacts-remove-from-project", "1"],
+      ["contacts-open", "1"],
+      ["contacts-send-to-agent", "1", "11:c", "--agent", "claude"],
+      ["contacts-session", "1"],
+    ];
+    for (const args of [
+      ...tabVerbs,
+      ["sbx-get"],
+      ["sbx-set-environment", "MODE=1"],
+      ...issueVerbs,
+      ...changeRequestVerbs,
+      ...contactVerbs,
+    ]) {
       assertRefused(await tetCtl([...args, "--project", OTHER.id], FROM_SANDBOX), /own project/, args[0]);
       assert.equal((await tetCtl(args, FROM_SANDBOX)).status, EXIT_CODES.ok, `${args[0]} in its own`);
     }
@@ -1932,6 +2271,7 @@ describe("tet-ctl against the control server", () => {
     assert.deepEqual((await tetCtl(["tabs-create", "--agent", "claude"], FROM_SANDBOX)).result, tab("tab-new"));
     assert.deepEqual(calls.created, ["claude (sandbox only)"]);
     assert.equal((await tetCtl(["version"], FROM_SANDBOX)).status, EXIT_CODES.ok);
+    assert.equal((await tetCtl(["contacts-status"], FROM_SANDBOX)).status, EXIT_CODES.ok);
     assert.equal((await tetCtl(["notices-list"], FROM_SANDBOX)).status, EXIT_CODES.ok);
     assert.equal((await tetCtl(["hook", "stop"], FROM_SANDBOX)).status, EXIT_CODES.ok);
   });
@@ -1946,6 +2286,8 @@ describe("tet-ctl against the control server", () => {
       ["tabs-hand-over", OWN_TAB, "--agent", "claude"],
       ["issues-link-session", "7", OWN_TAB],
       ["issues-unlink-session", "7", OWN_TAB],
+      ["contacts-link-session", "1", OWN_TAB],
+      ["contacts-unlink-session", "1", OWN_TAB],
     ]) {
       assertUsage(await tetCtl(args, FROM_SANDBOX), /runs on this machine/, args[0]);
     }

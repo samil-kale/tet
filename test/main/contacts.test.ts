@@ -44,7 +44,7 @@ describe("whatsapp-normalize", () => {
   it("keeps a person's chat, by number or LID, and nothing else", () => {
     assert.equal(isDirectChat(PN), true);
     assert.equal(isDirectChat(LID), true);
-    for (const jid of ["120363000000000000@g.us", "status@broadcast", "123@newsletter", undefined]) {
+    for (const jid of ["120363000000000000@g.us", "status@broadcast", "123@newsletter", "0@s.whatsapp.net", undefined]) {
       assert.equal(isDirectChat(jid), false, String(jid));
     }
   });
@@ -164,6 +164,20 @@ describe("ContactStore", () => {
     assert.deepEqual(again.contact(again.ownerOf(id)).addresses, [{ id, channel: "whatsapp", phone: PHONE, label: "" }]);
   });
 
+  it("reads no address of WhatsApp's own account, nor the contact it alone made", () => {
+    const dir = tempDir("contacts-store");
+    const store = storeIn(dir);
+    store.ensureWhatsApp("0@s.whatsapp.net", undefined, "0");
+    const id = store.ensureWhatsApp(PN, undefined, PHONE);
+    store.flush();
+    const again = storeIn(dir);
+    assert.equal(again.whatsappAddressOf("0@s.whatsapp.net"), undefined);
+    assert.deepEqual(
+      again.contacts().map((contact) => contact.addresses.map((address) => address.id)),
+      [[id]],
+    );
+  });
+
   it("knows a mail address whatever its case, named as its mails give it until it has a name", () => {
     const store = storeIn(tempDir("contacts-store"));
     const id = store.ensureMail("Mira@Acme.example", "");
@@ -265,6 +279,28 @@ describe("ContactStore", () => {
     assert.equal(store.contact(store.ownerOf(phone)).unread, true, "an answer on WhatsApp reads no mail");
     store.addMessages(email, [mail("re", 4, { fromMe: true })]);
     assert.equal(store.contact(store.ownerOf(phone)).unread, false);
+  });
+
+  it("marks a message done and no longer, kept across a restart and through a channel handing it again", () => {
+    const dir = tempDir("contacts-store");
+    const store = storeIn(dir);
+    const address = store.ensureWhatsApp(PN, undefined, PHONE);
+    const id = store.ownerOf(address);
+    store.addMessages(address, [chat("a", 1), chat("b", 2)]);
+    const done = (kept: ContactStore): string[] =>
+      kept
+        .messages(id, undefined, 10)
+        .messages.filter((message) => message.done)
+        .map((message) => message.text);
+    store.setDone(id, `${address}:a`, true);
+    store.addMessages(address, [chat("a", 1, { text: "a again" })]);
+    assert.deepEqual(done(store), ["a again"]);
+    store.flush();
+    const again = storeIn(dir);
+    assert.deepEqual(done(again), ["a again"]);
+    again.setDone(id, `${address}:a`, false);
+    assert.deepEqual(done(again), []);
+    assert.throws(() => again.setDone(id, `${address}:gone`, true));
   });
 
   it("hands an agent a WhatsApp message's day up to it, and a mail's thread", () => {
@@ -1028,34 +1064,56 @@ function jpegResponse(): Response {
 }
 
 describe("WhatsApp profile pictures", () => {
-  it("are kept by address, forgotten when WhatsApp tells of a new one, and dropped with the chats", () => {
+  it("are kept by address and size, forgotten when WhatsApp tells of a new one, and dropped with the chats", () => {
     const dir = tempDir("contacts-store");
     const store = storeIn(dir);
     const id = store.ensureWhatsApp(PN, undefined, PHONE);
-    assert.deepEqual(store.picture(id), { unknown: true });
-    const file = store.pictureFile(id, "image/jpeg");
+    assert.deepEqual(store.picture(id, "small"), { unknown: true });
+    const file = store.pictureFile(id, "small", "image/jpeg");
+    const large = store.pictureFile(id, "large", "image/jpeg");
     assert.equal(path.basename(file), "picture.jpg");
+    assert.equal(path.basename(large), "picture-large.jpg");
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JPEG);
-    store.setPicture(id, { at: 5, type: "image/jpeg" });
+    store.setPicture(id, "small", { at: 5, type: "image/jpeg" });
+    assert.deepEqual(store.picture(id, "large"), { unknown: true }, "the large one is asked for apart");
+    fs.writeFileSync(large, JPEG);
+    store.setPicture(id, "large", { at: 7, type: "image/jpeg" });
     store.flush();
     const again = storeIn(dir);
-    assert.deepEqual(again.picture(id), { kept: { path: file, type: "image/jpeg" } });
+    assert.deepEqual(again.picture(id, "small"), { kept: { path: file, type: "image/jpeg" } });
+    assert.deepEqual(again.picture(id, "large"), { kept: { path: large, type: "image/jpeg" } });
     assert.deepEqual(again.contact(again.ownerOf(id)).addresses, [{ id, channel: "whatsapp", phone: PHONE, label: "", picture: 5 }]);
 
     again.pictureChanged(id, false);
-    assert.deepEqual(again.picture(id), { unknown: true });
+    assert.deepEqual(again.picture(id, "small"), { unknown: true });
+    assert.deepEqual(again.picture(id, "large"), { unknown: true });
     assert.equal(fs.existsSync(file), false);
+    assert.equal(fs.existsSync(large), false);
     again.pictureChanged(id, true);
-    assert.deepEqual(again.picture(id), { none: true });
+    assert.deepEqual(again.picture(id, "small"), { none: true });
+    assert.deepEqual(again.picture(id, "large"), { none: true });
     assert.equal((again.contact(again.ownerOf(id)).addresses[0] as { picture?: unknown }).picture, "none");
 
     fs.writeFileSync(file, JPEG);
-    again.setPicture(id, { at: 6, type: "image/jpeg" });
-    again.wipe("whatsapp");
-    assert.deepEqual(again.picture(id), { unknown: true });
+    fs.writeFileSync(large, JPEG);
+    again.setPicture(id, "small", { at: 6, type: "image/jpeg" });
+    again.setPicture(id, "large", { at: 6, type: "image/jpeg" });
+    again.setPicture(id, "large", "none");
+    assert.deepEqual(again.picture(id, "small"), { none: true }, "none for one size is none for both");
     assert.equal(fs.existsSync(file), false);
-    assert.deepEqual(again.picture(again.ensureMail("mira@acme.example", "")), { none: true }, "a mail address has none");
+    assert.equal(fs.existsSync(large), false);
+
+    fs.writeFileSync(file, JPEG);
+    fs.writeFileSync(large, JPEG);
+    again.setPicture(id, "small", { at: 8, type: "image/jpeg" });
+    again.setPicture(id, "large", { at: 8, type: "image/jpeg" });
+    again.wipe("whatsapp");
+    assert.deepEqual(again.picture(id, "small"), { unknown: true });
+    assert.deepEqual(again.picture(id, "large"), { unknown: true });
+    assert.equal(fs.existsSync(file), false);
+    assert.equal(fs.existsSync(large), false);
+    assert.deepEqual(again.picture(again.ensureMail("mira@acme.example", ""), "small"), { none: true }, "a mail address has none");
   });
 
   it("are asked of WhatsApp by the address's id once connected, none kept where the contact hides it", async () => {
@@ -1087,24 +1145,28 @@ describe("WhatsApp profile pictures", () => {
       (() => socket) as unknown as Parameters<typeof whatsappConnection>[4],
     );
     await connection.connect();
-    assert.deepEqual(await connection.pictureUrl(id), { offline: true });
+    assert.deepEqual(await connection.pictureUrl(id, "small"), { offline: true });
     await handlers[0]({ "connection.update": { connection: "open" } });
 
-    assert.deepEqual(await connection.pictureUrl(id), { url: "https://pps.whatsapp.net/v/picture" });
-    assert.deepEqual(asked, [`${PN} preview`]);
+    assert.deepEqual(await connection.pictureUrl(id, "small"), { url: "https://pps.whatsapp.net/v/picture" });
+    assert.deepEqual(await connection.pictureUrl(id, "large"), { url: "https://pps.whatsapp.net/v/picture" });
+    assert.deepEqual(asked, [`${PN} preview`, `${PN} image`]);
     answer = () => Promise.reject(Object.assign(new Error("server error"), { data: 500 }));
-    await assert.rejects(connection.pictureUrl(id));
-    assert.deepEqual(store.picture(id), { unknown: true }, "a failure keeps nothing");
+    await assert.rejects(connection.pictureUrl(id, "small"));
+    assert.deepEqual(store.picture(id, "small"), { unknown: true }, "a failure keeps nothing");
     answer = () => Promise.reject(Object.assign(new Error("not-authorized"), { data: 401 }));
-    assert.deepEqual(await connection.pictureUrl(id), { none: true });
-    assert.deepEqual(store.picture(id), { none: true });
+    assert.deepEqual(await connection.pictureUrl(id, "small"), { none: true });
+    assert.deepEqual(store.picture(id, "small"), { none: true });
 
     await handlers[0]({ "contacts.update": [{ id: LID, imgUrl: "changed" }] });
-    assert.deepEqual(store.picture(id), { unknown: true }, "asked for again once WhatsApp tells of a new one");
-    await connection.savePicture(id, JPEG, "image/jpeg");
-    const lookup = store.picture(id);
-    assert.ok("kept" in lookup);
-    assert.deepEqual(fs.readFileSync(lookup.kept.path), JPEG);
+    assert.deepEqual(store.picture(id, "small"), { unknown: true }, "asked for again once WhatsApp tells of a new one");
+    await connection.savePicture(id, "small", JPEG, "image/jpeg");
+    await connection.savePicture(id, "large", JPEG, "image/jpeg");
+    for (const size of ["small", "large"] as const) {
+      const lookup = store.picture(id, size);
+      assert.ok("kept" in lookup);
+      assert.deepEqual(fs.readFileSync(lookup.kept.path), JPEG);
+    }
     await connection.disconnect();
   });
 
@@ -1113,8 +1175,8 @@ describe("WhatsApp profile pictures", () => {
     const file = path.join(tempDir("contacts-picture"), "picture.jpg");
     fs.writeFileSync(file, JPEG);
     host.picture = { kept: { path: file, type: "image/jpeg" } };
-    assert.equal(await contacts.picture(3), `data:image/jpeg;base64,${JPEG.toString("base64")}`);
-    assert.deepEqual(host.calls, ["open", "whatsappPicture 3"]);
+    assert.equal(await contacts.picture(3, "small"), `data:image/jpeg;base64,${JPEG.toString("base64")}`);
+    assert.deepEqual(host.calls, ["open", "whatsappPicture 3 small"]);
     await contacts.stop();
   });
 
@@ -1125,12 +1187,16 @@ describe("WhatsApp profile pictures", () => {
       return Promise.resolve(jpegResponse());
     });
     host.pictureAsked = { url: "https://pps.whatsapp.net/v/picture" };
-    assert.equal(await contacts.picture(3), `data:image/jpeg;base64,${JPEG.toString("base64")}`);
-    assert.deepEqual(fetched, ["https://pps.whatsapp.net/v/picture"]);
+    assert.equal(await contacts.picture(3, "small"), `data:image/jpeg;base64,${JPEG.toString("base64")}`);
+    assert.equal(await contacts.picture(3, "large"), `data:image/jpeg;base64,${JPEG.toString("base64")}`);
+    assert.deepEqual(fetched, ["https://pps.whatsapp.net/v/picture", "https://pps.whatsapp.net/v/picture"]);
     assert.deepEqual(host.calls.slice(1), [
-      "whatsappPicture 3",
-      "whatsappPictureUrl 3",
-      `whatsappSavePicture 3 ${JPEG.length}B image/jpeg`,
+      "whatsappPicture 3 small",
+      "whatsappPictureUrl 3 small",
+      `whatsappSavePicture 3 small ${JPEG.length}B image/jpeg`,
+      "whatsappPicture 3 large",
+      "whatsappPictureUrl 3 large",
+      `whatsappSavePicture 3 large ${JPEG.length}B image/jpeg`,
     ]);
     await contacts.stop();
   });
@@ -1138,14 +1204,15 @@ describe("WhatsApp profile pictures", () => {
   it("asks again while WhatsApp is offline, but never again for one that could not be fetched", async () => {
     let answer: Response = new Response("<html></html>", { headers: { "content-type": "text/html" } });
     const { contacts, host } = contactsWith(undefined, undefined, () => Promise.resolve(answer));
-    assert.equal(await contacts.picture(3), null);
-    assert.equal(await contacts.picture(3), null);
-    assert.equal(host.calls.filter((call) => call === "whatsappPictureUrl 3").length, 2, "offline: asked again");
+    assert.equal(await contacts.picture(3, "small"), null);
+    assert.equal(await contacts.picture(3, "small"), null);
+    assert.equal(host.calls.filter((call) => call === "whatsappPictureUrl 3 small").length, 2, "offline: asked again");
     host.pictureAsked = { url: "https://pps.whatsapp.net/v/picture" };
-    assert.equal(await contacts.picture(3), null);
+    assert.equal(await contacts.picture(3, "small"), null);
     answer = jpegResponse();
-    assert.equal(await contacts.picture(3), null);
-    assert.equal(host.calls.filter((call) => call === "whatsappPictureUrl 3").length, 3, "not an image: given up on");
+    assert.equal(await contacts.picture(3, "small"), null);
+    assert.equal(host.calls.filter((call) => call === "whatsappPictureUrl 3 small").length, 3, "not an image: given up on");
+    assert.ok(await contacts.picture(3, "large"), "the other size is not given up on");
     await contacts.stop();
   });
 
@@ -1157,9 +1224,9 @@ describe("WhatsApp profile pictures", () => {
       return jpegResponse();
     });
     host.pictureAsked = { url: "https://pps.whatsapp.net/v/picture" };
-    const first = contacts.picture(3);
-    const again = contacts.picture(3);
-    const second = contacts.picture(4);
+    const first = contacts.picture(3, "small");
+    const again = contacts.picture(3, "small");
+    const second = contacts.picture(4, "small");
     await settle();
     assert.equal(fetches, 1, "the second waits for the first");
     answers[0].resolve();

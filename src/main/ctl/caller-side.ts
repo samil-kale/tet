@@ -24,6 +24,9 @@ export interface CallerSide extends TabSide {
   reachesTab(tab: InspectedTab | undefined, own: boolean): boolean;
   /** The projects `projects-list` shows it. */
   projects(list: Project[], own: { projectId?: string; worktree?: string }): Project[];
+  /** Whether it reaches every contact, or those of its own project alone: a contact's addresses and
+   *  messages lie outside every project. */
+  readonly reachesAllContacts: boolean;
   /** Refuses an answer that would hand the caller what its side must not see. */
   checkAnswer(entry: ControlVerb, result: unknown, root: string | undefined): Promise<void>;
   /** The file a verb is told to read, `file` being under `root` (the caller's repository or worktree)
@@ -38,6 +41,7 @@ export const HOST_CALLER: CallerSide = {
   holdsTabs: false,
   reachesTab: () => true,
   projects: (list) => list,
+  reachesAllContacts: true,
   checkAnswer: () => Promise.resolve(),
   readFile: async (_root, file) => {
     if (!(await fs.promises.stat(file)).isFile()) {
@@ -52,7 +56,7 @@ export const HOST_CALLER: CallerSide = {
  * agent that runs in a sandbox, held there — a shell would run on this machine. It reaches its own
  * tab and every tab running in a sandbox of its project, never a host tab: that is this machine's,
  * and its output may print the host's control token. It sees its own project only, with the
- * worktrees TET made, whose sandboxes it reaches too.
+ * worktrees TET made, whose sandboxes it reaches too, and the contacts assigned to it.
  */
 export const SANDBOX_CALLER: CallerSide = {
   ...SANDBOX_TAB,
@@ -66,6 +70,7 @@ export const SANDBOX_CALLER: CallerSide = {
         ...entry,
         worktrees: entry.worktrees.filter((worktree) => worktree.key !== undefined),
       })),
+  reachesAllContacts: false,
   checkAnswer: (entry, result, root) =>
     entry.sandboxFile === undefined ? Promise.resolve() : assertSandboxFile(root, result, entry.sandboxFile),
   readFile: (root, file) => readInside(root, file),

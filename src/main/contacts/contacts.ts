@@ -10,6 +10,7 @@ import type {
   MailStatus,
   MediaResult,
   MessageCursor,
+  PictureSize,
   WhatsAppStatus,
 } from "../../shared/types/contacts";
 import { logError } from "../util/error-log";
@@ -25,8 +26,14 @@ import { WhatsApp } from "./whatsapp";
 /** The largest media shown in its tab; a larger one opens in the system's own app. */
 export const MAX_SHOWN_MEDIA_BYTES = 20 * 1024 * 1024;
 
-/** The largest profile picture taken: the small one WhatsApp hands out is a few kilobytes. */
+/** The largest profile picture taken: the small one WhatsApp hands out is a few kilobytes, the large
+ *  one well below it too. */
 const MAX_PICTURE_BYTES = 1024 * 1024;
+
+/** One address's picture of one size, as `Contacts` holds what it asks for. */
+function pictureKey(addressId: number, size: PictureSize): string {
+  return `${addressId} ${size}`;
+}
 
 /** What the contacts and their channels tell the window. */
 export interface ContactsEvents {
@@ -48,12 +55,13 @@ export class Contacts implements ContactsProcess {
   private readonly client: ReturnType<typeof contactsClient>;
   private opened: Promise<void> | undefined;
   private stopped = false;
-  /** The profile pictures being asked for, each once however many rows show its address. */
-  private readonly pictures = new Map<number, Promise<string | null>>();
+  /** The profile pictures being asked for, each once however many rows show its address, by
+   *  `pictureKey`. */
+  private readonly pictures = new Map<string, Promise<string | null>>();
   /** Asking WhatsApp, one picture after the other. */
   private pictureQueue: Promise<unknown> = Promise.resolve();
-  /** The addresses whose picture could not be fetched: not asked for again until a restart. */
-  private readonly picturesFailed = new Set<number>();
+  /** The pictures that could not be fetched, by `pictureKey`: not asked for again until a restart. */
+  private readonly picturesFailed = new Set<string>();
 
   /** `fetchImage` fetches a picture WhatsApp names, through `net`; a stand-in in the tests. */
   constructor(
@@ -139,6 +147,10 @@ export class Contacts implements ContactsProcess {
     await (await this.api()).markRead(contactId, at);
   }
 
+  async setDone(contactId: number, messageId: string, done: boolean): Promise<void> {
+    await (await this.api()).setDone(contactId, messageId, done);
+  }
+
   /** A removed project taken off every contact; nothing to do where no contact was ever kept. */
   async forgetProject(projectId: string): Promise<void> {
     if (fs.existsSync(path.join(this.dir, "contacts.json"))) {
@@ -165,32 +177,33 @@ export class Contacts implements ContactsProcess {
   }
 
   /**
-   * A WhatsApp address's profile picture as a data URL: the one kept, else asked of WhatsApp, one
-   * address after the other, fetched here and kept by the process. Null where there is none to show,
-   * WhatsApp is not connected to ask (asked again on the next call), or it could not be fetched (not
-   * asked for again until a restart).
+   * A WhatsApp address's profile picture of `size` as a data URL: the one kept, else asked of
+   * WhatsApp, one picture after the other, fetched here and kept by the process. Null where there is
+   * none to show, WhatsApp is not connected to ask (asked again on the next call), or it could not be
+   * fetched (not asked for again until a restart).
    */
-  picture(addressId: number): Promise<string | null> {
-    if (this.picturesFailed.has(addressId)) {
+  picture(addressId: number, size: PictureSize): Promise<string | null> {
+    const key = pictureKey(addressId, size);
+    if (this.picturesFailed.has(key)) {
       return Promise.resolve(null);
     }
-    let asked = this.pictures.get(addressId);
+    let asked = this.pictures.get(key);
     if (!asked) {
-      asked = this.pictureOf(addressId)
+      asked = this.pictureOf(addressId, size)
         .catch((error: unknown) => {
-          this.picturesFailed.add(addressId);
+          this.picturesFailed.add(key);
           logError("could not fetch a WhatsApp profile picture", error);
           return null;
         })
-        .finally(() => this.pictures.delete(addressId));
-      this.pictures.set(addressId, asked);
+        .finally(() => this.pictures.delete(key));
+      this.pictures.set(key, asked);
     }
     return asked;
   }
 
-  private async pictureOf(addressId: number): Promise<string | null> {
+  private async pictureOf(addressId: number, size: PictureSize): Promise<string | null> {
     const api = await this.api();
-    const lookup = await api.whatsappPicture(addressId);
+    const lookup = await api.whatsappPicture(addressId, size);
     if ("kept" in lookup) {
       const content = await fs.promises.readFile(lookup.kept.path);
       return `data:${lookup.kept.type};base64,${content.toString("base64")}`;
@@ -198,13 +211,13 @@ export class Contacts implements ContactsProcess {
     if ("none" in lookup) {
       return null;
     }
-    const asked = this.pictureQueue.then(() => this.fetchPicture(api, addressId));
+    const asked = this.pictureQueue.then(() => this.fetchPicture(api, addressId, size));
     this.pictureQueue = asked.catch(() => undefined);
     return asked;
   }
 
-  private async fetchPicture(api: UtilityApi<ContactsModule>, addressId: number): Promise<string | null> {
-    const asked = await api.whatsappPictureUrl(addressId);
+  private async fetchPicture(api: UtilityApi<ContactsModule>, addressId: number, size: PictureSize): Promise<string | null> {
+    const asked = await api.whatsappPictureUrl(addressId, size);
     if (!("url" in asked)) {
       return null;
     }
@@ -213,7 +226,7 @@ export class Contacts implements ContactsProcess {
     if (!image) {
       throw new Error("WhatsApp's picture is no image TET takes");
     }
-    await api.whatsappSavePicture(addressId, image.bytes, image.type);
+    await api.whatsappSavePicture(addressId, size, image.bytes, image.type);
     return `data:${image.type};base64,${image.bytes.toString("base64")}`;
   }
 

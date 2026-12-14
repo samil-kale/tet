@@ -9,6 +9,7 @@ import type {
   ContactMessages,
   MailSignIn,
   MessageCursor,
+  PictureSize,
   WhatsAppAccount,
 } from "../../shared/types/contacts";
 import { ContactStore } from "./contact-store";
@@ -81,10 +82,10 @@ export function contactsModule(
     whatsappLogout: (): Promise<void> => whatsapp.logout(),
     whatsappWipe: (): Promise<void> => whatsapp.wipe(),
     whatsappAccount: (): WhatsAppAccount | undefined => whatsapp.account(),
-    whatsappPicture: (addressId: number): PictureLookup => storeOf().picture(addressId),
-    whatsappPictureUrl: (addressId: number): Promise<PictureAsked> => whatsapp.pictureUrl(addressId),
-    whatsappSavePicture: (addressId: number, bytes: Uint8Array, type: string): Promise<void> =>
-      whatsapp.savePicture(addressId, bytes, type),
+    whatsappPicture: (addressId: number, size: PictureSize): PictureLookup => storeOf().picture(addressId, size),
+    whatsappPictureUrl: (addressId: number, size: PictureSize): Promise<PictureAsked> => whatsapp.pictureUrl(addressId, size),
+    whatsappSavePicture: (addressId: number, size: PictureSize, bytes: Uint8Array, type: string): Promise<void> =>
+      whatsapp.savePicture(addressId, size, bytes, type),
 
     mailConnect: (signIn: MailSignIn, newSenderDays: number): Promise<MailConnectResult> => mail.connect(signIn, newSenderDays),
     mailWipe: (): Promise<void> => mail.wipe(),
@@ -128,6 +129,11 @@ export function contactsModule(
 
     markRead(contactId: number, at: number): void {
       storeOf().markRead(contactId, at);
+      storeOf().flush();
+    },
+
+    setDone(contactId: number, messageId: string, done: boolean): void {
+      storeOf().setDone(contactId, messageId, done);
       storeOf().flush();
     },
 

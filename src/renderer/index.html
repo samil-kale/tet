@@ -11,6 +11,14 @@
     <link rel="stylesheet" href="renderer.css" />
   </head>
   <body>
+    <!-- Filters a stylesheet refers to by id: a filter only resolves from the document itself. -->
+    <svg class="svg-filters" aria-hidden="true">
+      <!-- Paints what it is applied to in one colour (styles.css), keeping each pixel's coverage. -->
+      <filter id="foreground-tint" color-interpolation-filters="sRGB">
+        <feFlood />
+        <feComposite in2="SourceAlpha" operator="in" />
+      </filter>
+    </svg>
     <div id="root"></div>
     <script type="module" src="renderer.js"></script>
   </body>

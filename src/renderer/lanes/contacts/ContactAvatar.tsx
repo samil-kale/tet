@@ -1,44 +1,85 @@
-import { useEffect, useState } from "react";
-import type { Contact } from "../../../shared/types/contacts";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { Contact, PictureSize } from "../../../shared/types/contacts";
 import { initialsOf } from "../../editor/contact/contact-words";
+import { useLatest } from "../../ui/use-latest";
 
-/** Each picture that came, by its address and when it was kept: a row shown again draws it at once. */
+/** How long the pointer rests on an avatar before its large picture shows. */
+const LARGE_PICTURE_DELAY_MS = 1500;
+
+/** How far the large picture stands off the avatar. */
+const LARGE_PICTURE_OFFSET = 8;
+
+/** Each picture that came, by its size and its address's key: a row shown again draws it at once. */
 const pictures = new Map<string, string>();
 
 /** Each picture being asked for, however many rows show its address. */
 const asking = new Map<string, Promise<void>>();
 
+/** The picture of `size` of the address `key` names (its id and when its small one was kept), as it
+ *  came; none until then. */
+function pictureOf(key: string, size: PictureSize): string | undefined {
+  return pictures.get(`${size} ${key}`);
+}
+
+/** Asks main for the address's picture of `size`, once however many ask: what does not come is asked
+ *  for again on the next call, main answering at once for one it gave up on. */
+function askPicture(addressId: number, key: string, size: PictureSize): Promise<void> {
+  const cacheKey = `${size} ${key}`;
+  let asked = asking.get(cacheKey);
+  if (!asked) {
+    asked = window.tet.contacts
+      .picture(addressId, size)
+      .then((image) => {
+        if (image !== null) {
+          pictures.set(cacheKey, image);
+        }
+      })
+      .finally(() => asking.delete(cacheKey));
+    asking.set(cacheKey, asked);
+  }
+  return asked;
+}
+
+/** An avatar the pointer rests on: its address, the small picture it shows, and where it stands. */
+export interface PictureHover {
+  addressId: number;
+  key: string;
+  small: string;
+  anchor: DOMRect;
+}
+
 /**
  * A contact's avatar: the profile picture of its first WhatsApp address that has one to show, else
  * the first letters of its name. A picture is asked for only while its row is shown, and one not kept
  * yet only while WhatsApp is connected (`online`); what does not come is asked for again next time
- * the row is shown, main answering at once for an address it gave up on.
+ * the row is shown. The pointer resting on a picture (`LARGE_PICTURE_DELAY_MS`) is told (`onHover`),
+ * for `LargePicture`; leaving it or pressing a button ends it. Its row's tooltip gives way to it.
  */
-export function ContactAvatar({ contact, name, online }: { contact: Contact; name: string; online: boolean }) {
+export function ContactAvatar({
+  contact,
+  name,
+  online,
+  onHover,
+}: {
+  contact: Contact;
+  name: string;
+  online: boolean;
+  onHover: (hover: PictureHover | undefined) => void;
+}) {
   const address = contact.addresses.find((entry) => entry.channel === "whatsapp" && entry.picture !== "none");
   const addressId = address?.id;
   const kept = address?.channel === "whatsapp" ? address.picture : undefined;
   const key = addressId === undefined ? undefined : `${addressId}:${kept ?? "new"}`;
   const [, setCame] = useState<string>();
+  const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const told = useRef(false);
 
   useEffect(() => {
-    if (addressId === undefined || key === undefined || pictures.has(key) || (kept === undefined && !online)) {
+    if (addressId === undefined || key === undefined || pictureOf(key, "small") !== undefined || (kept === undefined && !online)) {
       return;
     }
     let current = true;
-    let asked = asking.get(key);
-    if (!asked) {
-      asked = window.tet.contacts
-        .picture(addressId)
-        .then((image) => {
-          if (image !== null) {
-            pictures.set(key, image);
-          }
-        })
-        .finally(() => asking.delete(key));
-      asking.set(key, asked);
-    }
-    void asked.then(() => {
+    void askPicture(addressId, key, "small").then(() => {
       if (current) {
         setCame(key);
       }
@@ -48,6 +89,83 @@ export function ContactAvatar({ contact, name, online }: { contact: Contact; nam
     };
   }, [addressId, key, kept, online]);
 
-  const image = key === undefined ? undefined : pictures.get(key);
-  return <span className="user-avatar">{image === undefined ? initialsOf(name) : <img src={image} alt="" draggable={false} />}</span>;
+  const leave = (): void => {
+    clearTimeout(resting.current);
+    if (told.current) {
+      told.current = false;
+      onHover(undefined);
+    }
+  };
+  // A row scrolled out of the window, or its contact gone, takes its large picture along.
+  const latestLeave = useLatest(leave);
+  useEffect(() => () => latestLeave.current(), [latestLeave]);
+
+  const image = key === undefined ? undefined : pictureOf(key, "small");
+  if (addressId === undefined || key === undefined || image === undefined) {
+    return <span className="user-avatar">{initialsOf(name)}</span>;
+  }
+  return (
+    <span
+      className="user-avatar"
+      title=""
+      onPointerEnter={(event) => {
+        const avatar = event.currentTarget;
+        clearTimeout(resting.current);
+        resting.current = setTimeout(() => {
+          told.current = true;
+          onHover({ addressId, key, small: image, anchor: avatar.getBoundingClientRect() });
+        }, LARGE_PICTURE_DELAY_MS);
+      }}
+      onPointerLeave={leave}
+      onPointerDown={leave}
+    >
+      <img src={image} alt="" draggable={false} />
+    </span>
+  );
+}
+
+/**
+ * The large picture of the avatar the pointer rests on (`ContactAvatar`), right of it, on its other
+ * side where the window has no room: the small one stands in until the large one came, and stays
+ * where it does not (WhatsApp not connected to ask). Placed on the node before it paints, as
+ * `ContextMenu` places itself.
+ */
+export function LargePicture({ hover }: { hover: PictureHover }) {
+  const { addressId, key, small, anchor } = hover;
+  const [, setCame] = useState<string>();
+  const popup = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (pictureOf(key, "large") !== undefined) {
+      return;
+    }
+    let current = true;
+    void askPicture(addressId, key, "large").then(() => {
+      if (current) {
+        setCame(key);
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [addressId, key]);
+
+  useLayoutEffect(() => {
+    const element = popup.current;
+    if (!element) {
+      return;
+    }
+    const { width, height } = element.getBoundingClientRect();
+    const right = anchor.right + LARGE_PICTURE_OFFSET;
+    const left = right + width > window.innerWidth ? anchor.left - LARGE_PICTURE_OFFSET - width : right;
+    const top = Math.min(anchor.top + anchor.height / 2 - height / 2, window.innerHeight - height);
+    element.style.left = `${Math.max(0, left)}px`;
+    element.style.top = `${Math.max(0, top)}px`;
+  });
+
+  return (
+    <div ref={popup} className="contact-picture-popup">
+      <img src={pictureOf(key, "large") ?? small} alt="" draggable={false} />
+    </div>
+  );
 }

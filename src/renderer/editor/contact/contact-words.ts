@@ -1,5 +1,16 @@
-import { mediaWords, type ContactMessage, type MessagePreview } from "../../../shared/types/contacts";
+import { contactName, mediaWords, type Contact, type ContactMessage, type MessagePreview } from "../../../shared/types/contacts";
 import { dayOf } from "../tracked/tracked-words";
+
+/** What every view shows a contact by: its name, or its company (`useShownBy`). */
+export type ContactShownBy = "name" | "company";
+
+export const SHOWN_BY: readonly ContactShownBy[] = ["name", "company"];
+
+/** The name a contact is shown by: its company where contacts are shown by theirs and it has one, else
+ *  `contactName`. */
+export function shownName(contact: Pick<Contact, "name" | "company" | "addresses">, by: ContactShownBy): string {
+  return by === "company" && contact.company ? contact.company : contactName(contact);
+}
 
 /** A message's time of day, as the timeline shows it under its text. */
 export function timeOf(at: number): string {

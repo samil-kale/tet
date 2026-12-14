@@ -1,9 +1,11 @@
 import * as fs from "node:fs";
-import { shell } from "electron";
+import * as path from "node:path";
+import { pipeline } from "node:stream/promises";
+import { app, dialog, shell } from "electron";
 import { attempt, errorMessage } from "../../shared/errors";
 import type { ActionResult } from "../../shared/types/action";
 import type { AgentId } from "../../shared/types/agents";
-import type { Channel, MessageCursor } from "../../shared/types/contacts";
+import type { Channel, MediaSaveResult, MessageCursor, PictureSize } from "../../shared/types/contacts";
 import type { ProjectRef } from "../../shared/types/project";
 import { addMailAddress, mergeContacts, sendContactToAgent, updateContact, type ContactDeps } from "../contact-sessions";
 import { logError } from "../util/error-log";
@@ -33,8 +35,11 @@ export function registerContactsIpc({
   on("contacts:mark-read", (_event, contactId: number, at: number) => {
     contacts.markRead(contactId, at).catch((error: unknown) => logError("could not mark a contact read", error));
   });
+  handle("contacts:set-done", (_event, contactId: number, messageId: string, done: boolean) =>
+    attempt(() => contacts.setDone(contactId, messageId, done)),
+  );
   handle("contacts:media", (_event, contactId: number, messageId: string) => contacts.media(contactId, messageId));
-  handle("contacts:picture", (_event, addressId: number) => contacts.picture(addressId));
+  handle("contacts:picture", (_event, addressId: number, size: PictureSize) => contacts.picture(addressId, size));
   /** A contact's file is opened like any other the OS would run: shown in its folder instead. */
   handle("contacts:open-media", async (_event, contactId: number, messageId: string, part?: string): Promise<ActionResult> => {
     try {
@@ -46,6 +51,22 @@ export function registerContactsIpc({
       }
       const error = await shell.openPath(media.path);
       return error ? { ok: false, error } : { ok: true };
+    } catch (error) {
+      return { ok: false, error: errorMessage(error) };
+    }
+  });
+  /** Fetched first, then asked where to, in the downloads folder under the sender's file name. Copied
+   *  anew rather than by `copyFile`, which would keep the mode the media is kept with, the user's alone. */
+  handle("contacts:save-media", async (_event, contactId: number, messageId: string, part?: string): Promise<MediaSaveResult> => {
+    try {
+      const media = await contacts.fetchMedia(contactId, messageId, part);
+      const name = path.basename(media.fileName ?? media.path);
+      const picked = await dialog.showSaveDialog({ defaultPath: path.join(app.getPath("downloads"), name) });
+      if (picked.canceled || !picked.filePath) {
+        return { ok: true };
+      }
+      await pipeline(fs.createReadStream(media.path), fs.createWriteStream(picked.filePath));
+      return { ok: true, saved: path.basename(picked.filePath) };
     } catch (error) {
       return { ok: false, error: errorMessage(error) };
     }

@@ -44,6 +44,8 @@ interface MessageBase {
   fromMe: boolean;
   /** Its text; for WhatsApp, its media's caption, "" for neither. */
   text: string;
+  /** The user marked it done in its tab. */
+  done?: true;
 }
 
 /** One WhatsApp message: the contact's, or the user's own, written on the phone. */
@@ -78,12 +80,18 @@ export interface MessagePreview {
   media?: MediaKind;
 }
 
+/** A WhatsApp address's profile picture in either size: the small one its contact's row shows, and the
+ *  large one shown while the pointer rests on it. */
+export const PICTURE_SIZES = ["small", "large"] as const;
+
+export type PictureSize = (typeof PICTURE_SIZES)[number];
+
 /**
  * One way a contact writes: a WhatsApp number (none where WhatsApp hides it) or an email address,
  * with the name the channel gives it — the phone's address book, a mail's sender — "" for none. Its id
  * is TET's own and stays with it when it moves to another contact. A WhatsApp address's `picture` is
- * when its profile picture was fetched and kept (`contacts.picture`), "none" where there is none to
- * show, and unset until it was asked for.
+ * when its small profile picture was fetched and kept (`contacts.picture`), "none" where there is none
+ * to show, and unset until it was asked for.
  */
 export type ContactAddress =
   | { id: number; channel: "whatsapp"; phone?: string; label: string; picture?: number | "none" }
@@ -142,6 +150,10 @@ export interface ContactMessages {
  *  the system's own app (`contacts.openMedia`). */
 export type MediaResult = (ActionDone & ({ dataUrl: string } | { tooLarge: true })) | ActionRefused;
 
+/** What saving a copy of a message's media or a mail's attachment came to: saved under the file name
+ *  `saved`, none where the user cancelled the dialog, or refused. */
+export type MediaSaveResult = (ActionDone & { saved?: string }) | ActionRefused;
+
 /** What adding a mail address to a contact came to: done, naming the contact merged in where the address
  *  was another's (its tabs to close), or refused. */
 export type AddressAdded = (ActionDone & { merged?: number }) | ActionRefused;
@@ -188,6 +200,12 @@ export interface MailSignIn extends MailAccount {
  */
 export type MailStatus =
   { state: "signedOut" } | { state: "signedIn"; account: MailAccount; connected: boolean; folders: string[]; refused?: true };
+
+/** What a contact's tab is called as a file: in its tab, in the layout that brings it back, and where
+ *  `tet-ctl contacts-open` opens it. */
+export function contactFileName(contactId: number): string {
+  return `contact-${contactId}`;
+}
 
 /** An address in words: a number with its plus, an email address as it is. */
 export function addressWords(address: ContactAddress): string {

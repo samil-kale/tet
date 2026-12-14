@@ -97,14 +97,15 @@ export function useEditorOpening(
     [activateTab, editorTabsRef, setEditorTabs],
   );
 
-  // A file, issue or change request the control channel asked for, brought to front unless in the background.
+  // A file, issue, change request or contact the control channel asked for, brought to front unless in
+  // the background.
   useEffect(
     () =>
-      window.tet.repository.onOpenEditor(({ ref, path, keep, background, tracked }) => {
+      window.tet.repository.onOpenEditor(({ ref, path, keep, background, tracked, contact }) => {
         if (!background) {
           activateRef(refKeyOf(ref));
         }
-        openEditor(ref, path, { keep, background, tracked });
+        openEditor(ref, path, { keep, background, tracked, contact });
       }),
     [openEditor, activateRef],
   );

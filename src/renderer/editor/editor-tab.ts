@@ -1,4 +1,5 @@
 import type { AgentId } from "../../shared/types/agents";
+import { contactFileName } from "../../shared/types/contacts";
 import type { ProjectRef } from "../../shared/types/project";
 import { sameTracked, trackedFileName, type TrackedKind, type TrackedRef } from "../../shared/types/providers";
 import type { LinkRef, TrackedSession } from "../../shared/types/terminals";
@@ -69,11 +70,6 @@ export interface OpenEditor {
   tracked?: TrackedRef;
   /** A contact, by TET's id of it, as `contactFileName`: no file of the tree. */
   contact?: number;
-}
-
-/** What a contact's tab is called as a file: in its tab, and in the layout that brings it back. */
-export function contactFileName(contactId: number): string {
-  return `contact-${contactId}`;
 }
 
 /** Opens a contact in an editor tab as `open` opens a file: by its `contactFileName`. Answers what

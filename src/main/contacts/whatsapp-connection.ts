@@ -13,12 +13,21 @@ import {
   type SocketConfig,
   type WAMessage,
 } from "baileys";
-import type { WhatsAppAccount } from "../../shared/types/contacts";
+import type { PictureSize, WhatsAppAccount } from "../../shared/types/contacts";
 import { settledWithin } from "../util/async";
 import type { ContactStore } from "./contact-store";
 import { mediaFileName, writeMedia } from "./media-file";
 import type { CloseReason, FetchedMedia, PictureAsked, StoredWhatsAppMessage, WhatsAppEvent } from "./protocol";
-import { contactNameOf, incomingMessage, isDirectChat, messageChange, phoneOf, sourceMessage, userJid } from "./whatsapp-normalize";
+import {
+  contactNameOf,
+  incomingMessage,
+  isAnnouncements,
+  isDirectChat,
+  messageChange,
+  phoneOf,
+  sourceMessage,
+  userJid,
+} from "./whatsapp-normalize";
 
 /** Baileys' own log, kept quiet: what TET needs of it arrives as events. */
 const SILENT: SocketConfig["logger"] = {
@@ -50,8 +59,17 @@ const PICTURE_NONE = new Set<unknown>([401, 404]);
  *  it for the WebSocket's close handshake, half a minute. */
 const CLOSE_WAIT_MS = 2000;
 
+/** What WhatsApp's media server answers a link past its expiry with. Baileys asks the phone for the
+ *  media again only on 404 and 410, so TET asks on this one itself. */
+const MEDIA_EXPIRED = 403;
+
+/** The HTTP status a Baileys error carries, as its Boom's `output.statusCode`. */
+function statusOf(error: unknown): number | undefined {
+  return (error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
+}
+
 function closeReasonOf(error: unknown): CloseReason {
-  const status = (error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
+  const status = statusOf(error);
   return (status !== undefined && CLOSE_REASONS[status]) || "lost";
 }
 
@@ -250,8 +268,10 @@ export function whatsappConnection(
         logger: SILENT,
         markOnlineOnConnect: false,
         syncFullHistory: false,
-        // Groups, statuses, broadcasts and channels are none of TET's: never even decrypted.
-        shouldIgnoreJid: (jid) => isJidGroup(jid) === true || isJidBroadcast(jid) === true || isJidNewsletter(jid) === true,
+        // Groups, statuses, broadcasts, channels and WhatsApp's own account are none of TET's: never
+        // even decrypted.
+        shouldIgnoreJid: (jid) =>
+          isJidGroup(jid) === true || isJidBroadcast(jid) === true || isJidNewsletter(jid) === true || isAnnouncements(jid),
       });
       socket = started;
       unsubscribe = started.ev.process(async (events) => {
@@ -293,11 +313,11 @@ export function whatsappConnection(
     account: (): WhatsAppAccount | undefined => accountOf(),
 
     /**
-     * The URL of the address's profile picture, the small one WhatsApp Web shows in its chat list; none
-     * where the contact hides it or has none, which is kept so it is not asked for again until WhatsApp
-     * tells of a new one.
+     * The URL of the address's profile picture: the small one WhatsApp Web shows in its chat list, or
+     * the large one it opens; none where the contact hides it or has none, which is kept so it is not
+     * asked for again until WhatsApp tells of a new one.
      */
-    async pictureUrl(addressId: number): Promise<PictureAsked> {
+    async pictureUrl(addressId: number, size: PictureSize): Promise<PictureAsked> {
       const jid = store().whatsappJidOf(addressId);
       if (jid === undefined) {
         return { none: true };
@@ -307,7 +327,7 @@ export function whatsappConnection(
         return { offline: true };
       }
       try {
-        const url = await connected.profilePictureUrl(jid, "preview");
+        const url = await connected.profilePictureUrl(jid, size === "large" ? "image" : "preview");
         if (url) {
           return { url };
         }
@@ -316,18 +336,18 @@ export function whatsappConnection(
           throw error;
         }
       }
-      store().setPicture(addressId, "none");
+      store().setPicture(addressId, size, "none");
       return { none: true };
     },
 
-    /** The address's profile picture, as the main process fetched it, kept in its media folder. */
-    async savePicture(addressId: number, bytes: Uint8Array, type: string): Promise<void> {
-      await writeMedia(store().pictureFile(addressId, type), Buffer.from(bytes));
-      store().setPicture(addressId, { at: Date.now(), type });
+    /** The address's profile picture of `size`, as the main process fetched it, kept in its media folder. */
+    async savePicture(addressId: number, size: PictureSize, bytes: Uint8Array, type: string): Promise<void> {
+      await writeMedia(store().pictureFile(addressId, size, type), Buffer.from(bytes));
+      store().setPicture(addressId, size, { at: Date.now(), type });
     },
 
     /** A message's media, fetched to its own file once; asked of the phone again where WhatsApp's copy
-     *  has expired, which takes the phone online. */
+     *  or its link has expired, which takes the phone online. */
     async fetchMedia(addressId: number, message: StoredWhatsAppMessage): Promise<FetchedMedia> {
       if (!message.media || !message.source) {
         throw new Error("The message has no media");
@@ -335,21 +355,22 @@ export function whatsappConnection(
       const { mimetype = "application/octet-stream", fileName } = message.media;
       const file = path.join(store().mediaDir(addressId), mediaFileName(message.id, mimetype, fileName));
       if (fs.existsSync(file)) {
-        return { path: file, size: fs.statSync(file).size, mimetype };
+        return { path: file, size: fs.statSync(file).size, mimetype, ...(fileName && { fileName }) };
       }
       const connected = socket;
-      const content = await downloadMediaMessage(
-        sourceMessage(message.source),
-        "buffer",
-        {},
-        {
-          logger: SILENT,
-          reuploadRequest: (request) =>
-            connected ? connected.updateMediaMessage(request) : Promise.reject(new Error("WhatsApp is not connected")),
-        },
-      );
+      const reupload = (request: WAMessage): Promise<WAMessage> =>
+        connected ? connected.updateMediaMessage(request) : Promise.reject(new Error("WhatsApp is not connected"));
+      const download = (source: WAMessage): Promise<Buffer> =>
+        downloadMediaMessage(source, "buffer", {}, { logger: SILENT, reuploadRequest: reupload });
+      const source = sourceMessage(message.source);
+      const content = await download(source).catch(async (error: unknown) => {
+        if (statusOf(error) !== MEDIA_EXPIRED) {
+          throw error;
+        }
+        return download(await reupload(source));
+      });
       await writeMedia(file, content);
-      return { path: file, size: content.length, mimetype };
+      return { path: file, size: content.length, mimetype, ...(fileName && { fileName }) };
     },
   };
 }

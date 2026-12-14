@@ -11,12 +11,14 @@ import { CONTROL_ENV } from "../shared/ctl";
 import { RELEASES_URL } from "../shared/release";
 import { overridesMachineNote } from "../shared/types/environment";
 import type { ProjectRef } from "../shared/types/project";
+import { contactFileName } from "../shared/types/contacts";
 import { trackedFileName } from "../shared/types/providers";
 import type { TabDescriptor, TabRef, TerminalStatus } from "../shared/types/terminals";
 import { installPendingUpdate, startAutoUpdate } from "./update/auto-update";
 import { readCommands } from "./store/tet-json";
 import { issueOps, type TrackedDeps } from "./issues";
 import { linkedSessions, sendTrackedToAgent, trackedOps } from "./tracked";
+import { contactOps, sendContactToAgent, type ContactDeps } from "./contact-sessions";
 import { prepareControl } from "./ctl/ctl-channel";
 import { ControlRecords } from "./ctl/ctl-records";
 import { startControlServer } from "./ctl/ctl-server";
@@ -309,6 +311,7 @@ const projectDeps: ProjectDeps = {
 const settingsAccess = settingsAccessOf({ settings, window: appWindow, tabManagers, repositories, keepAwake, mail: contacts.mail });
 
 const trackedDeps: TrackedDeps = { accounts, dataRoot, repositories, settings: settingsAccess, store, tabManagers };
+const contactDeps: ContactDeps = { settings: settingsAccess, store, tabManagers, contacts };
 const changeRequestDeps: ChangeRequestDeps = { accounts, agentEnv: projectAgentEnv, repositories, settings: settingsAccess, store };
 /** What the Issues and change requests sections do and what an issue and a change request do alike,
  *  one of each for both transports (ipc/ and the control channel). */
@@ -409,6 +412,11 @@ async function startControl(): Promise<void> {
         sendTrackedToAgent: (ref, opened, agentId, sandboxOnly) =>
           sendTrackedToAgent(trackedDeps, tracked, ref, opened, agentId, sandboxOnly),
         trackedSession: (projectId, { kind, number }) => linkedSessions(trackedDeps, projectId, kind)[number],
+        contacts: contactOps(contactDeps),
+        openContact: (ref, contactId, keep, background) =>
+          send("editor:open", { ref, path: contactFileName(contactId), keep, background, contact: contactId }),
+        sendContactToAgent: (ref, contactId, messageId, agentId, sandboxOnly) =>
+          sendContactToAgent(contactDeps, ref, contactId, messageId, agentId, sandboxOnly),
         shutdown,
         records,
         projectRefPath: (ref) => {

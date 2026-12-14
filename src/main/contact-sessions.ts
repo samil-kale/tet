@@ -12,6 +12,7 @@ import {
 import type { ProjectRef } from "../shared/types/project";
 import type { HandoverResult } from "../shared/types/terminals";
 import type { Contacts } from "./contacts/contacts";
+import type { ContactOps } from "./ctl/ctl-verb";
 import type { AgentMessage } from "./contacts/protocol";
 import type { ProjectStore } from "./store/project-store";
 import type { SettingsAccess } from "./store/settings";
@@ -27,7 +28,20 @@ export interface ContactDeps {
   settings: SettingsAccess;
   store: ProjectStore;
   tabManagers: SessionManagerRegistry;
-  contacts: Pick<Contacts, "agentMessage" | "contacts" | "updateContact" | "merge" | "addMailAddress">;
+  contacts: Pick<
+    Contacts,
+    | "agentMessage"
+    | "contacts"
+    | "messages"
+    | "updateContact"
+    | "merge"
+    | "detach"
+    | "addMailAddress"
+    | "markRead"
+    | "setDone"
+    | "whatsapp"
+    | "mail"
+  >;
 }
 
 function twoDigits(value: number): string {
@@ -117,16 +131,18 @@ export function contactMessageMarkdown(agent: AgentMessage): string {
   ].join("\n\n");
 }
 
-/** The first prompt of a tab opened on a contact's message: the setting's text, then the file. */
-export function contactPrompt(text: string): string {
-  return `${text}\n\nThe file:`;
+/** The first prompt of a tab opened on a contact's message: the setting's text, how the message is
+ *  marked done, then the file. Its id stays unquoted: quoting is the agent's own shell's. */
+export function contactPrompt(text: string, contactId: number, messageId: string): string {
+  return `${text}\n\nThe message is marked done with \`tet-ctl contacts-set-done ${contactId} <message-id> on\`, its id quoted for your shell: ${messageId}\n\nThe file:`;
 }
 
 /**
  * A new tab of the agent in the repository or worktree, the contact's message with what it is read
  * with and what TET keeps of the contact its first prompt, its media or attachments handed along; the
  * tab's session is linked to the contact once it has one. Refused for a contact not in the project, or
- * with a session there already. A notice of the refusal names no contact.
+ * with a session there already. A notice of the refusal names no contact. `sandboxOnly` as
+ * `sendLinkedToAgent` takes it.
  */
 export function sendContactToAgent(
   deps: ContactDeps,
@@ -134,6 +150,7 @@ export function sendContactToAgent(
   contactId: number,
   messageId: string,
   agentId: AgentId,
+  sandboxOnly = false,
 ): Promise<HandoverResult> {
   const read = async () => {
     const agent = await deps.contacts.agentMessage(contactId, messageId);
@@ -144,11 +161,11 @@ export function sendContactToAgent(
     return {
       name: `contact-${contactId}.md`,
       content: contactMessageMarkdown(agent),
-      prompt: contactPrompt(effectivePrompt(deps.settings.get().prompts.texts, "contactMessage")),
+      prompt: contactPrompt(effectivePrompt(deps.settings.get().prompts.texts, "contactMessage"), contactId, messageId),
       ...(attachments.length > 0 && { attachments }),
     };
   };
-  return sendLinkedToAgent(deps, ref, { kind: "contact", number: contactId }, "the contact", read, agentId);
+  return sendLinkedToAgent(deps, ref, { kind: "contact", number: contactId }, "the contact", read, agentId, sandboxOnly);
 }
 
 async function contactOf(deps: ContactDeps, contactId: number): Promise<Contact | undefined> {
@@ -205,4 +222,26 @@ export async function addMailAddress(deps: ContactDeps, contactId: number, email
   } catch (error) {
     return failure(error);
   }
+}
+
+/** What `tet-ctl`'s contact verbs do, the same the window's IPC does (ipc/contacts.ts). */
+export function contactOps(deps: ContactDeps): ContactOps {
+  const { contacts } = deps;
+  return {
+    list: () => contacts.contacts(),
+    messages: (contactId, before, limit, channel) => contacts.messages(contactId, before, limit, channel),
+    update: (contactId, change) => updateContact(deps, contactId, change),
+    merge: (fromId, intoId) => mergeContacts(deps, fromId, intoId),
+    detach: (contactId, addressId) => contacts.detach(contactId, addressId),
+    addMailAddress: async (contactId, email) => {
+      const added = await addMailAddress(deps, contactId, email);
+      if (!added.ok) {
+        throw new Error(added.error);
+      }
+      return added.merged === undefined ? {} : { merged: added.merged };
+    },
+    markRead: (contactId, at) => contacts.markRead(contactId, at),
+    setDone: (contactId, messageId, done) => contacts.setDone(contactId, messageId, done),
+    status: () => ({ whatsapp: contacts.whatsapp.status(), mail: contacts.mail.status() }),
+  };
 }

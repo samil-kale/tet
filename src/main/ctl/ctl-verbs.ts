@@ -6,11 +6,12 @@ import type { SuggesterEntry } from "../../shared/types/agents";
 import { NOTICE_SEVERITIES } from "../../shared/types/app";
 import { EXPLORER_SETTING_IDS, EXPLORER_SORT_ORDERS } from "../../shared/types/files";
 import { projectRefsOf, sameProjectRef, type ProjectRef } from "../../shared/types/project";
-import { COLOR_SCHEMES, GIT_SETTING_IDS, NOTIFICATION_IDS, PROMPT_IDS } from "../../shared/types/settings";
+import { COLOR_SCHEMES, GIT_SETTING_IDS, NEW_SENDER_DAYS, NOTIFICATION_IDS, PROMPT_IDS } from "../../shared/types/settings";
 import { isWorking, TERMINAL_STATUSES } from "../../shared/types/terminals";
 import type { InspectedTab } from "../../shared/types/terminals";
 import { repositoryRelative } from "../util/path-inside";
 import { envVerbs } from "./ctl-env-verbs";
+import { contactVerbs } from "./ctl-contact-verbs";
 import { issueVerbs } from "./ctl-issue-verbs";
 import { changeRequestVerbs } from "./ctl-change-request-verbs";
 import { sbxVerbs } from "./ctl-sbx-verbs";
@@ -25,6 +26,7 @@ import {
   onOff,
   oneOf,
   openableAgent,
+  positiveInteger,
   profileByName,
   projectById,
   refuseUnsaved,
@@ -93,6 +95,7 @@ export function verbs(deps: ControlDeps): Handlers {
     ...worktreeVerbs(deps, refFrom),
     ...issueVerbs(deps, refFrom, ownedTab),
     ...changeRequestVerbs(deps, refFrom, ownedTab),
+    ...contactVerbs(deps, refFrom, ownedTab),
 
     version: () => ({ result: { version: deps.version, pid: deps.pid } }),
 
@@ -214,6 +217,21 @@ export function verbs(deps: ControlDeps): Handlers {
     "settings-set-keep-awake": (args) => {
       // Held or let go at once (settings-access.ts).
       settings.patch({ general: { keepAwake: onOff(args, "value") } });
+      return { result: { saved: true, restartRequired: false } };
+    },
+
+    "settings-set-contacts": (args) => {
+      oneOf(args, "id", "contacts setting", ["newSenderDays"]);
+      const typed = text(args, "value", "days");
+      const days = positiveInteger(typed);
+      if (days === undefined || days < NEW_SENDER_DAYS.min || days > NEW_SENDER_DAYS.max) {
+        throw new ControlError(
+          "bad_args",
+          `newSenderDays takes whole days from ${NEW_SENDER_DAYS.min} to ${NEW_SENDER_DAYS.max}: ${typed}`,
+        );
+      }
+      // Handed to the mail account at once (settings-access.ts).
+      settings.patch({ contacts: { newSenderDays: days } });
       return { result: { saved: true, restartRequired: false } };
     },
 

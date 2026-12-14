@@ -237,10 +237,12 @@ const api: TETApi = {
     detach: (contactId, addressId) => invoke("contacts:detach", contactId, addressId),
     addMailAddress: (contactId, email) => invoke("contacts:add-mail-address", contactId, email),
     markRead: (contactId, at) => send("contacts:mark-read", contactId, at),
+    setDone: (contactId, messageId, done) => invoke("contacts:set-done", contactId, messageId, done),
     sendToAgent: (ref, contactId, messageId, agentId) => invoke("contacts:send-to-agent", ref, contactId, messageId, agentId),
     media: (contactId, messageId) => invoke("contacts:media", contactId, messageId),
-    picture: (addressId) => invoke("contacts:picture", addressId),
+    picture: (addressId, size) => invoke("contacts:picture", addressId, size),
     openMedia: (contactId, messageId, part) => invoke("contacts:open-media", contactId, messageId, part),
+    saveMedia: (contactId, messageId, part) => invoke("contacts:save-media", contactId, messageId, part),
   },
   whatsapp: {
     status: () => invoke("whatsapp:status"),

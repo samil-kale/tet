@@ -4,6 +4,7 @@ import {
   Bell,
   Bold,
   BookOpen,
+  Building2,
   CaseSensitive,
   Check,
   ChevronDown,
@@ -68,6 +69,7 @@ import {
   Settings,
   Shield,
   SquareArrowOutUpRight,
+  SquareCheck,
   SquareCode,
   SquareSparkles,
   SquareSplitHorizontal,
@@ -248,6 +250,12 @@ export function CheckIcon(props: IconProps) {
   return <Lucide {...props} icon={Check} />;
 }
 
+/** Lucide's `square-check` — a contact's message marked done, drawn a little larger: its box reads
+ *  small beside Send to Agent's. */
+export function DoneIcon(props: IconProps) {
+  return <Lucide {...props} icon={SquareCheck} extent={16.5} />;
+}
+
 /** Lucide's `list-check` — mark all issues or change requests as read. */
 export function ListCheckIcon(props: IconProps) {
   return <Lucide {...props} icon={ListCheck} extent={17.5} />;
@@ -354,7 +362,7 @@ export function MessageIcon(props: IconProps) {
   return <Lucide {...props} icon={MessageSquareText} />;
 }
 
-/** Lucide's `user` — the Graph's search in authors. */
+/** Lucide's `user` — the Graph's search in authors, and the Contacts section's switch to their names. */
 export function UserIcon(props: IconProps) {
   return <Lucide {...props} icon={User} />;
 }
@@ -508,6 +516,11 @@ export function LinkIcon(props: IconProps) {
 /** Lucide's `message-square` — the Contacts lane, and a contact's tab. */
 export function ContactsIcon(props: IconProps) {
   return <Lucide {...props} icon={MessageSquare} />;
+}
+
+/** Lucide's `building-2` — the Contacts section's switch to their companies. */
+export function CompanyIcon(props: IconProps) {
+  return <Lucide {...props} icon={Building2} />;
 }
 
 /** Lucide's `users-round` — the Contacts lane's switch to every contact. */

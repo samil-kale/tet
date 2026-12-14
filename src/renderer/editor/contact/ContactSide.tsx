@@ -17,6 +17,8 @@ import { CloseIcon, GearIcon, MailIcon, PencilIcon, PlusIcon, WhatsAppIcon } fro
 import { notify } from "../../ui/Notices";
 import { contactGone } from "../editor-tab";
 import { SessionSection, SideSection } from "../tracked/SideColumn";
+import { shownName } from "./contact-words";
+import { currentShownBy, useShownBy } from "./use-contacts";
 
 /** Takes a change of the contact; answers what refused it. */
 async function changeContact(contactId: number, change: ContactChange): Promise<string | undefined> {
@@ -89,11 +91,11 @@ async function askContactEdits(contact: Contact): Promise<void> {
 export async function askMergeContact(contact: Contact, contacts: readonly Contact[]): Promise<void> {
   const others = contacts
     .filter((other) => other.id !== contact.id)
-    .map((other) => ({ value: String(other.id), label: contactName(other) }))
+    .map((other) => ({ value: String(other.id), label: shownName(other, currentShownBy()) }))
     .sort((a, b) => a.label.localeCompare(b.label));
   await prompt<string>({
     title: "Merge Contact",
-    detail: `${contactName(contact)} joins the contact picked: its addresses, messages, projects and fields move there. Name, company and notes stay the picked contact's, unless it has none. Detach in the contact's tab splits an address off again.`,
+    detail: `${shownName(contact, currentShownBy())} joins the contact picked: its addresses, messages, projects and fields move there. Name, company and notes stay the picked contact's, unless it has none. Detach in the contact's tab splits an address off again.`,
     confirmLabel: "Merge",
     value: "",
     ready: (value) => value !== "",
@@ -117,7 +119,7 @@ export async function askMergeContact(contact: Contact, contacts: readonly Conta
 async function askMailAddress(contact: Contact): Promise<void> {
   await prompt<string>({
     title: "Add Email Address",
-    detail: `TET reads the mails from and to this address and shows them in ${contactName(contact)}'s tab. A contact with this address already joins this one.`,
+    detail: `TET reads the mails from and to this address and shows them in ${shownName(contact, currentShownBy())}'s tab. A contact with this address already joins this one.`,
     confirmLabel: "Add",
     value: "",
     ready: (value) => value.trim() !== "",
@@ -206,6 +208,7 @@ function useProjectNames(): ReadonlyMap<string, string> {
  */
 export function ContactSide({ contact, session }: { contact: Contact; session: TrackedSession | undefined }) {
   const projectNames = useProjectNames();
+  const shownBy = useShownBy();
   const projects = contact.projects.flatMap((id) => projectNames.get(id) ?? []);
   const rows: [string, string][] = [
     ["Name", contact.name],
@@ -219,7 +222,7 @@ export function ContactSide({ contact, session }: { contact: Contact; session: T
       <SideSection
         title="Contact"
         action={
-          <IconButton title={`Edit ${contactName(contact)}...`} onClick={() => void askContactEdits(contact)}>
+          <IconButton title={`Edit ${shownName(contact, shownBy)}...`} onClick={() => void askContactEdits(contact)}>
             <GearIcon />
           </IconButton>
         }
@@ -240,9 +243,9 @@ export function ContactSide({ contact, session }: { contact: Contact; session: T
         }
       >
         {contact.addresses.map((address) => (
-          <div key={address.id} className="contact-side-row" title={address.label || undefined}>
+          <div key={address.id} className="tracked-side-row" title={address.label || undefined}>
             {address.channel === "mail" ? <MailIcon className="line-icon" /> : <WhatsAppIcon className="line-icon" />}
-            <span className="contact-side-value">{addressWords(address)}</span>
+            <span className="tracked-side-value">{addressWords(address)}</span>
             {detachable && (
               <IconButton title="Detach" onClick={() => void detach(contact, address)}>
                 <CloseIcon />
@@ -261,9 +264,9 @@ export function ContactSide({ contact, session }: { contact: Contact; session: T
       >
         {contact.fields.length === 0 && <span className="tracked-none">None</span>}
         {contact.fields.map((field, index) => (
-          <div key={field.key} className="contact-side-row">
+          <div key={field.key} className="tracked-side-row">
             <span className="tracked-side-name">{field.key}:</span>
-            <span className="contact-side-value">{field.value}</span>
+            <span className="tracked-side-value">{field.value}</span>
             <IconButton title="Edit Field..." onClick={() => void askField(contact, index)}>
               <PencilIcon />
             </IconButton>

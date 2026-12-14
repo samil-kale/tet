@@ -1,21 +1,24 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import type {
-  Channel,
-  Contact,
-  ContactAddress,
-  ContactChange,
-  ContactField,
-  ContactMessage,
-  ContactMessages,
-  MailMessage,
-  MessageCursor,
-  MessagePreview,
-  WhatsAppMessage,
+import {
+  PICTURE_SIZES,
+  type Channel,
+  type Contact,
+  type ContactAddress,
+  type ContactChange,
+  type ContactField,
+  type ContactMessage,
+  type ContactMessages,
+  type MailMessage,
+  type MessageCursor,
+  type MessagePreview,
+  type PictureSize,
+  type WhatsAppMessage,
 } from "../../shared/types/contacts";
 import { hasStrings, isRecord, readJson, writeJson } from "../util/json-file";
 import { mediaFileName } from "./media-file";
 import type { PictureLookup, StoredMailMessage, StoredMessage, StoredWhatsAppMessage } from "./protocol";
+import { isDirectChat } from "./whatsapp-normalize";
 
 /** The most messages kept of one WhatsApp address: the newest. */
 export const MAX_MESSAGES = 5000;
@@ -56,12 +59,13 @@ interface KeptPicture {
 }
 
 /** A WhatsApp address: every id WhatsApp names it by, the number either holds, and its profile
- *  picture, kept or none to show (unset until asked for). */
+ *  picture, kept or none to show (unset until asked for), the large one kept beside once asked for. */
 interface WhatsAppRecord extends AddressBase {
   channel: "whatsapp";
   jids: string[];
   phone?: string;
   picture?: KeptPicture | "none";
+  largePicture?: KeptPicture;
 }
 
 /** An email address: `history` once its older mails were searched for. */
@@ -120,11 +124,20 @@ function previewOf(value: unknown): MessagePreview | undefined {
   };
 }
 
-function pictureOf(value: unknown): WhatsAppRecord["picture"] {
-  if (value === "none") {
-    return "none";
-  }
+function keptPictureOf(value: unknown): KeptPicture | undefined {
   return isRecord(value) && typeof value.at === "number" && typeof value.type === "string" ? { at: value.at, type: value.type } : undefined;
+}
+
+function pictureOf(value: unknown): WhatsAppRecord["picture"] {
+  return value === "none" ? "none" : keptPictureOf(value);
+}
+
+/** The address's picture of `size` as kept, if it is. */
+function keptPicture(record: WhatsAppRecord, size: PictureSize): KeptPicture | undefined {
+  if (size === "large") {
+    return record.largePicture;
+  }
+  return record.picture === "none" ? undefined : record.picture;
 }
 
 function addressRecordOf(value: unknown): AddressRecord | undefined {
@@ -137,13 +150,20 @@ function addressRecordOf(value: unknown): AddressRecord | undefined {
     return { channel: "mail", email: value.email, ...base, ...(value.history === true && { history: true }) };
   }
   if (value.channel === "whatsapp") {
+    const jids = strings(value.jids);
+    // A WhatsApp address is a person's chat alone (`isDirectChat`): one of WhatsApp's own account is none.
+    if (!jids.every(isDirectChat)) {
+      return undefined;
+    }
     const picture = pictureOf(value.picture);
+    const largePicture = keptPictureOf(value.largePicture);
     return {
       channel: "whatsapp",
-      jids: strings(value.jids),
+      jids,
       ...(typeof value.phone === "string" && { phone: value.phone }),
       ...base,
       ...(picture && { picture }),
+      ...(largePicture && { largePicture }),
     };
   }
   return undefined;
@@ -415,21 +435,21 @@ export class ContactStore {
     return record.channel === "whatsapp" ? record.jids[0] : undefined;
   }
 
-  /** Where the address's profile picture of `type` is kept. */
-  pictureFile(addressId: number, type: string): string {
-    return path.join(this.mediaDir(addressId), mediaFileName("picture", type, undefined));
+  /** Where the address's profile picture of `size` and `type` is kept. */
+  pictureFile(addressId: number, size: PictureSize, type: string): string {
+    return path.join(this.mediaDir(addressId), mediaFileName(size === "large" ? "picture-large" : "picture", type, undefined));
   }
 
-  /** The address's profile picture: kept, with its file; none to show; or not asked for yet (a mail
-   *  address has none). */
-  picture(addressId: number): PictureLookup {
+  /** The address's profile picture of `size`: kept, with its file; none to show; or not asked for yet
+   *  (a mail address has none). */
+  picture(addressId: number, size: PictureSize): PictureLookup {
     const record = this.address(addressId);
-    const picture = record.channel === "whatsapp" ? record.picture : "none";
-    if (picture === "none") {
+    if (record.channel !== "whatsapp" || record.picture === "none") {
       return { none: true };
     }
+    const picture = keptPicture(record, size);
     if (picture) {
-      const file = this.pictureFile(addressId, picture.type);
+      const file = this.pictureFile(addressId, size, picture.type);
       if (fs.existsSync(file)) {
         return { kept: { path: file, type: picture.type } };
       }
@@ -437,25 +457,35 @@ export class ContactStore {
     return { unknown: true };
   }
 
-  /** The address's profile picture as WhatsApp answered: fetched and kept now, or none to show. */
-  setPicture(addressId: number, picture: KeptPicture | "none"): void {
+  /** The address's profile picture of `size` as WhatsApp answered: fetched and kept now, or none to
+   *  show, which goes for both sizes. */
+  setPicture(addressId: number, size: PictureSize, picture: KeptPicture | "none"): void {
     const record = this.address(addressId);
     if (record.channel !== "whatsapp") {
       return;
     }
-    this.dropPicture(addressId, record, picture === "none" ? undefined : picture.type);
-    record.picture = picture;
+    if (picture === "none") {
+      this.dropPictures(addressId, record);
+      record.picture = "none";
+    } else {
+      this.dropPicture(addressId, record, size, picture.type);
+      if (size === "large") {
+        record.largePicture = picture;
+      } else {
+        record.picture = picture;
+      }
+    }
     this.touchContacts();
   }
 
-  /** WhatsApp told of a new profile picture, or that there is none: the one kept goes, and a new one is
+  /** WhatsApp told of a new profile picture, or that there is none: the ones kept go, and a new one is
    *  asked for once the address is shown again. */
   pictureChanged(addressId: number, removed: boolean): void {
     const record = this.address(addressId);
     if (record.channel !== "whatsapp") {
       return;
     }
-    this.dropPicture(addressId, record, undefined);
+    this.dropPictures(addressId, record);
     if (removed) {
       record.picture = "none";
     } else {
@@ -464,11 +494,20 @@ export class ContactStore {
     this.touchContacts();
   }
 
-  /** The kept picture's file deleted, but where it is of the type about to be written over it. */
-  private dropPicture(addressId: number, record: WhatsAppRecord, keptType: string | undefined): void {
-    if (record.picture && record.picture !== "none" && record.picture.type !== keptType) {
-      fs.rmSync(this.pictureFile(addressId, record.picture.type), { force: true });
+  /** The kept picture's file of `size` deleted, but where it is of the type about to be written over it. */
+  private dropPicture(addressId: number, record: WhatsAppRecord, size: PictureSize, keptType: string | undefined): void {
+    const picture = keptPicture(record, size);
+    if (picture && picture.type !== keptType) {
+      fs.rmSync(this.pictureFile(addressId, size, picture.type), { force: true });
     }
+  }
+
+  /** Both sizes' files deleted, and the large one forgotten: neither shows the picture now named. */
+  private dropPictures(addressId: number, record: WhatsAppRecord): void {
+    for (const size of PICTURE_SIZES) {
+      this.dropPicture(addressId, record, size, undefined);
+    }
+    delete record.largePicture;
   }
 
   /** The id of the address WhatsApp names by `jid` (or `altJid`), none where it is not yet one. */
@@ -700,6 +739,20 @@ export class ContactStore {
     return message && { addressId: parsed.addressId, message };
   }
 
+  /** One of the contact's messages marked done, or no longer. */
+  setDone(contactId: number, messageId: string, done: boolean): void {
+    const found = this.message(contactId, messageId);
+    if (!found) {
+      throw new Error("The message is no longer kept");
+    }
+    if (done) {
+      found.message.done = true;
+    } else {
+      delete found.message.done;
+    }
+    this.touchAddress(found.addressId);
+  }
+
   /** The WhatsApp messages of the day `messageId` was sent on, up to it, of its address. */
   dayUpTo(contactId: number, messageId: string): WhatsAppMessage[] {
     const found = this.message(contactId, messageId);
@@ -853,6 +906,7 @@ export class ContactStore {
       delete record.history;
     } else {
       delete record.picture;
+      delete record.largePicture;
     }
     this.messagesChanged.add(this.ownerOf(addressId));
   }

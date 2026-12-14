@@ -5,6 +5,7 @@ import {
   type TrackedFieldValue,
   type TrackedKind,
 } from "../../shared/types/providers";
+import type { LinkKind } from "../../shared/types/terminals";
 import {
   bringToFront,
   ControlError,
@@ -93,6 +94,52 @@ function fieldValue(detail: TrackedDetail, fieldId: string, args: Record<string,
 }
 
 /**
+ * The verbs linking a session to the project's issue, change request or contact, as `*-link-session`,
+ * `*-unlink-session` and `*-session` name them: on a tab of the repository or worktree `refFrom` finds
+ * (`ownedTab`), the one of its kind `numberOf` reads.
+ */
+export function linkVerbs(
+  kind: LinkKind,
+  numberOf: (args: Record<string, unknown>) => number,
+  deps: Pick<ControlDeps, "trackedSession">,
+  refFrom: RefFrom,
+  ownedTab: OwnedTab,
+) {
+  return {
+    "link-session": ((args, caller) => {
+      const number = numberOf(args);
+      const { tabs, tabId } = ownedTab(args, caller);
+      const linked = tabs.link(tabId, { kind, number });
+      if (!linked.ok) {
+        throw new ControlError("bad_args", linked.error);
+      }
+      // Undefined fields are left out of the JSON answer.
+      return { result: { linked: number, tabId, movedFrom: linked.movedFrom, replacedSession: linked.replacedSession } };
+    }) satisfies Handler,
+
+    "unlink-session": ((args, caller) => {
+      const number = numberOf(args);
+      const { tabs, tabId } = ownedTab(args, caller);
+      const unlinked = tabs.unlink(tabId, { kind, number });
+      if (!unlinked.ok) {
+        throw new ControlError("bad_args", unlinked.error);
+      }
+      return { result: { unlinked: number, tabId } };
+    }) satisfies Handler,
+
+    session: ((args, caller) => {
+      const { project } = refFrom(args, caller);
+      const session = deps.trackedSession(project.id, { kind, number: numberOf(args) });
+      if (!session) {
+        return { result: null };
+      }
+      const { worktree, tabId, agentId, title, archived } = session;
+      return { result: { ...(worktree !== undefined && { worktree }), tabId, agentId, title, archived } };
+    }) satisfies Handler,
+  };
+}
+
+/**
  * The verbs issues and change requests share, as `issues-*` and `change-requests-*` name them: the host
  * is the project's, so the verbs asking it act on the project of the repository or worktree `refFrom`
  * finds (resolveCallerRef), whichever of them that is; those linking a session act on a tab there
@@ -104,6 +151,8 @@ export function trackedVerbs(kind: TrackedKind, deps: ControlDeps, refFrom: RefF
   const numberOf = (args: Record<string, unknown>): number => numberArg(args, noun);
 
   return {
+    ...linkVerbs(kind, numberOf, deps, refFrom, ownedTab),
+
     read: ((args, caller) => {
       const { project } = refFrom(args, caller);
       const number = numberOf(args);
@@ -201,37 +250,6 @@ export function trackedVerbs(kind: TrackedKind, deps: ControlDeps, refFrom: RefF
       }
       bringToFront(deps, args, ref, opened.tab.tabId);
       return { result: opened.tab };
-    }) satisfies Handler,
-
-    "link-session": ((args, caller) => {
-      const number = numberOf(args);
-      const { tabs, tabId } = ownedTab(args, caller);
-      const linked = tabs.link(tabId, { kind, number });
-      if (!linked.ok) {
-        throw new ControlError("bad_args", linked.error);
-      }
-      // Undefined fields are left out of the JSON answer.
-      return { result: { linked: number, tabId, movedFrom: linked.movedFrom, replacedSession: linked.replacedSession } };
-    }) satisfies Handler,
-
-    "unlink-session": ((args, caller) => {
-      const number = numberOf(args);
-      const { tabs, tabId } = ownedTab(args, caller);
-      const unlinked = tabs.unlink(tabId, { kind, number });
-      if (!unlinked.ok) {
-        throw new ControlError("bad_args", unlinked.error);
-      }
-      return { result: { unlinked: number, tabId } };
-    }) satisfies Handler,
-
-    session: ((args, caller) => {
-      const { project } = refFrom(args, caller);
-      const session = deps.trackedSession(project.id, { kind, number: numberOf(args) });
-      if (!session) {
-        return { result: null };
-      }
-      const { worktree, tabId, agentId, title, archived } = session;
-      return { result: { ...(worktree !== undefined && { worktree }), tabId, agentId, title, archived } };
     }) satisfies Handler,
   };
 }

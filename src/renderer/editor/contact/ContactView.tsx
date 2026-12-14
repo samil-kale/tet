@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { contactName, reaches, type Channel, type ContactMessage } from "../../../shared/types/contacts";
+import { reaches, type Channel, type ContactMessage } from "../../../shared/types/contacts";
 import type { ProjectRef } from "../../../shared/types/project";
 import { AgentIcon } from "../../ui/agent-icons";
 import { useContextMenu } from "../../ui/ContextMenu";
@@ -11,12 +11,12 @@ import { useSelectionContextMenu } from "../../ui/use-selection-context-menu";
 import { openTrackedSession, sendContactToAgent } from "../editor-tab";
 import { trackedAgentEntries } from "../tracked/TrackedBar";
 import { useTrackedSessions } from "../tracked/use-tracked-sessions";
-import { withDays } from "./contact-words";
+import { shownName, withDays } from "./contact-words";
 import { askContactName, ContactSide } from "./ContactSide";
 import { MailCard } from "./MailCard";
-import { WhatsAppCard } from "./WhatsAppCard";
+import { openMedia, saveMedia, WhatsAppCard, type MediaRef } from "./WhatsAppCard";
 import { useContactMessages } from "./use-contact-messages";
-import { contactOf, useContacts } from "./use-contacts";
+import { contactOf, useContacts, useShownBy } from "./use-contacts";
 
 /** How close to the top, in px, a scroll reads older messages. */
 const OLDER_AT = 80;
@@ -32,15 +32,18 @@ type Shown = "all" | Channel;
  * of the contact (`ContactSide`). It opens at the newest message and reads older ones as it is
  * scrolled up. While on screen, the contact counts as read. A message of the contact goes to an agent
  * from its row, as an issue does from its own: once the contact has a session in the project, the row
- * opens that instead.
+ * opens that instead. A message's media and a mail's attachment open in the system's own app or are
+ * saved where the user picks, from their menu.
  */
 export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; contactId: number; onScreen: boolean }) {
   const contact = contactOf(useContacts(), contactId);
+  const shownBy = useShownBy();
   const [shown, setShown] = useState<Shown>("all");
   const { messages, more, loadOlder } = useContactMessages(contactId, shown === "all" ? undefined : shown);
   const session = useTrackedSessions("contact", at.projectId)[contactId];
   const agents = useAgents();
   const agentMenu = useContextMenu<ContactMessage>();
+  const mediaMenu = useContextMenu<MediaRef>();
   const selectionMenu = useSelectionContextMenu();
   const scroller = useRef<HTMLDivElement>(null);
   /** Where the timeline was scrolled before the last change: at its end, or this far from it. */
@@ -85,7 +88,7 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
   if (!contact) {
     return <div className="placeholder">The contact is not known.</div>;
   }
-  const name = contactName(contact);
+  const name = shownName(contact, shownBy);
   const tabs: SwitchTab<Shown>[] = [
     { id: "all", label: "All" },
     { id: "whatsapp", label: "WhatsApp", ...(!reaches(contact, "whatsapp") && { disabled: "The contact has no WhatsApp number" }) },
@@ -123,7 +126,14 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
                   {item.day}
                 </div>
               ) : item.message.channel === "mail" ? (
-                <MailCard key={item.message.id} contactId={contactId} message={item.message} session={session} onSend={agentMenu.open} />
+                <MailCard
+                  key={item.message.id}
+                  contactId={contactId}
+                  message={item.message}
+                  session={session}
+                  onSend={agentMenu.open}
+                  onMediaMenu={mediaMenu.open}
+                />
               ) : (
                 <WhatsAppCard
                   key={item.message.id}
@@ -131,6 +141,7 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
                   message={item.message}
                   session={session}
                   onSend={agentMenu.open}
+                  onMediaMenu={mediaMenu.open}
                 />
               ),
             )}
@@ -144,6 +155,10 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
         const offered = trackedAgentEntries(agents, (agentId) => void sendContactToAgent(at, contactId, message.id, agentId));
         return offered.length > 0 ? offered : [{ label: "No agent installed" }];
       })}
+      {mediaMenu.render(({ messageId, part }) => [
+        { label: "Open", run: () => void openMedia(contactId, messageId, part) },
+        { label: "Download...", run: () => void saveMedia(contactId, messageId, part) },
+      ])}
     </>
   );
 }

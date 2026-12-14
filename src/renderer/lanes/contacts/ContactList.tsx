@@ -2,7 +2,8 @@ import { memo, useMemo, useRef, useState } from "react";
 import type { Channel, Contact } from "../../../shared/types/contacts";
 import type { Project, ProjectRef } from "../../../shared/types/project";
 import { askContactName, askMergeContact } from "../../editor/contact/ContactSide";
-import { useContacts } from "../../editor/contact/use-contacts";
+import { setShownBy, useContacts, useListedContacts, useShownBy } from "../../editor/contact/use-contacts";
+import { useTrackedRows } from "../../editor/tracked/use-tracked-rows";
 import { contactGone, openContactTab, openTrackedSession, type OpenEditor } from "../../editor/editor-tab";
 import { trackedSessionsOf, useTrackedSessions } from "../../editor/tracked/use-tracked-sessions";
 import type { ResolvedRef } from "../../resolved-ref";
@@ -11,13 +12,31 @@ import { SEPARATOR, useContextMenu, type ContextMenuEntry } from "../../ui/Conte
 import { StateFilter } from "../../ui/FilterControl";
 import { FilterField } from "../../ui/FilterField";
 import { IconButton } from "../../ui/IconButton";
-import { AddToProjectIcon, AllContactsIcon, ContactsIcon, MailIcon, MergeIcon, RemoveFromProjectIcon, WhatsAppIcon } from "../../ui/icons";
+import {
+  AddToProjectIcon,
+  AllContactsIcon,
+  CompanyIcon,
+  ContactsIcon,
+  MailIcon,
+  MergeIcon,
+  RemoveFromProjectIcon,
+  UserIcon,
+  WhatsAppIcon,
+} from "../../ui/icons";
 import { useStoredChoice } from "../../ui/layout-storage";
 import { notify } from "../../ui/Notices";
 import { Section } from "../../ui/Section";
 import { RowSpacer, TWO_LINE_ROW_HEIGHT, useWindowedRows } from "../../ui/use-windowed-rows";
-import { ContactAvatar } from "./ContactAvatar";
-import { CHANNEL_NAMES, CONTACT_LIST_VIEWS, contactRows, withProject, type ContactListView, type ContactRow } from "./contact-rows";
+import { ContactAvatar, LargePicture, type PictureHover } from "./ContactAvatar";
+import {
+  CHANNEL_NAMES,
+  CONTACT_LIST_VIEWS,
+  contactIdOf,
+  contactRows,
+  withProject,
+  type ContactListView,
+  type ContactRow,
+} from "./contact-rows";
 
 /** Assigns the contact to the active project or takes it off; a notice when main refuses. Taken off,
  *  its tabs in the project close, as its session there is no longer linked to it. */
@@ -39,6 +58,7 @@ function ContactRowView({
   onMenu,
   onAssign,
   onMerge,
+  onPictureHover,
 }: {
   row: ContactRow;
   view: ContactListView;
@@ -50,6 +70,7 @@ function ContactRowView({
   onMenu: (event: React.MouseEvent) => void;
   onAssign: (assigned: boolean) => void;
   onMerge: () => void;
+  onPictureHover: (hover: PictureHover | undefined) => void;
 }) {
   const { contact } = row;
   // All Contacts only assigns and merges: a contact opens from the project's own list.
@@ -85,7 +106,7 @@ function ContactRowView({
           </IconButton>
         </>
       )}
-      <ContactAvatar contact={contact} name={row.name} online={online} />
+      <ContactAvatar contact={contact} name={row.name} online={online} onHover={onPictureHover} />
     </div>
   );
 }
@@ -122,19 +143,32 @@ export const ContactList = memo(function ContactList({
 }) {
   const { projectId } = resolved.ref;
   const contacts = useContacts();
+  const listed = useListedContacts();
   const [view, setView] = useStoredChoice<ContactListView>("contacts-view", CONTACT_LIST_VIEWS, "contacts");
   const [filter, setFilter] = useState("");
   const [channel, setChannel] = useState<Channel | undefined>(undefined);
   const projectNames = useMemo(() => new Map(projects.map((project) => [project.id, project.name])), [projects]);
   const shownChannel = view === "all" ? channel : undefined;
+  const shownBy = useShownBy();
   const rows = useMemo(
-    () => contactRows(contacts, view, projectId, projectNames, filter, shownChannel),
-    [contacts, view, projectId, projectNames, filter, shownChannel],
+    () => contactRows(contacts, view, projectId, projectNames, filter, shownChannel, shownBy),
+    [contacts, view, projectId, projectNames, filter, shownChannel, shownBy],
   );
+  // Unfolding and folding away as an issue's: a new sender, a contact added to the project or taken off.
+  const shownRows = useTrackedRows(listed === undefined ? undefined : rows, { view, projectId, filter, shownChannel }, contactIdOf);
   const sessions = useTrackedSessions("contact", projectId);
   const scroller = useRef<HTMLDivElement>(null);
-  const windowing = useWindowedRows(scroller, rows.length, "--two-line-row-height", TWO_LINE_ROW_HEIGHT);
+  // Not while a row unfolds or folds away: it is then no fixed height.
+  const windowing = useWindowedRows(
+    scroller,
+    shownRows.length,
+    "--two-line-row-height",
+    TWO_LINE_ROW_HEIGHT,
+    !shownRows.some((row) => row.entering || row.leaving),
+  );
   const menu = useContextMenu<ContactRow>();
+  // Drawn outside the rows' scroller, whose fade would cut it off, as the menu is.
+  const [pictureHover, setPictureHover] = useState<PictureHover>();
 
   const open = (contact: Contact, how: OpenEditor = {}): void => {
     openContactTab(onOpenFile, resolved.ref, contact.id, how);
@@ -169,9 +203,17 @@ export const ContactList = memo(function ContactList({
         count={rows.length}
         busy={loading}
         actions={
-          <IconButton title={other === "all" ? "All Contacts" : "Contacts"} onClick={() => setView(other)}>
-            {other === "all" ? <AllContactsIcon /> : <ContactsIcon />}
-          </IconButton>
+          <>
+            <IconButton
+              title={shownBy === "name" ? "Show Companies" : "Show Names"}
+              onClick={() => setShownBy(shownBy === "name" ? "company" : "name")}
+            >
+              {shownBy === "name" ? <CompanyIcon /> : <UserIcon />}
+            </IconButton>
+            <IconButton title={other === "all" ? "All Contacts" : "Contacts"} onClick={() => setView(other)}>
+              {other === "all" ? <AllContactsIcon /> : <ContactsIcon />}
+            </IconButton>
+          </>
         }
       >
         <div className="filter-list">
@@ -183,35 +225,38 @@ export const ContactList = memo(function ContactList({
           )}
           <div className="tree" ref={scroller}>
             {rows.length === 0 && filter === "" && shownChannel === undefined && (
-              <div className="contacts-empty">
+              <div className="placeholder">
                 {view === "contacts" ? (
                   <>
-                    <span>No contacts in this project yet.</span>
+                    <div>No contacts in this project yet.</div>
                     <ActionLink onClick={() => setView("all")}>Add them from All Contacts</ActionLink>
                   </>
                 ) : (
-                  <span>{loading ? "Loading your chats..." : "No contacts yet."}</span>
+                  <div>{loading ? "Loading your chats..." : "No contacts yet."}</div>
                 )}
               </div>
             )}
             <RowSpacer height={windowing.before} />
-            {rows.slice(windowing.start, windowing.end).map((row) => (
-              <ContactRowView
-                key={row.contact.id}
-                row={row}
-                view={view}
-                active={row.contact.id === openContact || (activeTabId !== undefined && sessions[row.contact.id]?.tabId === activeTabId)}
-                online={whatsappOnline}
-                onOpen={(how) => open(row.contact, how)}
-                onMenu={(event) => menu.open(event, row)}
-                onAssign={(assigned) => void assign(row.contact, projectId, assigned)}
-                onMerge={() => void askMergeContact(row.contact, contacts)}
-              />
+            {shownRows.slice(windowing.start, windowing.end).map(({ item: row, entering, leaving }) => (
+              <div key={row.contact.id} className={`tracked-item${entering ? " entering" : ""}${leaving ? " leaving" : ""}`}>
+                <ContactRowView
+                  row={row}
+                  view={view}
+                  active={row.contact.id === openContact || (activeTabId !== undefined && sessions[row.contact.id]?.tabId === activeTabId)}
+                  online={whatsappOnline}
+                  onOpen={(how) => open(row.contact, how)}
+                  onMenu={(event) => menu.open(event, row)}
+                  onAssign={(assigned) => void assign(row.contact, projectId, assigned)}
+                  onMerge={() => void askMergeContact(row.contact, contacts)}
+                  onPictureHover={setPictureHover}
+                />
+              </div>
             ))}
             <RowSpacer height={windowing.after} />
           </div>
         </div>
         {menu.render(menuEntries)}
+        {shown && pictureHover && <LargePicture hover={pictureHover} />}
       </Section>
     </div>
   );

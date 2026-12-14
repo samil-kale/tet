@@ -68,7 +68,9 @@ import type {
   MailSignIn,
   MailStatus,
   MediaResult,
+  MediaSaveResult,
   MessageCursor,
+  PictureSize,
   WhatsAppStatus,
 } from "./types/contacts";
 import type {
@@ -419,9 +421,17 @@ export interface TETApi {
     onEditorContentRequest: (listener: (ref: ProjectRef) => string | undefined) => Unsubscribe;
     /** `tet-ctl editor-open`: in the preview tab, or kept with `--keep`; left behind the active tab
      *  with `--background`. `tet-ctl issues-open` and `change-requests-open` the same, with what they
-     *  open as `tracked` and its `trackedFileName` as `path`. */
+     *  open as `tracked` and its `trackedFileName` as `path`; `contacts-open` with the contact's id as
+     *  `contact` and its `contactFileName`. */
     onOpenEditor: (
-      listener: (payload: { ref: ProjectRef; path: string; keep: boolean; background: boolean; tracked?: TrackedRef }) => void,
+      listener: (payload: {
+        ref: ProjectRef;
+        path: string;
+        keep: boolean;
+        background: boolean;
+        tracked?: TrackedRef;
+        contact?: number;
+      }) => void,
     ) => Unsubscribe;
   };
   /** Saved shell commands, in the project root's tet.json so they travel with it. */
@@ -523,6 +533,8 @@ export interface TETApi {
     addMailAddress: (contactId: number, email: string) => Promise<AddressAdded>;
     /** The user saw the contact's messages up to `at`. */
     markRead: (contactId: number, at: number) => void;
+    /** The message marked done, or no longer; refused for one no longer kept. */
+    setDone: (contactId: number, messageId: string, done: boolean) => Promise<ActionResult>;
     /** A new tab of the agent in the repository or worktree, the message, what it is read with and the
      *  contact its first prompt, its media or attachments handed along; the tab's session is linked to
      *  the contact once it has one. Refused for a contact not in the project or with a session there
@@ -530,12 +542,15 @@ export interface TETApi {
     sendToAgent: (ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) => Promise<HandoverResult>;
     /** A WhatsApp message's media, fetched once and shown from a data URL; too large for one, it is opened. */
     media: (contactId: number, messageId: string) => Promise<MediaResult>;
-    /** A WhatsApp address's profile picture as a data URL, asked of WhatsApp once and kept; null where
-     *  there is none to show, WhatsApp is not connected to ask, or it could not be fetched. */
-    picture: (addressId: number) => Promise<string | null>;
+    /** A WhatsApp address's profile picture of that size as a data URL, asked of WhatsApp once and kept;
+     *  null where there is none to show, WhatsApp is not connected to ask, or it could not be fetched. */
+    picture: (addressId: number, size: PictureSize) => Promise<string | null>;
     /** A message's media, or a mail's attachment by its `part`, with the system's own app; refused where
      *  it could not be fetched. */
     openMedia: (contactId: number, messageId: string, part?: string) => Promise<ActionResult>;
+    /** A copy of a message's media, or of a mail's attachment by its `part`, saved where the user picks;
+     *  refused where it could not be fetched or written. */
+    saveMedia: (contactId: number, messageId: string, part?: string) => Promise<MediaSaveResult>;
   };
   /** The linked WhatsApp account (Settings' Contacts tab). */
   whatsapp: {
