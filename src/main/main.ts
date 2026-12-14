@@ -281,7 +281,7 @@ const tabManagers = new SessionManagerRegistry(dataRoot, settings, sbxLocal, ter
     send("tabs:status", { ref, tabId, status });
   },
   onStartupProgress: (ref, show) => send("tabs:startup-progress", { ref, show }),
-  onTrackedSessions: (projectId) => send("tracked:sessions-changed", projectId),
+  onLinkedSessions: (projectId) => send("tracked:sessions-changed", projectId),
   onWorking: (working) => keepAwake.setWorking(working),
   onNotice: notice,
 });
@@ -411,7 +411,7 @@ async function startControl(): Promise<void> {
           send("editor:open", { ref, path: trackedFileName(opened), keep, background, tracked: opened }),
         sendTrackedToAgent: (ref, opened, agentId, sandboxOnly) =>
           sendTrackedToAgent(trackedDeps, tracked, ref, opened, agentId, sandboxOnly),
-        trackedSession: (projectId, { kind, number }) => linkedSessions(trackedDeps, projectId, kind)[number],
+        linkedSession: (projectId, { kind, number }) => linkedSessions(trackedDeps, projectId, kind)[number],
         contacts: contactOps(contactDeps),
         openContact: (ref, contactId, keep, background) =>
           send("editor:open", { ref, path: contactFileName(contactId), keep, background, contact: contactId }),

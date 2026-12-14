@@ -101,7 +101,7 @@ function fieldValue(detail: TrackedDetail, fieldId: string, args: Record<string,
 export function linkVerbs(
   kind: LinkKind,
   numberOf: (args: Record<string, unknown>) => number,
-  deps: Pick<ControlDeps, "trackedSession">,
+  deps: Pick<ControlDeps, "linkedSession">,
   refFrom: RefFrom,
   ownedTab: OwnedTab,
 ) {
@@ -129,7 +129,7 @@ export function linkVerbs(
 
     session: ((args, caller) => {
       const { project } = refFrom(args, caller);
-      const session = deps.trackedSession(project.id, { kind, number: numberOf(args) });
+      const session = deps.linkedSession(project.id, { kind, number: numberOf(args) });
       if (!session) {
         return { result: null };
       }

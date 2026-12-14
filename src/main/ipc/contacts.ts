@@ -2,10 +2,10 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { app, dialog, shell } from "electron";
-import { attempt, errorMessage } from "../../shared/errors";
+import { attempt, errorMessage, failure } from "../../shared/errors";
 import type { ActionResult } from "../../shared/types/action";
 import type { AgentId } from "../../shared/types/agents";
-import type { Channel, MediaSaveResult, MessageCursor, PictureSize } from "../../shared/types/contacts";
+import type { AddressAdded, Channel, MediaSaveResult, MessageCursor, PictureSize } from "../../shared/types/contacts";
 import type { ProjectRef } from "../../shared/types/project";
 import { addMailAddress, mergeContacts, sendContactToAgent, updateContact, type ContactDeps } from "../contact-sessions";
 import { logError } from "../util/error-log";
@@ -28,7 +28,13 @@ export function registerContactsIpc({
   handle("contacts:update", (_event, contactId, change) => attempt(() => updateContact(deps, contactId, change)));
   handle("contacts:merge", (_event, fromId: number, intoId: number) => attempt(() => mergeContacts(deps, fromId, intoId)));
   handle("contacts:detach", (_event, contactId: number, addressId: number) => attempt(() => contacts.detach(contactId, addressId)));
-  handle("contacts:add-mail-address", (_event, contactId: number, email: string) => addMailAddress(deps, contactId, email));
+  handle("contacts:add-mail-address", async (_event, contactId: number, email: string): Promise<AddressAdded> => {
+    try {
+      return { ok: true, ...(await addMailAddress(deps, contactId, email)) };
+    } catch (error) {
+      return failure(error);
+    }
+  });
   handle("contacts:send-to-agent", (_event, ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) =>
     sendContactToAgent(deps, ref, contactId, messageId, agentId),
   );

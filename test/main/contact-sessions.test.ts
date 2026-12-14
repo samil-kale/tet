@@ -13,7 +13,7 @@ import type { AgentId } from "../../src/shared/types/agents";
 import type { Contact, ContactChange, MailMessage, WhatsAppMessage } from "../../src/shared/types/contacts";
 import type { Project, ProjectRef } from "../../src/shared/types/project";
 import { PROMPT_IDS, type PromptTexts } from "../../src/shared/types/settings";
-import type { LinkKind, LinkRef, TabDescriptor } from "../../src/shared/types/terminals";
+import type { LinkRef, TabDescriptor } from "../../src/shared/types/terminals";
 
 /** contact-sessions.ts with the contacts, the store and the tab managers faked: what an agent is handed
  *  of a contact's message, and which session a contact keeps in a project. */
@@ -127,11 +127,12 @@ function depsWith(
       get: () => manager,
       forProject: () => [manager],
       forgetLink: (projectId: string, link: LinkRef) => forgotten.push({ projectId, link }),
-      moveLink: (projectId: string, kind: LinkKind, from: number, to: number) => moved.push(`${projectId} ${kind} ${from}->${to}`),
+      moveLink: (projectId: string, { kind, number }: LinkRef, to: number) => moved.push(`${projectId} ${kind} ${number}->${to}`),
     },
     contacts: {
       agentMessage: async () => agent,
       contacts: async () => contacts,
+      contact: async (id: number) => contacts.find((contact) => contact.id === id),
       updateContact: async (_id: number, change: ContactChange) => {
         updates.push(change);
       },
@@ -228,12 +229,12 @@ describe("merging contacts", () => {
 
   it("moves them too where adding an address merged its contact in", async () => {
     const { deps, moved } = depsWith(CHAT, [], [CONTACT, other]);
-    assert.deepEqual(await addMailAddress(deps, 7, " mira@other.example "), { ok: true, merged: 9 });
+    assert.deepEqual(await addMailAddress(deps, 7, " mira@other.example "), { merged: 9 });
     assert.deepEqual(moved, ["p1 contact 9->7", "p2 contact 9->7"]);
   });
 
   it("refuses what is no mail address", async () => {
     const { deps } = depsWith(CHAT);
-    assert.deepEqual(await addMailAddress(deps, 7, "mira"), { ok: false, error: "Enter an email address." });
+    await assert.rejects(addMailAddress(deps, 7, "mira"), /^Error: Enter an email address\.$/);
   });
 });

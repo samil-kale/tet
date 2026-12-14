@@ -1,8 +1,7 @@
 import { useState } from "react";
 import type { Channel, MailStatus, WhatsAppStatus } from "../../shared/types/contacts";
-import { useMailStatus } from "../editor/contact/use-mail";
-import { useWhatsAppStatus } from "../editor/contact/use-whatsapp";
-import { MailIcon, WhatsAppIcon } from "../ui/icons";
+import { useMailStatus, useWhatsAppStatus } from "../editor/contact/use-channel-status";
+import { ChannelIcon } from "../ui/icons";
 import { RowMark } from "../ui/RowSection";
 import { MailSettings } from "./MailSettings";
 import { WhatsAppSettings } from "./WhatsAppSettings";
@@ -44,26 +43,25 @@ export function ContactSettings({ newSenderDays, onNewSenderDays, onMark, onBusy
   const [shown, setShown] = useState<Channel>("mail");
   const mail = useMailStatus();
   const whatsapp = useWhatsAppStatus();
-  const rows: { channel: Channel; label: string; detail: string; mark?: string; Icon: typeof MailIcon }[] = [
+  const rows: { channel: Channel; label: string; detail: string; mark?: string }[] = [
     {
       channel: "mail",
       label: "Email",
       detail: mailDetail(mail),
       ...(mail?.state === "signedIn" && mail.refused && { mark: "The mail server refused the password" }),
-      Icon: MailIcon,
     },
-    { channel: "whatsapp", label: "WhatsApp", detail: whatsappDetail(whatsapp), Icon: WhatsAppIcon },
+    { channel: "whatsapp", label: "WhatsApp", detail: whatsappDetail(whatsapp) },
   ];
   return (
     <div className="master-detail">
       <div className="master-list">
-        {rows.map(({ channel, label, detail, mark, Icon }) => (
+        {rows.map(({ channel, label, detail, mark }) => (
           <div
             key={channel}
             className={`list-row master-row two-line${channel === shown ? " active" : ""}`}
             onClick={() => setShown(channel)}
           >
-            <Icon className="line-icon" />
+            <ChannelIcon channel={channel} className="line-icon" />
             <span className="list-main">
               <span className="list-label">{label}</span>
               <span className="list-detail">{detail}</span>

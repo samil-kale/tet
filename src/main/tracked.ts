@@ -3,7 +3,7 @@ import { effectivePrompt } from "../shared/prompts";
 import type { AgentId } from "../shared/types/agents";
 import { worktreeName, worktreeOf, type ProjectRef } from "../shared/types/project";
 import { capitalized, trackedFileName, type TrackedKind, type TrackedRef } from "../shared/types/providers";
-import type { HandoverResult, LinkKind, LinkRef, TabDescriptor, TrackedSession } from "../shared/types/terminals";
+import type { HandoverResult, LinkKind, LinkRef, TabDescriptor, LinkedSession } from "../shared/types/terminals";
 import {
   changeRequestFieldOptions,
   changeRequestImage,
@@ -97,12 +97,12 @@ export function linkedSessions(
   deps: Pick<TrackedDeps, "store" | "tabManagers">,
   projectId: string,
   kind: LinkKind,
-): Record<number, TrackedSession> {
+): Record<number, LinkedSession> {
   const project = deps.store.get(projectId);
   if (!project) {
     throw new Error(PROJECT_NOT_FOUND);
   }
-  const sessions: Record<number, TrackedSession> = {};
+  const sessions: Record<number, LinkedSession> = {};
   for (const manager of deps.tabManagers.forProject(projectId)) {
     const { ref } = manager.at;
     const worktree = worktreeOf(project, ref);

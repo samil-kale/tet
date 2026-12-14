@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import type { MailAccount, MailStatus } from "../../shared/types/contacts";
-import { NEW_SENDER_DAYS } from "../../shared/types/settings";
+import { isNewSenderDays, NEW_SENDER_DAYS } from "../../shared/types/settings";
 import { confirmed, refusal } from "../ui/Dialog";
 import { DialogError, FieldColumn, FieldGroup, FieldRow, TextField } from "../ui/Field";
-import { useBusy } from "../ui/use-busy";
+import { useBusy, useReported } from "../ui/use-busy";
 
 /** The port IMAP takes over TLS, which TET signs in on unless told otherwise. */
 const IMAP_PORT = 993;
@@ -22,7 +22,7 @@ interface MailSettingsProps {
 /** A count of days within `NEW_SENDER_DAYS`, else what refuses it. */
 function daysOf(text: string): number | string {
   const days = Number(text.trim());
-  return /^\d+$/.test(text.trim()) && days >= NEW_SENDER_DAYS.min && days <= NEW_SENDER_DAYS.max
+  return /^\d+$/.test(text.trim()) && isNewSenderDays(days)
     ? days
     : `Enter a number of days from ${NEW_SENDER_DAYS.min} to ${NEW_SENDER_DAYS.max}.`;
 }
@@ -35,11 +35,7 @@ function SignInForm({ account, onBusy }: { account: MailAccount | undefined; onB
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | undefined>(undefined);
   const { busy, run } = useBusy();
-
-  useEffect(() => {
-    onBusy(busy);
-    return () => onBusy(false);
-  }, [busy, onBusy]);
+  useReported(busy, onBusy);
 
   const ready = host.trim() !== "" && port.trim() !== "" && email.trim() !== "" && password !== "" && !busy;
   const signIn = async (): Promise<void> => {
@@ -88,11 +84,7 @@ export function MailSettings({ status, newSenderDays, onNewSenderDays, onMark, o
   const [daysError, setDaysError] = useState<string | undefined>(undefined);
   const { busy, run } = useBusy();
   const [error, setError] = useState<string | undefined>(undefined);
-
-  useEffect(() => {
-    onBusy(busy);
-    return () => onBusy(false);
-  }, [busy, onBusy]);
+  useReported(busy, onBusy);
   useEffect(() => () => onMark(undefined), [onMark]);
 
   const typeDays = (text: string): void => {

@@ -21,13 +21,13 @@ export type HandoverResult = (ActionDone & { tab: TabDescriptor }) | ActionRefus
 
 /** What linking a session to one (`LinkRef`) changed beside the link: the one of its kind it was taken
  *  off (`movedFrom`), and whether that one's own session gave way (`replacedSession`). */
-export interface TrackedLinkChange {
+export interface LinkChange {
   movedFrom?: number;
   replacedSession?: true;
 }
 
 /** A session linked to one (`LinkRef`), with what that changed, or why it was not. */
-export type TrackedLinkResult = (ActionDone & TrackedLinkChange) | ActionRefused;
+export type LinkResult = (ActionDone & LinkChange) | ActionRefused;
 
 /** A tab, addressed by its repository or worktree and its id. */
 export interface TabRef {
@@ -88,7 +88,7 @@ export interface TabDescriptor {
 
 /** The session linked to one (`LinkRef`), as its tab shows it: its tab in the repository or a
  *  worktree, on the strip or archived. */
-export interface TrackedSession {
+export interface LinkedSession {
   ref: ProjectRef;
   /** The worktree's name; absent for the repository. */
   worktree?: string;
@@ -100,8 +100,8 @@ export interface TrackedSession {
 }
 
 /** The session linked to each of the project's issues, change requests or contacts that has one. */
-export interface TrackedSessionsResult {
-  sessions?: Record<number, TrackedSession>;
+export interface LinkedSessionsResult {
+  sessions?: Record<number, LinkedSession>;
   error?: string;
 }
 

@@ -16,7 +16,7 @@ import { trackedSessionEntry } from "../../editor/tracked/TrackedBar";
 import { Person } from "../../editor/tracked/Person";
 import { dayOf } from "../../editor/tracked/tracked-words";
 import { keepAllSeen, keepSeen, keepUnread, useSeen } from "../../editor/tracked/tracked-seen";
-import { trackedSessionsOf, useWatchedSessions } from "../../editor/tracked/use-tracked-sessions";
+import { linkedSessionsOf, useWatchedSessions } from "../../editor/tracked/use-linked-sessions";
 import { useChangeRequestButton } from "../../git/ChangeRequest";
 import type { BranchActions } from "../../git/run-action";
 import type { ResolvedRef } from "../../resolved-ref";
@@ -186,7 +186,7 @@ export const ChangeRequestList = memo(function ChangeRequestList({
       { label: "Open in Browser", run: () => void window.tet.shell.openUrl(row.url) },
       SEPARATOR,
       trackedSessionEntry(
-        trackedSessionsOf("change-request", projectId)[row.number],
+        linkedSessionsOf("change-request", projectId)[row.number],
         agents,
         (agentId) => void sendTrackedToAgent(resolved.ref, trackedOf(row.number), agentId),
       ),

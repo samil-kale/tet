@@ -16,7 +16,7 @@ import {
   oneOf,
   onOff,
   openableAgent,
-  positiveInteger,
+  positiveIntegerArg,
   refusable,
   text,
   type Caller,
@@ -28,16 +28,6 @@ import {
 
 /** `contacts-read`'s page without `--limit`. */
 const READ_LIMIT = 50;
-
-/** An id TET gave a contact or an address, as the argument `name` spells it. */
-function idArg(args: Record<string, unknown>, name: string, noun: string): number {
-  const typed = text(args, name, `${noun} id`);
-  const id = positiveInteger(typed);
-  if (id === undefined) {
-    throw new ControlError("bad_args", `not ${/^[aeiou]/.test(noun) ? "an" : "a"} ${noun} id: ${typed}`);
-  }
-  return id;
-}
 
 function channelArg(args: Record<string, unknown>): Channel | undefined {
   return args.channel === undefined ? undefined : oneOf(args, "channel", "channel", CHANNELS);
@@ -68,11 +58,11 @@ function cursorArg(args: Record<string, unknown>): MessageCursor | undefined {
  * contact assigned to its project, as the contact's tab offers them.
  */
 export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: OwnedTab): HandlersOf<"contacts-"> {
-  const contactId = (args: Record<string, unknown>): number => idArg(args, "contact", "contact");
+  const contactId = (args: Record<string, unknown>): number => positiveIntegerArg(args, "contact", "contact id");
   const shared = linkVerbs("contact", contactId, deps, refFrom, ownedTab);
 
   const contactById = async (id: number): Promise<Contact> => {
-    const contact = (await deps.contacts.list()).find((candidate) => candidate.id === id);
+    const contact = await deps.contacts.get(id);
     if (!contact) {
       throw new ControlError("not_found", `unknown contact: ${id} (see contacts-list)`);
     }
@@ -226,7 +216,7 @@ export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: Owne
 
     "contacts-merge": async (args, caller) => {
       const contact = await reached(args, caller);
-      const into = idArg(args, "into", "contact");
+      const into = positiveIntegerArg(args, "into", "contact id");
       if (into === contact.id) {
         throw new ControlError("bad_args", "a contact cannot be merged into itself");
       }
@@ -237,7 +227,7 @@ export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: Owne
 
     "contacts-detach": async (args, caller) => {
       const contact = await reached(args, caller);
-      const addressId = idArg(args, "addressId", "address");
+      const addressId = positiveIntegerArg(args, "addressId", "address id");
       const detached = await refusable(() => deps.contacts.detach(contact.id, addressId));
       return { result: { detached: addressId, contact: detached } };
     },

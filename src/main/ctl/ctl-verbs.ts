@@ -6,7 +6,14 @@ import type { SuggesterEntry } from "../../shared/types/agents";
 import { NOTICE_SEVERITIES } from "../../shared/types/app";
 import { EXPLORER_SETTING_IDS, EXPLORER_SORT_ORDERS } from "../../shared/types/files";
 import { projectRefsOf, sameProjectRef, type ProjectRef } from "../../shared/types/project";
-import { COLOR_SCHEMES, GIT_SETTING_IDS, NEW_SENDER_DAYS, NOTIFICATION_IDS, PROMPT_IDS } from "../../shared/types/settings";
+import {
+  COLOR_SCHEMES,
+  GIT_SETTING_IDS,
+  isNewSenderDays,
+  NEW_SENDER_DAYS,
+  NOTIFICATION_IDS,
+  PROMPT_IDS,
+} from "../../shared/types/settings";
 import { isWorking, TERMINAL_STATUSES } from "../../shared/types/terminals";
 import type { InspectedTab } from "../../shared/types/terminals";
 import { repositoryRelative } from "../util/path-inside";
@@ -26,7 +33,6 @@ import {
   onOff,
   oneOf,
   openableAgent,
-  positiveInteger,
   profileByName,
   projectById,
   refuseUnsaved,
@@ -223,8 +229,8 @@ export function verbs(deps: ControlDeps): Handlers {
     "settings-set-contacts": (args) => {
       oneOf(args, "id", "contacts setting", ["newSenderDays"]);
       const typed = text(args, "value", "days");
-      const days = positiveInteger(typed);
-      if (days === undefined || days < NEW_SENDER_DAYS.min || days > NEW_SENDER_DAYS.max) {
+      const days = Number(typed);
+      if (!isNewSenderDays(days)) {
         throw new ControlError(
           "bad_args",
           `newSenderDays takes whole days from ${NEW_SENDER_DAYS.min} to ${NEW_SENDER_DAYS.max}: ${typed}`,

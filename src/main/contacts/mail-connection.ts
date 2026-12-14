@@ -1,10 +1,10 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { ImapFlow, type FetchMessageObject, type ImapFlowError, type ImapFlowOptions } from "imapflow";
+import { ImapFlow, type FetchMessageObject, type ImapFlowError, type ImapFlowOptions, type MailboxObject } from "imapflow";
 import { errorMessage } from "../../shared/errors";
 import type { MailAccount, MailSignIn } from "../../shared/types/contacts";
 import { settledWithin } from "../util/async";
-import { MAX_MAILS, type ContactStore } from "./contact-store";
+import { DAY_MS, MAX_MAILS, type ContactStore } from "./contact-store";
 import { MAIL_HEADERS, MAX_MAIL_TEXT, headersOf, htmlToText, isBulk, mailIdOf, partsOf, personOf, threadOf } from "./mail-normalize";
 import { writeMedia } from "./media-file";
 import type { FetchedMedia, MailConnectResult, MailEvent, StoredMailMessage } from "./protocol";
@@ -15,8 +15,6 @@ const SYNC_EVERY_MS = 5 * 60 * 1000;
 /** How long a close waits for the server to answer its LOGOUT: one that no longer answers would hold
  *  it until ImapFlow's socket timeout, minutes. */
 const CLOSE_WAIT_MS = 2000;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A file name as the system takes it: no separator, nothing it refuses. */
 function safeFileName(name: string): string {
@@ -47,6 +45,18 @@ async function foldersOf(client: ImapFlow): Promise<string[]> {
   return [inbox, ...others];
 }
 
+/** What `read` answers on the folder, selected read-only (EXAMINE) until it is done; undefined where
+ *  the server selected none. */
+async function inFolder<T>(connected: ImapFlow, folder: string, read: (mailbox: MailboxObject) => Promise<T>): Promise<T | undefined> {
+  const lock = await connected.getMailboxLock(folder, { readOnly: true });
+  try {
+    const mailbox = connected.mailbox;
+    return mailbox ? await read(mailbox) : undefined;
+  } finally {
+    lock.release();
+  }
+}
+
 /**
  * The mail account's connection, in the contacts process (contacts-module.ts), over IMAP. It only
  * reads: every folder is opened read-only (EXAMINE), so the server marks nothing seen, and nothing
@@ -68,6 +78,13 @@ export function mailConnection(
   let timer: ReturnType<typeof setInterval> | undefined;
   let running: Promise<void> | undefined;
   let again = false;
+
+  const stopTimer = (): void => {
+    if (timer) {
+      clearInterval(timer);
+      timer = undefined;
+    }
+  };
 
   /** A fetched mail as kept; its text read from its text part, HTML read as text. */
   const storedMail = async (
@@ -162,12 +179,7 @@ export function mailConnection(
   const readFolders = async (connected: ImapFlow): Promise<void> => {
     // The first, idled on, last: its selection stays.
     for (const folder of [...folders].reverse()) {
-      const lock = await connected.getMailboxLock(folder, { readOnly: true });
-      try {
-        const mailbox = connected.mailbox;
-        if (!mailbox) {
-          continue;
-        }
+      await inFolder(connected, folder, async (mailbox) => {
         const uidValidity = String(mailbox.uidValidity);
         const stored = store().folderState(folder);
         // Where the server numbered its mails anew, nothing read before counts.
@@ -183,9 +195,7 @@ export function mailConnection(
         await take(connected, folder, uidValidity, uids, { newSenders: folder === folders[0], read: since === undefined });
         const lastUid = uids.reduce((newest, uid) => Math.max(newest, uid), Math.max(mailbox.uidNext - 1, since ?? 0));
         store().setFolderState(folder, { uidValidity, lastUid });
-      } finally {
-        lock.release();
-      }
+      });
     }
   };
 
@@ -196,20 +206,13 @@ export function mailConnection(
         continue;
       }
       for (const folder of folders) {
-        const lock = await connected.getMailboxLock(folder, { readOnly: true });
-        try {
-          const mailbox = connected.mailbox;
-          if (!mailbox) {
-            continue;
-          }
+        await inFolder(connected, folder, async (mailbox) => {
           const email = address.email;
           const found = await connected.search({ or: [{ from: email }, { to: email }, { cc: email }] }, { uid: true });
           // The newest of each folder: the store keeps the newest of them all.
           const uids = (found || []).sort((a, b) => a - b).slice(-MAX_MAILS);
           await take(connected, folder, String(mailbox.uidValidity), uids, { newSenders: false, read: true });
-        } finally {
-          lock.release();
-        }
+        });
       }
       store().setHistory(address.id);
     }
@@ -250,10 +253,7 @@ export function mailConnection(
   };
 
   const disconnect = async (): Promise<void> => {
-    if (timer) {
-      clearInterval(timer);
-      timer = undefined;
-    }
+    stopTimer();
     const ending = client;
     client = undefined;
     if (ending) {
@@ -296,10 +296,7 @@ export function mailConnection(
       started.on("close", () => {
         if (client === started) {
           client = undefined;
-          if (timer) {
-            clearInterval(timer);
-            timer = undefined;
-          }
+          stopTimer();
           emit({ type: "close" });
         }
       });
@@ -345,19 +342,19 @@ export function mailConnection(
       if (!connected) {
         throw new Error("The mail account is not connected");
       }
-      const lock = await connected.getMailboxLock(message.folder, { readOnly: true });
-      try {
-        const mailbox = connected.mailbox;
-        if (!mailbox || String(mailbox.uidValidity) !== message.uidValidity) {
-          throw new Error("The mail is no longer on the server");
+      const written = await inFolder(connected, message.folder, async (mailbox) => {
+        if (String(mailbox.uidValidity) !== message.uidValidity) {
+          return false;
         }
         const { content } = await connected.download(String(message.uid), part, { uid: true, decodeText: false });
         if (!content) {
-          throw new Error("The mail is no longer on the server");
+          return false;
         }
         await writeMedia(file, content);
-      } finally {
-        lock.release();
+        return true;
+      });
+      if (!written) {
+        throw new Error("The mail is no longer on the server");
       }
       return { path: file, size: fs.statSync(file).size, mimetype };
     },

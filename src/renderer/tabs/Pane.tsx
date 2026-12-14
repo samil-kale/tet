@@ -17,7 +17,7 @@ import { EditorHost, useEditorBusy, useEditorPreview, useTrackedLabel } from "..
 import { getEditorSnapshot, keepEditor } from "../editor/editor-views";
 import { sendTabTrackedToAgent } from "../editor/tracked/tracked-views";
 import { trackedSessionEntry } from "../editor/tracked/TrackedBar";
-import { trackedSessionsOf, useWatchedSessions } from "../editor/tracked/use-tracked-sessions";
+import { linkedSessionsOf, useWatchedSessions } from "../editor/tracked/use-linked-sessions";
 import { IconButton } from "../ui/IconButton";
 import { ChangeRequestIcon, ContactsIcon, CloseIcon, FilesIcon, IssuesIcon, PlusIcon, ShieldIcon, type IconProps } from "../ui/icons";
 import { contactLabel, useContacts, useShownBy } from "../editor/contact/use-contacts";
@@ -350,7 +350,8 @@ export const Pane = memo(function Pane({
     switch (kinded.kind) {
       case "editor": {
         const { path, commit, tracked, contact } = kinded.tab;
-        const LinkIcon = contact !== undefined ? ContactsIcon : tracked && LINK_FACES[tracked.kind].Icon;
+        const linkKind = contact !== undefined ? "contact" : tracked?.kind;
+        const LinkIcon = linkKind && LINK_FACES[linkKind].Icon;
         return {
           label:
             contact !== undefined ? (
@@ -435,7 +436,7 @@ export const Pane = memo(function Pane({
             ...linkEntries(
               tracked === undefined
                 ? undefined
-                : trackedSessionEntry(trackedSessionsOf(tracked.kind, at.projectId)[tracked.number], agents, (agentId) =>
+                : trackedSessionEntry(linkedSessionsOf(tracked.kind, at.projectId)[tracked.number], agents, (agentId) =>
                     sendTabTrackedToAgent(tabId, agentId),
                   ),
             ),

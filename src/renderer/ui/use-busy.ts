@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
  * Whether something slow is underway, for a view's bar or a button's `disabled`: `run` holds
@@ -22,4 +22,13 @@ export function useBusy(initial = false): { busy: boolean; run: <T>(work: () => 
     }
   }, []);
   return { busy: count > 0, run };
+}
+
+/** Tells `report` of `flag` on each change, and false as the view goes: a view's busy or waiting, which
+ *  the dialog around it holds its tabs, Cancel or bar by. */
+export function useReported(flag: boolean, report: (flag: boolean) => void): void {
+  useEffect(() => {
+    report(flag);
+    return () => report(false);
+  }, [flag, report]);
 }

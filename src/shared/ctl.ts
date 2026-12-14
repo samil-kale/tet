@@ -25,7 +25,7 @@ import {
 } from "./types/providers";
 import type { SbxProblems, SbxProjectSettings, SbxStatus, SbxStoredLocal } from "./types/sbx";
 import { COLOR_SCHEMES, GIT_SETTING_IDS, NEW_SENDER_DAYS, NOTIFICATION_IDS, PROMPT_IDS, type AppSettings } from "./types/settings";
-import { TERMINAL_STATUSES, type InspectedTab, type TabDescriptor, type TrackedSession } from "./types/terminals";
+import { TERMINAL_STATUSES, type InspectedTab, type TabDescriptor, type LinkedSession } from "./types/terminals";
 
 /**
  * The control channel's wire contract, shared by `src/main/ctl/ctl-server.ts` and
@@ -1374,7 +1374,7 @@ interface SbxSaved extends SettingSaved {
 
 /** A session linked to an issue or change request, as `issues-session` and `change-requests-session`
  *  answer it: its repository or worktree by name. */
-type ControlTrackedSession = Omit<TrackedSession, "ref"> | null;
+type ControlLinkedSession = Omit<LinkedSession, "ref"> | null;
 
 /**
  * What each verb answers, as `ControlResponse.result`: the JSON an agent reads off `tet-ctl`, held
@@ -1477,7 +1477,7 @@ export type ControlResults = EveryVerb<{
   "issues-send-to-agent": TabDescriptor;
   "issues-link-session": { linked: number; tabId: string; movedFrom: number | undefined; replacedSession: true | undefined };
   "issues-unlink-session": { unlinked: number; tabId: string };
-  "issues-session": ControlTrackedSession;
+  "issues-session": ControlLinkedSession;
   "issues-set-source": { source: string | null };
   "issues-get-source": IssueTrackerInfo;
   "issues-unread": Pick<Issue, "number" | "title" | "url" | "updatedAt">[];
@@ -1500,7 +1500,7 @@ export type ControlResults = EveryVerb<{
   "change-requests-send-to-agent": TabDescriptor;
   "change-requests-link-session": { linked: number; tabId: string; movedFrom: number | undefined; replacedSession: true | undefined };
   "change-requests-unlink-session": { unlinked: number; tabId: string };
-  "change-requests-session": ControlTrackedSession;
+  "change-requests-session": ControlLinkedSession;
   "change-requests-list": Omit<ChangeRequestRow, "avatars">[];
   "change-requests-latest": ChangeRequestsLatest;
   "change-requests-filter-options": { labels: string[]; people: TrackedOption[] };
@@ -1527,7 +1527,7 @@ export type ControlResults = EveryVerb<{
   "contacts-send-to-agent": TabDescriptor;
   "contacts-link-session": { linked: number; tabId: string; movedFrom: number | undefined; replacedSession: true | undefined };
   "contacts-unlink-session": { unlinked: number; tabId: string };
-  "contacts-session": ControlTrackedSession;
+  "contacts-session": ControlLinkedSession;
 }>;
 
 /** `tet-ctl`'s exit codes, for an agent to branch on. */

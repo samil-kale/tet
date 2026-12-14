@@ -714,7 +714,7 @@ function deps(): ControlDeps {
     },
     // Issue 7 has a session in the repository on the strip, issue 8 an archived one in the worktree;
     // Mira one in the repository.
-    trackedSession: (projectId, { kind, number }) =>
+    linkedSession: (projectId, { kind, number }) =>
       kind === "contact" && projectId === PROJECT.id && number === 1
         ? { ref: { projectId }, tabId: "tab-2", agentId: "claude", title: "Mira's car", archived: false }
         : projectId !== PROJECT.id || kind !== "issue"
@@ -726,6 +726,7 @@ function deps(): ControlDeps {
               : undefined,
     contacts: {
       list: async () => structuredClone(contactList),
+      get: async (contactId) => structuredClone(contactList.find((contact) => contact.id === contactId)),
       // As the store: oldest first, those before the cursor, of the channel alone where one is given.
       messages: async (contactId, before, limit, channel) => {
         calls.contactCalls.push(`messages:${contactId}:${before ? `${before.at}:${before.id}` : "-"}:${limit}:${channel ?? "all"}`);

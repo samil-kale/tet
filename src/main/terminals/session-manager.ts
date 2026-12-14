@@ -14,7 +14,7 @@ import {
   LINK_KINDS,
   type HandoverResult,
   type LinkRef,
-  type TrackedLinkResult,
+  type LinkResult,
   type TabDescriptor,
   type InspectedTab,
 } from "../../shared/types/terminals";
@@ -589,7 +589,7 @@ export class TabSessionManager {
    * taking it off any other of its kind: at once where it has one, else once it is claimed (reconcile;
    * TrackedLinks.link). Answers what that changed, or what refused it, as renameTab does.
    */
-  link(tabId: string, tracked: LinkRef): TrackedLinkResult {
+  link(tabId: string, link: LinkRef): LinkResult {
     const tab = this.tabOf(tabId);
     if (!tab) {
       return { ok: false, error: "The tab is closed" };
@@ -600,7 +600,7 @@ export class TabSessionManager {
     }
     const sessionId = awaitsClaim(tab) ? undefined : tab.sessionId;
     try {
-      return { ok: true, ...this.trackedLinks.link(this.at.ref, tabId, sessionId, tracked) };
+      return { ok: true, ...this.trackedLinks.link(this.at.ref, tabId, sessionId, link) };
     } catch (error) {
       return { ok: false, error: `Could not link the ${agent.displayName} session: ${errorMessage(error)}` };
     }
@@ -608,13 +608,13 @@ export class TabSessionManager {
 
   /** Takes the session of the tab, on the strip or archived, off the issue, change request or contact,
    *  and the link it waits to make. Answers what refused it. */
-  unlink(tabId: string, tracked: LinkRef): ActionResult {
+  unlink(tabId: string, link: LinkRef): ActionResult {
     const tab = this.tabOf(tabId) ?? this.archived.all().find((candidate) => candidate.tabId === tabId);
     if (!tab) {
       return { ok: false, error: "The tab is closed" };
     }
     try {
-      this.trackedLinks.unlink(this.at.ref, tabId, tab.sessionId, tracked);
+      this.trackedLinks.unlink(this.at.ref, tabId, tab.sessionId, link);
     } catch (error) {
       return {
         ok: false,

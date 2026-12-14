@@ -100,6 +100,9 @@ export function contactsModule(
 
     contacts: (): Contact[] => storeOf().contacts(),
 
+    /** The contact with the id; undefined for one not kept. */
+    contact: (contactId: number): Contact | undefined => storeOf().find(contactId),
+
     messages: (contactId: number, before: MessageCursor | undefined, limit: number, channel?: Channel): ContactMessages =>
       storeOf().messages(contactId, before, limit, channel),
 

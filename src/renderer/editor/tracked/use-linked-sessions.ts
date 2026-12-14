@@ -1,17 +1,17 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { sameProjectRef } from "../../../shared/types/project";
-import type { LinkKind, TrackedSession } from "../../../shared/types/terminals";
+import type { LinkKind, LinkedSession } from "../../../shared/types/terminals";
 import { forget, stableRecord } from "../../identity";
 import { createStore } from "../../ui/store";
 
 /** The session linked to each of a project's issues, change requests or contacts that has one, by its
  *  number. */
-export type TrackedSessions = Readonly<Record<number, TrackedSession>>;
+export type LinkedSessions = Readonly<Record<number, LinkedSession>>;
 
-const NONE: TrackedSessions = {};
+const NONE: LinkedSessions = {};
 
 /** What every view watching a project shows of its sessions, by kind and project (`tracked.sessions`). */
-const sessionsByProject = createStore<Record<string, TrackedSessions>>({});
+const sessionsByProject = createStore<Record<string, LinkedSessions>>({});
 
 /** A project some view watches for one kind: how many do, what its last read handed out, and whether
  *  a read runs or another is due once it answers. */
@@ -19,7 +19,7 @@ interface Watched {
   kind: LinkKind;
   projectId: string;
   views: number;
-  held: { current: Record<string, TrackedSession> };
+  held: { current: Record<string, LinkedSession> };
   reading: boolean;
   due: boolean;
 }
@@ -32,7 +32,7 @@ function keyOf(kind: LinkKind, projectId: string): string {
 }
 
 /** An entry read again the same keeps its identity: `ref` comes as a new object every read. */
-function sameSession(previous: TrackedSession, next: TrackedSession): boolean {
+function sameSession(previous: LinkedSession, next: LinkedSession): boolean {
   return (
     sameProjectRef(previous.ref, next.ref) &&
     previous.worktree === next.worktree &&
@@ -111,7 +111,7 @@ function watch(kind: LinkKind, projectId: string): () => void {
   };
 }
 
-/** Keeps the project's sessions of the kind read while the view is there, for `trackedSessionsOf` to
+/** Keeps the project's sessions of the kind read while the view is there, for `linkedSessionsOf` to
  *  answer. */
 export function useWatchedSessions(kind: LinkKind, projectId: string | undefined): void {
   useEffect(() => (projectId === undefined ? undefined : watch(kind, projectId)), [kind, projectId]);
@@ -119,7 +119,7 @@ export function useWatchedSessions(kind: LinkKind, projectId: string | undefined
 
 /** What is read of the project's sessions of the kind now, for what asks only on demand, as a menu.
  *  None for no project. */
-export function trackedSessionsOf(kind: LinkKind, projectId: string | undefined): TrackedSessions {
+export function linkedSessionsOf(kind: LinkKind, projectId: string | undefined): LinkedSessions {
   return (projectId !== undefined && sessionsByProject.get()[keyOf(kind, projectId)]) || NONE;
 }
 
@@ -127,7 +127,7 @@ export function trackedSessionsOf(kind: LinkKind, projectId: string | undefined)
  * The session linked to each of the project's issues, change requests or contacts, as its tab shows it,
  * read once for every view watching the project; a change of another project's renders nothing here.
  */
-export function useTrackedSessions(kind: LinkKind, projectId: string | undefined): TrackedSessions {
+export function useLinkedSessions(kind: LinkKind, projectId: string | undefined): LinkedSessions {
   useWatchedSessions(kind, projectId);
-  return useSyncExternalStore(sessionsByProject.subscribe, () => trackedSessionsOf(kind, projectId));
+  return useSyncExternalStore(sessionsByProject.subscribe, () => linkedSessionsOf(kind, projectId));
 }

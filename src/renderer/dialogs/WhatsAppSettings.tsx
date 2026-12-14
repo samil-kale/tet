@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import type { ActionResult } from "../../shared/types/action";
 import { reaches } from "../../shared/types/contacts";
 import { useContacts } from "../editor/contact/use-contacts";
-import { useWhatsAppStatus } from "../editor/contact/use-whatsapp";
+import { useWhatsAppStatus } from "../editor/contact/use-channel-status";
 import { confirmed, refusal } from "../ui/Dialog";
 import { DialogError, FieldColumn, FieldGroup, FieldRow } from "../ui/Field";
 import { QrCode } from "../ui/QrCode";
-import { useBusy } from "../ui/use-busy";
+import { useBusy, useReported } from "../ui/use-busy";
 
 interface WhatsAppSettingsProps {
   /** Linking or unlinking runs: the dialog holds its tabs and Cancel until it is done. */
@@ -26,16 +26,9 @@ export function WhatsAppSettings({ onBusy, onWaiting }: WhatsAppSettingsProps) {
   const { busy, run } = useBusy();
   const [error, setError] = useState<string | undefined>(undefined);
 
-  useEffect(() => {
-    onBusy(busy);
-    return () => onBusy(false);
-  }, [busy, onBusy]);
-
+  useReported(busy, onBusy);
   const waiting = status?.state === "syncing" || (status?.state === "linking" && status.qr === undefined && !status.expired);
-  useEffect(() => {
-    onWaiting(waiting);
-    return () => onWaiting(false);
-  }, [waiting, onWaiting]);
+  useReported(waiting, onWaiting);
 
   const act = async (action: () => Promise<ActionResult>): Promise<void> => {
     setError(refusal(await run(action)));

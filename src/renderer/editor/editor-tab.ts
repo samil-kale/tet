@@ -2,7 +2,7 @@ import type { AgentId } from "../../shared/types/agents";
 import { contactFileName } from "../../shared/types/contacts";
 import type { ProjectRef } from "../../shared/types/project";
 import { sameTracked, trackedFileName, type TrackedKind, type TrackedRef } from "../../shared/types/providers";
-import type { LinkRef, TrackedSession } from "../../shared/types/terminals";
+import type { LinkRef, LinkedSession } from "../../shared/types/terminals";
 import { notify } from "../ui/Notices";
 
 /**
@@ -197,7 +197,7 @@ export async function sendContactToAgent(ref: ProjectRef, contactId: number, mes
 
 /** A session linked to an issue or change request brought to the front, an archived one reopened
  *  first; a notice when it cannot be. */
-export async function openTrackedSession({ ref, tabId, archived }: TrackedSession): Promise<void> {
+export async function openLinkedSession({ ref, tabId, archived }: LinkedSession): Promise<void> {
   if (archived) {
     const result = await window.tet.archive.reopen(ref, tabId);
     if (!result.ok) {
@@ -209,7 +209,7 @@ export async function openTrackedSession({ ref, tabId, archived }: TrackedSessio
 }
 
 /** A session taken off the issue, change request or contact; a notice when it cannot be. */
-export async function unlinkTrackedSession({ ref, tabId }: TrackedSession, link: LinkRef): Promise<void> {
+export async function unlinkSession({ ref, tabId }: LinkedSession, link: LinkRef): Promise<void> {
   const result = await window.tet.tabs.unlink(ref, tabId, link);
   if (!result.ok) {
     notify("error", result.error);

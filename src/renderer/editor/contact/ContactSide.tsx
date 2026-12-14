@@ -8,12 +8,12 @@ import {
   type ContactField,
 } from "../../../shared/types/contacts";
 import type { Project } from "../../../shared/types/project";
-import type { TrackedSession } from "../../../shared/types/terminals";
+import type { LinkedSession } from "../../../shared/types/terminals";
 import { prompt, refusal, singleField } from "../../ui/Dialog";
 import { Dropdown } from "../../ui/Dropdown";
 import { Field, TextAreaField, TextField } from "../../ui/Field";
 import { IconButton } from "../../ui/IconButton";
-import { CloseIcon, GearIcon, MailIcon, PencilIcon, PlusIcon, WhatsAppIcon } from "../../ui/icons";
+import { ChannelIcon, CloseIcon, GearIcon, PencilIcon, PlusIcon } from "../../ui/icons";
 import { notify } from "../../ui/Notices";
 import { contactGone } from "../editor-tab";
 import { SessionSection, SideSection } from "../tracked/SideColumn";
@@ -206,7 +206,7 @@ function useProjectNames(): ReadonlyMap<string, string> {
  * keeps of it, the addresses it writes from, its fields and its notes. The fields and notes go to the
  * agent with every message sent to one.
  */
-export function ContactSide({ contact, session }: { contact: Contact; session: TrackedSession | undefined }) {
+export function ContactSide({ contact, session }: { contact: Contact; session: LinkedSession | undefined }) {
   const projectNames = useProjectNames();
   const shownBy = useShownBy();
   const projects = contact.projects.flatMap((id) => projectNames.get(id) ?? []);
@@ -244,7 +244,7 @@ export function ContactSide({ contact, session }: { contact: Contact; session: T
       >
         {contact.addresses.map((address) => (
           <div key={address.id} className="tracked-side-row" title={address.label || undefined}>
-            {address.channel === "mail" ? <MailIcon className="line-icon" /> : <WhatsAppIcon className="line-icon" />}
+            <ChannelIcon channel={address.channel} className="line-icon" />
             <span className="tracked-side-value">{addressWords(address)}</span>
             {detachable && (
               <IconButton title="Detach" onClick={() => void detach(contact, address)}>

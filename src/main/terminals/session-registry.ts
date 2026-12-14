@@ -1,6 +1,6 @@
 import { errorMessage } from "../../shared/errors";
 import { type ProjectRef, refKeyOf } from "../../shared/types/project";
-import { isWorking, type LinkKind, type LinkRef, type TabDescriptor } from "../../shared/types/terminals";
+import { isWorking, type LinkRef, type TabDescriptor } from "../../shared/types/terminals";
 import type { SbxLocalStore } from "../sbx/sbx-local";
 import type { ResolvedRef } from "../store/resolved-ref";
 import type { SettingsStore } from "../store/settings";
@@ -13,7 +13,7 @@ export interface SessionRegistryCallbacks extends SessionManagerCallbacks {
   /** What the project's issues, change requests and contacts show of their sessions changed
    *  (`tracked.ts`'s `linkedSessions`): a link, a linked tab, the archive, a repository or worktree
    *  opened or closed. */
-  onTrackedSessions: (projectId: string) => void;
+  onLinkedSessions: (projectId: string) => void;
   /** Whether a tab of an open repository or worktree works a turn (`isWorking`), on each change. */
   onWorking: (working: boolean) => void;
 }
@@ -51,7 +51,7 @@ export class SessionManagerRegistry {
         for (const manager of this.forProject(projectId)) {
           manager.repostTabs();
         }
-        callbacks.onTrackedSessions(projectId);
+        callbacks.onLinkedSessions(projectId);
       },
     );
     this.managerCallbacks = {
@@ -63,7 +63,7 @@ export class SessionManagerRegistry {
       },
       onArchived: (ref, tabs) => {
         callbacks.onArchived(ref, tabs);
-        callbacks.onTrackedSessions(ref.projectId);
+        callbacks.onLinkedSessions(ref.projectId);
       },
     };
   }
@@ -75,7 +75,7 @@ export class SessionManagerRegistry {
     );
     if (shown !== (this.linkedShown.get(refKey) ?? "[]")) {
       this.linkedShown.set(refKey, shown);
-      this.callbacks.onTrackedSessions(ref.projectId);
+      this.callbacks.onLinkedSessions(ref.projectId);
     }
   }
 
@@ -133,8 +133,8 @@ export class SessionManagerRegistry {
 
   /** Links the project's session of one to another of the kind, as when a contact is merged into
    *  another (TrackedLinks.move). */
-  moveLink(projectId: string, kind: LinkKind, from: number, to: number): void {
-    this.trackedLinks.move(projectId, kind, from, to);
+  moveLink(projectId: string, from: LinkRef, to: number): void {
+    this.trackedLinks.move(projectId, from, to);
   }
 
   /** The tabs on screen belong to one repository or worktree at most. */
@@ -163,7 +163,7 @@ export class SessionManagerRegistry {
     // two.
     this.managers.delete(refKey);
     if (this.linkedShown.delete(refKey)) {
-      this.callbacks.onTrackedSessions(ref.projectId);
+      this.callbacks.onLinkedSessions(ref.projectId);
     }
     // A disposed manager posts no more tabs, so its turns end here.
     this.setWorking(refKey, false);

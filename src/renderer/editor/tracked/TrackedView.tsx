@@ -1,5 +1,5 @@
 import type { TrackedDetail } from "../../../shared/types/providers";
-import type { TrackedSession } from "../../../shared/types/terminals";
+import type { LinkedSession } from "../../../shared/types/terminals";
 import { sectionsOf } from "./tracked-fields";
 import { trackedThread } from "./tracked-thread";
 import { changeRequestOf, trackedNoun, trackedRefOf } from "./tracked-words";
@@ -23,7 +23,7 @@ export function TrackedView({
   actions,
 }: {
   issue: TrackedDetail;
-  session: TrackedSession | undefined;
+  session: LinkedSession | undefined;
   actions: TrackedActions;
 }) {
   const writing: TextWriting = {

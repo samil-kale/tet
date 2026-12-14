@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { ProjectRef } from "../../shared/types/project";
-import { LINK_KINDS, type LinkKind, type TrackedLinkChange } from "../../shared/types/terminals";
+import { LINK_KINDS, type LinkKind, type LinkChange } from "../../shared/types/terminals";
 import { hasStrings, isRecord, logFailure, readJson, writeJson } from "../util/json-file";
 import { entryKeyOf, refOfEntryKey, sessionLinksFile } from "./project-dirs";
 
@@ -101,7 +101,7 @@ export function linkedOfSession(dataRoot: string, ref: ProjectRef, kind: LinkKin
 /** Links the session to one in place of its own, and takes it off any other of the kind: one has one
  *  session, a session one of each kind. Answers what that changed beside the link. Throws when the file
  *  cannot be written, nothing changed. */
-export function linkSession(dataRoot: string, ref: ProjectRef, kind: LinkKind, number: number, sessionId: string): TrackedLinkChange {
+export function linkSession(dataRoot: string, ref: ProjectRef, kind: LinkKind, number: number, sessionId: string): LinkChange {
   const kept: Record<string, StoredLink> = {};
   let movedFrom: number | undefined;
   for (const [entry, link] of Object.entries(read(dataRoot, ref.projectId, kind))) {

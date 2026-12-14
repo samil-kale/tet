@@ -46,7 +46,7 @@ import type {
   TrackedRef,
 } from "../../shared/types/providers";
 import type { ActionResult } from "../../shared/types/action";
-import type { HandoverResult, LinkRef, TrackedSession, TrackedLinkResult, TabDescriptor, TabRef } from "../../shared/types/terminals";
+import type { HandoverResult, LinkRef, LinkedSession, LinkResult, TabDescriptor, TabRef } from "../../shared/types/terminals";
 import type { AgentDefinition } from "../agents/agent";
 import type { IssueTrackerInfo, TrackedOption } from "../../shared/types/providers";
 import type { ListPage } from "../providers/provider";
@@ -166,10 +166,15 @@ export function list(args: Record<string, unknown>, name: string): string[] {
 
 /** The `number` positional, the number of the `noun` it names. */
 export function numberArg(args: Record<string, unknown>, noun: string): number {
-  const typed = text(args, "number", `${noun} number`);
+  return positiveIntegerArg(args, "number", `${noun} number`);
+}
+
+/** The positive whole number the argument `name` holds, `what` saying what it is ("contact id"). */
+export function positiveIntegerArg(args: Record<string, unknown>, name: string, what: string): number {
+  const typed = text(args, name, what);
   const number = positiveInteger(typed);
   if (number === undefined) {
-    throw new ControlError("bad_args", `not ${/^[aeiou]/.test(noun) ? "an" : "a"} ${noun} number: ${typed}`);
+    throw new ControlError("bad_args", `not ${/^[aeiou]/.test(what) ? "an" : "a"} ${what}: ${typed}`);
   }
   return number;
 }
@@ -277,6 +282,8 @@ export interface ChangeRequestOps {
 export interface ContactOps {
   /** Every contact, newest message first. */
   list(): Promise<Contact[]>;
+  /** The contact with the id; undefined for one not kept. */
+  get(contactId: number): Promise<Contact | undefined>;
   /** A page of the contact's messages before `before`, oldest first; of the channel alone where one
    *  is given. */
   messages(contactId: number, before: MessageCursor | undefined, limit: number, channel?: Channel): Promise<ContactMessages>;
@@ -373,7 +380,7 @@ export interface ControlDeps {
   sendTrackedToAgent(ref: ProjectRef, tracked: TrackedRef, agentId: AgentId, sandboxOnly: boolean): Promise<HandoverResult>;
   /** tracked.ts's: the session linked to the project's issue, change request or contact, as its tab
    *  shows it. */
-  trackedSession(projectId: string, tracked: LinkRef): TrackedSession | undefined;
+  linkedSession(projectId: string, link: LinkRef): LinkedSession | undefined;
   /** contact-sessions.ts's, over the contacts the window's IPC reads. */
   contacts: ContactOps;
   /** Opens the contact in the repository's or worktree's preview tab, or a kept tab, and brings it to
@@ -436,10 +443,10 @@ export interface ControlTerminals {
   renameTab(tabId: string, title: string): Promise<ActionResult>;
   /** Links the tab's session to the project's issue, change request or contact, or the one it gets;
    *  answers what refused it. */
-  link(tabId: string, tracked: LinkRef): TrackedLinkResult;
+  link(tabId: string, link: LinkRef): LinkResult;
   /** Takes the tab's session off the project's issue, change request or contact; answers what refused
    *  it. */
-  unlink(tabId: string, tracked: LinkRef): ActionResult;
+  unlink(tabId: string, link: LinkRef): ActionResult;
   /** `at` is when the hook fired, not arrived (ControlRequest.at). An unknown tab is no error: it
    *  may have closed while its CLI ended the turn. */
   hookEvent(tabId: string, event: HookEvent, payload: string, at: number | undefined, side: CallerSide): HookOutcome;

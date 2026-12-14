@@ -32,7 +32,7 @@ const WRITE_DELAY_MS = 1000;
 /** How many addresses' messages stay read: those of the open tabs and the newest written. */
 const CACHED_ADDRESSES = 30;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A contact as `contacts.json` keeps it: what TET knows of it, and its addresses by id. */
 interface ContactRecord {
@@ -324,11 +324,16 @@ export class ContactStore {
         // An address no contact names is a contact of its own.
         this.newContact([Number(id)]);
       }
-      if (record.channel === "whatsapp") {
-        record.jids.forEach((jid) => this.jids.set(jid, Number(id)));
-      } else {
-        this.emails.set(record.email.toLowerCase(), Number(id));
-      }
+      this.index(Number(id), record);
+    }
+  }
+
+  /** The address found again by each id WhatsApp names it by, or by its email address. */
+  private index(id: number, record: AddressRecord): void {
+    if (record.channel === "whatsapp") {
+      record.jids.forEach((jid) => this.jids.set(jid, id));
+    } else {
+      this.emails.set(record.email.toLowerCase(), id);
     }
   }
 
@@ -373,10 +378,18 @@ export class ContactStore {
     return id;
   }
 
-  private newAddress(record: AddressRecord): number {
+  /** A new address, `contactId`'s where given, else a contact of its own. */
+  private newAddress(record: AddressRecord, contactId?: number): number {
     const id = this.file.nextAddressId++;
     this.file.addresses[id] = record;
-    this.newContact([id]);
+    this.index(id, record);
+    if (contactId === undefined) {
+      this.newContact([id]);
+    } else {
+      this.record(contactId).addresses.push(id);
+      this.owners.set(id, contactId);
+      this.touchContacts();
+    }
     return id;
   }
 
@@ -417,6 +430,12 @@ export class ContactStore {
 
   contact(id: number): Contact {
     return this.contactOf(id, this.record(id));
+  }
+
+  /** The contact with the id; undefined for one not kept (merged into another, pruned). */
+  find(id: number): Contact | undefined {
+    const record = this.file.contacts[id];
+    return record && this.contactOf(id, record);
   }
 
   /** The contact an address belongs to. */
@@ -577,9 +596,7 @@ export class ContactStore {
       this.offerName(known, name);
       return known;
     }
-    const id = this.newAddress({ channel: "mail", email, label: name, readAt: 0 });
-    this.emails.set(email.toLowerCase(), id);
-    return id;
+    return this.newAddress({ channel: "mail", email, label: name, readAt: 0 });
   }
 
   /** Every mail address, and whether its contact is one the user touched (`isKept`). */
@@ -678,13 +695,6 @@ export class ContactStore {
     if (index === messages.length - 1) {
       this.address(addressId).last = previewOfMessage(messages[index]);
       this.touchContacts();
-    }
-  }
-
-  /** A chat WhatsApp's history names, without a message of its own yet: its time, and whether it was read. */
-  addChat(addressId: number, at: number, read: boolean): void {
-    if (read) {
-      this.markAddressRead(addressId, at);
     }
   }
 
@@ -867,12 +877,7 @@ export class ContactStore {
     this.record(contactId);
     const known = this.mailAddressOf(email);
     if (known === undefined) {
-      const id = this.file.nextAddressId++;
-      this.file.addresses[id] = { channel: "mail", email, label: "", readAt: 0 };
-      this.emails.set(email.toLowerCase(), id);
-      this.record(contactId).addresses.push(id);
-      this.owners.set(id, contactId);
-      this.touchContacts();
+      this.newAddress({ channel: "mail", email, label: "", readAt: 0 }, contactId);
       return {};
     }
     const owner = this.ownerOf(known);

@@ -102,7 +102,7 @@ export async function withEmptyPath(
       ({ tabId }) => manager.hasTab(tabId),
       (projectId) => {
         manager.repostTabs();
-        callbacks.onTrackedSessions?.(projectId);
+        callbacks.onLinkedSessions?.(projectId);
       },
     );
     const manager: TabSessionManager = new TabSessionManager(

@@ -6,12 +6,12 @@ import {
   type TrackedFieldValue,
   type TrackedOption,
 } from "../../../shared/types/providers";
-import type { LinkRef, TrackedSession } from "../../../shared/types/terminals";
+import type { LinkRef, LinkedSession } from "../../../shared/types/terminals";
 import { AgentIcon } from "../../ui/agent-icons";
 import { IconButton } from "../../ui/IconButton";
 import { CloseIcon, GearIcon, PlusIcon, TrashIcon } from "../../ui/icons";
 import { PickMenu } from "../../ui/PickMenu";
-import { openTrackedSession, unlinkTrackedSession } from "../editor-tab";
+import { openLinkedSession, unlinkSession } from "../editor-tab";
 import { changeRequestOf, listed } from "./tracked-words";
 import type { AskedField } from "./tracked-fields";
 import { filled, prompt, singleField } from "../../ui/Dialog";
@@ -38,17 +38,17 @@ export function SideSection({ title, action, children }: { title: string; action
   );
 }
 
-/** The session linked to the issue, change request or contact (`TrackedSession`), first in the side column: as its tab,
+/** The session linked to the issue, change request or contact (`LinkedSession`), first in the side column: as its tab,
  *  its agent's icon and title, over the repository or worktree it is in and whether it is archived. A
  *  click brings it to the front, reopening an archived one; its button on hover takes it off `link`,
  *  named by `noun`. */
-export function SessionSection({ session, link, noun }: { session: TrackedSession | undefined; link: LinkRef; noun: string }) {
+export function SessionSection({ session, link, noun }: { session: LinkedSession | undefined; link: LinkRef; noun: string }) {
   return (
     <SideSection title="Session">
       {session === undefined ? (
         <span className="tracked-none">None</span>
       ) : (
-        <div className="tracked-session" onClick={() => void openTrackedSession(session)}>
+        <div className="tracked-session" onClick={() => void openLinkedSession(session)}>
           <AgentIcon agentId={session.agentId} className="line-icon" />
           <span className="tracked-session-text">
             <span>{session.title || "New session"}</span>
@@ -56,7 +56,7 @@ export function SessionSection({ session, link, noun }: { session: TrackedSessio
               {session.worktree ?? "repository"} · {session.archived ? "archived" : "open"}
             </span>
           </span>
-          <IconButton title={`Unlink from ${noun}`} isolated onClick={() => void unlinkTrackedSession(session, link)}>
+          <IconButton title={`Unlink from ${noun}`} isolated onClick={() => void unlinkSession(session, link)}>
             <CloseIcon />
           </IconButton>
         </div>

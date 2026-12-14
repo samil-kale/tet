@@ -94,6 +94,16 @@ export function whatsappConnection(
   /** The socket is open: only then does WhatsApp answer a query. */
   let open = false;
 
+  /** Lets go of the socket, its events no longer heard; answers it, for the caller to close. */
+  const release = (): ReturnType<typeof makeWASocket> | undefined => {
+    const released = socket;
+    open = false;
+    unsubscribe?.();
+    unsubscribe = undefined;
+    socket = undefined;
+    return released;
+  };
+
   const accountOf = (): WhatsAppAccount | undefined => {
     const user = socket?.user;
     if (!user) {
@@ -173,10 +183,7 @@ export function whatsappConnection(
         }
         newLogin = false;
       } else if (update.connection === "close") {
-        open = false;
-        unsubscribe?.();
-        unsubscribe = undefined;
-        socket = undefined;
+        release();
         emit({ type: "close", reason: closeReasonOf(update.lastDisconnect?.error) });
       }
     }
@@ -192,9 +199,9 @@ export function whatsappConnection(
       for (const chat of history.chats) {
         const jid = chat.id;
         const id = isDirectChat(jid) ? addressOf(userJid(jid), undefined) : undefined;
-        if (id !== undefined) {
-          const at = Number(chat.conversationTimestamp ?? 0) * 1000;
-          store().addChat(id, at, !chat.unreadCount);
+        // A chat read on the phone counts nothing unread up to its last message.
+        if (id !== undefined && !chat.unreadCount) {
+          store().markAddressRead(id, Number(chat.conversationTimestamp ?? 0) * 1000);
         }
       }
       takeMessages(history.messages);
@@ -243,11 +250,7 @@ export function whatsappConnection(
 
   /** Lets go of the socket without telling of its close: the caller asked for it. */
   const endSocket = async (): Promise<void> => {
-    const ending = socket;
-    open = false;
-    unsubscribe?.();
-    unsubscribe = undefined;
-    socket = undefined;
+    const ending = release();
     if (ending) {
       // Rejected where already closed, which changes nothing.
       await settledWithin(ending.end(undefined), CLOSE_WAIT_MS);
@@ -291,11 +294,7 @@ export function whatsappConnection(
 
     /** Removes this device from the phone's linked devices, where connected. */
     async logout(): Promise<void> {
-      const ending = socket;
-      open = false;
-      unsubscribe?.();
-      unsubscribe = undefined;
-      socket = undefined;
+      const ending = release();
       try {
         await ending?.logout();
       } catch {

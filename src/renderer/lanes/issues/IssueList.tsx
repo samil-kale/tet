@@ -7,7 +7,7 @@ import { openProjectIssueLink } from "../../editor/tracked/tracked-views";
 import { loadProjectTrackedImage } from "../../editor/tracked/tracked-views";
 import { keepAllSeen, keepSeen, keepUnread, useSeen } from "../../editor/tracked/tracked-seen";
 import { newIssueUrl } from "../../editor/tracked/tracked-text";
-import { trackedSessionsOf, useTrackedSessions } from "../../editor/tracked/use-tracked-sessions";
+import { linkedSessionsOf, useLinkedSessions } from "../../editor/tracked/use-linked-sessions";
 import { trackedSessionEntry } from "../../editor/tracked/TrackedBar";
 import { confirmDeleteIssue } from "../../editor/tracked/TrackedBar";
 import { askTrackedTitle } from "../../editor/tracked/TrackedBar";
@@ -192,7 +192,7 @@ export const IssueList = memo(function IssueList({
   );
   const menu = useContextMenu<Issue>();
   const agents = useAgents();
-  const sessions = useTrackedSessions("issue", projectId);
+  const sessions = useLinkedSessions("issue", projectId);
   const issueDrop = useDropTarget(SESSION_TAB_DRAG_TYPE, (tabId, number: number) => {
     void linkTrackedSession(resolved.ref, tabId, trackedOf(number), (linked) => `Issue #${linked}`);
   });
@@ -282,7 +282,7 @@ export const IssueList = memo(function IssueList({
       { label: "Open in Browser", run: () => void window.tet.shell.openUrl(issue.url) },
       SEPARATOR,
       trackedSessionEntry(
-        trackedSessionsOf("issue", projectId)[issue.number],
+        linkedSessionsOf("issue", projectId)[issue.number],
         agents,
         (agentId) => void sendTrackedToAgent(resolved.ref, trackedOf(issue.number), agentId),
       ),

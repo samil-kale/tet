@@ -124,6 +124,11 @@ export interface ContactsSettings {
 /** The range `newSenderDays` is kept in. */
 export const NEW_SENDER_DAYS = { min: 1, max: 365 } as const;
 
+/** Whether the value is a count of days `newSenderDays` takes: a whole number in `NEW_SENDER_DAYS`. */
+export function isNewSenderDays(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= NEW_SENDER_DAYS.min && value <= NEW_SENDER_DAYS.max;
+}
+
 /** What TET keeps about itself, not about a repository; written whole, one object per tab of the
  *  settings dialog that has values here (Info has none). A new setting joins its tab's object, never
  *  the top level. The dialog holds no setting of a project: those are tet.json's, edited where they

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { reaches, type Channel, type ContactMessage } from "../../../shared/types/contacts";
+import { reaches, type Channel } from "../../../shared/types/contacts";
 import type { ProjectRef } from "../../../shared/types/project";
 import { AgentIcon } from "../../ui/agent-icons";
 import { useContextMenu } from "../../ui/ContextMenu";
@@ -8,13 +8,13 @@ import { PencilIcon } from "../../ui/icons";
 import { SwitchTabs, type SwitchTab } from "../../ui/SwitchTabs";
 import { useAgents } from "../../ui/use-agents";
 import { useSelectionContextMenu } from "../../ui/use-selection-context-menu";
-import { openTrackedSession, sendContactToAgent } from "../editor-tab";
-import { trackedAgentEntries } from "../tracked/TrackedBar";
-import { useTrackedSessions } from "../tracked/use-tracked-sessions";
+import { openLinkedSession } from "../editor-tab";
+import { useLinkedSessions } from "../tracked/use-linked-sessions";
 import { shownName, withDays } from "./contact-words";
 import { askContactName, ContactSide } from "./ContactSide";
 import { MailCard } from "./MailCard";
-import { openMedia, saveMedia, WhatsAppCard, type MediaRef } from "./WhatsAppCard";
+import { openMedia, saveMedia, type MediaRef } from "./MessageCard";
+import { WhatsAppCard } from "./WhatsAppCard";
 import { useContactMessages } from "./use-contact-messages";
 import { contactOf, useContacts, useShownBy } from "./use-contacts";
 
@@ -40,9 +40,8 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
   const shownBy = useShownBy();
   const [shown, setShown] = useState<Shown>("all");
   const { messages, more, loadOlder } = useContactMessages(contactId, shown === "all" ? undefined : shown);
-  const session = useTrackedSessions("contact", at.projectId)[contactId];
+  const session = useLinkedSessions("contact", at.projectId)[contactId];
   const agents = useAgents();
-  const agentMenu = useContextMenu<ContactMessage>();
   const mediaMenu = useContextMenu<MediaRef>();
   const selectionMenu = useSelectionContextMenu();
   const scroller = useRef<HTMLDivElement>(null);
@@ -99,7 +98,7 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
       <div className="editor-bar contact-bar">
         <div className="toolbar editor-bar-actions">
           {session && (
-            <IconButton title="Open Session" onClick={() => void openTrackedSession(session)}>
+            <IconButton title="Open Session" onClick={() => void openLinkedSession(session)}>
               <AgentIcon agentId={session.agentId} className="line-icon" />
             </IconButton>
           )}
@@ -128,19 +127,21 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
               ) : item.message.channel === "mail" ? (
                 <MailCard
                   key={item.message.id}
+                  at={at}
                   contactId={contactId}
                   message={item.message}
                   session={session}
-                  onSend={agentMenu.open}
+                  agents={agents}
                   onMediaMenu={mediaMenu.open}
                 />
               ) : (
                 <WhatsAppCard
                   key={item.message.id}
+                  at={at}
                   contactId={contactId}
                   message={item.message}
                   session={session}
-                  onSend={agentMenu.open}
+                  agents={agents}
                   onMediaMenu={mediaMenu.open}
                 />
               ),
@@ -151,10 +152,6 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
       </div>
       {/* Beside the view, not in it: its fade mask would reach the menu. */}
       {selectionMenu.menu}
-      {agentMenu.render((message) => {
-        const offered = trackedAgentEntries(agents, (agentId) => void sendContactToAgent(at, contactId, message.id, agentId));
-        return offered.length > 0 ? offered : [{ label: "No agent installed" }];
-      })}
       {mediaMenu.render(({ messageId, part }) => [
         { label: "Open", run: () => void openMedia(contactId, messageId, part) },
         { label: "Download...", run: () => void saveMedia(contactId, messageId, part) },

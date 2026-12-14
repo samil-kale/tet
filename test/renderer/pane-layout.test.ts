@@ -727,8 +727,8 @@ describe("what is persisted", () => {
   });
 
   it("brings back a contact kept by its id alone", () => {
-    const entry = { path: "contact-7", contact: 7, preview: false, diff: false, markdownPreview: "off" };
-    const editorTab: EditorTab = { tabId: "tet:editor:x-3", ref: { projectId: "p" }, path: "contact-7", contact: 7 };
+    const entry = { path: "contact-7.md", contact: 7, preview: false, diff: false, markdownPreview: "off" };
+    const editorTab: EditorTab = { tabId: "tet:editor:x-3", ref: { projectId: "p" }, path: "contact-7.md", contact: 7 };
     const layout = layoutOf("single", "a", { [editorTab.tabId]: "a" }, [editorTab]);
     storage.set(
       "tet.layout.terminals.c.layout",

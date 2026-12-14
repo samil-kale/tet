@@ -77,8 +77,8 @@ import type {
   HandoverResult,
   LinkKind,
   LinkRef,
-  TrackedSessionsResult,
-  TrackedLinkResult,
+  LinkedSessionsResult,
+  LinkResult,
   TabDescriptor,
   TabRef,
   TerminalOutput,
@@ -277,8 +277,8 @@ export interface TETApi {
      *  the tab shows it as a file. Refused for one that has a session. */
     sendToAgent: (ref: ProjectRef, tracked: TrackedRef, agentId: AgentId) => Promise<HandoverResult>;
     /** The session linked to each of the project's issues, change requests or contacts, as its tab
-     *  shows it (`TrackedSession`). */
-    sessions: (projectId: string, kind: LinkKind) => Promise<TrackedSessionsResult>;
+     *  shows it (`LinkedSession`). */
+    sessions: (projectId: string, kind: LinkKind) => Promise<LinkedSessionsResult>;
     /** A session of the project was linked to an issue, change request or contact, or taken off one, by
      *  hand; the tabs' own changes come as `tabs.onTabs` and `archive.onChanged`. */
     onSessionsChanged: (listener: (projectId: string) => void) => Unsubscribe;
@@ -461,7 +461,7 @@ export interface TETApi {
     /** Links the tab's session to the project's issue, change request or contact in place of its own,
      *  as `tet-ctl issues-link-session` does, taking it off any other of its kind; answers what that
      *  changed, or what refused it. */
-    link: (ref: ProjectRef, tabId: string, link: LinkRef) => Promise<TrackedLinkResult>;
+    link: (ref: ProjectRef, tabId: string, link: LinkRef) => Promise<LinkResult>;
     /** Takes the session of the tab, on the strip or archived, off the project's issue, change request
      *  or contact; answers what refused it. */
     unlink: (ref: ProjectRef, tabId: string, link: LinkRef) => Promise<ActionResult>;

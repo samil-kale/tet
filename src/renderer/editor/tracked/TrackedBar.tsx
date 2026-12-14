@@ -1,6 +1,6 @@
 import type { AgentInfo, AgentId } from "../../../shared/types/agents";
 import type { TrackedDetail } from "../../../shared/types/providers";
-import type { TrackedSession } from "../../../shared/types/terminals";
+import type { LinkedSession } from "../../../shared/types/terminals";
 import { agentEntry, AgentIcon } from "../../ui/agent-icons";
 import { BAR_MENU_DROP, BAR_MENU_EDGE, useAnchoredMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { CopyLinkButton } from "../../ui/CopyLinkButton";
@@ -8,7 +8,7 @@ import { askName, confirmed } from "../../ui/Dialog";
 import { IconButton } from "../../ui/IconButton";
 import { RemoteIcon, SendIcon, PencilIcon, TrashIcon } from "../../ui/icons";
 import { useAgents } from "../../ui/use-agents";
-import { openTrackedSession } from "../editor-tab";
+import { openLinkedSession } from "../editor-tab";
 import type { TrackedActions } from "./tracked-actions";
 import { changeRequestOf, numberOf, stateOf, trackedNoun } from "./tracked-words";
 
@@ -50,12 +50,12 @@ export function trackedAgentEntries(agents: readonly AgentInfo[], open: (agentId
 /** A menu's entry for an issue: its session opened where it has one, as an issue has one, else the
  *  agents to send it to. */
 export function trackedSessionEntry(
-  session: TrackedSession | undefined,
+  session: LinkedSession | undefined,
   agents: readonly AgentInfo[],
   send: (agentId: AgentId) => void,
 ): ContextMenuEntry {
   return session
-    ? { label: "Open Session", run: () => void openTrackedSession(session) }
+    ? { label: "Open Session", run: () => void openLinkedSession(session) }
     : { label: "Send to Agent", entries: trackedAgentEntries(agents, send) };
 }
 
@@ -67,7 +67,7 @@ export function TrackedBar({
   actions,
 }: {
   issue: TrackedDetail;
-  session: TrackedSession | undefined;
+  session: LinkedSession | undefined;
   actions: TrackedActions;
 }) {
   const agents = useAgents();
@@ -88,7 +88,7 @@ export function TrackedBar({
           </IconButton>
           <CopyLinkButton url={issue.url} />
           {session ? (
-            <IconButton title="Open Session" onClick={() => void openTrackedSession(session)}>
+            <IconButton title="Open Session" onClick={() => void openLinkedSession(session)}>
               <AgentIcon agentId={session.agentId} className="line-icon" />
             </IconButton>
           ) : (

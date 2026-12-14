@@ -1,7 +1,7 @@
 import { errorMessage } from "../../shared/errors";
 import type { ActionResult } from "../../shared/types/action";
 import type { NoticeSeverity } from "../../shared/types/app";
-import type { MailAccount, MailSignIn, MailStatus } from "../../shared/types/contacts";
+import { isEmailAddress, type MailAccount, type MailSignIn, type MailStatus } from "../../shared/types/contacts";
 import { logError } from "../util/error-log";
 import type { ContactsProcess } from "./contacts-client";
 import type { MailAccountStore } from "./mail-accounts";
@@ -16,7 +16,7 @@ export interface MailEvents {
 
 /** What signing in checks before asking the server: each field there. */
 function signInRefusal({ email, host, port, password }: MailSignIn): string | undefined {
-  if (!/^[^\s@]+@[^\s@]+$/.test(email.trim())) {
+  if (!isEmailAddress(email.trim())) {
     return "Enter the email address.";
   }
   if (!host.trim()) {

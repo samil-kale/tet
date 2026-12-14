@@ -11,7 +11,7 @@ import type {
   TrackedRef,
   TrackedSeenResult,
 } from "../../shared/types/providers";
-import type { LinkKind, TrackedSessionsResult } from "../../shared/types/terminals";
+import type { LinkKind, LinkedSessionsResult } from "../../shared/types/terminals";
 import { markAllSeen, setSeen } from "../store/tracked-seen";
 import { linkedSessions, sendTrackedToAgent } from "../tracked";
 import { logFailure } from "../util/json-file";
@@ -83,7 +83,7 @@ export function registerTrackedIpc({ trackedDeps, tracked: ops }: Pick<IpcDeps, 
     sendTrackedToAgent(trackedDeps, ops, ref, tracked, agentId),
   );
 
-  handle("tracked:sessions", (_event, projectId: string, kind: LinkKind): TrackedSessionsResult => {
+  handle("tracked:sessions", (_event, projectId: string, kind: LinkKind): LinkedSessionsResult => {
     try {
       return { sessions: linkedSessions(trackedDeps, projectId, kind) };
     } catch (error) {

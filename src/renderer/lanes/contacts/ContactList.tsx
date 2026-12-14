@@ -4,8 +4,8 @@ import type { Project, ProjectRef } from "../../../shared/types/project";
 import { askContactName, askMergeContact } from "../../editor/contact/ContactSide";
 import { setShownBy, useContacts, useListedContacts, useShownBy } from "../../editor/contact/use-contacts";
 import { useTrackedRows } from "../../editor/tracked/use-tracked-rows";
-import { contactGone, openContactTab, openTrackedSession, type OpenEditor } from "../../editor/editor-tab";
-import { trackedSessionsOf, useTrackedSessions } from "../../editor/tracked/use-tracked-sessions";
+import { contactGone, openContactTab, openLinkedSession, type OpenEditor } from "../../editor/editor-tab";
+import { linkedSessionsOf, useLinkedSessions } from "../../editor/tracked/use-linked-sessions";
 import type { ResolvedRef } from "../../resolved-ref";
 import { ActionLink } from "../../ui/ActionLink";
 import { SEPARATOR, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
@@ -15,13 +15,12 @@ import { IconButton } from "../../ui/IconButton";
 import {
   AddToProjectIcon,
   AllContactsIcon,
+  ChannelIcon,
   CompanyIcon,
   ContactsIcon,
-  MailIcon,
   MergeIcon,
   RemoveFromProjectIcon,
   UserIcon,
-  WhatsAppIcon,
 } from "../../ui/icons";
 import { useStoredChoice } from "../../ui/layout-storage";
 import { notify } from "../../ui/Notices";
@@ -89,9 +88,9 @@ function ContactRowView({
           {view === "all" && row.projectNames && <span className="list-extra">{row.projectNames}</span>}
         </span>
         <span className="tracked-detail-line">
-          {row.channels.map((channel) =>
-            channel === "mail" ? <MailIcon key={channel} className="line-icon" /> : <WhatsAppIcon key={channel} className="line-icon" />,
-          )}
+          {row.channels.map((channel) => (
+            <ChannelIcon key={channel} channel={channel} className="line-icon" />
+          ))}
           <span className="list-detail">{row.detail}</span>
           {contact.unread && <span className="row-dot" />}
         </span>
@@ -156,7 +155,7 @@ export const ContactList = memo(function ContactList({
   );
   // Unfolding and folding away as an issue's: a new sender, a contact added to the project or taken off.
   const shownRows = useTrackedRows(listed === undefined ? undefined : rows, { view, projectId, filter, shownChannel }, contactIdOf);
-  const sessions = useTrackedSessions("contact", projectId);
+  const sessions = useLinkedSessions("contact", projectId);
   const scroller = useRef<HTMLDivElement>(null);
   // Not while a row unfolds or folds away: it is then no fixed height.
   const windowing = useWindowedRows(
@@ -185,10 +184,10 @@ export const ContactList = memo(function ContactList({
         { label: "Rename...", run: () => void askContactName(contact) },
       ];
     }
-    const session = trackedSessionsOf("contact", projectId)[contact.id];
+    const session = linkedSessionsOf("contact", projectId)[contact.id];
     return [
       { label: "Open", run: () => open(contact, { keep: true }) },
-      ...(session ? [{ label: "Open Session", run: () => void openTrackedSession(session) }] : []),
+      ...(session ? [{ label: "Open Session", run: () => void openLinkedSession(session) }] : []),
       SEPARATOR,
       { label: "Rename...", run: () => void askContactName(contact) },
       { label: "Remove from Project", run: () => void assign(contact, projectId, false) },

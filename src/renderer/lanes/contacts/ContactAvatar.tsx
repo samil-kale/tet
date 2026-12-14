@@ -40,6 +40,27 @@ function askPicture(addressId: number, key: string, size: PictureSize): Promise<
   return asked;
 }
 
+/** The picture of `size` of the address `key` names, as it came; asked for while `ask` holds and it has
+ *  not come, the view drawn again once it does. */
+function usePicture(addressId: number | undefined, key: string | undefined, size: PictureSize, ask: boolean): string | undefined {
+  const [, setCame] = useState<string>();
+  useEffect(() => {
+    if (addressId === undefined || key === undefined || !ask || pictureOf(key, size) !== undefined) {
+      return;
+    }
+    let current = true;
+    void askPicture(addressId, key, size).then(() => {
+      if (current) {
+        setCame(key);
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [addressId, key, size, ask]);
+  return key === undefined ? undefined : pictureOf(key, size);
+}
+
 /** An avatar the pointer rests on: its address, the small picture it shows, and where it stands. */
 export interface PictureHover {
   addressId: number;
@@ -70,24 +91,10 @@ export function ContactAvatar({
   const addressId = address?.id;
   const kept = address?.channel === "whatsapp" ? address.picture : undefined;
   const key = addressId === undefined ? undefined : `${addressId}:${kept ?? "new"}`;
-  const [, setCame] = useState<string>();
+  // One not kept yet is asked of WhatsApp, which answers only while connected.
+  const image = usePicture(addressId, key, "small", kept !== undefined || online);
   const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
   const told = useRef(false);
-
-  useEffect(() => {
-    if (addressId === undefined || key === undefined || pictureOf(key, "small") !== undefined || (kept === undefined && !online)) {
-      return;
-    }
-    let current = true;
-    void askPicture(addressId, key, "small").then(() => {
-      if (current) {
-        setCame(key);
-      }
-    });
-    return () => {
-      current = false;
-    };
-  }, [addressId, key, kept, online]);
 
   const leave = (): void => {
     clearTimeout(resting.current);
@@ -100,7 +107,6 @@ export function ContactAvatar({
   const latestLeave = useLatest(leave);
   useEffect(() => () => latestLeave.current(), [latestLeave]);
 
-  const image = key === undefined ? undefined : pictureOf(key, "small");
   if (addressId === undefined || key === undefined || image === undefined) {
     return <span className="user-avatar">{initialsOf(name)}</span>;
   }
@@ -132,23 +138,8 @@ export function ContactAvatar({
  */
 export function LargePicture({ hover }: { hover: PictureHover }) {
   const { addressId, key, small, anchor } = hover;
-  const [, setCame] = useState<string>();
+  const large = usePicture(addressId, key, "large", true);
   const popup = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (pictureOf(key, "large") !== undefined) {
-      return;
-    }
-    let current = true;
-    void askPicture(addressId, key, "large").then(() => {
-      if (current) {
-        setCame(key);
-      }
-    });
-    return () => {
-      current = false;
-    };
-  }, [addressId, key]);
 
   useLayoutEffect(() => {
     const element = popup.current;
@@ -165,7 +156,7 @@ export function LargePicture({ hover }: { hover: PictureHover }) {
 
   return (
     <div ref={popup} className="contact-picture-popup">
-      <img src={pictureOf(key, "large") ?? small} alt="" draggable={false} />
+      <img src={large ?? small} alt="" draggable={false} />
     </div>
   );
 }

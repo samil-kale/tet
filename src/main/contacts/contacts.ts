@@ -123,6 +123,10 @@ export class Contacts implements ContactsProcess {
     return (await this.api()).contacts();
   }
 
+  async contact(contactId: number): Promise<Contact | undefined> {
+    return (await this.api()).contact(contactId);
+  }
+
   async messages(contactId: number, before: MessageCursor | undefined, limit: number, channel?: Channel): Promise<ContactMessages> {
     return (await this.api()).messages(contactId, before, limit, channel);
   }

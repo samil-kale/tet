@@ -1,9 +1,9 @@
-import { failure } from "../shared/errors";
 import { effectivePrompt } from "../shared/prompts";
 import type { AgentId } from "../shared/types/agents";
 import {
+  contactFileName,
+  isEmailAddress,
   mediaWords,
-  type AddressAdded,
   type Contact,
   type ContactChange,
   type MailMessage,
@@ -31,6 +31,7 @@ export interface ContactDeps {
   contacts: Pick<
     Contacts,
     | "agentMessage"
+    | "contact"
     | "contacts"
     | "messages"
     | "updateContact"
@@ -159,7 +160,7 @@ export function sendContactToAgent(
     }
     const attachments = agent.channel === "whatsapp" ? (agent.mediaPath ? [agent.mediaPath] : []) : agent.attachmentPaths;
     return {
-      name: `contact-${contactId}.md`,
+      name: contactFileName(contactId),
       content: contactMessageMarkdown(agent),
       prompt: contactPrompt(effectivePrompt(deps.settings.get().prompts.texts, "contactMessage"), contactId, messageId),
       ...(attachments.length > 0 && { attachments }),
@@ -168,14 +169,10 @@ export function sendContactToAgent(
   return sendLinkedToAgent(deps, ref, { kind: "contact", number: contactId }, "the contact", read, agentId, sandboxOnly);
 }
 
-async function contactOf(deps: ContactDeps, contactId: number): Promise<Contact | undefined> {
-  return (await deps.contacts.contacts()).find((contact) => contact.id === contactId);
-}
-
 /** The contact changed as the user asked; taken off a project, its session there is no longer linked to
  *  it, nor a tab waiting to link one. */
 export async function updateContact(deps: ContactDeps, contactId: number, change: ContactChange): Promise<void> {
-  const before = change.projects && (await contactOf(deps, contactId));
+  const before = change.projects && (await deps.contacts.contact(contactId));
   await deps.contacts.updateContact(contactId, change);
   for (const projectId of before?.projects ?? []) {
     if (!change.projects?.includes(projectId)) {
@@ -190,38 +187,35 @@ function moveSessions(deps: ContactDeps, from: Contact | undefined, intoId: numb
     return;
   }
   for (const projectId of from.projects) {
-    deps.tabManagers.moveLink(projectId, "contact", from.id, intoId);
+    deps.tabManagers.moveLink(projectId, { kind: "contact", number: from.id }, intoId);
   }
 }
 
 /** `fromId` merged into `intoId` (`ContactStore.merge`), its sessions moving with it. */
 export async function mergeContacts(deps: ContactDeps, fromId: number, intoId: number): Promise<void> {
-  const from = await contactOf(deps, fromId);
+  const from = await deps.contacts.contact(fromId);
   await deps.contacts.merge(fromId, intoId);
   moveSessions(deps, from, intoId);
 }
 
 /** The mail address added to the contact (`ContactStore.addMailAddress`); the contact that held it,
- *  merged in, moves its sessions along. */
-export async function addMailAddress(deps: ContactDeps, contactId: number, email: string): Promise<AddressAdded> {
-  try {
-    const address = email.trim();
-    if (!/^[^\s@]+@[^\s@]+$/.test(address)) {
-      throw new Error("Enter an email address.");
-    }
-    const owners = await deps.contacts.contacts();
-    const { merged } = await deps.contacts.addMailAddress(contactId, address);
-    if (merged !== undefined) {
-      moveSessions(
-        deps,
-        owners.find((contact) => contact.id === merged),
-        contactId,
-      );
-    }
-    return { ok: true, ...(merged !== undefined && { merged }) };
-  } catch (error) {
-    return failure(error);
+ *  merged in, moves its sessions along and is answered. */
+export async function addMailAddress(deps: ContactDeps, contactId: number, email: string): Promise<{ merged?: number }> {
+  const address = email.trim();
+  if (!isEmailAddress(address)) {
+    throw new Error("Enter an email address.");
   }
+  // Read before: the contact merged in is gone after.
+  const owners = await deps.contacts.contacts();
+  const added = await deps.contacts.addMailAddress(contactId, address);
+  if (added.merged !== undefined) {
+    moveSessions(
+      deps,
+      owners.find((contact) => contact.id === added.merged),
+      contactId,
+    );
+  }
+  return added;
 }
 
 /** What `tet-ctl`'s contact verbs do, the same the window's IPC does (ipc/contacts.ts). */
@@ -229,17 +223,12 @@ export function contactOps(deps: ContactDeps): ContactOps {
   const { contacts } = deps;
   return {
     list: () => contacts.contacts(),
+    get: (contactId) => contacts.contact(contactId),
     messages: (contactId, before, limit, channel) => contacts.messages(contactId, before, limit, channel),
     update: (contactId, change) => updateContact(deps, contactId, change),
     merge: (fromId, intoId) => mergeContacts(deps, fromId, intoId),
     detach: (contactId, addressId) => contacts.detach(contactId, addressId),
-    addMailAddress: async (contactId, email) => {
-      const added = await addMailAddress(deps, contactId, email);
-      if (!added.ok) {
-        throw new Error(added.error);
-      }
-      return added.merged === undefined ? {} : { merged: added.merged };
-    },
+    addMailAddress: (contactId, email) => addMailAddress(deps, contactId, email),
     markRead: (contactId, at) => contacts.markRead(contactId, at),
     setDone: (contactId, messageId, done) => contacts.setDone(contactId, messageId, done),
     status: () => ({ whatsapp: contacts.whatsapp.status(), mail: contacts.mail.status() }),

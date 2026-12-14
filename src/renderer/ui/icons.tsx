@@ -86,6 +86,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { NoticeSeverity } from "../../shared/types/app";
+import type { Channel } from "../../shared/types/contacts";
 
 export interface IconProps {
   className?: string;
@@ -528,14 +529,15 @@ export function AllContactsIcon(props: IconProps) {
   return <Lucide {...props} icon={UsersRound} />;
 }
 
-/** Lucide's `message-circle` — a contact's WhatsApp number. */
-export function WhatsAppIcon(props: IconProps) {
-  return <Lucide {...props} icon={MessageCircle} />;
-}
+const CHANNEL_ICONS: Record<Channel, LucideIcon> = {
+  whatsapp: MessageCircle,
+  mail: Mail,
+};
 
-/** Lucide's `mail` — a contact's email address. */
-export function MailIcon(props: IconProps) {
-  return <Lucide {...props} icon={Mail} />;
+/** The channel a contact writes on — Lucide's `message-circle` for WhatsApp, `mail` for email — by a
+ *  message, an address or a row of its channels. */
+export function ChannelIcon({ channel, ...props }: IconProps & { channel: Channel }) {
+  return <Lucide {...props} icon={CHANNEL_ICONS[channel]} />;
 }
 
 /** Lucide's `merge` — a contact merged into another. */

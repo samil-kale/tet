@@ -15,7 +15,7 @@ import { FieldColumn, FieldRow } from "../ui/Field";
 import { IconButton } from "../ui/IconButton";
 import { CloseIcon } from "../ui/icons";
 import { atLeastOne, patched, RowMark, without, withId, type Row } from "../ui/RowSection";
-import { useBusy } from "../ui/use-busy";
+import { useBusy, useReported } from "../ui/use-busy";
 
 /** A row's account: a stored one, or a new one ("New account") until its host answers with the
  *  login. `draft` the fields, a stored account's without a token, which never reaches the renderer;
@@ -73,10 +73,7 @@ export function useAccountRows(onBusy: (busy: boolean) => void, onSignedIn?: (ac
     );
   }, []);
 
-  useEffect(() => {
-    onBusy(busy);
-    return () => onBusy(false);
-  }, [busy, onBusy]);
+  useReported(busy, onBusy);
 
   const add = (): void => {
     const row = withId(newAccount());

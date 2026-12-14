@@ -1,12 +1,5 @@
 import { sameProjectRef, type ProjectRef } from "../../shared/types/project";
-import {
-  LINK_KINDS,
-  type LinkKind,
-  type LinkRef,
-  type TabDescriptor,
-  type TabRef,
-  type TrackedLinkChange,
-} from "../../shared/types/terminals";
+import { LINK_KINDS, type LinkKind, type LinkRef, type TabDescriptor, type TabRef, type LinkChange } from "../../shared/types/terminals";
 import { forgetLinkedSession, linkSession, sessionLinks, unlinkSession } from "../store/session-links";
 import { logFailure } from "../util/json-file";
 import type { TabState } from "./tab-state";
@@ -92,12 +85,12 @@ export class TrackedLinks {
    * its session where it has one, else the one it claims, waiting meanwhile. Answers what that changed
    * beside the link. Throws when the store cannot be written, nothing changed.
    */
-  link(ref: ProjectRef, tabId: string, sessionId: string | undefined, { kind, number }: LinkRef): TrackedLinkChange {
+  link(ref: ProjectRef, tabId: string, sessionId: string | undefined, { kind, number }: LinkRef): LinkChange {
     const waiting = this.waitingOf(ref.projectId, kind);
     const waited = this.waitedBy(waiting, ref, tabId);
     const other = waiting.get(number);
     const displaced = other !== undefined && !isTab(other, ref, tabId);
-    let change: TrackedLinkChange;
+    let change: LinkChange;
     if (sessionId === undefined) {
       change = {
         ...(waited !== undefined && waited !== number && { movedFrom: waited }),
@@ -143,7 +136,7 @@ export class TrackedLinks {
   /** The project's session or waiting tab linked to `from` linked to `to` instead, as when a contact
    *  is merged into another; forgotten where `to` has one of its own. A failure to write is logged:
    *  left behind, the link is only unused. */
-  move(projectId: string, kind: LinkKind, from: number, to: number): void {
+  move(projectId: string, { kind, number: from }: LinkRef, to: number): void {
     const links = sessionLinks(this.dataRoot, projectId, kind);
     const waiting = this.waitingOf(projectId, kind);
     const taken = to in links || waiting.has(to);

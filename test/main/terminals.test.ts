@@ -114,7 +114,7 @@ describe("a tab linked to an issue", () => {
     const changed: string[] = [];
     const pushed: (number | undefined)[] = [];
     await withEmptyPath(
-      { onTrackedSessions: (projectId) => changed.push(projectId), onTabs: (_ref, tabs) => pushed.push(tabs[0]?.linked?.issue) },
+      { onLinkedSessions: (projectId) => changed.push(projectId), onTabs: (_ref, tabs) => pushed.push(tabs[0]?.linked?.issue) },
       (manager, project) => {
         const { tabId } = manager.createTab("claude");
         assert.deepEqual(manager.link(tabId, { kind: "issue", number: 3 }), { ok: true });
@@ -941,7 +941,7 @@ describe("whether a tab works a turn", () => {
     await withEnvAsync({ PATH: path.join(root, "empty") }, async () => {
       const registry = new SessionManagerRegistry(root, new SettingsStore(root), new SbxLocalStore(root), NO_TERMINAL_ENV, {
         ...NO_CALLBACKS,
-        onTrackedSessions: () => undefined,
+        onLinkedSessions: () => undefined,
         onWorking: (working) => told.push(working),
       });
       const repository = registry.open({ ref: { projectId: "p" }, path: root, name: () => "repo" });

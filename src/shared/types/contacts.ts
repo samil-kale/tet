@@ -201,10 +201,17 @@ export interface MailSignIn extends MailAccount {
 export type MailStatus =
   { state: "signedOut" } | { state: "signedIn"; account: MailAccount; connected: boolean; folders: string[]; refused?: true };
 
-/** What a contact's tab is called as a file: in its tab, in the layout that brings it back, and where
- *  `tet-ctl contacts-open` opens it. */
+/** What a contact is called as a file, as an issue is (`trackedFileName`): in its tab, in the layout
+ *  that brings it back, where `tet-ctl contacts-open` opens it, and the file a tab opened on one of its
+ *  messages reads. */
 export function contactFileName(contactId: number): string {
-  return `contact-${contactId}`;
+  return `contact-${contactId}.md`;
+}
+
+/** Whether the text is an email address, as far as TET checks one before the server: a name, an @,
+ *  a domain, no space. */
+export function isEmailAddress(text: string): boolean {
+  return /^[^\s@]+@[^\s@]+$/.test(text);
 }
 
 /** An address in words: a number with its plus, an email address as it is. */

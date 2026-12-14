@@ -49,7 +49,7 @@ import { openLinkedIssue } from "./tracked/tracked-views";
 import { openTrackedLink } from "./tracked/tracked-views";
 import { loadTrackedImage } from "./tracked/tracked-views";
 import { isEditorTabId } from "./editor-tab";
-import { useTrackedSessions } from "./tracked/use-tracked-sessions";
+import { useLinkedSessions } from "./tracked/use-linked-sessions";
 import { BAR_MENU_DROP, BAR_MENU_EDGE, useAnchoredMenu } from "../ui/ContextMenu";
 import { IconButton } from "../ui/IconButton";
 import {
@@ -185,7 +185,7 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
     }
   }, [tabId, tracked, updatedAt, checks, visible, active]);
 
-  const trackedSessions = useTrackedSessions(tracked?.kind ?? "issue", tracked === undefined ? undefined : trackedProjectOf(tabId));
+  const trackedSessions = useLinkedSessions(tracked?.kind ?? "issue", tracked === undefined ? undefined : trackedProjectOf(tabId));
   const trackedSession = tracked === undefined ? undefined : trackedSessions[tracked.number];
 
   const trackedActions = useMemo<TrackedActions>(
