@@ -108,6 +108,12 @@ function imageTypeOf(bytes: Buffer): string | undefined {
 /** A response's image as a data URL, an unlabeled one going by its bytes as in a browser; null for an
  *  error, anything but an image, or one over the cap. */
 export async function imageDataUrl(response: Response, maxBytes: number): Promise<string | null> {
+  const image = await imageOf(response, maxBytes);
+  return image && `data:${image.type};base64,${image.bytes.toString("base64")}`;
+}
+
+/** A response's image, its type and its bytes, as `imageDataUrl` reads it; null where that is. */
+export async function imageOf(response: Response, maxBytes: number): Promise<{ type: string; bytes: Buffer } | null> {
   const stated = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ?? "";
   if (!response.ok || !(stated.startsWith("image/") || UNLABELED_TYPES.has(stated)) || !response.body) {
     void response.body?.cancel();
@@ -126,5 +132,5 @@ export async function imageDataUrl(response: Response, maxBytes: number): Promis
   }
   const bytes = Buffer.concat(chunks);
   const type = stated.startsWith("image/") ? stated : imageTypeOf(bytes);
-  return type === undefined ? null : `data:${type};base64,${bytes.toString("base64")}`;
+  return type === undefined ? null : { type, bytes };
 }

@@ -239,6 +239,7 @@ const api: TETApi = {
     markRead: (contactId, at) => send("contacts:mark-read", contactId, at),
     sendToAgent: (ref, contactId, messageId, agentId) => invoke("contacts:send-to-agent", ref, contactId, messageId, agentId),
     media: (contactId, messageId) => invoke("contacts:media", contactId, messageId),
+    picture: (addressId) => invoke("contacts:picture", addressId),
     openMedia: (contactId, messageId, part) => invoke("contacts:open-media", contactId, messageId, part),
   },
   whatsapp: {

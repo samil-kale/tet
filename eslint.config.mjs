@@ -418,6 +418,7 @@ export default tseslint.config(
       "src/main/util/utility-host.ts",
       "src/main/util/json-file.ts",
       "src/main/util/error-log.ts",
+      "src/main/util/async.ts",
       "src/cli/**",
       "src/shared/**",
     ],
@@ -431,9 +432,9 @@ export default tseslint.config(
             // levels up that is not `shared`, or one of the util/ files above.
             {
               regex:
-                "^\\.\\./(?!shared(/|$))(?!\\.\\./shared(/|$))(?!util/(linked-git-dir|host-platform|path-inside|utility-host|json-file|error-log)$)(?!main/util/host-platform$)",
+                "^\\.\\./(?!shared(/|$))(?!\\.\\./shared(/|$))(?!util/(linked-git-dir|host-platform|path-inside|utility-host|json-file|error-log|async)$)(?!main/util/host-platform$)",
               message:
-                "Only src/shared, this folder and util/'s linked-git-dir, host-platform, path-inside, utility-host, json-file and error-log (the CLI: main/util/host-platform).",
+                "Only src/shared, this folder and util/'s linked-git-dir, host-platform, path-inside, utility-host, json-file, error-log and async (the CLI: main/util/host-platform).",
             },
           ],
         },

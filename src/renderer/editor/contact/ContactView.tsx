@@ -14,7 +14,7 @@ import { useTrackedSessions } from "../tracked/use-tracked-sessions";
 import { withDays } from "./contact-words";
 import { askContactName, ContactSide } from "./ContactSide";
 import { MailCard } from "./MailCard";
-import { MessageBubble } from "./MessageBubble";
+import { WhatsAppCard } from "./WhatsAppCard";
 import { useContactMessages } from "./use-contact-messages";
 import { contactOf, useContacts } from "./use-contacts";
 
@@ -111,22 +111,30 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
           <SwitchTabs tabs={tabs} active={shown} onSelect={setShown} />
         </div>
       </div>
-      <div className="contact-view">
-        <div className="contact-messages" ref={scroller} onScroll={onScroll} onContextMenu={selectionMenu.onContextMenu}>
-          {messages.length === 0 && <div className="placeholder">No messages.</div>}
-          {withDays(messages).map((item) =>
-            "day" in item ? (
-              <div key={`day${item.at}`} className="message-day">
-                {item.day}
-              </div>
-            ) : item.message.channel === "mail" ? (
-              <MailCard key={item.message.id} contactId={contactId} message={item.message} session={session} onSend={agentMenu.open} />
-            ) : (
-              <MessageBubble key={item.message.id} contactId={contactId} message={item.message} session={session} onSend={agentMenu.open} />
-            ),
-          )}
-        </div>
-        <div className="contact-side">
+      {/* An issue's tab's layout (`TrackedView`): one scroller, the side column under the messages in a
+          narrow pane. */}
+      <div className="tracked-view" ref={scroller} onScroll={onScroll} onContextMenu={selectionMenu.onContextMenu}>
+        <div className="tracked-columns">
+          <div className="tracked-main">
+            {messages.length === 0 && <div className="placeholder">No messages.</div>}
+            {withDays(messages).map((item) =>
+              "day" in item ? (
+                <div key={`day${item.at}`} className="message-day">
+                  {item.day}
+                </div>
+              ) : item.message.channel === "mail" ? (
+                <MailCard key={item.message.id} contactId={contactId} message={item.message} session={session} onSend={agentMenu.open} />
+              ) : (
+                <WhatsAppCard
+                  key={item.message.id}
+                  contactId={contactId}
+                  message={item.message}
+                  session={session}
+                  onSend={agentMenu.open}
+                />
+              ),
+            )}
+          </div>
           <ContactSide contact={contact} session={session} />
         </div>
       </div>

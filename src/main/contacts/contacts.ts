@@ -13,6 +13,7 @@ import type {
   WhatsAppStatus,
 } from "../../shared/types/contacts";
 import { logError } from "../util/error-log";
+import { fetchHttpsImage, imageOf } from "../util/image-response";
 import type { UtilityApi } from "../util/utility-client";
 import { contactsClient, type ContactsProcess } from "./contacts-client";
 import type { ContactsModule } from "./contacts-module";
@@ -23,6 +24,9 @@ import { WhatsApp } from "./whatsapp";
 
 /** The largest media shown in its tab; a larger one opens in the system's own app. */
 export const MAX_SHOWN_MEDIA_BYTES = 20 * 1024 * 1024;
+
+/** The largest profile picture taken: the small one WhatsApp hands out is a few kilobytes. */
+const MAX_PICTURE_BYTES = 1024 * 1024;
 
 /** What the contacts and their channels tell the window. */
 export interface ContactsEvents {
@@ -44,12 +48,20 @@ export class Contacts implements ContactsProcess {
   private readonly client: ReturnType<typeof contactsClient>;
   private opened: Promise<void> | undefined;
   private stopped = false;
+  /** The profile pictures being asked for, each once however many rows show its address. */
+  private readonly pictures = new Map<number, Promise<string | null>>();
+  /** Asking WhatsApp, one picture after the other. */
+  private pictureQueue: Promise<unknown> = Promise.resolve();
+  /** The addresses whose picture could not be fetched: not asked for again until a restart. */
+  private readonly picturesFailed = new Set<number>();
 
+  /** `fetchImage` fetches a picture WhatsApp names, through `net`; a stand-in in the tests. */
   constructor(
     private readonly dir: string,
     accounts: Pick<MailAccountStore, "get" | "password" | "set" | "remove">,
     newSenderDays: () => number,
     private readonly events: ContactsEvents,
+    private readonly fetchImage: (url: string) => Promise<Response | undefined> = (url) => fetchHttpsImage(url),
   ) {
     this.client = contactsClient({ onEvent: (event) => this.onEvent(event), onExit: () => this.onExit() });
     this.whatsapp = new WhatsApp(this, path.join(dir, "whatsapp", "auth"), { status: events.whatsappStatus, notice: events.notice });
@@ -150,6 +162,59 @@ export class Contacts implements ContactsProcess {
     } catch (error) {
       return { ok: false, error: errorMessage(error) };
     }
+  }
+
+  /**
+   * A WhatsApp address's profile picture as a data URL: the one kept, else asked of WhatsApp, one
+   * address after the other, fetched here and kept by the process. Null where there is none to show,
+   * WhatsApp is not connected to ask (asked again on the next call), or it could not be fetched (not
+   * asked for again until a restart).
+   */
+  picture(addressId: number): Promise<string | null> {
+    if (this.picturesFailed.has(addressId)) {
+      return Promise.resolve(null);
+    }
+    let asked = this.pictures.get(addressId);
+    if (!asked) {
+      asked = this.pictureOf(addressId)
+        .catch((error: unknown) => {
+          this.picturesFailed.add(addressId);
+          logError("could not fetch a WhatsApp profile picture", error);
+          return null;
+        })
+        .finally(() => this.pictures.delete(addressId));
+      this.pictures.set(addressId, asked);
+    }
+    return asked;
+  }
+
+  private async pictureOf(addressId: number): Promise<string | null> {
+    const api = await this.api();
+    const lookup = await api.whatsappPicture(addressId);
+    if ("kept" in lookup) {
+      const content = await fs.promises.readFile(lookup.kept.path);
+      return `data:${lookup.kept.type};base64,${content.toString("base64")}`;
+    }
+    if ("none" in lookup) {
+      return null;
+    }
+    const asked = this.pictureQueue.then(() => this.fetchPicture(api, addressId));
+    this.pictureQueue = asked.catch(() => undefined);
+    return asked;
+  }
+
+  private async fetchPicture(api: UtilityApi<ContactsModule>, addressId: number): Promise<string | null> {
+    const asked = await api.whatsappPictureUrl(addressId);
+    if (!("url" in asked)) {
+      return null;
+    }
+    const response = await this.fetchImage(asked.url);
+    const image = response && (await imageOf(response, MAX_PICTURE_BYTES));
+    if (!image) {
+      throw new Error("WhatsApp's picture is no image TET takes");
+    }
+    await api.whatsappSavePicture(addressId, image.bytes, image.type);
+    return `data:${image.type};base64,${image.bytes.toString("base64")}`;
   }
 
   async agentMessage(contactId: number, messageId: string): Promise<AgentMessage> {

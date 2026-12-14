@@ -19,7 +19,7 @@ import { sendTabTrackedToAgent } from "../editor/tracked/tracked-views";
 import { trackedSessionEntry } from "../editor/tracked/TrackedBar";
 import { trackedSessionsOf, useWatchedSessions } from "../editor/tracked/use-tracked-sessions";
 import { IconButton } from "../ui/IconButton";
-import { ChangeRequestIcon, ContactIcon, CloseIcon, FilesIcon, IssuesIcon, PlusIcon, ShieldIcon, type IconProps } from "../ui/icons";
+import { ChangeRequestIcon, ContactsIcon, CloseIcon, FilesIcon, IssuesIcon, PlusIcon, ShieldIcon, type IconProps } from "../ui/icons";
 import { contactLabel, useContacts } from "../editor/contact/use-contacts";
 import { TabMark } from "../ui/TabMark";
 import { ProgressBar } from "../ui/ProgressBar";
@@ -89,7 +89,7 @@ interface PaneProps {
 const LINK_FACES: Record<LinkKind, { Icon: (props: IconProps) => React.ReactNode; open: string }> = {
   issue: { Icon: IssuesIcon, open: "Open Issue" },
   "change-request": { Icon: ChangeRequestIcon, open: "Open Pull/Merge Request" },
-  contact: { Icon: ContactIcon, open: "Open Contact" },
+  contact: { Icon: ContactsIcon, open: "Open Contact" },
 };
 
 /** A drag's pointer over a pane. `noZone`: it frames the pane alone, whatever snap zone lies under
@@ -348,7 +348,7 @@ export const Pane = memo(function Pane({
     switch (kinded.kind) {
       case "editor": {
         const { path, commit, tracked, contact } = kinded.tab;
-        const LinkIcon = contact !== undefined ? ContactIcon : tracked && LINK_FACES[tracked.kind].Icon;
+        const LinkIcon = contact !== undefined ? ContactsIcon : tracked && LINK_FACES[tracked.kind].Icon;
         return {
           label:
             contact !== undefined ? (

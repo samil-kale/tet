@@ -14,10 +14,14 @@ import type {
   WhatsAppMessage,
 } from "../../shared/types/contacts";
 import { hasStrings, isRecord, readJson, writeJson } from "../util/json-file";
-import type { StoredMailMessage, StoredMessage, StoredWhatsAppMessage } from "./protocol";
+import { mediaFileName } from "./media-file";
+import type { PictureLookup, StoredMailMessage, StoredMessage, StoredWhatsAppMessage } from "./protocol";
 
-/** The most messages kept of one address: the newest. */
+/** The most messages kept of one WhatsApp address: the newest. */
 export const MAX_MESSAGES = 5000;
+
+/** The most mails kept of one mail address: the newest. */
+export const MAX_MAILS = 10;
 
 /** How long a change waits for others before it is written, so a history sync writes each address once. */
 const WRITE_DELAY_MS = 1000;
@@ -45,11 +49,19 @@ interface AddressBase {
   last?: MessagePreview;
 }
 
-/** A WhatsApp address: every id WhatsApp names it by, and the number either holds. */
+/** A WhatsApp profile picture kept in its address's media folder: when it was fetched, and its type. */
+interface KeptPicture {
+  at: number;
+  type: string;
+}
+
+/** A WhatsApp address: every id WhatsApp names it by, the number either holds, and its profile
+ *  picture, kept or none to show (unset until asked for). */
 interface WhatsAppRecord extends AddressBase {
   channel: "whatsapp";
   jids: string[];
   phone?: string;
+  picture?: KeptPicture | "none";
 }
 
 /** An email address: `history` once its older mails were searched for. */
@@ -108,6 +120,13 @@ function previewOf(value: unknown): MessagePreview | undefined {
   };
 }
 
+function pictureOf(value: unknown): WhatsAppRecord["picture"] {
+  if (value === "none") {
+    return "none";
+  }
+  return isRecord(value) && typeof value.at === "number" && typeof value.type === "string" ? { at: value.at, type: value.type } : undefined;
+}
+
 function addressRecordOf(value: unknown): AddressRecord | undefined {
   if (!hasStrings(value, "label")) {
     return undefined;
@@ -118,7 +137,14 @@ function addressRecordOf(value: unknown): AddressRecord | undefined {
     return { channel: "mail", email: value.email, ...base, ...(value.history === true && { history: true }) };
   }
   if (value.channel === "whatsapp") {
-    return { channel: "whatsapp", jids: strings(value.jids), ...(typeof value.phone === "string" && { phone: value.phone }), ...base };
+    const picture = pictureOf(value.picture);
+    return {
+      channel: "whatsapp",
+      jids: strings(value.jids),
+      ...(typeof value.phone === "string" && { phone: value.phone }),
+      ...base,
+      ...(picture && { picture }),
+    };
   }
   return undefined;
 }
@@ -206,7 +232,7 @@ function shown(addressId: number, message: StoredMessage): ContactMessage {
 
 /**
  * The contacts and their messages, under `~/.tet/contacts/`: `contacts.json`, and a file of messages
- * per address (`messages/<address id>.json`, oldest first, the newest `MAX_MESSAGES` kept), so moving
+ * per address (`messages/<address id>.json`, oldest first, the newest `MAX_MESSAGES` or `MAX_MAILS` kept), so moving
  * an address to another contact moves no message. Run in the contacts process alone, which writes them
  * a moment after they change (`flush` writes at once). A file that cannot be read starts empty.
  */
@@ -349,7 +375,13 @@ export class ContactStore {
       addresses: addresses.map(([addressId, address]): ContactAddress =>
         address.channel === "mail"
           ? { id: addressId, channel: "mail", email: address.email, label: address.label }
-          : { id: addressId, channel: "whatsapp", ...(address.phone && { phone: address.phone }), label: address.label },
+          : {
+              id: addressId,
+              channel: "whatsapp",
+              ...(address.phone && { phone: address.phone }),
+              label: address.label,
+              ...(address.picture && { picture: address.picture === "none" ? "none" : address.picture.at }),
+            },
       ),
       ...(last && { last }),
       unread: addresses.some(([, address]) => address.last !== undefined && !address.last.fromMe && address.last.at > address.readAt),
@@ -374,6 +406,69 @@ export class ContactStore {
       throw new Error("No such address");
     }
     return owner;
+  }
+
+  /** The id WhatsApp first named the address by, which its profile picture is asked for by; none for
+   *  a mail address. */
+  whatsappJidOf(addressId: number): string | undefined {
+    const record = this.address(addressId);
+    return record.channel === "whatsapp" ? record.jids[0] : undefined;
+  }
+
+  /** Where the address's profile picture of `type` is kept. */
+  pictureFile(addressId: number, type: string): string {
+    return path.join(this.mediaDir(addressId), mediaFileName("picture", type, undefined));
+  }
+
+  /** The address's profile picture: kept, with its file; none to show; or not asked for yet (a mail
+   *  address has none). */
+  picture(addressId: number): PictureLookup {
+    const record = this.address(addressId);
+    const picture = record.channel === "whatsapp" ? record.picture : "none";
+    if (picture === "none") {
+      return { none: true };
+    }
+    if (picture) {
+      const file = this.pictureFile(addressId, picture.type);
+      if (fs.existsSync(file)) {
+        return { kept: { path: file, type: picture.type } };
+      }
+    }
+    return { unknown: true };
+  }
+
+  /** The address's profile picture as WhatsApp answered: fetched and kept now, or none to show. */
+  setPicture(addressId: number, picture: KeptPicture | "none"): void {
+    const record = this.address(addressId);
+    if (record.channel !== "whatsapp") {
+      return;
+    }
+    this.dropPicture(addressId, record, picture === "none" ? undefined : picture.type);
+    record.picture = picture;
+    this.touchContacts();
+  }
+
+  /** WhatsApp told of a new profile picture, or that there is none: the one kept goes, and a new one is
+   *  asked for once the address is shown again. */
+  pictureChanged(addressId: number, removed: boolean): void {
+    const record = this.address(addressId);
+    if (record.channel !== "whatsapp") {
+      return;
+    }
+    this.dropPicture(addressId, record, undefined);
+    if (removed) {
+      record.picture = "none";
+    } else {
+      delete record.picture;
+    }
+    this.touchContacts();
+  }
+
+  /** The kept picture's file deleted, but where it is of the type about to be written over it. */
+  private dropPicture(addressId: number, record: WhatsAppRecord, keptType: string | undefined): void {
+    if (record.picture && record.picture !== "none" && record.picture.type !== keptType) {
+      fs.rmSync(this.pictureFile(addressId, record.picture.type), { force: true });
+    }
   }
 
   /** The id of the address WhatsApp names by `jid` (or `altJid`), none where it is not yet one. */
@@ -475,13 +570,18 @@ export class ContactStore {
     this.touchContacts();
   }
 
+  /** How many of the address's messages are kept: `MAX_MAILS` of a mail address, `MAX_MESSAGES` else. */
+  private maxMessagesOf(addressId: number): number {
+    return this.address(addressId).channel === "mail" ? MAX_MAILS : MAX_MESSAGES;
+  }
+
   private messagesOf(addressId: number): StoredMessage[] {
     let messages = this.cache.get(addressId);
     if (messages) {
       this.cache.delete(addressId);
     } else {
       const parsed = readJson(this.messagesFile(addressId));
-      messages = Array.isArray(parsed) ? parsed.flatMap((entry) => messageOf(entry) ?? []) : [];
+      messages = Array.isArray(parsed) ? parsed.flatMap((entry) => messageOf(entry) ?? []).slice(-this.maxMessagesOf(addressId)) : [];
     }
     this.cache.set(addressId, messages);
     for (const [cached] of this.cache) {
@@ -508,7 +608,7 @@ export class ContactStore {
     for (const message of added) {
       byId.set(message.id, { ...byId.get(message.id), ...message });
     }
-    const messages = [...byId.values()].sort(compare).slice(-MAX_MESSAGES);
+    const messages = [...byId.values()].sort(compare).slice(-this.maxMessagesOf(addressId));
     this.cache.set(addressId, messages);
     this.touchAddress(addressId);
     const record = this.address(addressId);
@@ -751,6 +851,8 @@ export class ContactStore {
     record.readAt = 0;
     if (record.channel === "mail") {
       delete record.history;
+    } else {
+      delete record.picture;
     }
     this.messagesChanged.add(this.ownerOf(addressId));
   }

@@ -6,14 +6,22 @@ import { Readable } from "node:stream";
 import { afterEach, describe, it } from "node:test";
 import { WAMessageStubType, type WAMessage, type WAMessageUpdate } from "baileys";
 import type { ImapFlow, MessageStructureObject } from "imapflow";
-import { ContactStore } from "../../src/main/contacts/contact-store";
+import { ContactStore, MAX_MAILS } from "../../src/main/contacts/contact-store";
 import { Contacts } from "../../src/main/contacts/contacts";
 import type { MailAccountStore } from "../../src/main/contacts/mail-accounts";
 import { mailConnection } from "../../src/main/contacts/mail-connection";
-import type { HostEvent, MailConnectResult, StoredMailMessage, StoredWhatsAppMessage } from "../../src/main/contacts/protocol";
+import type {
+  HostEvent,
+  MailConnectResult,
+  PictureAsked,
+  PictureLookup,
+  StoredMailMessage,
+  StoredWhatsAppMessage,
+} from "../../src/main/contacts/protocol";
+import { whatsappConnection } from "../../src/main/contacts/whatsapp-connection";
 import { incomingMessage, isDirectChat, messageChange, phoneOf } from "../../src/main/contacts/whatsapp-normalize";
 import type { MailAccount, MailStatus, WhatsAppStatus } from "../../src/shared/types/contacts";
-import { forkedUtilities, forkUtilitiesInProcess, tempDir } from "../helpers";
+import { deferred, forkedUtilities, forkUtilitiesInProcess, tempDir } from "../helpers";
 
 /** contacts/: what of WhatsApp's messages and the mail account's mails is kept and how
  *  (whatsapp-normalize.ts, contact-store.ts, mail-connection.ts), and the channels linking, signing in
@@ -162,6 +170,26 @@ describe("ContactStore", () => {
     assert.equal(store.ensureMail("mira@acme.example", "Mira K."), id);
     assert.equal(store.mailAddressOf("MIRA@acme.example"), id);
     assert.equal(store.contact(store.ownerOf(id)).addresses[0].label, "Mira K.");
+  });
+
+  it("keeps the newest mails of a mail address alone, those read from an older file too", () => {
+    const dir = tempDir("contacts-store");
+    const store = storeIn(dir);
+    const id = store.ensureMail("mira@acme.example", "Mira");
+    const mails = Array.from({ length: MAX_MAILS + 2 }, (_, minute) => mail(`m${minute}`, minute));
+    store.addMessages(id, mails);
+    const subjects = (kept: ContactStore): string[] =>
+      kept.messages(kept.ownerOf(id), undefined, 50).messages.map((message) => (message.channel === "mail" ? message.subject : ""));
+    assert.deepEqual(
+      subjects(store),
+      mails.slice(2).map((each) => each.subject),
+    );
+    store.flush();
+    fs.writeFileSync(path.join(dir, "messages", `${id}.json`), JSON.stringify(mails));
+    assert.deepEqual(
+      subjects(storeIn(dir)),
+      mails.slice(2).map((each) => each.subject),
+    );
   });
 
   it("merges messages by id, oldest first, the newest its preview, and never hands out where they came from", () => {
@@ -614,6 +642,58 @@ describe("mailConnection", () => {
     assert.equal(server.log.filter((entry) => entry.endsWith(" 2")).length, 1, "fetched once");
     await connection.disconnect();
   });
+
+  it("closes a connection whose server never answers its logout, without waiting for it", async (context) => {
+    const store = storeIn(tempDir("contacts-mail"));
+    const server = fakeServer([INBOX], []);
+    let closed = false;
+    const connection = mailConnection(
+      () => store,
+      () => undefined,
+      (what, error) => assert.fail(`${what}: ${String(error)}`),
+      () =>
+        Object.assign(server.make(), {
+          logout: () => new Promise<void>(() => undefined),
+          close: () => {
+            closed = true;
+          },
+        }),
+    );
+    await connection.connect(SIGN_IN, 30);
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const disconnected = connection.disconnect();
+    context.mock.timers.tick(2000);
+    await disconnected;
+    assert.equal(closed, true);
+  });
+});
+
+describe("whatsappConnection", () => {
+  it("lets go of a socket whose close WhatsApp never answers, without waiting for it", async (context) => {
+    const store = storeIn(tempDir("contacts-store"));
+    const authDir = tempDir("contacts-auth");
+    let ended = false;
+    const socket = {
+      ev: { process: () => () => undefined },
+      end: () => {
+        ended = true;
+        return new Promise<void>(() => undefined);
+      },
+    };
+    const connection = whatsappConnection(
+      () => store,
+      () => authDir,
+      () => undefined,
+      (what, error) => assert.fail(`${what}: ${String(error)}`),
+      (() => socket) as unknown as Parameters<typeof whatsappConnection>[4],
+    );
+    await connection.connect();
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const disconnected = connection.disconnect();
+    context.mock.timers.tick(2000);
+    await disconnected;
+    assert.equal(ended, true);
+  });
 });
 
 /** Waits until the store keeps a mail, as a read under way takes its first. */
@@ -628,6 +708,9 @@ interface FakeHost {
   emit: (event: HostEvent) => void;
   calls: string[];
   mailResult: MailConnectResult;
+  /** What the store keeps of a profile picture, and what WhatsApp answers asked for one. */
+  picture: PictureLookup;
+  pictureAsked: PictureAsked;
 }
 
 /** The mail account's store, kept in memory. */
@@ -646,21 +729,43 @@ function accountsWith(stored?: { account: MailAccount; password: string }): Pick
 }
 
 /** The contacts in a fresh folder, their process served by `FakeHost` in this process. */
-function contactsWith(accounts = accountsWith(), newSenderDays = () => 30) {
-  const host: FakeHost = { emit: () => undefined, calls: [], mailResult: { ok: true, folders: ["INBOX"] } };
+function contactsWith(
+  accounts = accountsWith(),
+  newSenderDays = () => 30,
+  fetchImage: (url: string) => Promise<Response | undefined> = () => Promise.resolve(undefined),
+) {
+  const host: FakeHost = {
+    emit: () => undefined,
+    calls: [],
+    mailResult: { ok: true, folders: ["INBOX"] },
+    picture: { unknown: true },
+    pictureAsked: { offline: true },
+  };
+  const answers: Record<string, () => unknown> = {
+    mailConnect: () => host.mailResult,
+    whatsappPicture: () => host.picture,
+    whatsappPictureUrl: () => host.pictureAsked,
+  };
   forkUtilitiesInProcess({
     "contacts-host.js": (emit: (event: unknown) => void) => {
       host.emit = emit;
       const call =
         (name: string) =>
         (...args: unknown[]) => {
-          // The folder `open` names differs per test; a sign-in by its password alone, the rest are numbers.
+          // The folder `open` names differs per test; a sign-in by its password alone, a picture by its
+          // size, the rest are numbers and words.
           const shown =
             name === "open"
               ? []
-              : args.map((arg) => (typeof arg === "object" ? (arg as { password: string }).password : String(arg as number)));
+              : args.map((arg) =>
+                  arg instanceof Uint8Array
+                    ? `${arg.length}B`
+                    : typeof arg === "object"
+                      ? (arg as { password: string }).password
+                      : String(arg as number),
+                );
           host.calls.push([name, ...shown].join(" "));
-          return name === "mailConnect" ? host.mailResult : undefined;
+          return answers[name]?.();
         };
       return Object.fromEntries(
         [
@@ -672,6 +777,9 @@ function contactsWith(accounts = accountsWith(), newSenderDays = () => 30) {
           "mailConnect",
           "mailWipe",
           "mailSetNewSenderDays",
+          "whatsappPicture",
+          "whatsappPictureUrl",
+          "whatsappSavePicture",
           "disconnect",
         ].map((name) => [name, call(name)]),
       );
@@ -680,13 +788,19 @@ function contactsWith(accounts = accountsWith(), newSenderDays = () => 30) {
   const whatsappStates: string[] = [];
   const mailStates: MailStatus[] = [];
   const notices: string[] = [];
-  const contacts = new Contacts(tempDir("contacts"), accounts, newSenderDays, {
-    changed: () => undefined,
-    whatsappStatus: (status: WhatsAppStatus) =>
-      whatsappStates.push(status.state === "linked" ? `linked${status.connected ? "" : " (offline)"}` : status.state),
-    mailStatus: (status) => mailStates.push(status),
-    notice: (_severity, message) => notices.push(message),
-  });
+  const contacts = new Contacts(
+    tempDir("contacts"),
+    accounts,
+    newSenderDays,
+    {
+      changed: () => undefined,
+      whatsappStatus: (status: WhatsAppStatus) =>
+        whatsappStates.push(status.state === "linked" ? `linked${status.connected ? "" : " (offline)"}` : status.state),
+      mailStatus: (status) => mailStates.push(status),
+      notice: (_severity, message) => notices.push(message),
+    },
+    fetchImage,
+  );
   return { contacts, whatsapp: contacts.whatsapp, mail: contacts.mail, host, whatsappStates, mailStates, notices, accounts };
 }
 
@@ -901,6 +1015,161 @@ describe("Mail", () => {
     mail.newSenderDaysChanged();
     await settle();
     assert.equal(host.calls.at(-1), "mailSetNewSenderDays 7");
+    await contacts.stop();
+  });
+});
+
+/** The first bytes of a JPEG, as a picture WhatsApp's CDN answers with. */
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
+
+/** The JPEG answered as WhatsApp's CDN does. */
+function jpegResponse(): Response {
+  return new Response(JPEG, { headers: { "content-type": "image/jpeg" } });
+}
+
+describe("WhatsApp profile pictures", () => {
+  it("are kept by address, forgotten when WhatsApp tells of a new one, and dropped with the chats", () => {
+    const dir = tempDir("contacts-store");
+    const store = storeIn(dir);
+    const id = store.ensureWhatsApp(PN, undefined, PHONE);
+    assert.deepEqual(store.picture(id), { unknown: true });
+    const file = store.pictureFile(id, "image/jpeg");
+    assert.equal(path.basename(file), "picture.jpg");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JPEG);
+    store.setPicture(id, { at: 5, type: "image/jpeg" });
+    store.flush();
+    const again = storeIn(dir);
+    assert.deepEqual(again.picture(id), { kept: { path: file, type: "image/jpeg" } });
+    assert.deepEqual(again.contact(again.ownerOf(id)).addresses, [{ id, channel: "whatsapp", phone: PHONE, label: "", picture: 5 }]);
+
+    again.pictureChanged(id, false);
+    assert.deepEqual(again.picture(id), { unknown: true });
+    assert.equal(fs.existsSync(file), false);
+    again.pictureChanged(id, true);
+    assert.deepEqual(again.picture(id), { none: true });
+    assert.equal((again.contact(again.ownerOf(id)).addresses[0] as { picture?: unknown }).picture, "none");
+
+    fs.writeFileSync(file, JPEG);
+    again.setPicture(id, { at: 6, type: "image/jpeg" });
+    again.wipe("whatsapp");
+    assert.deepEqual(again.picture(id), { unknown: true });
+    assert.equal(fs.existsSync(file), false);
+    assert.deepEqual(again.picture(again.ensureMail("mira@acme.example", "")), { none: true }, "a mail address has none");
+  });
+
+  it("are asked of WhatsApp by the address's id once connected, none kept where the contact hides it", async () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const id = store.ensureWhatsApp(PN, LID, PHONE);
+    const asked: string[] = [];
+    let answer: () => Promise<string | undefined> = () => Promise.resolve("https://pps.whatsapp.net/v/picture");
+    const handlers: ((events: object) => Promise<void>)[] = [];
+    const socket = {
+      user: { id: "491700000000:1@s.whatsapp.net" },
+      ev: {
+        process: (handler: (events: object) => Promise<void>) => {
+          handlers.push(handler);
+          return () => undefined;
+        },
+      },
+      profilePictureUrl: (jid: string, type: string) => {
+        asked.push(`${jid} ${type}`);
+        return answer();
+      },
+      end: () => Promise.resolve(),
+    };
+    const authDir = tempDir("contacts-auth");
+    const connection = whatsappConnection(
+      () => store,
+      () => authDir,
+      () => undefined,
+      (what, error) => assert.fail(`${what}: ${String(error)}`),
+      (() => socket) as unknown as Parameters<typeof whatsappConnection>[4],
+    );
+    await connection.connect();
+    assert.deepEqual(await connection.pictureUrl(id), { offline: true });
+    await handlers[0]({ "connection.update": { connection: "open" } });
+
+    assert.deepEqual(await connection.pictureUrl(id), { url: "https://pps.whatsapp.net/v/picture" });
+    assert.deepEqual(asked, [`${PN} preview`]);
+    answer = () => Promise.reject(Object.assign(new Error("server error"), { data: 500 }));
+    await assert.rejects(connection.pictureUrl(id));
+    assert.deepEqual(store.picture(id), { unknown: true }, "a failure keeps nothing");
+    answer = () => Promise.reject(Object.assign(new Error("not-authorized"), { data: 401 }));
+    assert.deepEqual(await connection.pictureUrl(id), { none: true });
+    assert.deepEqual(store.picture(id), { none: true });
+
+    await handlers[0]({ "contacts.update": [{ id: LID, imgUrl: "changed" }] });
+    assert.deepEqual(store.picture(id), { unknown: true }, "asked for again once WhatsApp tells of a new one");
+    await connection.savePicture(id, JPEG, "image/jpeg");
+    const lookup = store.picture(id);
+    assert.ok("kept" in lookup);
+    assert.deepEqual(fs.readFileSync(lookup.kept.path), JPEG);
+    await connection.disconnect();
+  });
+
+  it("shows one kept from its file, without asking WhatsApp", async () => {
+    const { contacts, host } = contactsWith();
+    const file = path.join(tempDir("contacts-picture"), "picture.jpg");
+    fs.writeFileSync(file, JPEG);
+    host.picture = { kept: { path: file, type: "image/jpeg" } };
+    assert.equal(await contacts.picture(3), `data:image/jpeg;base64,${JPEG.toString("base64")}`);
+    assert.deepEqual(host.calls, ["open", "whatsappPicture 3"]);
+    await contacts.stop();
+  });
+
+  it("fetches one not kept yet here, through the URL WhatsApp names, and has it kept", async () => {
+    const fetched: string[] = [];
+    const { contacts, host } = contactsWith(undefined, undefined, (url) => {
+      fetched.push(url);
+      return Promise.resolve(jpegResponse());
+    });
+    host.pictureAsked = { url: "https://pps.whatsapp.net/v/picture" };
+    assert.equal(await contacts.picture(3), `data:image/jpeg;base64,${JPEG.toString("base64")}`);
+    assert.deepEqual(fetched, ["https://pps.whatsapp.net/v/picture"]);
+    assert.deepEqual(host.calls.slice(1), [
+      "whatsappPicture 3",
+      "whatsappPictureUrl 3",
+      `whatsappSavePicture 3 ${JPEG.length}B image/jpeg`,
+    ]);
+    await contacts.stop();
+  });
+
+  it("asks again while WhatsApp is offline, but never again for one that could not be fetched", async () => {
+    let answer: Response = new Response("<html></html>", { headers: { "content-type": "text/html" } });
+    const { contacts, host } = contactsWith(undefined, undefined, () => Promise.resolve(answer));
+    assert.equal(await contacts.picture(3), null);
+    assert.equal(await contacts.picture(3), null);
+    assert.equal(host.calls.filter((call) => call === "whatsappPictureUrl 3").length, 2, "offline: asked again");
+    host.pictureAsked = { url: "https://pps.whatsapp.net/v/picture" };
+    assert.equal(await contacts.picture(3), null);
+    answer = jpegResponse();
+    assert.equal(await contacts.picture(3), null);
+    assert.equal(host.calls.filter((call) => call === "whatsappPictureUrl 3").length, 3, "not an image: given up on");
+    await contacts.stop();
+  });
+
+  it("asks WhatsApp for one picture after the other, each once however often it is asked for", async () => {
+    const answers = [deferred(), deferred()];
+    let fetches = 0;
+    const { contacts, host } = contactsWith(undefined, undefined, async () => {
+      await answers[fetches++].promise;
+      return jpegResponse();
+    });
+    host.pictureAsked = { url: "https://pps.whatsapp.net/v/picture" };
+    const first = contacts.picture(3);
+    const again = contacts.picture(3);
+    const second = contacts.picture(4);
+    await settle();
+    assert.equal(fetches, 1, "the second waits for the first");
+    answers[0].resolve();
+    await first;
+    await settle();
+    assert.equal(fetches, 2);
+    answers[1].resolve();
+    assert.ok(await second);
+    assert.equal(await again, await first);
+    assert.equal(host.calls.filter((call) => call.startsWith("whatsappPictureUrl")).length, 2);
     await contacts.stop();
   });
 });

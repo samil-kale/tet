@@ -81,10 +81,13 @@ export interface MessagePreview {
 /**
  * One way a contact writes: a WhatsApp number (none where WhatsApp hides it) or an email address,
  * with the name the channel gives it — the phone's address book, a mail's sender — "" for none. Its id
- * is TET's own and stays with it when it moves to another contact.
+ * is TET's own and stays with it when it moves to another contact. A WhatsApp address's `picture` is
+ * when its profile picture was fetched and kept (`contacts.picture`), "none" where there is none to
+ * show, and unset until it was asked for.
  */
 export type ContactAddress =
-  { id: number; channel: "whatsapp"; phone?: string; label: string } | { id: number; channel: "mail"; email: string; label: string };
+  | { id: number; channel: "whatsapp"; phone?: string; label: string; picture?: number | "none" }
+  | { id: number; channel: "mail"; email: string; label: string };
 
 /** A value the user keeps of a contact, named by them: a user id, a customer number. */
 export interface ContactField {

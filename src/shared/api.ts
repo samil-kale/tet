@@ -530,6 +530,9 @@ export interface TETApi {
     sendToAgent: (ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) => Promise<HandoverResult>;
     /** A WhatsApp message's media, fetched once and shown from a data URL; too large for one, it is opened. */
     media: (contactId: number, messageId: string) => Promise<MediaResult>;
+    /** A WhatsApp address's profile picture as a data URL, asked of WhatsApp once and kept; null where
+     *  there is none to show, WhatsApp is not connected to ask, or it could not be fetched. */
+    picture: (addressId: number) => Promise<string | null>;
     /** A message's media, or a mail's attachment by its `part`, with the system's own app; refused where
      *  it could not be fetched. */
     openMedia: (contactId: number, messageId: string, part?: string) => Promise<ActionResult>;

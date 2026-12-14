@@ -13,7 +13,7 @@ import type {
 } from "../../shared/types/contacts";
 import { ContactStore } from "./contact-store";
 import { mailConnection } from "./mail-connection";
-import type { AgentMessage, FetchedMedia, HostEvent, MailConnectResult } from "./protocol";
+import type { AgentMessage, FetchedMedia, HostEvent, MailConnectResult, PictureAsked, PictureLookup } from "./protocol";
 import { whatsappConnection } from "./whatsapp-connection";
 
 /**
@@ -81,15 +81,19 @@ export function contactsModule(
     whatsappLogout: (): Promise<void> => whatsapp.logout(),
     whatsappWipe: (): Promise<void> => whatsapp.wipe(),
     whatsappAccount: (): WhatsAppAccount | undefined => whatsapp.account(),
+    whatsappPicture: (addressId: number): PictureLookup => storeOf().picture(addressId),
+    whatsappPictureUrl: (addressId: number): Promise<PictureAsked> => whatsapp.pictureUrl(addressId),
+    whatsappSavePicture: (addressId: number, bytes: Uint8Array, type: string): Promise<void> =>
+      whatsapp.savePicture(addressId, bytes, type),
 
     mailConnect: (signIn: MailSignIn, newSenderDays: number): Promise<MailConnectResult> => mail.connect(signIn, newSenderDays),
     mailWipe: (): Promise<void> => mail.wipe(),
     mailSetNewSenderDays: (days: number): void => mail.setNewSenderDays(days),
 
-    /** Closes both connections, their logins kept, and writes what is pending. */
+    /** Closes both connections at once, their logins kept, and writes what is pending: each close is
+     *  bounded, so this answers within the quit's wait for it (main.ts's `QUIT_TEARDOWN_TIMEOUT_MS`). */
     async disconnect(): Promise<void> {
-      await whatsapp.disconnect();
-      await mail.disconnect();
+      await Promise.all([whatsapp.disconnect(), mail.disconnect()]);
       store?.flush();
     },
 

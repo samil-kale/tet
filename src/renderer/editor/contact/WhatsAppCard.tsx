@@ -3,12 +3,12 @@ import { mediaWords, type ContactMessage, type MessageMedia, type WhatsAppMessag
 import type { TrackedSession } from "../../../shared/types/terminals";
 import { AgentIcon } from "../../ui/agent-icons";
 import { IconButton } from "../../ui/IconButton";
-import { DownloadIcon, SendIcon } from "../../ui/icons";
+import { DownloadIcon, MailIcon, SendIcon, WhatsAppIcon } from "../../ui/icons";
 import { notify } from "../../ui/Notices";
 import { openTrackedSession } from "../editor-tab";
 import { timeOf } from "./contact-words";
 
-/** A message's media as its bubble holds it: its words until asked for, then fetched and shown. */
+/** A message's media as its card holds it: its words until asked for, then fetched and shown. */
 type MediaState = { kind: "idle" } | { kind: "loading" } | { kind: "shown"; dataUrl: string };
 
 /** Opens a message's media, or a mail's attachment by its `part`, with the system's own app; a notice
@@ -76,11 +76,11 @@ function MediaView({ contactId, messageId, media }: { contactId: number; message
 }
 
 /**
- * A message's row: the contact's on the left, the user's own on the right. A message of the contact
- * offers, on hover, to go to an agent (`onSend`), or the contact's session where it has one, as an
- * issue's row does.
+ * A message's card, drawn as an issue's comment is (`.tracked-card`): headed by its channel and time,
+ * the contact's on the left, the user's own on the right. A message of the contact offers in its head
+ * to go to an agent (`onSend`), or the contact's session where it has one.
  */
-export function MessageRow({
+export function MessageCard({
   message,
   session,
   onSend,
@@ -93,31 +93,34 @@ export function MessageRow({
 }) {
   const own = message.fromMe;
   const deleted = message.channel === "whatsapp" && message.deleted;
+  const edited = message.channel === "whatsapp" && message.edited;
   return (
-    <div className={`message-row${own ? " own" : ""}`}>
-      {children}
-      {!own &&
-        !deleted &&
-        (session ? (
-          <IconButton title="Open Session" className="message-row-action" onClick={() => void openTrackedSession(session)}>
-            <AgentIcon agentId={session.agentId} className="line-icon" />
-          </IconButton>
-        ) : (
-          <button
-            type="button"
-            className="icon-button message-row-action"
-            title="Send to Agent"
-            onClick={(event) => onSend(event, message)}
-          >
-            <SendIcon />
-          </button>
-        ))}
+    <div className={`message-card${own ? " own" : ""}`}>
+      <div className="tracked-card-header">
+        <span className="tracked-card-title message-card-when">
+          {message.channel === "mail" ? <MailIcon className="line-icon" /> : <WhatsAppIcon className="line-icon" />}
+          {edited && "Edited · "}
+          {timeOf(message.at)}
+        </span>
+        {!own &&
+          !deleted &&
+          (session ? (
+            <IconButton title="Open Session" onClick={() => void openTrackedSession(session)}>
+              <AgentIcon agentId={session.agentId} className="line-icon" />
+            </IconButton>
+          ) : (
+            <button type="button" className="icon-button" title="Send to Agent" onClick={(event) => onSend(event, message)}>
+              <SendIcon />
+            </button>
+          ))}
+      </div>
+      <div className="message-card-body">{children}</div>
     </div>
   );
 }
 
-/** One WhatsApp message: its media, text and time, in a row of its own (`MessageRow`). */
-export const MessageBubble = memo(function MessageBubble({
+/** One WhatsApp message: its media and text, in a card of its own (`MessageCard`). */
+export const WhatsAppCard = memo(function WhatsAppCard({
   contactId,
   message,
   session,
@@ -128,23 +131,16 @@ export const MessageBubble = memo(function MessageBubble({
   session: TrackedSession | undefined;
   onSend: (event: React.MouseEvent, message: ContactMessage) => void;
 }) {
-  const own = message.fromMe;
   return (
-    <MessageRow message={message} session={session} onSend={onSend}>
-      <div className={`message-bubble${own ? " own" : ""}`}>
-        {message.deleted ? (
-          <span className="message-deleted">This message was deleted.</span>
-        ) : (
-          <>
-            {message.media && <MediaView contactId={contactId} messageId={message.id} media={message.media} />}
-            {message.text && <span className="message-text">{message.text}</span>}
-          </>
-        )}
-        <span className="message-time">
-          {message.edited && "Edited · "}
-          {timeOf(message.at)}
-        </span>
-      </div>
-    </MessageRow>
+    <MessageCard message={message} session={session} onSend={onSend}>
+      {message.deleted ? (
+        <span className="message-deleted">This message was deleted.</span>
+      ) : (
+        <>
+          {message.media && <MediaView contactId={contactId} messageId={message.id} media={message.media} />}
+          {message.text && <span className="message-text">{message.text}</span>}
+        </>
+      )}
+    </MessageCard>
   );
 });

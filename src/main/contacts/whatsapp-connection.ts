@@ -14,9 +14,10 @@ import {
   type WAMessage,
 } from "baileys";
 import type { WhatsAppAccount } from "../../shared/types/contacts";
+import { settledWithin } from "../util/async";
 import type { ContactStore } from "./contact-store";
 import { mediaFileName, writeMedia } from "./media-file";
-import type { CloseReason, FetchedMedia, StoredWhatsAppMessage, WhatsAppEvent } from "./protocol";
+import type { CloseReason, FetchedMedia, PictureAsked, StoredWhatsAppMessage, WhatsAppEvent } from "./protocol";
 import { contactNameOf, incomingMessage, isDirectChat, messageChange, phoneOf, sourceMessage, userJid } from "./whatsapp-normalize";
 
 /** Baileys' own log, kept quiet: what TET needs of it arrives as events. */
@@ -41,6 +42,14 @@ const CLOSE_REASONS: Partial<Record<number, CloseReason>> = {
   [DisconnectReason.multideviceMismatch]: "mismatch",
 };
 
+/** What WhatsApp answers a profile picture's query with where there is none to show: hidden from the
+ *  user by the contact's privacy (401), or none set (404). Baileys hands the code as its error's `data`. */
+const PICTURE_NONE = new Set<unknown>([401, 404]);
+
+/** How long a close waits for WhatsApp to answer it: a connection that no longer answers would hold
+ *  it for the WebSocket's close handshake, half a minute. */
+const CLOSE_WAIT_MS = 2000;
+
 function closeReasonOf(error: unknown): CloseReason {
   const status = (error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
   return (status !== undefined && CLOSE_REASONS[status]) || "lost";
@@ -64,6 +73,8 @@ export function whatsappConnection(
   let newLogin = false;
   /** The account's own ids: its chat with itself is none of TET's. */
   let own = new Set<string>();
+  /** The socket is open: only then does WhatsApp answer a query. */
+  let open = false;
 
   const accountOf = (): WhatsAppAccount | undefined => {
     const user = socket?.user;
@@ -135,6 +146,7 @@ export function whatsappConnection(
         emit({ type: "qr", qr: update.qr });
       }
       if (update.connection === "open") {
+        open = true;
         const user = socket?.user;
         own = new Set([user?.id, user?.lid].filter(isDirectChat).map(userJid));
         const account = accountOf();
@@ -143,6 +155,7 @@ export function whatsappConnection(
         }
         newLogin = false;
       } else if (update.connection === "close") {
+        open = false;
         unsubscribe?.();
         unsubscribe = undefined;
         socket = undefined;
@@ -183,6 +196,14 @@ export function whatsappConnection(
         takeContacts(contacts);
       }
     }
+    for (const { id, imgUrl } of events["contacts.update"] ?? []) {
+      // Baileys tells of a new profile picture, or of none, by these values of `imgUrl`.
+      const address =
+        (imgUrl === "changed" || imgUrl === "removed") && isDirectChat(id) ? store().whatsappAddressOf(userJid(id)) : undefined;
+      if (address !== undefined) {
+        store().pictureChanged(address, imgUrl === "removed");
+      }
+    }
     const upsert = events["messages.upsert"];
     if (upsert) {
       takeMessages(upsert.messages);
@@ -205,15 +226,13 @@ export function whatsappConnection(
   /** Lets go of the socket without telling of its close: the caller asked for it. */
   const endSocket = async (): Promise<void> => {
     const ending = socket;
+    open = false;
     unsubscribe?.();
     unsubscribe = undefined;
     socket = undefined;
     if (ending) {
-      try {
-        await ending.end(undefined);
-      } catch {
-        // Already closed.
-      }
+      // Rejected where already closed, which changes nothing.
+      await settledWithin(ending.end(undefined), CLOSE_WAIT_MS);
     }
   };
 
@@ -253,6 +272,7 @@ export function whatsappConnection(
     /** Removes this device from the phone's linked devices, where connected. */
     async logout(): Promise<void> {
       const ending = socket;
+      open = false;
       unsubscribe?.();
       unsubscribe = undefined;
       socket = undefined;
@@ -271,6 +291,40 @@ export function whatsappConnection(
     },
 
     account: (): WhatsAppAccount | undefined => accountOf(),
+
+    /**
+     * The URL of the address's profile picture, the small one WhatsApp Web shows in its chat list; none
+     * where the contact hides it or has none, which is kept so it is not asked for again until WhatsApp
+     * tells of a new one.
+     */
+    async pictureUrl(addressId: number): Promise<PictureAsked> {
+      const jid = store().whatsappJidOf(addressId);
+      if (jid === undefined) {
+        return { none: true };
+      }
+      const connected = open ? socket : undefined;
+      if (!connected) {
+        return { offline: true };
+      }
+      try {
+        const url = await connected.profilePictureUrl(jid, "preview");
+        if (url) {
+          return { url };
+        }
+      } catch (error) {
+        if (!PICTURE_NONE.has((error as { data?: unknown } | undefined)?.data)) {
+          throw error;
+        }
+      }
+      store().setPicture(addressId, "none");
+      return { none: true };
+    },
+
+    /** The address's profile picture, as the main process fetched it, kept in its media folder. */
+    async savePicture(addressId: number, bytes: Uint8Array, type: string): Promise<void> {
+      await writeMedia(store().pictureFile(addressId, type), Buffer.from(bytes));
+      store().setPicture(addressId, { at: Date.now(), type });
+    },
 
     /** A message's media, fetched to its own file once; asked of the phone again where WhatsApp's copy
      *  has expired, which takes the phone online. */

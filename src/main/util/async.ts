@@ -11,6 +11,22 @@ export function inTurn<T>(queue: Map<string, Promise<unknown>>, name: string, ac
   return turn;
 }
 
+/** Waits for `promise` at most `ms`: true where it settled by then, whichever way. Its outcome is
+ *  dropped, a rejection too, so one coming after the wait is no unhandled one. */
+export function settledWithin(promise: Promise<unknown>, ms: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), ms);
+  });
+  return Promise.race([
+    promise.then(
+      () => true,
+      () => true,
+    ),
+    timedOut,
+  ]).finally(() => clearTimeout(timer));
+}
+
 /** `fn` over `items` with at most `limit` calls pending at once; results in the order of `items`. */
 export async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array<R>(items.length);

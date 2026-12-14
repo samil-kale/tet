@@ -589,6 +589,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
                     shown={shown}
                     projects={projects}
                     loading={whatsapp?.state === "syncing"}
+                    whatsappOnline={whatsapp?.state === "syncing" || (whatsapp?.state === "linked" && whatsapp.connected)}
                     openContact={contactOfTab(editorTabs[activeResolved.refKey], activeTabId)}
                     activeTabId={activeTabId}
                     onOpenFile={openEditor}

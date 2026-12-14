@@ -34,6 +34,7 @@ export function registerContactsIpc({
     contacts.markRead(contactId, at).catch((error: unknown) => logError("could not mark a contact read", error));
   });
   handle("contacts:media", (_event, contactId: number, messageId: string) => contacts.media(contactId, messageId));
+  handle("contacts:picture", (_event, addressId: number) => contacts.picture(addressId));
   /** A contact's file is opened like any other the OS would run: shown in its folder instead. */
   handle("contacts:open-media", async (_event, contactId: number, messageId: string, part?: string): Promise<ActionResult> => {
     try {

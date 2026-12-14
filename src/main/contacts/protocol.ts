@@ -61,6 +61,12 @@ export type AgentMessage =
   | { channel: "whatsapp"; contact: Contact; messages: WhatsAppMessage[]; mediaPath?: string }
   | { channel: "mail"; contact: Contact; messages: MailMessage[]; attachmentPaths: string[] };
 
+/** A WhatsApp address's profile picture as kept: its file and type; none to show; or not asked for yet. */
+export type PictureLookup = { kept: { path: string; type: string } } | { none: true } | { unknown: true };
+
+/** What asking WhatsApp for a profile picture came to: its URL, none to show, or not connected to ask. */
+export type PictureAsked = { url: string } | { none: true } | { offline: true };
+
 /** A message's media or attachment fetched to a file of its own. */
 export interface FetchedMedia {
   path: string;

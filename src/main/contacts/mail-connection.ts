@@ -3,7 +3,8 @@ import * as path from "node:path";
 import { ImapFlow, type FetchMessageObject, type ImapFlowError, type ImapFlowOptions } from "imapflow";
 import { errorMessage } from "../../shared/errors";
 import type { MailAccount, MailSignIn } from "../../shared/types/contacts";
-import type { ContactStore } from "./contact-store";
+import { settledWithin } from "../util/async";
+import { MAX_MAILS, type ContactStore } from "./contact-store";
 import { MAIL_HEADERS, MAX_MAIL_TEXT, headersOf, htmlToText, isBulk, mailIdOf, partsOf, personOf, threadOf } from "./mail-normalize";
 import { writeMedia } from "./media-file";
 import type { FetchedMedia, MailConnectResult, MailEvent, StoredMailMessage } from "./protocol";
@@ -11,8 +12,9 @@ import type { FetchedMedia, MailConnectResult, MailEvent, StoredMailMessage } fr
 /** How often the folders not idled on are read for new mail. */
 const SYNC_EVERY_MS = 5 * 60 * 1000;
 
-/** The most of an address's older mails searched for at once: the newest. */
-const HISTORY_MAILS = 1000;
+/** How long a close waits for the server to answer its LOGOUT: one that no longer answers would hold
+ *  it until ImapFlow's socket timeout, minutes. */
+const CLOSE_WAIT_MS = 2000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -202,7 +204,8 @@ export function mailConnection(
           }
           const email = address.email;
           const found = await connected.search({ or: [{ from: email }, { to: email }, { cc: email }] }, { uid: true });
-          const uids = (found || []).sort((a, b) => a - b).slice(-HISTORY_MAILS);
+          // The newest of each folder: the store keeps the newest of them all.
+          const uids = (found || []).sort((a, b) => a - b).slice(-MAX_MAILS);
           await take(connected, folder, String(mailbox.uidValidity), uids, { newSenders: false, read: true });
         } finally {
           lock.release();
@@ -254,11 +257,9 @@ export function mailConnection(
     const ending = client;
     client = undefined;
     if (ending) {
-      try {
-        await ending.logout();
-      } catch {
-        ending.close();
-      }
+      await settledWithin(ending.logout(), CLOSE_WAIT_MS);
+      // A LOGOUT refused or never answered leaves the socket open; after one taken this changes nothing.
+      ending.close();
     }
     await running;
   };

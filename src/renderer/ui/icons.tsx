@@ -52,7 +52,6 @@ import {
   MessageCircleX,
   MessageSquare,
   MessageSquareText,
-  MessagesSquare,
   Package,
   Package2,
   Paperclip,
@@ -506,13 +505,8 @@ export function LinkIcon(props: IconProps) {
   return <Lucide {...props} icon={Link} extent={22} />;
 }
 
-/** Lucide's `messages-square` — the Contacts lane. */
+/** Lucide's `message-square` — the Contacts lane, and a contact's tab. */
 export function ContactsIcon(props: IconProps) {
-  return <Lucide {...props} icon={MessagesSquare} />;
-}
-
-/** Lucide's `message-square` — a contact, as its tab. */
-export function ContactIcon(props: IconProps) {
   return <Lucide {...props} icon={MessageSquare} />;
 }
 

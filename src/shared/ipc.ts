@@ -159,6 +159,7 @@ export interface InvokeChannels {
   "contacts:detach": TETApi["contacts"]["detach"];
   "contacts:add-mail-address": TETApi["contacts"]["addMailAddress"];
   "contacts:media": TETApi["contacts"]["media"];
+  "contacts:picture": TETApi["contacts"]["picture"];
   "contacts:send-to-agent": TETApi["contacts"]["sendToAgent"];
   "contacts:open-media": TETApi["contacts"]["openMedia"];
   "whatsapp:status": TETApi["whatsapp"]["status"];

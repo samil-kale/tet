@@ -57,7 +57,7 @@ async function askContactEdits(contact: Contact): Promise<void> {
     render: ({ value, onChange, error, busy, field }) => (
       <>
         <TextField
-          label="Name in TET"
+          label="Name"
           placeholder={channelName(contact)}
           value={value.name}
           onChange={(name) => onChange((current) => ({ ...current, name }))}
@@ -208,7 +208,7 @@ export function ContactSide({ contact, session }: { contact: Contact; session: T
   const projectNames = useProjectNames();
   const projects = contact.projects.flatMap((id) => projectNames.get(id) ?? []);
   const rows: [string, string][] = [
-    ["Name in TET", contact.name],
+    ["Name", contact.name],
     ["Company", contact.company],
     ["Projects", projects.join(", ")],
   ];
@@ -226,7 +226,7 @@ export function ContactSide({ contact, session }: { contact: Contact; session: T
       >
         {rows.map(([name, value]) => (
           <div key={name} className="tracked-side-row">
-            <span className="tracked-side-name">{name}</span>
+            <span className="tracked-side-name">{name}:</span>
             <span className={value ? undefined : "tracked-none"}>{value || "None"}</span>
           </div>
         ))}
@@ -262,7 +262,7 @@ export function ContactSide({ contact, session }: { contact: Contact; session: T
         {contact.fields.length === 0 && <span className="tracked-none">None</span>}
         {contact.fields.map((field, index) => (
           <div key={field.key} className="contact-side-row">
-            <span className="tracked-side-name">{field.key}</span>
+            <span className="tracked-side-name">{field.key}:</span>
             <span className="contact-side-value">{field.value}</span>
             <IconButton title="Edit Field..." onClick={() => void askField(contact, index)}>
               <PencilIcon />

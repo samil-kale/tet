@@ -1,7 +1,6 @@
 import { memo, useMemo, useRef, useState } from "react";
 import type { Channel, Contact } from "../../../shared/types/contacts";
 import type { Project, ProjectRef } from "../../../shared/types/project";
-import { initialsOf } from "../../editor/contact/contact-words";
 import { askContactName, askMergeContact } from "../../editor/contact/ContactSide";
 import { useContacts } from "../../editor/contact/use-contacts";
 import { contactGone, openContactTab, openTrackedSession, type OpenEditor } from "../../editor/editor-tab";
@@ -17,6 +16,7 @@ import { useStoredChoice } from "../../ui/layout-storage";
 import { notify } from "../../ui/Notices";
 import { Section } from "../../ui/Section";
 import { RowSpacer, TWO_LINE_ROW_HEIGHT, useWindowedRows } from "../../ui/use-windowed-rows";
+import { ContactAvatar } from "./ContactAvatar";
 import { CHANNEL_NAMES, CONTACT_LIST_VIEWS, contactRows, withProject, type ContactListView, type ContactRow } from "./contact-rows";
 
 /** Assigns the contact to the active project or takes it off; a notice when main refuses. Taken off,
@@ -34,6 +34,7 @@ function ContactRowView({
   row,
   view,
   active,
+  online,
   onOpen,
   onMenu,
   onAssign,
@@ -43,6 +44,8 @@ function ContactRowView({
   view: ContactListView;
   /** Its tab, or its session, is the focused pane's active tab. */
   active: boolean;
+  /** WhatsApp is connected: a profile picture not kept yet can be asked for. */
+  online: boolean;
   onOpen: (how: OpenEditor) => void;
   onMenu: (event: React.MouseEvent) => void;
   onAssign: (assigned: boolean) => void;
@@ -82,7 +85,7 @@ function ContactRowView({
           </IconButton>
         </>
       )}
-      <span className="user-avatar">{initialsOf(row.name)}</span>
+      <ContactAvatar contact={contact} name={row.name} online={online} />
     </div>
   );
 }
@@ -99,6 +102,7 @@ export const ContactList = memo(function ContactList({
   shown,
   projects,
   loading,
+  whatsappOnline,
   openContact,
   activeTabId,
   onOpenFile,
@@ -108,6 +112,8 @@ export const ContactList = memo(function ContactList({
   projects: readonly Project[];
   /** WhatsApp is handing over the chats. */
   loading: boolean;
+  /** WhatsApp is connected: the rows shown ask for the profile pictures not kept yet. */
+  whatsappOnline: boolean;
   /** The contact of the focused pane's active tab — its row is marked. */
   openContact: number | null;
   /** The focused pane's active tab: the row of the contact its session is linked to is marked too. */
@@ -195,6 +201,7 @@ export const ContactList = memo(function ContactList({
                 row={row}
                 view={view}
                 active={row.contact.id === openContact || (activeTabId !== undefined && sessions[row.contact.id]?.tabId === activeTabId)}
+                online={whatsappOnline}
                 onOpen={(how) => open(row.contact, how)}
                 onMenu={(event) => menu.open(event, row)}
                 onAssign={(assigned) => void assign(row.contact, projectId, assigned)}
