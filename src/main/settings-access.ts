@@ -10,7 +10,7 @@ import type { AppWindow } from "./window";
 /** What a settings change is handed on to. */
 export interface SettingsAccessDeps {
   settings: SettingsStore;
-  window: Pick<AppWindow, "shownTheme" | "showTheme" | "showBackgroundGradient" | "send">;
+  window: Pick<AppWindow, "shownTheme" | "showTheme" | "showBackgroundGradient">;
   tabManagers: Pick<SessionManagerRegistry, "themeChanged" | "idleReminderChanged">;
   repositories: Pick<RepositoryManager, "announceFilesChanged">;
   keepAwake: Pick<KeepAwake, "settingChanged">;
@@ -62,7 +62,6 @@ export function settingsAccessOf(deps: SettingsAccessDeps): SettingsAccess {
       }
       if (edits.general?.keepAwake !== undefined) {
         deps.keepAwake.settingChanged();
-        deps.window.send("settings:keep-awake", settings.get().general.keepAwake);
       }
       if (edits.contacts?.newSenderDays !== undefined) {
         deps.mail.newSenderDaysChanged();

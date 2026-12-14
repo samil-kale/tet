@@ -3,12 +3,11 @@ import type { AgentId, AgentInfo } from "../../shared/types/agents";
 import type { Project } from "../../shared/types/project";
 import { shortcutLabel } from "../shortcuts";
 import { agentEntry } from "./agent-icons";
-import { BellIcon, BranchIcon, CoffeeIcon, ProjectsIcon, SquareTerminalIcon } from "./icons";
+import { BellIcon, BranchIcon, ProjectsIcon, SquareTerminalIcon } from "./icons";
 import { MARK_ORDER, removable, toggleCenter, useNoticeList } from "./Notices";
 import { StatusList, type StatusListItem } from "./StatusList";
 import { TabMark } from "./TabMark";
 import { useClosing } from "./use-closing";
-import { useKeepAwake } from "./use-keep-awake";
 
 /** What the tabs' button and list say while there is no tab to name. */
 const NO_TABS = "No tabs open";
@@ -46,8 +45,7 @@ interface StatusBarProps {
 
 /** The window's bottom edge (VS Code's status bar): the active repository or worktree with its active
  *  tab, whose clicks list the projects and the tabs to pick from, and its branch with its change
- *  count, whose click lists the local branches; whether the computer is kept awake while an agent
- *  works (`GeneralSettings.keepAwake`), shown only; at the right edge the button of the notification
+ *  count, whose click lists the local branches; at the right edge the button of the notification
  *  center. Its icons read smaller than the rest of the app's. */
 export const StatusBar = memo(function StatusBar({
   project,
@@ -65,7 +63,6 @@ export const StatusBar = memo(function StatusBar({
   onSelectBranch,
 }: StatusBarProps) {
   const notices = useNoticeList();
-  const keepAwake = useKeepAwake();
   /** The list shown, if any: one at a time, as they share their place. */
   const [openList, setOpenList] = useState<ListName | null>(null);
   const { closing, close: closeList, cancel: keepList } = useClosing(() => setOpenList(null));
@@ -114,12 +111,6 @@ export const StatusBar = memo(function StatusBar({
             <BranchIcon className="line-icon" />
             {branch}: {changesCount}
           </button>
-        )}
-        {keepAwake !== undefined && (
-          <span className="status-bar-item" title="Keep the computer awake while an agent works">
-            <CoffeeIcon className="line-icon" />
-            Keep awake: {keepAwake ? "on" : "off"}
-          </span>
         )}
         <button
           type="button"
