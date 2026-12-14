@@ -269,7 +269,7 @@ per-line decision is for an agent.
   issues (read from its tracker, written from an issue's tab and the section's new issue, rename and
   delete), its repository's pull or merge requests (read from its own remote, written from their
   tab and opened from the section's new one, as from Branches), the contacts (their WhatsApp chats and mails,
-  read only, dimmed until WhatsApp is linked or email signed in, in Settings) and the archived tabs (taken off the strip, their
+  read only, left out until WhatsApp is linked or email signed in, in Settings, and a contact is there) and the archived tabs (taken off the strip, their
   sessions kept). Only one is ever shown; the toggles swap it, each closing it on its
   own click (`use-lanes.ts`). No pinning, no reordering. Which lane is shown and its width are the
   window's layout storage. The tab strip is the agent, shell and editor tabs of the repository or a

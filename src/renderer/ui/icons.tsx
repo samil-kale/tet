@@ -51,7 +51,6 @@ import {
   MessageCircleCheck,
   MessageCircleQuestionMark,
   MessageCircleX,
-  MessageSquare,
   MessageSquareText,
   Package,
   Package2,
@@ -80,6 +79,7 @@ import {
   Undo2,
   User,
   UserPlus,
+  Users,
   UsersRound,
   WholeWord,
   X,
@@ -514,9 +514,9 @@ export function LinkIcon(props: IconProps) {
   return <Lucide {...props} icon={Link} extent={22} />;
 }
 
-/** Lucide's `message-square` — the Contacts lane, and a contact's tab. */
+/** Lucide's `users` — the Contacts lane, and a contact's tab. */
 export function ContactsIcon(props: IconProps) {
-  return <Lucide {...props} icon={MessageSquare} />;
+  return <Lucide {...props} icon={Users} />;
 }
 
 /** Lucide's `building-2` — the Contacts section's switch to their companies. */

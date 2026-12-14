@@ -465,6 +465,8 @@ interface ServerMail {
   headers?: string;
   /** Sent with an attachment, `offer.pdf`, as part 2. */
   attachment?: string;
+  /** Marked deleted, not yet expunged. */
+  deleted?: true;
 }
 
 /** An IMAP server faked as ImapFlow speaks to it: its folders, its mails, what it was asked. */
@@ -487,14 +489,20 @@ function fakeServer(folders: { path: string; specialUse?: string }[], mails: Ser
         client.mailbox = { path, uidValidity: 7n, uidNext: Math.max(0, ...of(path).map((entry) => entry.uid)) + 1 };
         return { path, release: () => undefined };
       },
-      search: async (query: { since?: Date; uid?: string; or?: { from?: string; to?: string }[] }) => {
-        log.push(`search ${selected} ${Object.keys(query).join(",")}`);
-        const inFolder = of(selected ?? "");
+      search: async (query: { since?: Date; uid?: string; or?: { from?: string; to?: string }[]; deleted?: boolean }) => {
+        // Every search leaves out what is marked deleted, so the log names the rest.
+        assert.equal(query.deleted, false);
+        const keys = Object.keys(query).flatMap((key) => (key === "deleted" ? [] : [key === "uid" ? `uid ${query.uid}` : key]));
+        log.push(`search ${selected} ${keys.join(",")}`);
+        const inFolder = of(selected ?? "").filter((entry) => !entry.deleted);
         const newest = Math.max(0, ...inFolder.map((entry) => entry.uid));
         return inFolder
           .filter((entry) => {
             if (query.since) {
               return entry.at >= query.since;
+            }
+            if (query.uid?.includes(":") === false) {
+              return query.uid.split(",").map(Number).includes(entry.uid);
             }
             if (query.uid) {
               return entry.uid >= Number(query.uid.split(":")[0]) || entry.uid === newest;
@@ -614,7 +622,7 @@ describe("mailConnection", () => {
     );
     server.log.length = 0;
     await readOnce(store, server);
-    assert.ok(server.log.includes("search INBOX uid"), "the inbox from its last mail on");
+    assert.ok(server.log.includes("search INBOX uid 2:*"), "the inbox from its last mail on");
     const [mira] = store.contacts();
     assert.equal(store.messages(mira.id, undefined, 10).messages.length, 3);
     assert.equal(mira.unread, false, "the user's answer reads what came before it");
@@ -639,6 +647,66 @@ describe("mailConnection", () => {
     server.log.length = 0;
     await readOnce(store, server);
     assert.ok(!server.log.includes("search INBOX or"));
+  });
+
+  it("takes no mail marked deleted", async () => {
+    const store = storeIn(tempDir("contacts-mail"));
+    const server = fakeServer(
+      [INBOX],
+      [
+        { folder: "INBOX", uid: 1, from: "mira@acme.example", at: recent(2), deleted: true },
+        { folder: "INBOX", uid: 2, from: "jan@other.example", at: recent(2) },
+      ],
+    );
+    await readOnce(store, server);
+    assert.deepEqual(
+      store.contacts().map((contact) => contact.addresses.map((address) => address.channel === "mail" && address.email)),
+      [["jan@other.example"]],
+    );
+  });
+
+  it("takes a kept mail out once it is gone from the server or marked deleted there, its attachments with it", async () => {
+    const store = storeIn(tempDir("contacts-mail"));
+    const mails: ServerMail[] = [
+      { folder: "INBOX", uid: 1, from: "mira@acme.example", at: recent(3), attachment: "%PDF" },
+      { folder: "INBOX", uid: 2, from: "mira@acme.example", at: recent(2), text: "Still failing" },
+      { folder: "INBOX", uid: 3, from: "mira@acme.example", at: recent(1) },
+      { folder: "INBOX", uid: 4, from: "jan@other.example", at: recent(1) },
+    ];
+    const server = fakeServer([INBOX], mails);
+    const connection = mailConnection(
+      () => store,
+      () => undefined,
+      (what, error) => assert.fail(`${what}: ${String(error)}`),
+      server.make,
+    );
+    await connection.connect(SIGN_IN, 30);
+    await connection.disconnect();
+    const mira = store
+      .contacts()
+      .find((contact) => contact.addresses.some((address) => address.channel === "mail" && address.email === "mira@acme.example"));
+    assert.ok(mira);
+    const [first] = store.messages(mira.id, undefined, 10).messages;
+    const kept = store.message(mira.id, first.id);
+    assert.ok(kept?.message.channel === "mail");
+    await connection.connect(SIGN_IN, 30);
+    const fetched = await connection.fetchAttachment(kept.addressId, kept.message, "2");
+    await connection.disconnect();
+    mails.splice(0, 1);
+    mails[1].deleted = true;
+    mails.splice(2, 1);
+    await readOnce(store, server);
+    assert.deepEqual(
+      store.messages(mira.id, undefined, 10).messages.map((message) => message.text),
+      ["Still failing"],
+    );
+    assert.equal(store.contact(mira.id).last?.text, "Still failing");
+    assert.ok(!fs.existsSync(path.dirname(path.dirname(fetched.path))), "its attachments gone");
+    assert.deepEqual(
+      store.contacts().map((contact) => contact.id),
+      [mira.id],
+      "a new sender whose mails are all gone goes with them",
+    );
   });
 
   it("reads Gmail's All Mail alone where the server has it", async () => {

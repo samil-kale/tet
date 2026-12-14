@@ -20,6 +20,7 @@ import { GitLane } from "./lanes/git/GitLane";
 import { IssueList } from "./lanes/issues/IssueList";
 import { ContactList } from "./lanes/contacts/ContactList";
 import { useMailStatus, useWhatsAppStatus } from "./editor/contact/use-channel-status";
+import { useAnyContact } from "./editor/contact/use-contacts";
 import { isLinked } from "../shared/types/contacts";
 import { ChangeRequestList } from "./lanes/change-requests/ChangeRequestList";
 import { Notices, notify, showProgress, toggleCenter } from "./ui/Notices";
@@ -30,7 +31,7 @@ import { activeAfterChange, activeAtStart, rememberActive } from "./lanes/projec
 import { SettingsDialog, type SettingsTab } from "./dialogs/SettingsDialog";
 import { useStoredSize } from "./ui/layout-storage";
 import { useLanes } from "./lanes/use-lanes";
-import { LANES } from "../shared/types/settings";
+import { LANES, type Lane } from "../shared/types/settings";
 import { MIN_CONTENT_WIDTH, MIN_AREA_HEIGHT, MIN_AREA_WIDTH, Sash } from "./ui/Sash";
 import { TabArea } from "./tabs/TabArea";
 import { NO_IDS } from "./tabs/tab-marks";
@@ -406,18 +407,16 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   });
 
   const activeState = (activeRefKey ? states[activeRefKey] : undefined) ?? EMPTY_REPOSITORY_STATE;
-  /** Where the channels stand: the Contacts lane waits for WhatsApp linked or the mail account signed
-   *  in, dimmed meanwhile. */
+  /** The Contacts lane is there only once a channel is set up, WhatsApp linked or the mail account
+   *  signed in, and a contact read from it; its toggle is left out until then. */
   const whatsapp = useWhatsAppStatus();
   const mail = useMailStatus();
-  const contactsWaiting = whatsapp !== undefined && !isLinked(whatsapp) && mail?.state === "signedOut";
-  const disabledLanes = useMemo(
-    () => (contactsWaiting ? { contacts: "link WhatsApp or sign in to email in Settings" } : {}),
-    [contactsWaiting],
-  );
+  const channelSetUp = (whatsapp !== undefined && isLinked(whatsapp)) || mail?.state === "signedIn";
+  const contactsThere = useAnyContact(channelSetUp) && channelSetUp;
+  const hiddenLanes = useMemo<readonly Lane[]>(() => (contactsThere ? [] : ["contacts"]), [contactsThere]);
   /** Git, files and archive need an active repository or worktree; without one, projects stands
-   *  in for whichever lane was shown. Contacts shows nothing until a channel is there. */
-  const effectiveLane = shownLane === "contacts" && contactsWaiting ? null : activeResolved ? shownLane : shownLane ? "projects" : null;
+   *  in for whichever lane was shown. Contacts shows nothing while it is left out. */
+  const effectiveLane = shownLane === "contacts" && !contactsThere ? null : activeResolved ? shownLane : shownLane ? "projects" : null;
   // The lanes reading the state keep the one they last showed while hidden: every push would
   // re-render their trees and lists for nobody.
   const gitLaneState = useHeldWhileHidden(activeState, effectiveLane === "git", activeRefKey);
@@ -495,7 +494,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
       </div>
 
       <div className="body">
-        <NavigationBar shownLane={shownLane} disabledLanes={disabledLanes} onToggleLane={toggleLane} onOpenSettings={openSettings} />
+        <NavigationBar shownLane={shownLane} hiddenLanes={hiddenLanes} onToggleLane={toggleLane} onOpenSettings={openSettings} />
         {/* Every lane, in a fixed order, each in the DOM at width 0 while not shown (so a slide
             has a box to transition) and mounted throughout, so hiding one keeps selection, filter,
             open folders and a running action's bar. */}
@@ -582,7 +581,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
                     onOpenAccounts={openAccounts}
                   />
                 )}
-                {lane === "contacts" && activeResolved && !contactsWaiting && (
+                {lane === "contacts" && activeResolved && contactsThere && (
                   <ContactList
                     resolved={activeResolved}
                     shown={shown}

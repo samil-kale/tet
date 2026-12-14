@@ -26,32 +26,29 @@ const LANE_TOGGLES: Record<Lane, { title: string; shortcut?: ShortcutId; Icon: (
 };
 
 /** The lane toggles and settings, full height at the window's left edge (VS Code's Activity Bar);
- *  settings sits right after the lane toggles. A lane with nothing to show yet is dimmed, its
- *  tooltip saying what it waits for. */
+ *  settings sits right after the lane toggles. A lane with nothing to show yet is left out. */
 export const NavigationBar = memo(function NavigationBar({
   shownLane,
-  disabledLanes,
+  hiddenLanes,
   onToggleLane,
   onOpenSettings,
 }: {
   shownLane: Lane | null;
-  /** What each lane that cannot be shown waits for. */
-  disabledLanes: Partial<Record<Lane, string>>;
+  /** The lanes that have nothing to show yet. */
+  hiddenLanes: readonly Lane[];
   onToggleLane: (lane: Lane) => void;
   onOpenSettings: () => void;
 }) {
   return (
     <div className="navigation-bar">
-      {LANES.map((lane) => {
+      {LANES.filter((lane) => !hiddenLanes.includes(lane)).map((lane) => {
         const { title, shortcut, Icon } = LANE_TOGGLES[lane];
-        const waits = disabledLanes[lane];
         return (
           <IconButton
             key={lane}
-            active={shownLane === lane && waits === undefined}
-            disabled={waits !== undefined}
+            active={shownLane === lane}
             onClick={() => onToggleLane(lane)}
-            title={waits !== undefined ? `${title} (${waits})` : shortcut ? `${title} (${shortcutLabel(shortcut)})` : title}
+            title={shortcut ? `${title} (${shortcutLabel(shortcut)})` : title}
           >
             <Icon />
           </IconButton>

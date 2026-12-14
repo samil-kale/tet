@@ -83,6 +83,15 @@ export interface FolderState {
   lastUid: number;
 }
 
+/** A kept mail as the mail connection checks it is still on the server: where it was last read. */
+export interface KeptMail {
+  addressId: number;
+  id: string;
+  folder: string;
+  uid: number;
+  uidValidity: string;
+}
+
 /** A mail address as the mail connection asks after it: whether its contact is one the user touched,
  *  whose history is then searched for. */
 export interface MailAddressState {
@@ -631,13 +640,18 @@ export class ContactStore {
     return this.address(addressId).channel === "mail" ? MAX_MAILS : MAX_MESSAGES;
   }
 
+  /** The address's messages as its file holds them. */
+  private readMessages(addressId: number): StoredMessage[] {
+    const parsed = readJson(this.messagesFile(addressId));
+    return Array.isArray(parsed) ? parsed.flatMap((entry) => messageOf(entry) ?? []).slice(-this.maxMessagesOf(addressId)) : [];
+  }
+
   private messagesOf(addressId: number): StoredMessage[] {
     let messages = this.cache.get(addressId);
     if (messages) {
       this.cache.delete(addressId);
     } else {
-      const parsed = readJson(this.messagesFile(addressId));
-      messages = Array.isArray(parsed) ? parsed.flatMap((entry) => messageOf(entry) ?? []).slice(-this.maxMessagesOf(addressId)) : [];
+      messages = this.readMessages(addressId);
     }
     this.cache.set(addressId, messages);
     for (const [cached] of this.cache) {
@@ -677,6 +691,43 @@ export class ContactStore {
       record.readAt = readUpTo;
     }
     this.touchContacts();
+  }
+
+  /** Every kept mail, read past the cache: checking them all would push out the addresses in use. */
+  keptMails(): KeptMail[] {
+    return Object.entries(this.file.addresses).flatMap(([id, record]) => {
+      if (record.channel !== "mail") {
+        return [];
+      }
+      const addressId = Number(id);
+      return (this.cache.get(addressId) ?? this.readMessages(addressId)).flatMap((message) =>
+        message.channel === "mail"
+          ? [{ addressId, id: message.id, folder: message.folder, uid: message.uid, uidValidity: message.uidValidity }]
+          : [],
+      );
+    });
+  }
+
+  /** A kept mail gone from the server; its address's preview follows the newest left, or goes with
+   *  the last. One not kept is left. */
+  removeMail(addressId: number, messageId: string): void {
+    const messages = this.messagesOf(addressId);
+    const index = messages.findIndex((message) => message.id === messageId);
+    if (index < 0) {
+      return;
+    }
+    messages.splice(index, 1);
+    this.touchAddress(addressId);
+    if (index === messages.length) {
+      const record = this.address(addressId);
+      const newest = messages[messages.length - 1];
+      if (newest) {
+        record.last = previewOfMessage(newest);
+      } else {
+        delete record.last;
+      }
+      this.touchContacts();
+    }
   }
 
   /** A kept WhatsApp message changed: edited to `text`, or deleted for everyone. One not kept is left. */

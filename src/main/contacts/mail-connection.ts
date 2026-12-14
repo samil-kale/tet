@@ -16,6 +16,9 @@ const SYNC_EVERY_MS = 5 * 60 * 1000;
  *  it until ImapFlow's socket timeout, minutes. */
 const CLOSE_WAIT_MS = 2000;
 
+/** How many kept mails one search asks after: a longer command line is one a server may refuse. */
+const CHECK_UIDS = 500;
+
 /** A file name as the system takes it: no separator, nothing it refuses. */
 function safeFileName(name: string): string {
   // eslint-disable-next-line no-control-regex
@@ -62,8 +65,9 @@ async function inFolder<T>(connected: ImapFlow, folder: string, read: (mailbox: 
  * reads: every folder is opened read-only (EXAMINE), so the server marks nothing seen, and nothing
  * here writes, moves or sends. What it reads is taken into the store: the mails of every known
  * address, and those of new senders in the inbox for the last `newSenderDays`, but a mailing list's or
- * an automatic mail. Idles on the inbox for new mail, and reads the other folders every few minutes.
- * `makeClient` stands in for ImapFlow in the tests.
+ * an automatic mail; one marked deleted is none, and a kept mail gone from its folder or marked deleted
+ * there leaves the store again. Idles on the inbox for new mail, and reads the other folders every few
+ * minutes. `makeClient` stands in for ImapFlow in the tests.
  */
 export function mailConnection(
   store: () => ContactStore,
@@ -85,6 +89,9 @@ export function mailConnection(
       timer = undefined;
     }
   };
+
+  /** Where a kept mail's fetched attachments lie, each part a folder of its own. */
+  const attachmentsDir = (addressId: number, messageId: string): string => path.join(store().mediaDir(addressId), safeFileName(messageId));
 
   /** A fetched mail as kept; its text read from its text part, HTML read as text. */
   const storedMail = async (
@@ -186,15 +193,43 @@ export function mailConnection(
         const since = stored?.uidValidity === uidValidity ? stored.lastUid : undefined;
         const found =
           since === undefined
-            ? await connected.search({ since: new Date(Date.now() - days * DAY_MS) }, { uid: true })
+            ? await connected.search({ since: new Date(Date.now() - days * DAY_MS), deleted: false }, { uid: true })
             : mailbox.uidNext > since + 1
-              ? await connected.search({ uid: `${since + 1}:*` }, { uid: true })
+              ? await connected.search({ uid: `${since + 1}:*`, deleted: false }, { uid: true })
               : [];
         // `n:*` names the newest mail even where it is older than `n`.
         const uids = (found || []).filter((uid) => since === undefined || uid > since);
         await take(connected, folder, uidValidity, uids, { newSenders: folder === folders[0], read: since === undefined });
         const lastUid = uids.reduce((newest, uid) => Math.max(newest, uid), Math.max(mailbox.uidNext - 1, since ?? 0));
         store().setFolderState(folder, { uidValidity, lastUid });
+      });
+    }
+  };
+
+  /**
+   * The kept mails no longer in the folder they were last read in, or marked deleted there, taken out
+   * with their fetched attachments. One whose folder is no longer read, or was numbered anew since
+   * (UIDVALIDITY), stays: where it lies now is unknown.
+   */
+  const dropGone = async (connected: ImapFlow): Promise<void> => {
+    const kept = store().keptMails();
+    for (const folder of folders) {
+      const inFolderKept = kept.filter((mail) => mail.folder === folder);
+      if (inFolderKept.length === 0) {
+        continue;
+      }
+      await inFolder(connected, folder, async (mailbox) => {
+        const checked = inFolderKept.filter((mail) => mail.uidValidity === String(mailbox.uidValidity));
+        const uids = [...new Set(checked.map((mail) => mail.uid))];
+        const present = new Set<number>();
+        for (let at = 0; at < uids.length; at += CHECK_UIDS) {
+          const found = await connected.search({ uid: uids.slice(at, at + CHECK_UIDS).join(","), deleted: false }, { uid: true });
+          (found || []).forEach((uid) => present.add(uid));
+        }
+        for (const mail of checked.filter((entry) => !present.has(entry.uid))) {
+          store().removeMail(mail.addressId, mail.id);
+          fs.rmSync(attachmentsDir(mail.addressId, mail.id), { recursive: true, force: true });
+        }
       });
     }
   };
@@ -208,7 +243,7 @@ export function mailConnection(
       for (const folder of folders) {
         await inFolder(connected, folder, async (mailbox) => {
           const email = address.email;
-          const found = await connected.search({ or: [{ from: email }, { to: email }, { cc: email }] }, { uid: true });
+          const found = await connected.search({ or: [{ from: email }, { to: email }, { cc: email }], deleted: false }, { uid: true });
           // The newest of each folder: the store keeps the newest of them all.
           const uids = (found || []).sort((a, b) => a - b).slice(-MAX_MAILS);
           await take(connected, folder, String(mailbox.uidValidity), uids, { newSenders: false, read: true });
@@ -228,6 +263,8 @@ export function mailConnection(
       return;
     }
     await readFolders(connected);
+    await dropGone(connected);
+    // Last, as it ends back on the folder idled on.
     await readHistory(connected);
     store().prune(days, Date.now());
   };
@@ -330,8 +367,7 @@ export function mailConnection(
       }
       const mimetype = attachment.mimetype ?? "application/octet-stream";
       const file = path.join(
-        store().mediaDir(addressId),
-        safeFileName(message.id),
+        attachmentsDir(addressId, message.id),
         safeFileName(part),
         safeFileName(attachment.fileName ?? `attachment-${part}`),
       );

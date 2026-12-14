@@ -586,7 +586,7 @@ button.status-bar-item:hover,
 
 /* The shown lane's toggle, as IntelliJ's stripe marks it: a filled box, the icon at full strength.
    Not the accent, which the editor bar's and the filters' toggles keep. */
-.navigation-bar .icon-button.active:not(:disabled) {
+.navigation-bar .icon-button.active {
   color: var(--tet-foreground);
   background: var(--tet-toolbar-hoverBackground);
 }
