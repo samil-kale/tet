@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Channel, ContactMessage } from "../../../shared/types/contacts";
+import type { ContactMessage } from "../../../shared/types/contacts";
 import { onMessagesChanged } from "./use-contacts";
 
 /** How many messages a read brings: the newest at first, older ones as the timeline scrolls up. */
@@ -14,11 +14,11 @@ export interface ContactMessagesState {
 }
 
 /**
- * The contact's messages of every channel, or of `channel` alone, oldest first: the newest page at
- * first, read again whole as a channel changes them (`onMessagesChanged`), older pages added in front
- * as asked. A read overtaken by a later one is dropped.
+ * The contact's messages of every channel, oldest first: the newest page at first, read again whole as
+ * a channel changes them (`onMessagesChanged`), older pages added in front as asked. A read overtaken
+ * by a later one is dropped.
  */
-export function useContactMessages(contactId: number, channel?: Channel): ContactMessagesState {
+export function useContactMessages(contactId: number): ContactMessagesState {
   const [messages, setMessages] = useState<readonly ContactMessage[]>([]);
   const [more, setMore] = useState(false);
   const shown = useRef<readonly ContactMessage[]>([]);
@@ -28,7 +28,7 @@ export function useContactMessages(contactId: number, channel?: Channel): Contac
   const readNewest = useCallback(
     (count: number): void => {
       const own = ++seq.current;
-      void window.tet.contacts.messages(contactId, undefined, count, channel).then((page) => {
+      void window.tet.contacts.messages(contactId, undefined, count).then((page) => {
         if (own === seq.current) {
           shown.current = page.messages;
           setMessages(page.messages);
@@ -36,7 +36,7 @@ export function useContactMessages(contactId: number, channel?: Channel): Contac
         }
       });
     },
-    [contactId, channel],
+    [contactId],
   );
 
   useEffect(() => {
@@ -60,7 +60,7 @@ export function useContactMessages(contactId: number, channel?: Channel): Contac
     loadingOlder.current = true;
     const own = seq.current;
     void window.tet.contacts
-      .messages(contactId, { at: oldest.at, id: oldest.id }, PAGE, channel)
+      .messages(contactId, { at: oldest.at, id: oldest.id }, PAGE)
       .then((page) => {
         if (own === seq.current) {
           shown.current = [...page.messages, ...shown.current];
@@ -71,7 +71,7 @@ export function useContactMessages(contactId: number, channel?: Channel): Contac
       .finally(() => {
         loadingOlder.current = false;
       });
-  }, [contactId, channel]);
+  }, [contactId]);
 
   return { messages, more, loadOlder };
 }

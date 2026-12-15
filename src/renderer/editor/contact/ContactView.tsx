@@ -1,11 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { reaches, type Channel } from "../../../shared/types/contacts";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ProjectRef } from "../../../shared/types/project";
 import { AgentIcon } from "../../ui/agent-icons";
 import { useContextMenu } from "../../ui/ContextMenu";
 import { IconButton } from "../../ui/IconButton";
 import { PencilIcon } from "../../ui/icons";
-import { SwitchTabs, type SwitchTab } from "../../ui/SwitchTabs";
 import { useAgents } from "../../ui/use-agents";
 import { useSelectionContextMenu } from "../../ui/use-selection-context-menu";
 import { openLinkedSession } from "../editor-tab";
@@ -23,11 +21,8 @@ const OLDER_AT = 80;
 /** How close to the end, in px, the timeline counts as following it: a new message keeps it there. */
 const FOLLOW_WITHIN = 40;
 
-/** What the timeline shows: every channel, or one. */
-type Shown = "all" | Channel;
-
 /**
- * A contact in its tab: a bar with its name and the channels to show, the messages of every channel
+ * A contact in its tab: a bar with its name, the messages of every channel
  * oldest first — WhatsApp's as bubbles, mails as cards — each day named, and beside them what TET keeps
  * of the contact (`ContactSide`). It opens at the newest message and reads older ones as it is
  * scrolled up. While on screen, the contact counts as read. A message of the contact goes to an agent
@@ -38,8 +33,7 @@ type Shown = "all" | Channel;
 export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; contactId: number; onScreen: boolean }) {
   const contact = contactOf(useContacts(), contactId);
   const shownBy = useShownBy();
-  const [shown, setShown] = useState<Shown>("all");
-  const { messages, more, loadOlder } = useContactMessages(contactId, shown === "all" ? undefined : shown);
+  const { messages, more, loadOlder } = useContactMessages(contactId);
   const session = useLinkedSessions("contact", at.projectId)[contactId];
   const agents = useAgents();
   const mediaMenu = useContextMenu<MediaRef>();
@@ -47,11 +41,6 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
   const scroller = useRef<HTMLDivElement>(null);
   /** Where the timeline was scrolled before the last change: at its end, or this far from it. */
   const fromEnd = useRef<number | null>(null);
-
-  // A switch of channel shows the newest again.
-  useEffect(() => {
-    fromEnd.current = null;
-  }, [shown]);
 
   // At the end when it was there (a new message, the first read), else where it was from the end, so
   // older messages read in front leave the shown ones in place.
@@ -88,11 +77,6 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
     return <div className="placeholder">The contact is not known.</div>;
   }
   const name = shownName(contact, shownBy);
-  const tabs: SwitchTab<Shown>[] = [
-    { id: "all", label: "All" },
-    { id: "whatsapp", label: "WhatsApp", ...(!reaches(contact, "whatsapp") && { disabled: "The contact has no WhatsApp number" }) },
-    { id: "mail", label: "Email", ...(!reaches(contact, "mail") && { disabled: "The contact has no email address" }) },
-  ];
   return (
     <>
       <div className="editor-bar contact-bar">
@@ -109,9 +93,6 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
         <span className="editor-bar-title" title={name}>
           {name}
         </span>
-        <div className="contact-channel-tabs">
-          <SwitchTabs tabs={tabs} active={shown} onSelect={setShown} />
-        </div>
       </div>
       {/* An issue's tab's layout (`TrackedView`): one scroller, the side column under the messages in a
           narrow pane. */}

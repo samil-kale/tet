@@ -61,7 +61,6 @@ import type {
 import type { AppSettings, SettingsEdits } from "./types/settings";
 import type {
   AddressAdded,
-  Channel,
   Contact,
   ContactChange,
   ContactMessages,
@@ -518,9 +517,8 @@ export interface TETApi {
     list: () => Promise<Contact[]>;
     /** The contacts as they now are, and those whose messages changed. */
     onChanged: (listener: (change: { contacts: Contact[]; messages: number[] }) => void) => Unsubscribe;
-    /** The newest `limit` messages of the contact sent before `before`, of every channel or `channel`
-     *  alone. */
-    messages: (contactId: number, before: MessageCursor | undefined, limit: number, channel?: Channel) => Promise<ContactMessages>;
+    /** The newest `limit` messages of the contact sent before `before`, of every channel. */
+    messages: (contactId: number, before: MessageCursor | undefined, limit: number) => Promise<ContactMessages>;
     /** Takes TET's name, the company, the notes, the fields or the projects of a contact; a project left
      *  out forgets the contact's session there. */
     update: (contactId: number, change: ContactChange) => Promise<ActionResult>;

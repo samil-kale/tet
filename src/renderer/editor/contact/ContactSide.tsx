@@ -34,7 +34,6 @@ function channelName(contact: Contact): string {
 export async function askContactName(contact: Contact): Promise<void> {
   await prompt({
     title: "Rename Contact",
-    detail: `Only TET shows this name. Empty restores ${channelName(contact)}.`,
     confirmLabel: "Rename",
     value: contact.name,
     ready: () => true,
@@ -278,7 +277,6 @@ export function ContactSide({ contact, session }: { contact: Contact; session: L
       </SideSection>
       <SideSection title="Notes">
         <span className={contact.notes ? "contact-notes" : "tracked-none"}>{contact.notes || "None"}</span>
-        <span className="tracked-none">Metadata and notes go to the agent with every message.</span>
       </SideSection>
     </div>
   );

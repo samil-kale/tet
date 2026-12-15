@@ -2032,14 +2032,6 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   text-shadow: none;
 }
 
-/* The channel switch at the end of a contact's bar (`ContactView`). */
-.contact-channel-tabs {
-  display: flex;
-  flex: none;
-  gap: var(--action-gap);
-  padding-right: 4px;
-}
-
 .contact-notes {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

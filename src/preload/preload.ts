@@ -231,7 +231,7 @@ const api: TETApi = {
   contacts: {
     list: () => invoke("contacts:list"),
     onChanged: (listener) => subscribe("contacts:changed", listener),
-    messages: (contactId, before, limit, channel) => invoke("contacts:messages", contactId, before, limit, channel),
+    messages: (contactId, before, limit) => invoke("contacts:messages", contactId, before, limit),
     update: (contactId, change) => invoke("contacts:update", contactId, change),
     merge: (fromId, intoId) => invoke("contacts:merge", fromId, intoId),
     detach: (contactId, addressId) => invoke("contacts:detach", contactId, addressId),

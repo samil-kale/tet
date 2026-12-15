@@ -5,7 +5,7 @@ import { app, dialog, shell } from "electron";
 import { attempt, errorMessage, failure } from "../../shared/errors";
 import type { ActionResult } from "../../shared/types/action";
 import type { AgentId } from "../../shared/types/agents";
-import type { AddressAdded, Channel, MediaSaveResult, MessageCursor, PictureSize } from "../../shared/types/contacts";
+import type { AddressAdded, MediaSaveResult, MessageCursor, PictureSize } from "../../shared/types/contacts";
 import type { ProjectRef } from "../../shared/types/project";
 import { addMailAddress, mergeContacts, sendContactToAgent, updateContact, type ContactDeps } from "../contact-sessions";
 import { logError } from "../util/error-log";
@@ -22,8 +22,8 @@ export function registerContactsIpc({
 }: Pick<IpcDeps, "contacts" | "settings" | "store" | "tabManagers">): void {
   const deps: ContactDeps = { settings, store, tabManagers, contacts };
   handle("contacts:list", () => contacts.contacts());
-  handle("contacts:messages", (_event, contactId: number, before: MessageCursor | undefined, limit: number, channel?: Channel) =>
-    contacts.messages(contactId, before, limit, channel),
+  handle("contacts:messages", (_event, contactId: number, before: MessageCursor | undefined, limit: number) =>
+    contacts.messages(contactId, before, limit),
   );
   handle("contacts:update", (_event, contactId, change) => attempt(() => updateContact(deps, contactId, change)));
   handle("contacts:merge", (_event, fromId: number, intoId: number) => attempt(() => mergeContacts(deps, fromId, intoId)));
