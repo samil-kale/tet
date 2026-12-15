@@ -17,6 +17,7 @@ import {
   timestampOf,
   TRANSCRIPT_SCAN_BYTES,
   truncateTitle,
+  unlessDeleted,
   watchTranscriptDir,
 } from "../../src/main/agents/transcript";
 import { PLATFORM } from "../../src/main/util/host-platform";
@@ -80,6 +81,30 @@ describe("a listing of sessions", () => {
     );
     assert.equal(cache.has(path.join(dir, "gone.jsonl")), false);
     assert.equal(cache.size, 2, "another folder's entries are left alone");
+  });
+
+  it("counts a transcript deleted while it is read as no session, but fails on any other failure", async () => {
+    const dir = tempDir("tet-transcript-dir-");
+    fs.writeFileSync(path.join(dir, "kept.jsonl"), "");
+    fs.writeFileSync(path.join(dir, "deleted.jsonl"), "");
+    const sessions = await listTranscriptDir(
+      () => Promise.resolve(dir),
+      [],
+      "test",
+      async (filePath, file) => {
+        if (file === "deleted.jsonl") {
+          fs.rmSync(filePath);
+        }
+        await readHeadLines(filePath, "test", () => true);
+        return session(path.basename(filePath, ".jsonl"), 1);
+      },
+    );
+    assert.deepEqual(
+      sessions.map((entry) => entry.id),
+      ["kept"],
+    );
+    assert.equal(await unlessDeleted(() => fs.promises.readFile(path.join(dir, "deleted.jsonl"), "utf8")), undefined);
+    await assert.rejects(unlessDeleted(() => fs.promises.readFile(dir, "utf8")));
   });
 
   it("has no sessions where there is no directory", async () => {
@@ -160,8 +185,12 @@ describe("a transcript's head", () => {
     assert.deepEqual(seen, ["a", "b"]);
   });
 
-  it("answers false for a file that cannot be read", async () => {
-    assert.equal(await readHeadLines(path.join(tempDir("tet-transcript-head-"), "missing.jsonl"), "test", () => false), false);
+  it("answers false for a file that cannot be read, and rejects for one that is gone", async () => {
+    assert.equal(await readHeadLines(tempDir("tet-transcript-head-"), "test", () => false), false);
+    await assert.rejects(
+      readHeadLines(path.join(tempDir("tet-transcript-head-"), "missing.jsonl"), "test", () => false),
+      { code: "ENOENT" },
+    );
   });
 
   it("is scanned again only once the file filled more of the window, and a failed read is never kept", async () => {
@@ -180,9 +209,10 @@ describe("a transcript's head", () => {
     const grown = await scanTranscriptHead(target, fs.statSync(target).size, cache, scan);
     assert.deepEqual(grown.lines, ["one", "two"]);
 
-    const missing = path.join(path.dirname(target), "missing.jsonl");
-    await scanTranscriptHead(missing, 10, cache, scan);
-    assert.equal(cache.has(missing), false);
+    const unreadable = path.join(path.dirname(target), "unreadable.jsonl");
+    fs.mkdirSync(unreadable);
+    await scanTranscriptHead(unreadable, 10, cache, scan);
+    assert.equal(cache.has(unreadable), false);
   });
 });
 

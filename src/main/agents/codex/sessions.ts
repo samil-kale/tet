@@ -16,6 +16,7 @@ import {
   timestampOf,
   truncateTitle,
   type ScannedTail,
+  unlessDeleted,
 } from "../transcript";
 import { renameThread } from "./app-server-client";
 import { runAgent } from "../ask";
@@ -364,22 +365,24 @@ function listIn(home: string, cwd: string): Promise<AgentSessionInfo[]> {
     const files = await listRolloutFiles(home);
     forgetMissing(sessionsRoot(home), files, [metaCache, tailCache, headCache]);
     const names = await readSessionNames(home);
-    return mapLimited(files, READ_CONCURRENCY, async (filePath): Promise<AgentSessionInfo | undefined> => {
-      const meta = await readSessionMeta(filePath);
-      // Only `source: "cli"` is interactive, as in Codex's `/resume` picker.
-      if (meta?.source !== "cli" || !samePath(meta.cwd, cwd)) {
-        return undefined;
-      }
-      const { tail, size, mtimeMs } = await scanTail(filePath);
-      const title = names.get(meta.sessionId) ?? (await scanHead(filePath, size)).firstPrompt ?? "";
-      return {
-        id: meta.sessionId,
-        title,
-        updatedAt: mtimeMs,
-        createdAt: meta.createdAt ?? mtimeMs,
-        turnEndedAt: tail.turnEndedAt,
-      };
-    });
+    return mapLimited(files, READ_CONCURRENCY, (filePath) =>
+      unlessDeleted(async (): Promise<AgentSessionInfo | undefined> => {
+        const meta = await readSessionMeta(filePath);
+        // Only `source: "cli"` is interactive, as in Codex's `/resume` picker.
+        if (meta?.source !== "cli" || !samePath(meta.cwd, cwd)) {
+          return undefined;
+        }
+        const { tail, size, mtimeMs } = await scanTail(filePath);
+        const title = names.get(meta.sessionId) ?? (await scanHead(filePath, size)).firstPrompt ?? "";
+        return {
+          id: meta.sessionId,
+          title,
+          updatedAt: mtimeMs,
+          createdAt: meta.createdAt ?? mtimeMs,
+          turnEndedAt: tail.turnEndedAt,
+        };
+      }),
+    );
   });
 }
 

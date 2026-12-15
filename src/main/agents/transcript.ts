@@ -86,16 +86,23 @@ export function listTranscriptDir(
       files.map((file) => path.join(dir, file)),
       caches,
     );
-    // A transcript deleted since the readdir (the agent's picker does it behind TET's back) is no session.
-    return mapLimited(files, READ_CONCURRENCY, (file) =>
-      readOne(path.join(dir, file), file).catch((error: unknown) => {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-          return undefined;
-        }
-        throw error;
-      }),
-    );
+    return mapLimited(files, READ_CONCURRENCY, (file) => unlessDeleted(() => readOne(path.join(dir, file), file)));
   });
+}
+
+/**
+ * A listing's read of one transcript, undefined where it rejects with ENOENT: a transcript deleted
+ * since the listing found it (the agent's picker does it behind TET's back) is no session.
+ */
+export async function unlessDeleted<T>(read: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await read();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return undefined;
+    }
+    throw error;
+  }
 }
 
 /**
@@ -167,13 +174,17 @@ export async function openPlainFile(filePath: string): Promise<fs.promises.FileH
  * session's id, when it began, the first prompt).
  *
  * Answers whether the read itself held up: false means it failed (logged under `label`) and
- * `onLine` saw only part of the window, so a caller caching by size must not keep that answer.
+ * `onLine` saw only part of the window, so a caller caching by size must not keep that answer. A
+ * file that is gone rejects with ENOENT instead: to a listing it is no session (`unlessDeleted`).
  */
 export async function readHeadLines(filePath: string, label: string, onLine: (line: string) => boolean): Promise<boolean> {
   let handle: fs.promises.FileHandle;
   try {
     handle = await openPlainFile(filePath);
   } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      throw error;
+    }
     logError(`${label} transcript head scan failed`, error);
     return false;
   }
@@ -207,7 +218,8 @@ interface HeadScan<T> {
 /**
  * Reads a transcript's head window for the agent's `read`, answering from `cache` while the file
  * fills as much of the window as it did: transcripts are append-only, so a full window never
- * changes. A failed read is not cached. The caller owns and evicts the cache.
+ * changes. A failed read is not cached; a file that is gone rejects (`readHeadLines`). The caller
+ * owns and evicts the cache.
  */
 export async function scanTranscriptHead<T>(
   filePath: string,

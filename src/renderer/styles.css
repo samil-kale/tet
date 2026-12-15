@@ -1775,7 +1775,12 @@ button.change-request-check:hover {
   text-decoration: none;
 }
 
+/* Stays where it stands unscrolled while the thread scrolls: a sticky box's offset counts from inside
+   the scroller's padding (`.tracked-view`). One taller than the view shows its end only at the
+   thread's; under the thread, in a narrow pane, it has no room left to stick. */
 .tracked-side {
+  position: sticky;
+  top: 0;
   flex: 1 0 25%;
   gap: 6px;
   min-width: 180px;
