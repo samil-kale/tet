@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import {
   addMailAddress,
   contactMessageMarkdown,
+  createContact,
+  createContactIssue,
   mergeContacts,
   sendContactToAgent,
   updateContact,
@@ -10,7 +12,7 @@ import {
 } from "../../src/main/contact-sessions";
 import type { AgentMessage } from "../../src/main/contacts/protocol";
 import type { AgentId } from "../../src/shared/types/agents";
-import type { Contact, ContactChange, MailMessage, WhatsAppMessage } from "../../src/shared/types/contacts";
+import type { Contact, ContactChange, MailMessage, NewContact, WhatsAppMessage } from "../../src/shared/types/contacts";
 import type { Project, ProjectRef } from "../../src/shared/types/project";
 import { PROMPT_IDS, type PromptTexts } from "../../src/shared/types/settings";
 import type { LinkRef, TabDescriptor } from "../../src/shared/types/terminals";
@@ -103,12 +105,14 @@ function depsWith(
   forgotten: { projectId: string; link: LinkRef }[];
   moved: string[];
   updates: ContactChange[];
+  created: NewContact[];
 } {
   const made: Made[] = [];
   const links: LinkRef[] = [];
   const forgotten: { projectId: string; link: LinkRef }[] = [];
   const moved: string[] = [];
   const updates: ContactChange[] = [];
+  const created: NewContact[] = [];
   const manager = {
     at: { ref: REF },
     snapshot: () => tabs,
@@ -138,9 +142,13 @@ function depsWith(
       },
       merge: async () => undefined,
       addMailAddress: async () => ({ merged: 9 }),
+      createContact: async (contact: NewContact) => {
+        created.push(contact);
+        return { ok: true, contactId: 11 };
+      },
     },
   } as unknown as ContactDeps;
-  return { deps, made, links, forgotten, moved, updates };
+  return { deps, made, links, forgotten, moved, updates, created };
 }
 
 describe("contactMessageMarkdown", () => {
@@ -203,6 +211,40 @@ describe("sendContactToAgent", () => {
   });
 });
 
+describe("createContactIssue", () => {
+  it("opens a tab on the message's file that makes an issue of it, linking nothing to the contact", async () => {
+    const { deps, made, links } = depsWith(CHAT);
+    const result = await createContactIssue(deps, REF, 7, "1:c", "claude");
+    assert.equal(result.ok, true);
+    assert.equal(made.length, 1);
+    assert.equal(made[0].file.name, "contact-7.md");
+    assert.equal(made[0].file.content, contactMessageMarkdown(CHAT));
+    assert.deepEqual(made[0].file.attachments, [CHAT.channel === "whatsapp" && CHAT.mediaPath]);
+    assert.match(made[0].file.prompt, /^Read the customer's message .* Create an issue on the project's tracker/);
+    assert.match(made[0].file.prompt, /`tet-ctl issues-create <title> <description>`/);
+    assert.match(
+      made[0].file.prompt,
+      /`tet-ctl issues-link-session <number> <tab-id>`, your tab's id in the environment variable TET_TAB_ID/,
+    );
+    assert.match(made[0].file.prompt, /`tet-ctl contacts-set-done 7 <message-id> on`, its id quoted for your shell: 1:c\n\nThe file:$/);
+    assert.deepEqual(links, []);
+  });
+
+  it("opens one beside the contact's session", async () => {
+    const linked: TabDescriptor = { tabId: "t1", agentId: "claude", title: "", status: "running", linked: { contact: 7 } };
+    const { deps, made } = depsWith(CHAT, [linked]);
+    assert.equal((await createContactIssue(deps, REF, 7, "1:c", "claude")).ok, true);
+    assert.equal(made.length, 1);
+  });
+
+  it("refuses a contact not in the project", async () => {
+    const { deps, made } = depsWith({ ...CHAT, contact: { ...CONTACT, projects: ["p2"] } });
+    const result = await createContactIssue(deps, REF, 7, "1:c", "claude");
+    assert.deepEqual(result, { ok: false, error: "The contact is not in this project" });
+    assert.equal(made.length, 0);
+  });
+});
+
 describe("updateContact", () => {
   it("takes the contact's session off a project it leaves, and only there", async () => {
     const { deps, forgotten, updates } = depsWith(CHAT, [], [{ ...CONTACT, projects: ["p1", "p2"] }]);
@@ -236,5 +278,43 @@ describe("merging contacts", () => {
   it("refuses what is no mail address", async () => {
     const { deps } = depsWith(CHAT);
     await assert.rejects(addMailAddress(deps, 7, "mira"), /^Error: Enter an email address\.$/);
+  });
+});
+
+describe("creating a contact", () => {
+  const typed = (fields: Partial<NewContact>): NewContact => ({ name: "", email: "", phone: "", projects: ["p1"], ...fields });
+
+  it("hands over the name and the mail address trimmed, the number as its digits", async () => {
+    const { deps, created } = depsWith(CHAT);
+    assert.deepEqual(await createContact(deps, typed({ name: " Ole ", email: " ole@shop.example ", phone: "+49 (151) 234-5678" })), {
+      ok: true,
+      contactId: 11,
+    });
+    await createContact(deps, typed({ phone: "0049 151 2345678" }));
+    assert.deepEqual(created, [
+      { name: "Ole", email: "ole@shop.example", phone: "491512345678", projects: ["p1"] },
+      { name: "", email: "", phone: "491512345678", projects: ["p1"] },
+    ]);
+  });
+
+  it("refuses at the field whose text is no mail address or no number with its country code, or with neither", async () => {
+    const { deps, created } = depsWith(CHAT);
+    assert.deepEqual(await createContact(deps, typed({ name: "Ole" })), {
+      ok: false,
+      error: "Enter an email address or a WhatsApp number.",
+    });
+    assert.deepEqual(await createContact(deps, typed({ email: "ole", phone: "+491512345678" })), {
+      ok: false,
+      field: "email",
+      error: "Enter an email address.",
+    });
+    for (const phone of ["0151 2345678", "+0151 2345678", "+49 151", "+49 151 2345 6789 0123", "+49 151 call me"]) {
+      assert.deepEqual(
+        await createContact(deps, typed({ phone })),
+        { ok: false, field: "phone", error: "Enter the number with its country code, after a + or 00." },
+        phone,
+      );
+    }
+    assert.deepEqual(created, []);
   });
 });

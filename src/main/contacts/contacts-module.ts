@@ -2,20 +2,25 @@ import * as path from "node:path";
 import { makeWASocket } from "baileys";
 import type { ImapFlow, ImapFlowOptions } from "imapflow";
 import { errorMessage } from "../../shared/errors";
-import type {
-  Channel,
-  Contact,
-  ContactChange,
-  ContactMessages,
-  MailSignIn,
-  MessageCursor,
-  PictureSize,
-  WhatsAppAccount,
+import {
+  contactName,
+  type Channel,
+  type Contact,
+  type ContactChange,
+  type ContactCreated,
+  type ContactMessages,
+  type MailSignIn,
+  type MessageCursor,
+  type NewContact,
+  type NewContactField,
+  type PictureSize,
+  type WhatsAppAccount,
 } from "../../shared/types/contacts";
 import { ContactStore } from "./contact-store";
 import { mailConnection } from "./mail-connection";
 import type { AgentMessage, FetchedMedia, HostEvent, MailConnectResult, PictureAsked, PictureLookup } from "./protocol";
 import { whatsappConnection } from "./whatsapp-connection";
+import { phoneJidOf } from "./whatsapp-normalize";
 
 /**
  * The contacts and the channels they write on, served in the contacts process (contacts-host.ts):
@@ -128,6 +133,46 @@ export function contactsModule(
       const added = storeOf().addMailAddress(contactId, email);
       changed();
       return added;
+    },
+
+    /**
+     * A contact the user created (`ContactStore.create`), its mail address and WhatsApp number checked
+     * already, "" for none, the number as its digits: its LID asked of WhatsApp where connected, so
+     * chats WhatsApp names by it alone find the contact too. Refused at the field whose address another
+     * contact has.
+     */
+    async createContact(contact: NewContact): Promise<ContactCreated> {
+      const store = storeOf();
+      const jid = contact.phone === "" ? undefined : phoneJidOf(contact.phone);
+      const lid =
+        jid === undefined
+          ? undefined
+          : await whatsapp.lidOf(jid).catch((error: unknown) => {
+              fail("could not ask WhatsApp for a number's LID", error);
+              return undefined;
+            });
+      const taken = (field: NewContactField, addressId: number | undefined): ContactCreated | undefined =>
+        addressId === undefined
+          ? undefined
+          : {
+              ok: false,
+              field,
+              error: `${contactName(store.contact(store.ownerOf(addressId)))} has this ${field === "email" ? "address" : "number"} already.`,
+            };
+      const refused =
+        (contact.email === "" ? undefined : taken("email", store.mailAddressOf(contact.email))) ??
+        (jid === undefined ? undefined : taken("phone", store.whatsappAddressOf(jid, lid)));
+      if (refused) {
+        return refused;
+      }
+      const contactId = store.create({
+        name: contact.name,
+        projects: contact.projects,
+        ...(contact.email !== "" && { email: contact.email }),
+        ...(jid !== undefined && { whatsapp: { jids: lid === undefined ? [jid] : [jid, lid], phone: contact.phone } }),
+      });
+      changed();
+      return { ok: true, contactId };
     },
 
     markRead(contactId: number, at: number): void {

@@ -1,5 +1,5 @@
 import { memo, useMemo, useRef, useState } from "react";
-import type { Channel, Contact } from "../../../shared/types/contacts";
+import type { Channel, Contact, NewContact, NewContactField } from "../../../shared/types/contacts";
 import type { Project, ProjectRef } from "../../../shared/types/project";
 import { askContactName, askMergeContact } from "../../editor/contact/ContactSide";
 import { setShownBy, useContacts, useListedContacts, useShownBy } from "../../editor/contact/use-contacts";
@@ -9,6 +9,8 @@ import { linkedSessionsOf, useLinkedSessions } from "../../editor/tracked/use-li
 import type { ResolvedRef } from "../../resolved-ref";
 import { ActionLink } from "../../ui/ActionLink";
 import { SEPARATOR, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
+import { filled, prompt, type PromptFields } from "../../ui/Dialog";
+import { TextField } from "../../ui/Field";
 import { StateFilter } from "../../ui/FilterControl";
 import { FilterField } from "../../ui/FilterField";
 import { IconButton } from "../../ui/IconButton";
@@ -19,6 +21,7 @@ import {
   CompanyIcon,
   ContactsIcon,
   MergeIcon,
+  PlusIcon,
   RemoveFromProjectIcon,
   UserIcon,
 } from "../../ui/icons";
@@ -173,6 +176,65 @@ export const ContactList = memo(function ContactList({
     openContactTab(onOpenFile, resolved.ref, contact.id, how);
   };
 
+  /** The question creating a contact who has not written yet: in the project's list it joins the
+   *  project and opens, in All Contacts it joins none. */
+  const askNewContact = async (): Promise<void> => {
+    const inProject = view === "contacts";
+    let created: number | undefined;
+    // The field main blamed, for the refusal to stand under it; the name's where none is.
+    let refusedAt: NewContactField | undefined;
+    const blamed = (field: NewContactField | undefined, fields: PromptFields<NewContact>) =>
+      field === refusedAt ? { ref: fields.field, error: fields.error } : {};
+    await prompt<NewContact>({
+      title: "New Contact",
+      detail: `TET reads the mails from and to the address and the WhatsApp chat of the number, and shows them in the contact's tab.${inProject ? " The contact joins this project." : ""}`,
+      confirmLabel: "Create",
+      value: { name: "", email: "", phone: "", projects: inProject ? [projectId] : [] },
+      ready: (value) => filled(value.email) || filled(value.phone),
+      render: (fields) => {
+        const { value, onChange, busy } = fields;
+        return (
+          <>
+            <TextField
+              label="Name"
+              value={value.name}
+              onChange={(name) => onChange((typed) => ({ ...typed, name }))}
+              disabled={busy}
+              {...blamed(undefined, fields)}
+            />
+            <TextField
+              label="Email address"
+              value={value.email}
+              onChange={(email) => onChange((typed) => ({ ...typed, email }))}
+              disabled={busy}
+              {...blamed("email", fields)}
+            />
+            <TextField
+              label="WhatsApp number"
+              placeholder="+ country code and number"
+              value={value.phone}
+              onChange={(phone) => onChange((typed) => ({ ...typed, phone }))}
+              disabled={busy}
+              {...blamed("phone", fields)}
+            />
+          </>
+        );
+      },
+      submit: async (typed) => {
+        const result = await window.tet.contacts.create(typed);
+        if (result.ok) {
+          created = result.contactId;
+          return undefined;
+        }
+        refusedAt = result.field;
+        return result.error;
+      },
+    });
+    if (created !== undefined && inProject) {
+      openContactTab(onOpenFile, resolved.ref, created, { keep: true });
+    }
+  };
+
   const menuEntries = ({ contact, inProject }: ContactRow): ContextMenuEntry[] => {
     if (view === "all") {
       return [
@@ -211,6 +273,9 @@ export const ContactList = memo(function ContactList({
             </IconButton>
             <IconButton title={other === "all" ? "All Contacts" : "Contacts"} onClick={() => setView(other)}>
               {other === "all" ? <AllContactsIcon /> : <ContactsIcon />}
+            </IconButton>
+            <IconButton title="New Contact..." onClick={() => void askNewContact()}>
+              <PlusIcon />
             </IconButton>
           </>
         }

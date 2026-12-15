@@ -18,7 +18,7 @@ import { installPendingUpdate, startAutoUpdate } from "./update/auto-update";
 import { readCommands } from "./store/tet-json";
 import { issueOps, type TrackedDeps } from "./issues";
 import { linkedSessions, sendTrackedToAgent, trackedOps } from "./tracked";
-import { contactOps, sendContactToAgent, type ContactDeps } from "./contact-sessions";
+import { contactOps, createContactIssue, sendContactToAgent, type ContactDeps } from "./contact-sessions";
 import { prepareControl } from "./ctl/ctl-channel";
 import { ControlRecords } from "./ctl/ctl-records";
 import { startControlServer } from "./ctl/ctl-server";
@@ -417,6 +417,8 @@ async function startControl(): Promise<void> {
           send("editor:open", { ref, path: contactFileName(contactId), keep, background, contact: contactId }),
         sendContactToAgent: (ref, contactId, messageId, agentId, sandboxOnly) =>
           sendContactToAgent(contactDeps, ref, contactId, messageId, agentId, sandboxOnly),
+        createContactIssue: (ref, contactId, messageId, agentId, sandboxOnly) =>
+          createContactIssue(contactDeps, ref, contactId, messageId, agentId, sandboxOnly),
         shutdown,
         records,
         projectRefPath: (ref) => {

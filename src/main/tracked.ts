@@ -122,15 +122,15 @@ export function linkedSessions(
 
 /**
  * A new tab of the agent in the repository or worktree, the file `read` gives its first prompt; the
- * tab shows it as a file, and its session is linked to `link` once it has one. Refused for a link that
- * has a session: `name` says whose. The caller checks that the agent takes a prompt. `sandboxOnly`:
- * opened from a sandbox, so it never runs on this machine (`TabSessionManager.createTab`).
+ * tab shows it as a file. With `linked`, its session is linked to `linked.link` once it has one,
+ * refused for a link that has a session: `linked.name` says whose. The caller checks that the agent
+ * takes a prompt. `sandboxOnly`: opened from a sandbox, so it never runs on this machine
+ * (`TabSessionManager.createTab`).
  */
-export async function sendLinkedToAgent(
+export async function sendFileToAgent(
   deps: Pick<TrackedDeps, "store" | "tabManagers">,
   ref: ProjectRef,
-  link: LinkRef,
-  name: string,
+  linked: { link: LinkRef; name: string } | undefined,
   read: () => Promise<InitialFile>,
   agentId: AgentId,
   sandboxOnly = false,
@@ -141,8 +141,8 @@ export async function sendLinkedToAgent(
       throw new Error(notOpenMessage(deps.store, ref));
     }
     const refuseTaken = (): void => {
-      if (link.number in linkedSessions(deps, ref.projectId, link.kind)) {
-        throw new Error(`${capitalized(name)} has a session already`);
+      if (linked && linked.link.number in linkedSessions(deps, ref.projectId, linked.link.kind)) {
+        throw new Error(`${capitalized(linked.name)} has a session already`);
       }
     };
     refuseTaken();
@@ -153,15 +153,17 @@ export async function sendLinkedToAgent(
     }
     refuseTaken();
     const tab = manager.createTabOnFile(agentId, file, sandboxOnly);
-    // A fresh tab has no session yet, so this only notes it on the tab.
-    manager.link(tab.tabId, link);
+    if (linked) {
+      // A fresh tab has no session yet, so this only notes it on the tab.
+      manager.link(tab.tabId, linked.link);
+    }
     return { ok: true, tab };
   } catch (error) {
     return failure(error);
   }
 }
 
-/** The issue or change request, read from its host, sent to an agent as `sendLinkedToAgent` says. */
+/** The issue or change request, read from its host, sent to an agent as `sendFileToAgent` says. */
 export function sendTrackedToAgent(
   deps: Pick<TrackedDeps, "store" | "tabManagers">,
   ops: Record<TrackedKind, TrackedOps>,
@@ -172,5 +174,5 @@ export function sendTrackedToAgent(
 ): Promise<HandoverResult> {
   const op = ops[tracked.kind];
   const read = async (): Promise<InitialFile> => ({ name: trackedFileName(tracked), ...(await op.agentFile(ref, tracked.number)) });
-  return sendLinkedToAgent(deps, ref, tracked, op.nameOf(tracked.number), read, agentId, sandboxOnly);
+  return sendFileToAgent(deps, ref, { link: tracked, name: op.nameOf(tracked.number) }, read, agentId, sandboxOnly);
 }

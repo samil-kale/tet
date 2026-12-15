@@ -38,6 +38,7 @@ export const MailCard = memo(function MailCard({
   message,
   session,
   agents,
+  hasTracker,
   onMediaMenu,
 }: {
   at: ProjectRef;
@@ -45,6 +46,7 @@ export const MailCard = memo(function MailCard({
   message: MailMessage;
   session: LinkedSession | undefined;
   agents: readonly AgentInfo[];
+  hasTracker: boolean;
   onMediaMenu: (event: React.MouseEvent, media: MediaRef) => void;
 }) {
   const [unfolded, setUnfolded] = useState(false);
@@ -52,7 +54,7 @@ export const MailCard = memo(function MailCard({
   const folded = long && !unfolded;
   const to = [...message.to, ...message.cc].map(personWords).join(", ");
   return (
-    <MessageCard at={at} contactId={contactId} message={message} session={session} agents={agents}>
+    <MessageCard at={at} contactId={contactId} message={message} session={session} agents={agents} hasTracker={hasTracker}>
       <span className="mail-subject">{message.subject || "(No subject)"}</span>
       <span className="mail-people">
         {message.fromMe ? "You" : personWords(message.from)}

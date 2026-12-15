@@ -19,6 +19,7 @@ import type {
   ContactMessages,
   MailStatus,
   MessageCursor,
+  NewContact,
   WhatsAppStatus,
 } from "../../shared/types/contacts";
 import type { EditorListing, EditorReport, NoticeMark, NoticeReport, NoticeSeverity } from "../../shared/types/app";
@@ -295,6 +296,8 @@ export interface ContactOps {
   detach(contactId: number, addressId: number): Promise<number>;
   /** Answers the contact merged in, where another one had the address. */
   addMailAddress(contactId: number, email: string): Promise<{ merged?: number }>;
+  /** Answers the id of the contact created. */
+  create(contact: NewContact): Promise<number>;
   /** Its messages until `at` counted as seen. */
   markRead(contactId: number, at: number): Promise<void>;
   /** The message marked done, or no longer. */
@@ -388,6 +391,14 @@ export interface ControlDeps {
   openContact(ref: ProjectRef, contactId: number, keep: boolean, background: boolean): void;
   /** contact-sessions.ts's; `sandboxOnly` as for `ControlTerminals.createTab`. */
   sendContactToAgent(
+    ref: ProjectRef,
+    contactId: number,
+    messageId: string,
+    agentId: AgentId,
+    sandboxOnly: boolean,
+  ): Promise<HandoverResult>;
+  /** contact-sessions.ts's; `sandboxOnly` as for `ControlTerminals.createTab`. */
+  createContactIssue(
     ref: ProjectRef,
     contactId: number,
     messageId: string,

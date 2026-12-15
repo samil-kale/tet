@@ -42,6 +42,8 @@ interface ContactRecord {
   fields: ContactField[];
   projects: string[];
   addresses: number[];
+  /** The user created it (New Contact), rather than a message at its first sight. */
+  created?: true;
 }
 
 /** What every address keeps: the name its channel gives it, when the user last saw its messages (a
@@ -189,6 +191,7 @@ function contactRecordOf(value: unknown): ContactRecord | undefined {
     fields: fieldsOf(value.fields),
     projects: strings(value.projects),
     addresses: value.addresses.filter((id): id is number => Number.isInteger(id)),
+    ...(value.created === true && { created: true }),
   };
 }
 
@@ -199,10 +202,11 @@ function messageOf(value: unknown): StoredMessage | undefined {
   return value as unknown as StoredMessage;
 }
 
-/** Whether the user touched the contact: named it, kept something of it, put it in a project or
- *  merged two of them. One untouched is only someone who wrote. */
+/** Whether the user touched the contact: created it, named it, kept something of it, put it in a
+ *  project or merged two of them. One untouched is only someone who wrote. */
 function isKept(record: ContactRecord): boolean {
   return (
+    record.created === true ||
     record.name !== "" ||
     record.company !== "" ||
     record.notes !== "" ||
@@ -947,6 +951,34 @@ export class ContactStore {
     }
     this.merge(owner, contactId);
     return { merged: owner };
+  }
+
+  /**
+   * A contact the user created (`ContactRecord.created`), named `name` ("" for the one its channels
+   * give), in `projects`: of the mail address, of the WhatsApp number by its ids (the number's, and its
+   * LID where known) or of both, each an address no contact has yet. Answers its id.
+   */
+  create(contact: { name: string; projects: string[]; email?: string; whatsapp?: { jids: string[]; phone: string } }): number {
+    const { email, whatsapp } = contact;
+    if (email === undefined && whatsapp === undefined) {
+      throw new Error("A contact keeps one address at least");
+    }
+    if ((email !== undefined && this.mailAddressOf(email) !== undefined) || whatsapp?.jids.some((jid) => this.jids.has(jid))) {
+      throw new Error("The address is another contact's already");
+    }
+    const id = this.newContact([]);
+    const record = this.record(id);
+    record.name = contact.name.trim();
+    record.projects = [...new Set(contact.projects)];
+    record.created = true;
+    if (email !== undefined) {
+      this.newAddress({ channel: "mail", email, label: "", readAt: 0 }, id);
+    }
+    if (whatsapp) {
+      const label = whatsapp.jids.map((jid) => this.file.names[jid]).find(Boolean) ?? "";
+      this.newAddress({ channel: "whatsapp", jids: [...whatsapp.jids], phone: whatsapp.phone, label, readAt: 0 }, id);
+    }
+    return id;
   }
 
   /** A removed project, taken off every contact. */

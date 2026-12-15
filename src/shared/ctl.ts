@@ -199,6 +199,8 @@ export const CONTROL_FLAGS: Readonly<Record<string, "switch" | "value">> = {
   before: "value",
   company: "value",
   notes: "value",
+  email: "value",
+  phone: "value",
 };
 
 /** What `--color` takes a profile's color off with. */
@@ -742,6 +744,15 @@ const VERBS = [
     sandbox: "ownProject",
   },
   {
+    verb: "contacts-create-issue",
+    group: "Tabs",
+    usage: "contacts-create-issue <id> <message-id> --agent <id> [--background] [TARGET]",
+    summary:
+      "Open a tab of an agent (see agents-list) that makes an issue of a message of the project's contact (its id from contacts-read) on the project's tracker and links its session to it, as Create Issue in the contact's tab does, and bring it to the front. The contact's session is left alone.",
+    positionals: ["contact", "messageId"],
+    sandbox: "ownProject",
+  },
+  {
     verb: "contacts-link-session",
     group: "Tabs",
     usage: "contacts-link-session <id> <tab-id> [TARGET]",
@@ -1115,6 +1126,15 @@ const VERBS = [
     usage: "contacts-set-done <id> <message-id> <on|off>",
     summary: "Mark a message of the contact (its id from contacts-read) done, or no longer, as the check in the contact's tab does.",
     positionals: ["contact", "messageId", "value"],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "contacts-create",
+    group: "Contacts",
+    usage: "contacts-create [--name <text>] [--email <address>] [--phone <number>] [--project <id>]",
+    summary:
+      "Create a contact before they wrote, as New Contact... does: of an email address, a WhatsApp number with its country code (after + or 00) or both, assigned to the project; TET reads what they write from then on. Refused for an address another contact has already.",
+    positionals: [],
     sandbox: "ownProject",
   },
   {
@@ -1515,6 +1535,7 @@ export type ControlResults = EveryVerb<{
   "contacts-read": { contact: Contact; messages: ContactMessage[]; older?: string };
   "contacts-mark-read": { read: number };
   "contacts-set-done": { messageId: string; done: boolean };
+  "contacts-create": { created: number };
   "contacts-update": { updated: number };
   "contacts-set-field": { set: string; value: string };
   "contacts-remove-field": { removed: string };
@@ -1525,6 +1546,7 @@ export type ControlResults = EveryVerb<{
   "contacts-add-mail-address": { added: string; merged?: number };
   "contacts-open": { opened: number; keep: boolean };
   "contacts-send-to-agent": TabDescriptor;
+  "contacts-create-issue": TabDescriptor;
   "contacts-link-session": { linked: number; tabId: string; movedFrom: number | undefined; replacedSession: true | undefined };
   "contacts-unlink-session": { unlinked: number; tabId: string };
   "contacts-session": ControlLinkedSession;

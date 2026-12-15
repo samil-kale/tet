@@ -1,12 +1,16 @@
+import { failure } from "../shared/errors";
 import { effectivePrompt } from "../shared/prompts";
 import type { AgentId } from "../shared/types/agents";
 import {
   contactFileName,
   isEmailAddress,
   mediaWords,
+  whatsappNumberOf,
   type Contact,
   type ContactChange,
+  type ContactCreated,
   type MailMessage,
+  type NewContact,
   type WhatsAppMessage,
 } from "../shared/types/contacts";
 import type { ProjectRef } from "../shared/types/project";
@@ -17,12 +21,13 @@ import type { AgentMessage } from "./contacts/protocol";
 import type { ProjectStore } from "./store/project-store";
 import type { SettingsAccess } from "./store/settings";
 import type { SessionManagerRegistry } from "./terminals/session-registry";
-import { sendLinkedToAgent } from "./tracked";
+import type { InitialFile } from "./terminals/tab-state";
+import { sendFileToAgent } from "./tracked";
 
 /**
  * What the contacts do beyond reading them: a contact's message sent to an agent, as an issue is
- * (`sendLinkedToAgent`), and the changes that move its session — taken off a project, or merged into
- * another contact, whose session it becomes where that one has none.
+ * (`sendFileToAgent`), or to make an issue of, and the changes that move its session — taken off a
+ * project, or merged into another contact, whose session it becomes where that one has none.
  */
 export interface ContactDeps {
   settings: SettingsAccess;
@@ -38,6 +43,7 @@ export interface ContactDeps {
     | "merge"
     | "detach"
     | "addMailAddress"
+    | "createContact"
     | "markRead"
     | "setDone"
     | "whatsapp"
@@ -138,12 +144,48 @@ export function contactPrompt(text: string, contactId: number, messageId: string
   return `${text}\n\nThe message is marked done with \`tet-ctl contacts-set-done ${contactId} <message-id> on\`, its id quoted for your shell: ${messageId}\n\nThe file:`;
 }
 
+/** `contactPrompt` of a tab making an issue of the message, saying how the issue is made and the tab's
+ *  session linked to it before. */
+function contactIssuePrompt(text: string, contactId: number, messageId: string): string {
+  return contactPrompt(
+    `${text}\n\nThe issue is created with \`tet-ctl issues-create <title> <description>\`, which answers its number, and your session linked to it with \`tet-ctl issues-link-session <number> <tab-id>\`, your tab's id in the environment variable TET_TAB_ID.`,
+    contactId,
+    messageId,
+  );
+}
+
+/** The first prompt of a tab on a contact's message, by the setting whose text it starts with. */
+const CONTACT_PROMPTS = { contactMessage: contactPrompt, contactIssue: contactIssuePrompt };
+
+/** The file a tab opened on the contact's message reads (`contactMessageMarkdown`), its first prompt
+ *  the setting `promptId`'s (`CONTACT_PROMPTS`), its media or attachments handed along. Refused for a
+ *  contact not in the project. */
+async function contactMessageFile(
+  deps: ContactDeps,
+  ref: ProjectRef,
+  contactId: number,
+  messageId: string,
+  promptId: keyof typeof CONTACT_PROMPTS,
+): Promise<InitialFile> {
+  const agent = await deps.contacts.agentMessage(contactId, messageId);
+  if (!agent.contact.projects.includes(ref.projectId)) {
+    throw new Error("The contact is not in this project");
+  }
+  const attachments = agent.channel === "whatsapp" ? (agent.mediaPath ? [agent.mediaPath] : []) : agent.attachmentPaths;
+  const text = effectivePrompt(deps.settings.get().prompts.texts, promptId);
+  return {
+    name: contactFileName(contactId),
+    content: contactMessageMarkdown(agent),
+    prompt: CONTACT_PROMPTS[promptId](text, contactId, messageId),
+    ...(attachments.length > 0 && { attachments }),
+  };
+}
+
 /**
  * A new tab of the agent in the repository or worktree, the contact's message with what it is read
- * with and what TET keeps of the contact its first prompt, its media or attachments handed along; the
- * tab's session is linked to the contact once it has one. Refused for a contact not in the project, or
- * with a session there already. A notice of the refusal names no contact. `sandboxOnly` as
- * `sendLinkedToAgent` takes it.
+ * with and what TET keeps of the contact its first prompt (`contactMessageFile`); the tab's session is
+ * linked to the contact once it has one. Refused for a contact not in the project, or with a session
+ * there already. A notice of the refusal names no contact. `sandboxOnly` as `sendFileToAgent` takes it.
  */
 export function sendContactToAgent(
   deps: ContactDeps,
@@ -153,20 +195,26 @@ export function sendContactToAgent(
   agentId: AgentId,
   sandboxOnly = false,
 ): Promise<HandoverResult> {
-  const read = async () => {
-    const agent = await deps.contacts.agentMessage(contactId, messageId);
-    if (!agent.contact.projects.includes(ref.projectId)) {
-      throw new Error("The contact is not in this project");
-    }
-    const attachments = agent.channel === "whatsapp" ? (agent.mediaPath ? [agent.mediaPath] : []) : agent.attachmentPaths;
-    return {
-      name: contactFileName(contactId),
-      content: contactMessageMarkdown(agent),
-      prompt: contactPrompt(effectivePrompt(deps.settings.get().prompts.texts, "contactMessage"), contactId, messageId),
-      ...(attachments.length > 0 && { attachments }),
-    };
-  };
-  return sendLinkedToAgent(deps, ref, { kind: "contact", number: contactId }, "the contact", read, agentId, sandboxOnly);
+  const read = () => contactMessageFile(deps, ref, contactId, messageId, "contactMessage");
+  return sendFileToAgent(deps, ref, { link: { kind: "contact", number: contactId }, name: "the contact" }, read, agentId, sandboxOnly);
+}
+
+/**
+ * A new tab of the agent in the repository or worktree that makes an issue of the contact's message on
+ * the project's tracker and links its session to the issue, handed the message as `sendContactToAgent`
+ * hands it. The contact's session is left alone, so each of its messages can become an issue. Refused
+ * for a contact not in the project. `sandboxOnly` as `sendFileToAgent` takes it.
+ */
+export function createContactIssue(
+  deps: ContactDeps,
+  ref: ProjectRef,
+  contactId: number,
+  messageId: string,
+  agentId: AgentId,
+  sandboxOnly = false,
+): Promise<HandoverResult> {
+  const read = () => contactMessageFile(deps, ref, contactId, messageId, "contactIssue");
+  return sendFileToAgent(deps, ref, undefined, read, agentId, sandboxOnly);
 }
 
 /** The contact changed as the user asked; taken off a project, its session there is no longer linked to
@@ -218,6 +266,28 @@ export async function addMailAddress(deps: ContactDeps, contactId: number, email
   return added;
 }
 
+/** A contact the user created (`NewContact`), refused at the field whose text is no mail address or no
+ *  WhatsApp number with its country code (`whatsappNumberOf`), or with neither typed. */
+export async function createContact(deps: ContactDeps, contact: NewContact): Promise<ContactCreated> {
+  const email = contact.email.trim();
+  const typedPhone = contact.phone.trim();
+  const phone = typedPhone === "" ? "" : whatsappNumberOf(typedPhone);
+  if (email === "" && typedPhone === "") {
+    return { ok: false, error: "Enter an email address or a WhatsApp number." };
+  }
+  if (email !== "" && !isEmailAddress(email)) {
+    return { ok: false, field: "email", error: "Enter an email address." };
+  }
+  if (phone === undefined) {
+    return { ok: false, field: "phone", error: "Enter the number with its country code, after a + or 00." };
+  }
+  try {
+    return await deps.contacts.createContact({ name: contact.name.trim(), email, phone, projects: contact.projects });
+  } catch (error) {
+    return failure(error);
+  }
+}
+
 /** What `tet-ctl`'s contact verbs do, the same the window's IPC does (ipc/contacts.ts). */
 export function contactOps(deps: ContactDeps): ContactOps {
   const { contacts } = deps;
@@ -229,6 +299,13 @@ export function contactOps(deps: ContactDeps): ContactOps {
     merge: (fromId, intoId) => mergeContacts(deps, fromId, intoId),
     detach: (contactId, addressId) => contacts.detach(contactId, addressId),
     addMailAddress: (contactId, email) => addMailAddress(deps, contactId, email),
+    create: async (contact) => {
+      const created = await createContact(deps, contact);
+      if (!created.ok) {
+        throw new Error(created.error);
+      }
+      return created.contactId;
+    },
     markRead: (contactId, at) => contacts.markRead(contactId, at),
     setDone: (contactId, messageId, done) => contacts.setDone(contactId, messageId, done),
     status: () => ({ whatsapp: contacts.whatsapp.status(), mail: contacts.mail.status() }),

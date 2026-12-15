@@ -20,7 +20,6 @@ import { GitLane } from "./lanes/git/GitLane";
 import { IssueList } from "./lanes/issues/IssueList";
 import { ContactList } from "./lanes/contacts/ContactList";
 import { useMailStatus, useWhatsAppStatus } from "./editor/contact/use-channel-status";
-import { useAnyContact } from "./editor/contact/use-contacts";
 import { isLinked } from "../shared/types/contacts";
 import { ChangeRequestList } from "./lanes/change-requests/ChangeRequestList";
 import { Notices, notify, showProgress, toggleCenter } from "./ui/Notices";
@@ -408,15 +407,14 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
 
   const activeState = (activeRefKey ? states[activeRefKey] : undefined) ?? EMPTY_REPOSITORY_STATE;
   /** The Contacts lane is there only once a channel is set up, WhatsApp linked or the mail account
-   *  signed in, and a contact read from it; its toggle is left out until then. */
+   *  signed in, with or without a contact yet; its toggle is left out until then. */
   const whatsapp = useWhatsAppStatus();
   const mail = useMailStatus();
   const channelSetUp = (whatsapp !== undefined && isLinked(whatsapp)) || mail?.state === "signedIn";
-  const contactsThere = useAnyContact(channelSetUp) && channelSetUp;
-  const hiddenLanes = useMemo<readonly Lane[]>(() => (contactsThere ? [] : ["contacts"]), [contactsThere]);
+  const hiddenLanes = useMemo<readonly Lane[]>(() => (channelSetUp ? [] : ["contacts"]), [channelSetUp]);
   /** Git, files and archive need an active repository or worktree; without one, projects stands
    *  in for whichever lane was shown. Contacts shows nothing while it is left out. */
-  const effectiveLane = shownLane === "contacts" && !contactsThere ? null : activeResolved ? shownLane : shownLane ? "projects" : null;
+  const effectiveLane = shownLane === "contacts" && !channelSetUp ? null : activeResolved ? shownLane : shownLane ? "projects" : null;
   // The lanes reading the state keep the one they last showed while hidden: every push would
   // re-render their trees and lists for nobody.
   const gitLaneState = useHeldWhileHidden(activeState, effectiveLane === "git", activeRefKey);
@@ -581,7 +579,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
                     onOpenAccounts={openAccounts}
                   />
                 )}
-                {lane === "contacts" && activeResolved && contactsThere && (
+                {lane === "contacts" && activeResolved && channelSetUp && (
                   <ContactList
                     resolved={activeResolved}
                     shown={shown}

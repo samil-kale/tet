@@ -47,6 +47,12 @@ export function trackedAgentEntries(agents: readonly AgentInfo[], open: (agentId
   return agents.filter((agent) => agent.takesPrompt).map((agent) => agentEntry(agent, () => open(agent.id)));
 }
 
+/** `trackedAgentEntries` as a button's own menu lists them, saying so where there is none. */
+export function agentMenuEntries(agents: readonly AgentInfo[], open: (agentId: AgentId) => void): ContextMenuEntry[] {
+  const offered = trackedAgentEntries(agents, open);
+  return offered.length > 0 ? offered : [{ label: "No agent installed" }];
+}
+
 /** A menu's entry for an issue: its session opened where it has one, as an issue has one, else the
  *  agents to send it to. */
 export function trackedSessionEntry(
@@ -75,10 +81,7 @@ export function TrackedBar({
   // As a pane's new-tab menu: a button's padding off it, and beside the bar, whose stacking it slides
   // out from behind.
   const agentMenu = useAnchoredMenu((rect) => ({ x: rect.left - 6, y: rect.bottom + BAR_MENU_DROP, edgeGap: BAR_MENU_EDGE }), true);
-  const agentEntries = (): ContextMenuEntry[] => {
-    const offered = trackedAgentEntries(agents, actions.sendToAgent);
-    return offered.length > 0 ? offered : [{ label: "No agent installed" }];
-  };
+  const agentEntries = (): ContextMenuEntry[] => agentMenuEntries(agents, actions.sendToAgent);
   return (
     <>
       <div className="editor-bar tracked-bar">

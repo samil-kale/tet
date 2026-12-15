@@ -126,6 +126,23 @@ export interface Contact {
   unread: boolean;
 }
 
+/** A contact the user creates before they wrote (New Contact): TET's name for it, "" for the one its
+ *  channels give, its mail address and its WhatsApp number as typed, "" for none and one of them at
+ *  least, and the projects it is assigned to. */
+export interface NewContact {
+  name: string;
+  email: string;
+  phone: string;
+  projects: string[];
+}
+
+/** The field of New Contact a refusal is about. */
+export type NewContactField = "email" | "phone";
+
+/** What creating a contact came to: the contact made, or refused, at the field to blame where there is
+ *  one. */
+export type ContactCreated = (ActionDone & { contactId: number }) | (ActionRefused & { field?: NewContactField });
+
 /** What the user changes of a contact; a field left out stays. */
 export interface ContactChange {
   /** "" gives the channel's name back. */
@@ -214,6 +231,16 @@ export function contactFileName(contactId: number): string {
  *  a domain, no space. */
 export function isEmailAddress(text: string): boolean {
   return /^[^\s@]+@[^\s@]+$/.test(text);
+}
+
+/** A WhatsApp number as typed with its country code — after a plus or 00, written with spaces, dashes,
+ *  dots, slashes or brackets — as its digits alone, as `ContactAddress.phone` holds them; undefined for
+ *  anything else, a number without its country code too. */
+export function whatsappNumberOf(text: string): string | undefined {
+  const typed = text.replace(/[\s\-./()]/g, "");
+  const digits = typed.startsWith("+") ? typed.slice(1) : typed.startsWith("00") ? typed.slice(2) : undefined;
+  // E.164: at most 15 digits, the country code never starting with 0.
+  return digits !== undefined && /^[1-9]\d{6,14}$/.test(digits) ? digits : undefined;
 }
 
 /** An address in words: a number with its plus, an email address as it is. */

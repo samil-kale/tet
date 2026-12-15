@@ -16,6 +16,7 @@ import {
   oneOf,
   onOff,
   openableAgent,
+  optionalText,
   positiveIntegerArg,
   refusable,
   text,
@@ -54,8 +55,8 @@ function cursorArg(args: Record<string, unknown>): MessageCursor | undefined {
 /**
  * The contact verbs. A contact is no project's, so those of a contact alone reach any from this machine
  * and a sandbox's own project's contacts alone (`CallerSide.reachesAllContacts`); those of its session
- * or its tab act in the repository or worktree `refFrom` finds, a session and Send to Agent only for a
- * contact assigned to its project, as the contact's tab offers them.
+ * or its tab act in the repository or worktree `refFrom` finds, a session, Send to Agent and Create
+ * Issue only for a contact assigned to its project, as the contact's tab offers them.
  */
 export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: OwnedTab): HandlersOf<"contacts-"> {
   const contactId = (args: Record<string, unknown>): number => positiveIntegerArg(args, "contact", "contact id");
@@ -96,6 +97,23 @@ export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: Owne
 
   const changeContact = (contact: Contact, change: ContactChange): Promise<void> =>
     refusable(() => deps.contacts.update(contact.id, change));
+
+  /** A tab of the agent `--agent` names, opened by `open` on a message of the project's contact and
+   *  brought to the front unless `--background`. */
+  const messageToAgent = async (args: Record<string, unknown>, caller: Caller, open: "sendContactToAgent" | "createContactIssue") => {
+    const { contact, ref } = await inProject(args, caller);
+    const messageId = text(args, "messageId", "message id (see contacts-read)");
+    const agent = openableAgent(deps, args, caller);
+    if (!agent.terminal) {
+      throw new ControlError("bad_args", `a ${agent.id} tab takes no contact`);
+    }
+    const opened = await deps[open](ref, contact.id, messageId, agent.id, caller.side.holdsTabs);
+    if (!opened.ok) {
+      throw new ControlError("bad_args", opened.error);
+    }
+    bringToFront(deps, args, ref, opened.tab.tabId);
+    return { result: opened.tab };
+  };
 
   return {
     "contacts-status": () => {
@@ -159,6 +177,15 @@ export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: Owne
       const done = onOff(args, "value");
       await refusable(() => deps.contacts.setDone(contact.id, messageId, done));
       return { result: { messageId, done } };
+    },
+
+    "contacts-create": async (args, caller) => {
+      const { project } = refFrom(args, caller);
+      const typed = (name: string): string => optionalText(args, name) ?? "";
+      const created = await refusable(() =>
+        deps.contacts.create({ name: typed("name"), email: typed("email"), phone: typed("phone"), projects: [project.id] }),
+      );
+      return { result: { created } };
     },
 
     "contacts-update": async (args, caller) => {
@@ -247,20 +274,9 @@ export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: Owne
       return { result: { opened: contact.id, keep } };
     },
 
-    "contacts-send-to-agent": async (args, caller) => {
-      const { contact, ref } = await inProject(args, caller);
-      const messageId = text(args, "messageId", "message id (see contacts-read)");
-      const agent = openableAgent(deps, args, caller);
-      if (!agent.terminal) {
-        throw new ControlError("bad_args", `a ${agent.id} tab takes no contact`);
-      }
-      const opened = await deps.sendContactToAgent(ref, contact.id, messageId, agent.id, caller.side.holdsTabs);
-      if (!opened.ok) {
-        throw new ControlError("bad_args", opened.error);
-      }
-      bringToFront(deps, args, ref, opened.tab.tabId);
-      return { result: opened.tab };
-    },
+    "contacts-send-to-agent": (args, caller) => messageToAgent(args, caller, "sendContactToAgent"),
+
+    "contacts-create-issue": (args, caller) => messageToAgent(args, caller, "createContactIssue"),
 
     "contacts-link-session": async (args, caller) => {
       await inProject(args, caller);

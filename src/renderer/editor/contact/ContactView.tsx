@@ -15,6 +15,7 @@ import { openMedia, saveMedia, type MediaRef } from "./MessageCard";
 import { WhatsAppCard } from "./WhatsAppCard";
 import { useContactMessages } from "./use-contact-messages";
 import { contactOf, useContacts, useShownBy } from "./use-contacts";
+import { useHasIssueTracker } from "./use-issue-tracker";
 
 /** How close to the top, in px, a scroll reads older messages. */
 const OLDER_AT = 80;
@@ -27,8 +28,9 @@ const FOLLOW_WITHIN = 40;
  * of the contact (`ContactSide`). It opens at the newest message and reads older ones as it is
  * scrolled up. While on screen, the contact counts as read. A message of the contact goes to an agent
  * from its row, as an issue does from its own: once the contact has a session in the project, the row
- * opens that instead. A message's media and a mail's attachment open in the system's own app or are
- * saved where the user picks, from their menu.
+ * opens that instead. Where the project has an issue tracker, it goes to an agent making an issue of
+ * it too. A message's media and a mail's attachment open in the system's own app or are saved where
+ * the user picks, from their menu.
  */
 export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; contactId: number; onScreen: boolean }) {
   const contact = contactOf(useContacts(), contactId);
@@ -36,6 +38,7 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
   const { messages, more, loadOlder } = useContactMessages(contactId);
   const session = useLinkedSessions("contact", at.projectId)[contactId];
   const agents = useAgents();
+  const hasTracker = useHasIssueTracker(at.projectId, onScreen);
   const mediaMenu = useContextMenu<MediaRef>();
   const selectionMenu = useSelectionContextMenu();
   const scroller = useRef<HTMLDivElement>(null);
@@ -113,6 +116,7 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
                   message={item.message}
                   session={session}
                   agents={agents}
+                  hasTracker={hasTracker}
                   onMediaMenu={mediaMenu.open}
                 />
               ) : (
@@ -123,6 +127,7 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
                   message={item.message}
                   session={session}
                   agents={agents}
+                  hasTracker={hasTracker}
                   onMediaMenu={mediaMenu.open}
                 />
               ),

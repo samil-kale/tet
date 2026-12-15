@@ -63,12 +63,14 @@ import type {
   AddressAdded,
   Contact,
   ContactChange,
+  ContactCreated,
   ContactMessages,
   MailSignIn,
   MailStatus,
   MediaResult,
   MediaSaveResult,
   MessageCursor,
+  NewContact,
   PictureSize,
   WhatsAppStatus,
 } from "./types/contacts";
@@ -236,6 +238,9 @@ export interface TETApi {
     /** Checks a path against the tracker and saves it in tet.json; empty removes it. Answers what
      *  refused it, for the question that is still up to show it at its field. */
     setSource: (projectId: string, source: string) => Promise<ActionResult>;
+    /** Whether the project has a tracker to make issues on: its repository has a remote on a host TET
+     *  has an account for. Read without asking the host. */
+    hasTracker: (projectId: string) => Promise<boolean>;
   };
   /** The change requests section: the pull or merge requests of the project's repository's own remote,
    *  as `issues` reads its issues. */
@@ -529,6 +534,9 @@ export interface TETApi {
     /** The mail address added to the contact; the contact holding it already is merged in, named by
      *  `merged`. */
     addMailAddress: (contactId: number, email: string) => Promise<AddressAdded>;
+    /** A contact the user created before they wrote; refused at the field whose address is none, or is
+     *  another contact's. */
+    create: (contact: NewContact) => Promise<ContactCreated>;
     /** The user saw the contact's messages up to `at`. */
     markRead: (contactId: number, at: number) => void;
     /** The message marked done, or no longer; refused for one no longer kept. */
@@ -538,6 +546,10 @@ export interface TETApi {
      *  the contact once it has one. Refused for a contact not in the project or with a session there
      *  already. */
     sendToAgent: (ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) => Promise<HandoverResult>;
+    /** A new tab of the agent in the repository or worktree that makes an issue of the message on the
+     *  project's tracker and links its session to it, handed the message as `sendToAgent` hands it; the
+     *  contact's session is left alone. Refused for a contact not in the project. */
+    createIssue: (ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) => Promise<HandoverResult>;
     /** A WhatsApp message's media, fetched once and shown from a data URL; too large for one, it is opened. */
     media: (contactId: number, messageId: string) => Promise<MediaResult>;
     /** A WhatsApp address's profile picture of that size as a data URL, asked of WhatsApp once and kept;

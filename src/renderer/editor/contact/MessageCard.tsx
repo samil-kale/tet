@@ -4,11 +4,11 @@ import type { ProjectRef } from "../../../shared/types/project";
 import type { LinkedSession } from "../../../shared/types/terminals";
 import { AgentIcon } from "../../ui/agent-icons";
 import { IconButton } from "../../ui/IconButton";
-import { ChannelIcon, DoneIcon, DownloadIcon, SendIcon } from "../../ui/icons";
+import { ChannelIcon, DoneIcon, DownloadIcon, IssuesIcon, SendIcon } from "../../ui/icons";
 import { MenuButton } from "../../ui/MenuButton";
 import { notify } from "../../ui/Notices";
-import { openLinkedSession, sendContactToAgent } from "../editor-tab";
-import { trackedAgentEntries } from "../tracked/TrackedBar";
+import { createContactIssue, openLinkedSession, sendContactToAgent } from "../editor-tab";
+import { agentMenuEntries } from "../tracked/TrackedBar";
 import { timeOf } from "./contact-words";
 
 /** Opens a message's media, or a mail's attachment by its `part`, with the system's own app; a notice
@@ -79,7 +79,9 @@ export function MediaButton({
  * A message's card, drawn as an issue's comment is (`.tracked-card`): headed by its channel and time,
  * the contact's on the left, the user's own on the right. A message of the contact offers in its head
  * to go to an agent of `agents`, picked from a list below the button, as an issue's bar offers it
- * (`TrackedBar`), or the contact's session where it has one, and to be marked done.
+ * (`TrackedBar`), or the contact's session where it has one, and, where the project has an issue
+ * tracker (`hasTracker`), to an agent making an issue of it, picked alike. Every message but a deleted
+ * one, the user's own too, is marked done there.
  */
 export function MessageCard({
   at,
@@ -87,6 +89,7 @@ export function MessageCard({
   message,
   session,
   agents,
+  hasTracker,
   children,
 }: {
   at: ProjectRef;
@@ -94,12 +97,12 @@ export function MessageCard({
   message: ContactMessage;
   session: LinkedSession | undefined;
   agents: readonly AgentInfo[];
+  hasTracker: boolean;
   children: React.ReactNode;
 }) {
   const own = message.fromMe;
   const deleted = message.channel === "whatsapp" && message.deleted;
   const edited = message.channel === "whatsapp" && message.edited;
-  const offered = trackedAgentEntries(agents, (agentId) => void sendContactToAgent(at, contactId, message.id, agentId));
   return (
     <div className={`message-card${own ? " own" : ""}`}>
       <div className="tracked-card-header">
@@ -118,21 +121,33 @@ export function MessageCard({
               <MenuButton
                 className="icon-button"
                 title="Send to Agent"
-                entries={offered.length > 0 ? offered : [{ label: "No agent installed" }]}
+                entries={agentMenuEntries(agents, (agentId) => void sendContactToAgent(at, contactId, message.id, agentId))}
                 menuClassName="new-tab-menu"
               >
                 <SendIcon />
               </MenuButton>
             )}
-            <IconButton
-              title={message.done ? "Mark as Not Done" : "Mark as Done"}
-              active={message.done}
-              className="message-done"
-              onClick={() => void setDone(contactId, message.id, !message.done)}
-            >
-              <DoneIcon />
-            </IconButton>
+            {hasTracker && (
+              <MenuButton
+                className="icon-button"
+                title="Create Issue with Agent"
+                entries={agentMenuEntries(agents, (agentId) => void createContactIssue(at, contactId, message.id, agentId))}
+                menuClassName="new-tab-menu"
+              >
+                <IssuesIcon />
+              </MenuButton>
+            )}
           </>
+        )}
+        {!deleted && (
+          <IconButton
+            title={message.done ? "Mark as Not Done" : "Mark as Done"}
+            active={message.done}
+            className="message-done"
+            onClick={() => void setDone(contactId, message.id, !message.done)}
+          >
+            <DoneIcon />
+          </IconButton>
         )}
       </div>
       <div className="message-card-body">{children}</div>

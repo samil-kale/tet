@@ -39,17 +39,6 @@ export function useListedContacts(): readonly Contact[] | undefined {
   return useStore(contacts);
 }
 
-/** Whether main keeps any contact, asked only once `ask` holds: a window with no channel set up starts
- *  no contacts process for it. */
-export function useAnyContact(ask: boolean): boolean {
-  useEffect(() => {
-    if (ask) {
-      watch();
-    }
-  }, [ask]);
-  return (useStore(contacts)?.length ?? 0) > 0;
-}
-
 /** The contact with the id, as last read; undefined for one main does not know. */
 export function contactOf(list: readonly Contact[], id: number): Contact | undefined {
   return list.find((contact) => contact.id === id);

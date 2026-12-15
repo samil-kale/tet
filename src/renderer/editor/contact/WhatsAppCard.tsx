@@ -91,6 +91,7 @@ export const WhatsAppCard = memo(function WhatsAppCard({
   message,
   session,
   agents,
+  hasTracker,
   onMediaMenu,
 }: {
   at: ProjectRef;
@@ -98,10 +99,11 @@ export const WhatsAppCard = memo(function WhatsAppCard({
   message: WhatsAppMessage;
   session: LinkedSession | undefined;
   agents: readonly AgentInfo[];
+  hasTracker: boolean;
   onMediaMenu: (event: React.MouseEvent, media: MediaRef) => void;
 }) {
   return (
-    <MessageCard at={at} contactId={contactId} message={message} session={session} agents={agents}>
+    <MessageCard at={at} contactId={contactId} message={message} session={session} agents={agents} hasTracker={hasTracker}>
       {message.deleted ? (
         <span className="message-deleted">This message was deleted.</span>
       ) : (

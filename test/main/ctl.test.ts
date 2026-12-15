@@ -110,6 +110,8 @@ interface Calls {
   contactsOpened: [string, number, boolean, boolean][];
   /** `[refKey, contactId, messageId, agentId, sandboxOnly]` per tab opened on a contact's message. */
   contactAgents: [string, number, string, string, boolean][];
+  /** The same per tab opened to make an issue of a contact's message. */
+  contactIssues: [string, number, string, string, boolean][];
   added: string[];
   removed: string[];
   /** `[projectId, profileId]` per environment profile applied to a project. */
@@ -754,6 +756,14 @@ function deps(): ControlDeps {
         calls.contactCalls.push(`add-mail-address:${contactId}:${email}`);
         return email === "jan@example.com" ? { merged: 2 } : {};
       },
+      // As contact-sessions.ts, which refuses an address another contact has.
+      create: async (contact) => {
+        if (contact.email === "mira@example.org") {
+          throw new Error("Mira has this address already.");
+        }
+        calls.contactCalls.push(`create:${JSON.stringify(contact)}`);
+        return 5;
+      },
       markRead: async (contactId, at) => {
         calls.contactCalls.push(`read:${contactId}:${at}`);
       },
@@ -780,6 +790,10 @@ function deps(): ControlDeps {
     sendContactToAgent: async (ref, contactId, messageId, agentId, sandboxOnly) => {
       calls.contactAgents.push([refKeyOf(ref), contactId, messageId, agentId, sandboxOnly]);
       return messageId === "11:gone" ? { ok: false, error: "The message is not known" } : { ok: true, tab: tab("tab-contact") };
+    },
+    createContactIssue: async (ref, contactId, messageId, agentId, sandboxOnly) => {
+      calls.contactIssues.push([refKeyOf(ref), contactId, messageId, agentId, sandboxOnly]);
+      return messageId === "11:gone" ? { ok: false, error: "The message is not known" } : { ok: true, tab: tab("tab-issue") };
     },
     shutdown: (relaunch) => {
       calls.shutdown.push(relaunch);
@@ -924,6 +938,7 @@ describe("tet-ctl against the control server", () => {
       contactCalls: [],
       contactsOpened: [],
       contactAgents: [],
+      contactIssues: [],
       added: [],
       removed: [],
       profilesApplied: [],
@@ -981,7 +996,15 @@ describe("tet-ctl against the control server", () => {
         deleteSourceBranchChangeRequest: false,
       },
       prompts: {
-        texts: { commitMessage: "", handover: "", issue: "", changeRequest: "", changeRequestTab: "", contactMessage: "" },
+        texts: {
+          commitMessage: "",
+          handover: "",
+          issue: "",
+          changeRequest: "",
+          changeRequestTab: "",
+          contactMessage: "",
+          contactIssue: "",
+        },
         commitSuggesters: [],
       },
       environment: { encryptValues: true },
@@ -1739,6 +1762,16 @@ describe("tet-ctl against the control server", () => {
     ]);
   });
 
+  it("creates a contact in the project, of what was passed, refused for an address another has", async () => {
+    assert.deepEqual((await tetCtl(["contacts-create", "--name", "Ole", "--phone", "+49 151 2345678"])).result, { created: 5 });
+    await tetCtl(["contacts-create", "--email", "ole@example.org", "--project", OTHER.id]);
+    assertUsage(await tetCtl(["contacts-create", "--email", "mira@example.org"]), /Mira has this address already/);
+    assert.deepEqual(calls.contactCalls, [
+      `create:{"name":"Ole","email":"","phone":"+49 151 2345678","projects":["${PROJECT.id}"]}`,
+      `create:{"name":"","email":"ole@example.org","phone":"","projects":["${OTHER.id}"]}`,
+    ]);
+  });
+
   it("answers where WhatsApp and the mail account stand, without the code that links a phone", async () => {
     assert.deepEqual((await tetCtl(["contacts-status"])).result, {
       whatsapp: { state: "linking", expired: true },
@@ -1776,6 +1809,25 @@ describe("tet-ctl against the control server", () => {
     ]);
   });
 
+  it("opens a tab of an agent making an issue of a message of the project's contact and brings it to the front", async () => {
+    assert.deepEqual(
+      (await tetCtl(["contacts-create-issue", "1", "11:c", "--agent", "claude", "--worktree", "four"])).result,
+      tab("tab-issue"),
+    );
+    assert.deepEqual(calls.shown, [[refKeyOf(WORKTREE), "tab-issue"]]);
+    await tetCtl(["contacts-create-issue", "1", "11:c", "--agent", "claude", "--background"]);
+    assert.equal(calls.shown.length, 1, "--background leaves it behind");
+    assertUsage(await tetCtl(["contacts-create-issue", "3", "31:a", "--agent", "claude"]), /contact 3 is not in one/);
+    assertUsage(await tetCtl(["contacts-create-issue", "1", "11:c", "--agent", "shell"]), /a shell tab takes no contact/);
+    assertUsage(await tetCtl(["contacts-create-issue", "1", "11:gone", "--agent", "claude"]), /The message is not known/);
+    assert.deepEqual(calls.contactIssues, [
+      [refKeyOf(WORKTREE), 1, "11:c", "claude", false],
+      [PROJECT.id, 1, "11:c", "claude", false],
+      [PROJECT.id, 1, "11:gone", "claude", false],
+    ]);
+    assert.deepEqual(calls.contactAgents, [], "Send to Agent's path is not taken");
+  });
+
   it("links a tab's session to the project's contact, takes it off and answers it", async () => {
     assert.deepEqual((await tetCtl(["contacts-link-session", "1", "tab-2"])).result, { linked: 1, tabId: "tab-2", movedFrom: 3 });
     assertUsage(await tetCtl(["contacts-link-session", "3", "tab-2"]), /contact 3 is not in one/);
@@ -1807,6 +1859,15 @@ describe("tet-ctl against the control server", () => {
     assert.deepEqual([calls.contactCalls, calls.contactsOpened], [[], []]);
     await tetCtl(["contacts-send-to-agent", "1", "11:c", "--agent", "claude"], FROM_SANDBOX);
     assert.deepEqual(calls.contactAgents, [[PROJECT.id, 1, "11:c", "claude", true]]);
+    await tetCtl(["contacts-create-issue", "1", "11:c", "--agent", "claude"], FROM_SANDBOX);
+    assert.deepEqual(calls.contactIssues, [[PROJECT.id, 1, "11:c", "claude", true]]);
+    assertRefused(
+      await tetCtl(["contacts-create", "--email", "ole@example.org", "--project", OTHER.id], FROM_SANDBOX),
+      /own project/,
+      "contacts-create in another project",
+    );
+    assert.deepEqual((await tetCtl(["contacts-create", "--email", "ole@example.org"], FROM_SANDBOX)).result, { created: 5 });
+    assert.deepEqual(calls.contactCalls, [`create:{"name":"","email":"ole@example.org","phone":"","projects":["${PROJECT.id}"]}`]);
   });
 
   it("reports a saved command that does not exist", async () => {
@@ -2247,6 +2308,7 @@ describe("tet-ctl against the control server", () => {
       ["contacts-remove-from-project", "1"],
       ["contacts-open", "1"],
       ["contacts-send-to-agent", "1", "11:c", "--agent", "claude"],
+      ["contacts-create-issue", "1", "11:c", "--agent", "claude"],
       ["contacts-session", "1"],
     ];
     for (const args of [

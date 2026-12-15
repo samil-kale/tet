@@ -4,10 +4,11 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, describe, it } from "node:test";
-import { WAMessageStubType, type WAMessage, type WAMessageUpdate } from "baileys";
+import { WAMessageStubType, type BaileysEventMap, type WAMessage, type WAMessageUpdate } from "baileys";
 import type { ImapFlow, MessageStructureObject } from "imapflow";
 import { ContactStore, MAX_MAILS } from "../../src/main/contacts/contact-store";
 import { Contacts } from "../../src/main/contacts/contacts";
+import { contactsModule } from "../../src/main/contacts/contacts-module";
 import type { MailAccountStore } from "../../src/main/contacts/mail-accounts";
 import { mailConnection } from "../../src/main/contacts/mail-connection";
 import type {
@@ -20,7 +21,7 @@ import type {
 } from "../../src/main/contacts/protocol";
 import { whatsappConnection } from "../../src/main/contacts/whatsapp-connection";
 import { incomingMessage, isDirectChat, messageChange, phoneOf } from "../../src/main/contacts/whatsapp-normalize";
-import type { MailAccount, MailStatus, WhatsAppStatus } from "../../src/shared/types/contacts";
+import { addressWords, type MailAccount, type MailStatus, type WhatsAppStatus } from "../../src/shared/types/contacts";
 import { deferred, forkedUtilities, forkUtilitiesInProcess, tempDir } from "../helpers";
 
 /** contacts/: what of WhatsApp's messages and the mail account's mails is kept and how
@@ -410,6 +411,44 @@ describe("ContactStore", () => {
     assert.deepEqual(store.addMailAddress(id, "mira@acme.example"), {}, "an address of its own changes nothing");
   });
 
+  it("creates a contact of a mail address, a number or both, found by every id of them, kept across a restart", () => {
+    const dir = tempDir("contacts-store");
+    const store = storeIn(dir);
+    store.setWhatsAppName(LID, "Mira K.");
+    const both = store.create({
+      name: " Mira ",
+      projects: ["p1", "p1"],
+      email: "Mira@Acme.example",
+      whatsapp: { jids: [PN, LID], phone: PHONE },
+    });
+    const mailOnly = store.create({ name: "", projects: [], email: "ole@shop.example" });
+    store.flush();
+    const again = storeIn(dir);
+    const mira = again.contact(both);
+    assert.deepEqual([mira.name, mira.projects], ["Mira", ["p1"]]);
+    const [email, phone] = mira.addresses;
+    assert.deepEqual(email, { id: email.id, channel: "mail", email: "Mira@Acme.example", label: "" });
+    assert.deepEqual(phone, { id: phone.id, channel: "whatsapp", phone: PHONE, label: "Mira K." });
+    assert.equal(again.mailAddressOf("mira@acme.example"), email.id);
+    assert.equal(again.whatsappAddressOf(LID), phone.id);
+    assert.equal(again.ensureWhatsApp(PN, undefined, PHONE), phone.id, "a message of the number finds it");
+    assert.deepEqual(
+      again.mailAddresses().find((address) => address.email === "ole@shop.example"),
+      { id: again.contact(mailOnly).addresses[0].id, email: "ole@shop.example", history: false, kept: true },
+      "one created is a contact the user touched, whose older mails are searched for",
+    );
+  });
+
+  it("refuses to create a contact without an address, or of one another contact has", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    store.ensureMail("mira@acme.example", "");
+    store.ensureWhatsApp(LID, undefined, undefined);
+    assert.throws(() => store.create({ name: "Mira", projects: [] }), /one address at least/);
+    assert.throws(() => store.create({ name: "", projects: [], email: "MIRA@acme.example" }), /another contact's/);
+    assert.throws(() => store.create({ name: "", projects: [], whatsapp: { jids: [PN, LID], phone: PHONE } }), /another contact's/);
+    assert.equal(store.contacts().length, 2);
+  });
+
   it("lets a mail sender the user never touched go once their last mail is older than the days", () => {
     const store = storeIn(tempDir("contacts-store"));
     const now = new Date(2026, 10, 15).getTime();
@@ -417,6 +456,7 @@ describe("ContactStore", () => {
     const recent = store.ensureMail("new@shop.example", "");
     const named = store.ensureMail("named@shop.example", "");
     const phone = store.ensureWhatsApp(PN, undefined, PHONE);
+    const created = store.contact(store.create({ name: "", projects: [], email: "created@shop.example" })).addresses[0].id;
     store.addMessages(old, [mail("o", 1)]);
     store.addMessages(recent, [mail("r", 1, { at: now - DAY_MS })]);
     store.addMessages(named, [mail("n", 1)]);
@@ -429,7 +469,7 @@ describe("ContactStore", () => {
         .contacts()
         .map((contact) => contact.addresses[0].id)
         .sort(),
-      [recent, named, phone].sort(),
+      [recent, named, phone, created].sort(),
     );
   });
 
@@ -835,6 +875,49 @@ describe("whatsappConnection", () => {
     await assert.rejects(connection.fetchMedia(address, kept), {
       message: "WhatsApp's copy has expired and your phone no longer has it",
     });
+  });
+});
+
+describe("contactsModule", () => {
+  it("creates a contact, refused at the field whose address another has, a number by the LID WhatsApp names", async () => {
+    let handle: ((events: Partial<BaileysEventMap>) => Promise<void>) | undefined;
+    const socket = {
+      ev: {
+        process: (handler: typeof handle) => {
+          handle = handler;
+          return () => undefined;
+        },
+      },
+      user: { id: "491700000000@s.whatsapp.net", name: "Me" },
+      signalRepository: { lidMapping: { getLIDForPN: async (jid: string) => (jid === PN ? LID : null) } },
+      end: async () => undefined,
+    };
+    const module = contactsModule(() => undefined, (() => socket) as unknown as Parameters<typeof contactsModule>[1]);
+    module.open(tempDir("contacts"));
+    await module.whatsappConnect();
+    await handle?.({ "connection.update": { connection: "open" } });
+    // Mira wrote from her LID alone: WhatsApp named no number beside it.
+    await handle?.({ "messages.upsert": { messages: [waMessage(LID, { conversation: "Hi" }, { pushName: "Mira K." })], type: "notify" } });
+    assert.deepEqual(await module.createContact({ name: "", email: "", phone: PHONE, projects: [] }), {
+      ok: false,
+      field: "phone",
+      error: "Mira K. has this number already.",
+    });
+    const ole = await module.createContact({ name: "Ole", email: "ole@shop.example", phone: "491700000001", projects: ["p1"] });
+    assert.equal(ole.ok, true);
+    assert.deepEqual(await module.createContact({ name: "", email: "OLE@shop.example", phone: "", projects: [] }), {
+      ok: false,
+      field: "email",
+      error: "Ole has this address already.",
+    });
+    assert.deepEqual(
+      module.contacts().map((contact) => [contact.name, contact.projects, contact.addresses.map(addressWords)]),
+      [
+        ["", [], [`Hidden number`]],
+        ["Ole", ["p1"], ["ole@shop.example", "+491700000001"]],
+      ],
+    );
+    await module.disconnect();
   });
 });
 

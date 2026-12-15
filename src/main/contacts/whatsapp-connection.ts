@@ -318,6 +318,14 @@ export function whatsappConnection(
 
     account: (): WhatsAppAccount | undefined => accountOf(),
 
+    /** The LID WhatsApp hides the number's chat behind (`jid` the number's id), as the keys kept know it
+     *  or WhatsApp answers; none while not connected, or where WhatsApp knows none. */
+    async lidOf(jid: string): Promise<string | undefined> {
+      const connected = open ? socket : undefined;
+      const lid = connected && (await connected.signalRepository.lidMapping.getLIDForPN(jid));
+      return isDirectChat(lid) ? userJid(lid) : undefined;
+    },
+
     /**
      * The URL of the address's profile picture: the small one WhatsApp Web shows in its chat list, or
      * the large one it opens; none where the contact hides it or has none, which is kept so it is not

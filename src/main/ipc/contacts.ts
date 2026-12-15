@@ -5,9 +5,17 @@ import { app, dialog, shell } from "electron";
 import { attempt, errorMessage, failure } from "../../shared/errors";
 import type { ActionResult } from "../../shared/types/action";
 import type { AgentId } from "../../shared/types/agents";
-import type { AddressAdded, MediaSaveResult, MessageCursor, PictureSize } from "../../shared/types/contacts";
+import type { AddressAdded, MediaSaveResult, MessageCursor, NewContact, PictureSize } from "../../shared/types/contacts";
 import type { ProjectRef } from "../../shared/types/project";
-import { addMailAddress, mergeContacts, sendContactToAgent, updateContact, type ContactDeps } from "../contact-sessions";
+import {
+  addMailAddress,
+  createContact,
+  createContactIssue,
+  mergeContacts,
+  sendContactToAgent,
+  updateContact,
+  type ContactDeps,
+} from "../contact-sessions";
 import { logError } from "../util/error-log";
 import { isExecutableFile } from "../util/shell-open";
 import { handle, on } from "./channels";
@@ -35,8 +43,12 @@ export function registerContactsIpc({
       return failure(error);
     }
   });
+  handle("contacts:create", (_event, contact: NewContact) => createContact(deps, contact));
   handle("contacts:send-to-agent", (_event, ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) =>
     sendContactToAgent(deps, ref, contactId, messageId, agentId),
+  );
+  handle("contacts:create-issue", (_event, ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) =>
+    createContactIssue(deps, ref, contactId, messageId, agentId),
   );
   on("contacts:mark-read", (_event, contactId: number, at: number) => {
     contacts.markRead(contactId, at).catch((error: unknown) => logError("could not mark a contact read", error));

@@ -104,4 +104,14 @@ export function registerIssuesIpc({
   handle("issues:set-source", (_event, projectId: string, source: string): Promise<ActionResult> =>
     attempt(() => issues.setSource(projectId, source)),
   );
+
+  handle("issues:has-tracker", async (_event, projectId: string): Promise<boolean> => {
+    try {
+      return (await issues.tracker(projectId)).provider !== null;
+    } catch {
+      // A repository without a remote on a host has none; whatever else keeps the tracker from being
+      // read, the Issues section tells.
+      return false;
+    }
+  });
 }

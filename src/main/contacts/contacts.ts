@@ -6,10 +6,12 @@ import type {
   Channel,
   Contact,
   ContactChange,
+  ContactCreated,
   ContactMessages,
   MailStatus,
   MediaResult,
   MessageCursor,
+  NewContact,
   PictureSize,
   WhatsAppStatus,
 } from "../../shared/types/contacts";
@@ -145,6 +147,10 @@ export class Contacts implements ContactsProcess {
 
   async addMailAddress(contactId: number, email: string): Promise<{ merged?: number }> {
     return (await this.api()).addMailAddress(contactId, email);
+  }
+
+  async createContact(contact: NewContact): Promise<ContactCreated> {
+    return (await this.api()).createContact(contact);
   }
 
   async markRead(contactId: number, at: number): Promise<void> {

@@ -2,7 +2,7 @@ import type { AgentId } from "../../shared/types/agents";
 import { contactFileName } from "../../shared/types/contacts";
 import type { ProjectRef } from "../../shared/types/project";
 import { sameTracked, trackedFileName, type TrackedKind, type TrackedRef } from "../../shared/types/providers";
-import type { LinkRef, LinkedSession } from "../../shared/types/terminals";
+import type { HandoverResult, LinkRef, LinkedSession } from "../../shared/types/terminals";
 import { notify } from "../ui/Notices";
 
 /**
@@ -173,10 +173,9 @@ export function setTrackedTabHandler(handler: (ref: ProjectRef, tabId: string) =
   };
 }
 
-/** A new tab of the agent in the repository or worktree, shown, the issue or change request its first
- *  prompt; a notice when it cannot be read. */
-export async function sendTrackedToAgent(ref: ProjectRef, tracked: TrackedRef, agentId: AgentId): Promise<void> {
-  const result = await window.tet.tracked.sendToAgent(ref, tracked, agentId);
+/** The tab main opened on an issue, a change request or a contact's message shown; a notice of what
+ *  refused it. */
+function showOpened(ref: ProjectRef, result: HandoverResult): void {
   if (result.ok) {
     trackedTabHandler?.(ref, result.tab.tabId);
   } else {
@@ -184,15 +183,22 @@ export async function sendTrackedToAgent(ref: ProjectRef, tracked: TrackedRef, a
   }
 }
 
+/** A new tab of the agent in the repository or worktree, shown, the issue or change request its first
+ *  prompt; a notice when it cannot be read. */
+export async function sendTrackedToAgent(ref: ProjectRef, tracked: TrackedRef, agentId: AgentId): Promise<void> {
+  showOpened(ref, await window.tet.tracked.sendToAgent(ref, tracked, agentId));
+}
+
 /** A new tab of the agent in the repository or worktree, shown, the contact's message its first prompt;
  *  a notice when it cannot be made. */
 export async function sendContactToAgent(ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId): Promise<void> {
-  const result = await window.tet.contacts.sendToAgent(ref, contactId, messageId, agentId);
-  if (result.ok) {
-    trackedTabHandler?.(ref, result.tab.tabId);
-  } else {
-    notify("error", result.error);
-  }
+  showOpened(ref, await window.tet.contacts.sendToAgent(ref, contactId, messageId, agentId));
+}
+
+/** A new tab of the agent in the repository or worktree, shown, that makes an issue of the contact's
+ *  message; a notice when it cannot be made. */
+export async function createContactIssue(ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId): Promise<void> {
+  showOpened(ref, await window.tet.contacts.createIssue(ref, contactId, messageId, agentId));
 }
 
 /** A session linked to an issue or change request brought to the front, an archived one reopened

@@ -489,7 +489,7 @@ export function FilesIcon(props: IconProps) {
   return <Lucide {...props} icon={FileCode} />;
 }
 
-/** Lucide's `circle-dot` — the issues lane. */
+/** Lucide's `circle-dot` — the issues lane, and a contact's message's Create Issue. */
 export function IssuesIcon(props: IconProps) {
   return <Lucide {...props} icon={CircleDot} />;
 }

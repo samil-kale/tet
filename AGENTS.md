@@ -269,7 +269,7 @@ per-line decision is for an agent.
   issues (read from its tracker, written from an issue's tab and the section's new issue, rename and
   delete), its repository's pull or merge requests (read from its own remote, written from their
   tab and opened from the section's new one, as from Branches), the contacts (their WhatsApp chats and mails,
-  read only, left out until WhatsApp is linked or email signed in, in Settings, and a contact is there) and the archived tabs (taken off the strip, their
+  read only, one who has not written yet made from the section's new one, left out until WhatsApp is linked or email signed in, in Settings) and the archived tabs (taken off the strip, their
   sessions kept). Only one is ever shown; the toggles swap it, each closing it on its
   own click (`use-lanes.ts`). No pinning, no reordering. Which lane is shown and its width are the
   window's layout storage. The tab strip is the agent, shell and editor tabs of the repository or a
@@ -290,7 +290,9 @@ per-line decision is for an agent.
   menu and bar), a contact's message or mail from its row in the contact's tab: a new tab of the agent picked, with it as the
   first prompt. Each has one session per project, and a session one of each kind: once linked, those
   places offer "Open Session", and the session's tab "Open Issue", "Open Pull/Merge Request" or
-  "Open Contact". TET only reads WhatsApp and mail: it sends nothing there, not even a read receipt,
+  "Open Contact". Where the project has an issue tracker, a contact's message also goes to an agent
+  that makes an issue of it ("Create Issue with Agent"), its session linked to that issue, never to
+  the contact. TET only reads WhatsApp and mail: it sends nothing there, not even a read receipt,
   and opens every mail folder read-only, so no mail turns seen.
 - **Split view**: up to four panes in fixed presets, reached only by dragging a tab onto a snap
   zone. Every rule is in `src/renderer/tabs/pane-layout.ts`, the state in

@@ -3,6 +3,7 @@ import {
   getContentType,
   isLidUser,
   isPnUser,
+  jidEncode,
   jidNormalizedUser,
   normalizeMessageContent,
   PSA_WID,
@@ -42,6 +43,11 @@ export function userJid(jid: string): string {
 /** The number a phone-number id holds; none for a LID. */
 export function phoneOf(jid: string): string | undefined {
   return isPnUser(jid) ? jid.slice(0, jid.indexOf("@")).split(":")[0] : undefined;
+}
+
+/** The id WhatsApp names a number's chat by, `phoneOf`'s other way round. */
+export function phoneJidOf(phone: string): string {
+  return jidEncode(phone, "s.whatsapp.net");
 }
 
 /** A message of a direct chat, as the store takes it: whose chat (and its other id, the LID or the

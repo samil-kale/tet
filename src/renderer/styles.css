@@ -1909,10 +1909,10 @@ button.change-request-check:hover {
 }
 
 /* A message's card (`MessageCard`) in its tab's thread (`.tracked-main`): as wide as what it holds,
-   the contact's on the left, the user's own on the right. */
+   between 35% and 85% of it, the contact's on the left, the user's own on the right. */
 .message-card {
   align-self: flex-start;
-  min-width: 0;
+  min-width: 35%;
   max-width: 85%;
 }
 
