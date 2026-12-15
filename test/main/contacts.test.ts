@@ -491,8 +491,12 @@ describe("ContactStore", () => {
       store.messages(id, undefined, 10).messages.map((message) => message.text),
       ["m"],
     );
+    store.addOwnEmail("Alias@Me.example");
+    store.flush();
+    assert.equal(storeIn(dir).isOwnEmail("alias@me.example"), true);
     store.wipe("mail");
     assert.equal(store.folderState("INBOX"), undefined);
+    assert.equal(store.isOwnEmail("alias@me.example"), false);
     const again = storeIn(dir);
     const contact = again.contact(id);
     assert.deepEqual([contact.name, contact.company, contact.notes, contact.projects], ["Mira", "Acme", "Calls on Fridays", ["p1"]]);
@@ -527,6 +531,8 @@ interface ServerMail {
   attachment?: string;
   /** Marked deleted, not yet expunged. */
   deleted?: true;
+  /** Gmail's labels, as X-GM-LABELS names them. */
+  labels?: string[];
 }
 
 /** An IMAP server faked as ImapFlow speaks to it: its folders, its mails, what it was asked. */
@@ -601,6 +607,7 @@ function fakeServer(folders: { path: string; specialUse?: string }[], mails: Ser
             bodyStructure: structure,
             headers: Buffer.from(entry.headers ?? ""),
             internalDate: entry.at,
+            labels: entry.labels && new Set(entry.labels),
           };
         }
       },
@@ -707,6 +714,53 @@ describe("mailConnection", () => {
     server.log.length = 0;
     await readOnce(store, server);
     assert.ok(!server.log.includes("search INBOX or"));
+  });
+
+  it("learns an address the account sent from as its own, reading anew what came to it as unread", async () => {
+    const store = storeIn(tempDir("contacts-mail"));
+    const alias = store.ensureMail("alias@me.example", "");
+    store.update(store.ownerOf(alias), { name: "Alias" });
+    const mails: ServerMail[] = [{ folder: "INBOX", uid: 1, from: "mira@acme.example", to: ["alias@me.example"], at: recent(3) }];
+    const server = fakeServer([INBOX, SENT], mails);
+    await readOnce(store, server);
+    assert.deepEqual(
+      store.contacts().map((contact) => contact.name),
+      ["Alias"],
+      "to an address not yet known as the account's, the mail is that contact's",
+    );
+    mails.push({ folder: "Sent", uid: 1, from: "alias@me.example", to: ["jan@other.example"], at: recent(0) });
+    server.log.length = 0;
+    await readOnce(store, server);
+    assert.equal(store.isOwnEmail("ALIAS@me.example"), true);
+    assert.ok(server.log.includes("search INBOX since"), "the inbox read anew");
+    const mira = store
+      .contacts()
+      .find((contact) => contact.addresses.some((address) => address.channel === "mail" && address.email === "mira@acme.example"));
+    assert.ok(mira);
+    assert.equal(store.messages(mira.id, undefined, 10).messages.length, 1);
+    assert.equal(mira.unread, true);
+    assert.equal(store.messages(store.ownerOf(alias), undefined, 10).messages.length, 1, "the contact it was taken as keeps it");
+    server.log.length = 0;
+    await readOnce(store, server);
+    assert.ok(!server.log.includes("search INBOX since"), "read anew once");
+  });
+
+  it("learns the account's own address from Gmail's Sent label, before taking the mails read with it", async () => {
+    const store = storeIn(tempDir("contacts-mail"));
+    const server = fakeServer(
+      [INBOX, { path: "[Gmail]/All Mail", specialUse: "\\All" }, { path: "[Gmail]/Sent Mail", specialUse: "\\Sent" }],
+      [
+        { folder: "[Gmail]/All Mail", uid: 1, from: "mira@acme.example", to: ["alias@me.example"], at: recent(2) },
+        { folder: "[Gmail]/All Mail", uid: 2, from: "alias@me.example", to: ["jan@other.example"], at: recent(1), labels: ["\\Sent"] },
+      ],
+    );
+    await readOnce(store, server);
+    assert.equal(store.isOwnEmail("alias@me.example"), true);
+    assert.deepEqual(
+      store.contacts().map((contact) => contact.addresses.map((address) => address.channel === "mail" && address.email)),
+      [["mira@acme.example"]],
+    );
+    assert.equal(server.log.filter((entry) => entry.endsWith(" since")).length, 1, "nothing read before, nothing read anew");
   });
 
   it("takes no mail marked deleted", async () => {

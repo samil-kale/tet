@@ -35,17 +35,18 @@ async function textOf(content: NodeJS.ReadableStream): Promise<string> {
 
 /**
  * The folders a mailbox's mail lies in: Gmail's All Mail alone where the server has it, else the
- * inbox, the sent mail and the archive. The first is the one idled on.
+ * inbox, the sent mail (`sent`) and the archive. The first is the one idled on.
  */
-async function foldersOf(client: ImapFlow): Promise<string[]> {
+async function foldersOf(client: ImapFlow): Promise<{ folders: string[]; sent: string | undefined }> {
   const list = await client.list();
   const all = list.find((folder) => folder.specialUse === "\\All");
   if (all) {
-    return [all.path];
+    return { folders: [all.path], sent: undefined };
   }
   const inbox = list.find((folder) => folder.specialUse === "\\Inbox")?.path ?? "INBOX";
-  const others = ["\\Sent", "\\Archive"].flatMap((use) => list.find((folder) => folder.specialUse === use)?.path ?? []);
-  return [inbox, ...others];
+  const sent = list.find((folder) => folder.specialUse === "\\Sent")?.path;
+  const archive = list.find((folder) => folder.specialUse === "\\Archive")?.path;
+  return { folders: [inbox, ...[sent, archive].flatMap((path) => path ?? [])], sent };
 }
 
 /** What `read` answers on the folder, selected read-only (EXAMINE) until it is done; undefined where
@@ -79,6 +80,8 @@ export function mailConnection(
   let account: MailAccount | undefined;
   let days = 30;
   let folders: string[] = [];
+  /** The sent mail, where it is one of `folders`. */
+  let sent: string | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
   let running: Promise<void> | undefined;
   let again = false;
@@ -92,6 +95,12 @@ export function mailConnection(
 
   /** Where a kept mail's fetched attachments lie, each part a folder of its own. */
   const attachmentsDir = (addressId: number, messageId: string): string => path.join(store().mediaDir(addressId), safeFileName(messageId));
+
+  /** Whether the address is the account's: the one signed in with, or one it sent mail from. */
+  const isOwn = (email: string): boolean => email.toLowerCase() === account?.email.toLowerCase() || store().isOwnEmail(email);
+
+  /** Whether the account sent the mail: it lies in the sent mail, or carries Gmail's Sent label. */
+  const isSent = (folder: string, message: FetchMessageObject): boolean => folder === sent || message.labels?.has("\\Sent") === true;
 
   /** A fetched mail as kept; its text read from its text part, HTML read as text. */
   const storedMail = async (
@@ -119,7 +128,7 @@ export function mailConnection(
       channel: "mail",
       id: mailIdOf(envelope.messageId, uidValidity, message.uid),
       at: Number.isFinite(at) ? at : Date.now(),
-      fromMe: from.email.toLowerCase() === account?.email.toLowerCase(),
+      fromMe: isOwn(from.email),
       text,
       subject: envelope.subject ?? "",
       from,
@@ -136,7 +145,8 @@ export function mailConnection(
   /**
    * The mails of `uids` in the selected folder, each to every known address it names; where it names
    * none, from a new sender to a folder that takes them (`newSenders`), its sender made one. `read`
-   * marks them seen in TET, as what a first look finds.
+   * marks them seen in TET, as what a first look finds. The sender of a mail the account sent is one
+   * of its own addresses (`isOwn`), never a contact's; answers whether one was new.
    */
   const take = async (
     connected: ImapFlow,
@@ -144,20 +154,28 @@ export function mailConnection(
     uidValidity: string,
     uids: number[],
     { newSenders, read }: { newSenders: boolean; read: boolean },
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     if (uids.length === 0) {
-      return;
+      return false;
     }
     const fetched: FetchMessageObject[] = [];
     // Collected first: ImapFlow runs no other command while a fetch streams.
     for await (const message of connected.fetch(
       uids,
-      { uid: true, envelope: true, bodyStructure: true, internalDate: true, headers: MAIL_HEADERS },
+      { uid: true, envelope: true, bodyStructure: true, internalDate: true, headers: MAIL_HEADERS, labels: true },
       { uid: true },
     )) {
       fetched.push(message);
     }
-    const own = account?.email.toLowerCase();
+    // Learned before any is taken: a mail among them may be to one of them.
+    let learned = false;
+    for (const message of fetched) {
+      const sender = personOf(message.envelope?.from?.[0]).email;
+      if (sender !== "" && isSent(folder, message) && !isOwn(sender)) {
+        store().addOwnEmail(sender);
+        learned = true;
+      }
+    }
     for (const message of fetched) {
       const envelope = message.envelope;
       if (!envelope) {
@@ -166,10 +184,10 @@ export function mailConnection(
       const from = personOf(envelope.from?.[0]);
       const people = [...(envelope.from ?? []), ...(envelope.to ?? []), ...(envelope.cc ?? [])]
         .map(personOf)
-        .filter((person) => person.email !== "" && person.email.toLowerCase() !== own);
+        .filter((person) => person.email !== "" && !isOwn(person.email));
       const addresses = new Set(people.flatMap((person) => store().mailAddressOf(person.email) ?? []));
       if (addresses.size === 0) {
-        if (!newSenders || from.email === "" || from.email.toLowerCase() === own || isBulk(headersOf(message.headers))) {
+        if (!newSenders || from.email === "" || isOwn(from.email) || isBulk(headersOf(message.headers))) {
           continue;
         }
         addresses.add(store().ensureMail(from.email, from.name));
@@ -179,18 +197,25 @@ export function mailConnection(
         addresses.forEach((id) => store().addMessages(id, [stored], read));
       }
     }
+    return learned;
   };
 
-  /** Each folder's mails since it was last read; a folder read the first time, or anew, from the
-   *  last `days` on. */
-  const readFolders = async (connected: ImapFlow): Promise<void> => {
-    // The first, idled on, last: its selection stays.
-    for (const folder of [...folders].reverse()) {
+  /**
+   * Each folder's mails since it was last read; a folder read the first time, or anew, from the last
+   * `days` on. `reread` reads every folder from there, marking none of it read: what it finds now went
+   * unseen. Answers whether an own address was new.
+   */
+  const readFolders = async (connected: ImapFlow, reread: boolean): Promise<boolean> => {
+    let learned = false;
+    // The sent mail first, naming the account's own addresses before the rest is taken; the first,
+    // idled on, last: its selection stays.
+    const rest = folders.filter((folder) => folder !== sent).reverse();
+    for (const folder of sent === undefined ? rest : [sent, ...rest]) {
       await inFolder(connected, folder, async (mailbox) => {
         const uidValidity = String(mailbox.uidValidity);
         const stored = store().folderState(folder);
         // Where the server numbered its mails anew, nothing read before counts.
-        const since = stored?.uidValidity === uidValidity ? stored.lastUid : undefined;
+        const since = !reread && stored?.uidValidity === uidValidity ? stored.lastUid : undefined;
         const found =
           since === undefined
             ? await connected.search({ since: new Date(Date.now() - days * DAY_MS), deleted: false }, { uid: true })
@@ -199,11 +224,15 @@ export function mailConnection(
               : [];
         // `n:*` names the newest mail even where it is older than `n`.
         const uids = (found || []).filter((uid) => since === undefined || uid > since);
-        await take(connected, folder, uidValidity, uids, { newSenders: folder === folders[0], read: since === undefined });
+        const read = since === undefined && !reread;
+        if (await take(connected, folder, uidValidity, uids, { newSenders: folder === folders[0], read })) {
+          learned = true;
+        }
         const lastUid = uids.reduce((newest, uid) => Math.max(newest, uid), Math.max(mailbox.uidNext - 1, since ?? 0));
         store().setFolderState(folder, { uidValidity, lastUid });
       });
     }
+    return learned;
   };
 
   /**
@@ -234,10 +263,11 @@ export function mailConnection(
     }
   };
 
-  /** The older mails of every address whose contact the user touched, searched for once. */
+  /** The older mails of every address whose contact the user touched, searched for once; but the
+   *  account's own, whose mails are all of them. */
   const readHistory = async (connected: ImapFlow): Promise<void> => {
     for (const address of store().mailAddresses()) {
-      if (!address.kept || address.history) {
+      if (!address.kept || address.history || isOwn(address.email)) {
         continue;
       }
       for (const folder of folders) {
@@ -262,7 +292,11 @@ export function mailConnection(
     if (!connected) {
       return;
     }
-    await readFolders(connected);
+    const readBefore = folders.some((folder) => store().folderState(folder) !== undefined);
+    if ((await readFolders(connected, false)) && readBefore) {
+      // Mails read before to an own address learned now were taken as to someone else.
+      await readFolders(connected, true);
+    }
     await dropGone(connected);
     // Last, as it ends back on the folder idled on.
     await readHistory(connected);
@@ -322,7 +356,7 @@ export function mailConnection(
         return { ok: false, refused: failed.authenticationFailed === true, error: failed.responseText || errorMessage(error) };
       }
       try {
-        folders = await foldersOf(started);
+        ({ folders, sent } = await foldersOf(started));
       } catch (error) {
         started.close();
         return { ok: false, refused: false, error: errorMessage(error) };

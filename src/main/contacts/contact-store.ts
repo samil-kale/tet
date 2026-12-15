@@ -112,6 +112,8 @@ interface ContactsFile {
   names: Record<string, string>;
   /** Each mail folder read, by its path. */
   folders: Record<string, FolderState>;
+  /** The mail account's addresses besides the one signed in with, lower case: each it sent mail from. */
+  ownEmails: string[];
 }
 
 function strings(value: unknown): string[] {
@@ -293,7 +295,7 @@ export class ContactStore {
     private readonly failed: (error: unknown) => void = () => undefined,
   ) {
     const parsed = readJson(this.contactsFile());
-    const file: ContactsFile = { nextId: 1, nextAddressId: 1, contacts: {}, addresses: {}, names: {}, folders: {} };
+    const file: ContactsFile = { nextId: 1, nextAddressId: 1, contacts: {}, addresses: {}, names: {}, folders: {}, ownEmails: [] };
     if (isRecord(parsed)) {
       for (const [id, value] of Object.entries(isRecord(parsed.addresses) ? parsed.addresses : {})) {
         const record = addressRecordOf(value);
@@ -330,6 +332,7 @@ export class ContactStore {
           file.folders[folder] = { uidValidity: state.uidValidity as string, lastUid: state.lastUid };
         }
       }
+      file.ownEmails = strings(parsed.ownEmails).map((email) => email.toLowerCase());
     }
     this.file = file;
     for (const [id, record] of Object.entries(file.addresses)) {
@@ -637,6 +640,19 @@ export class ContactStore {
   setFolderState(folder: string, state: FolderState): void {
     this.file.folders[folder] = state;
     this.touchContacts();
+  }
+
+  /** Whether the mail account sent mail from the address (`addOwnEmail`). */
+  isOwnEmail(email: string): boolean {
+    return this.file.ownEmails.includes(email.toLowerCase());
+  }
+
+  /** An address the mail account sent mail from: a mail naming it names the user, never a contact. */
+  addOwnEmail(email: string): void {
+    if (!this.isOwnEmail(email)) {
+      this.file.ownEmails.push(email.toLowerCase());
+      this.touchContacts();
+    }
   }
 
   /** How many of the address's messages are kept: `MAX_MAILS` of a mail address, `MAX_MESSAGES` else. */
@@ -1047,6 +1063,7 @@ export class ContactStore {
     }
     if (channel === "mail") {
       this.file.folders = {};
+      this.file.ownEmails = [];
     }
     this.contactsDirty = true;
     this.flush();
