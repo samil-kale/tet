@@ -68,6 +68,7 @@ import {
 } from "../../src/main/providers/tracker";
 import {
   ApiError,
+  apiError,
   fieldContext,
   firstNodes,
   graphqlError,
@@ -804,6 +805,14 @@ describe("the issues of a tracker", () => {
     assert.equal(graphqlError({ errors: [] }), undefined);
     assert.equal(graphqlError({ errors: [{ message: "No permission" }, { message: "Other" }] }), "No permission; Other");
     assert.equal(graphqlError({ errors: [{}] }), "The host refused the request");
+  });
+
+  it("reads what a refusal said, else its status line, with the standard reason where it has none", async () => {
+    const json = { headers: { "content-type": "application/json" } };
+    assert.equal(await apiError(new Response('{"message":"No permission"}', { status: 403, ...json })), "No permission (403 Forbidden)");
+    assert.equal(await apiError(new Response("<html>", { status: 502 })), "502 Bad Gateway");
+    assert.equal(await apiError(new Response("<html>", { status: 502, statusText: "Proxy Down" })), "502 Proxy Down");
+    assert.equal(await apiError(new Response("", { status: 599 })), "599");
   });
 
   it("shows a GitHub upload by its kind", () => {

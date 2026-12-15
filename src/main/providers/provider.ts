@@ -1,3 +1,4 @@
+import { STATUS_CODES } from "node:http";
 import { net } from "electron";
 import type {
   ChangeRequest,
@@ -567,9 +568,10 @@ function withPage(url: string, page: number): string {
   return next.toString();
 }
 
-/** Both APIs put their reason in a `message` field; the status line is the fallback. */
-async function apiError(response: Response): Promise<string> {
-  const status = `${response.status} ${response.statusText}`.trim();
+/** Both APIs put their reason in a `message` field; the status line is the fallback, its reason
+ *  phrase the standard one where the response has none (HTTP/2 sends none). */
+export async function apiError(response: Response): Promise<string> {
+  const status = `${response.status} ${response.statusText || (STATUS_CODES[response.status] ?? "")}`.trim();
   try {
     const body = (await response.json()) as { message?: unknown };
     if (typeof body.message === "string" && body.message !== "") {
