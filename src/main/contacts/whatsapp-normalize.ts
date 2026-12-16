@@ -6,11 +6,11 @@ import {
   jidEncode,
   jidNormalizedUser,
   normalizeMessageContent,
+  proto,
   PSA_WID,
   toNumber,
   WAMessageStubType,
   type Contact,
-  type proto,
   type WAMessage,
   type WAMessageUpdate,
 } from "baileys";
@@ -74,6 +74,15 @@ const SKIPPED = new Set<string>([
   "messageContextInfo",
   "encEventResponseMessage",
   "secretEncryptedMessage",
+]);
+
+/** How a message names another whose picture or video it carries again in a higher quality (an HD
+ *  photo's second upload): the phone shows the two as one, with this one's media. */
+const COPIES = new Set<proto.MessageAssociation.AssociationType | null | undefined>([
+  proto.MessageAssociation.AssociationType.HD_IMAGE_DUAL_UPLOAD,
+  proto.MessageAssociation.AssociationType.HD_VIDEO_DUAL_UPLOAD,
+  proto.MessageAssociation.AssociationType.ORIGINAL_IMAGE_DUAL_UPLOAD,
+  proto.MessageAssociation.AssociationType.ORIGINAL_VIDEO_DUAL_UPLOAD,
 ]);
 
 /** A protobuf number, as Baileys hands it: a number, or a Long. */
@@ -153,8 +162,16 @@ export function contentOf(message: proto.IMessage | null | undefined): Content |
   return READERS[type]?.(content) ?? { text: "[Message]" };
 }
 
+/** The id of the message whose media `message` carries again in a higher quality (`COPIES`); none
+ *  for any other. */
+function copyOf(message: proto.IMessage | null | undefined): string | undefined {
+  const association = message?.messageContextInfo?.messageAssociation;
+  return (COPIES.has(association?.associationType) && association?.parentMessageKey?.id) || undefined;
+}
+
 /** A message of a direct chat as kept; undefined for anything else (a group's, a system notice, a
- *  reaction, an edit or deletion, which `messageChange` reads). */
+ *  reaction, an edit or deletion, which `messageChange` reads). A copy of another's media in a higher
+ *  quality (`COPIES`) is kept as that one, by its id (`mediaCopy`). */
 export function incomingMessage(message: WAMessage): IncomingMessage | undefined {
   const { key } = message;
   if (!isDirectChat(key.remoteJid) || !key.id || message.messageStubType) {
@@ -164,15 +181,17 @@ export function incomingMessage(message: WAMessage): IncomingMessage | undefined
   if (!content) {
     return undefined;
   }
+  const copied = copyOf(message.message);
   const stored: StoredWhatsAppMessage = {
     channel: "whatsapp",
-    id: key.id,
+    id: copied ?? key.id,
     at: toNumber(message.messageTimestamp ?? 0) * 1000,
     fromMe: key.fromMe === true,
     text: content.text,
     ...(content.media && {
       media: content.media,
       source: JSON.stringify({ key, message: message.message }, BufferJSON.replacer),
+      ...(copied && { mediaCopy: true }),
     }),
   };
   return {

@@ -36,6 +36,9 @@ export type HostEvent =
  */
 export interface StoredWhatsAppMessage extends Omit<WhatsAppMessage, "addressId"> {
   source?: string;
+  /** Its `media` and `source` are its copy's in a higher quality, a message of its own naming it
+   *  (`incomingMessage`), which the message's own media never replaces. */
+  mediaCopy?: true;
 }
 
 /**

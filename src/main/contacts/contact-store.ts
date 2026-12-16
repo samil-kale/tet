@@ -262,6 +262,7 @@ function shown(addressId: number, message: StoredMessage): ContactMessage {
   }
   const copy: Partial<StoredWhatsAppMessage> & WhatsAppMessage = { ...message, id, addressId };
   delete copy.source;
+  delete copy.mediaCopy;
   return copy;
 }
 
@@ -686,9 +687,9 @@ export class ContactStore {
   }
 
   /**
-   * Messages of the address, new or newer than those kept, merged in by id, oldest first. Its preview
-   * follows its newest; one of the user's own marks it read up to it, and so does `read`, for what a
-   * first look at an address finds.
+   * Messages of the address, new or newer than those kept, merged in by id (`merged`), oldest first.
+   * Its preview follows its newest; one of the user's own marks it read up to it, and so does `read`,
+   * for what a first look at an address finds.
    */
   addMessages(addressId: number, added: StoredMessage[], read = false): void {
     if (added.length === 0) {
@@ -696,7 +697,7 @@ export class ContactStore {
     }
     const byId = new Map(this.messagesOf(addressId).map((message) => [message.id, message]));
     for (const message of added) {
-      byId.set(message.id, { ...byId.get(message.id), ...message });
+      byId.set(message.id, this.merged(addressId, byId.get(message.id), message));
     }
     const messages = [...byId.values()].sort(compare).slice(-this.maxMessagesOf(addressId));
     this.cache.set(addressId, messages);
@@ -711,6 +712,29 @@ export class ContactStore {
       record.readAt = readUpTo;
     }
     this.touchContacts();
+  }
+
+  /**
+   * `message` merged into the one kept under its id. A WhatsApp message's copy in a higher quality
+   * (`mediaCopy`) gives it its media alone, arriving before or after it: the message's own media
+   * replaces no copy's, and is deleted where it was fetched already.
+   */
+  private merged(addressId: number, kept: StoredMessage | undefined, message: StoredMessage): StoredMessage {
+    if (kept?.channel !== "whatsapp" || message.channel !== "whatsapp") {
+      return { ...kept, ...message };
+    }
+    if (!message.mediaCopy) {
+      return kept.mediaCopy ? { ...kept, ...message, media: kept.media, source: kept.source, mediaCopy: true } : { ...kept, ...message };
+    }
+    const replaced: StoredWhatsAppMessage = { ...kept, media: message.media, source: message.source, mediaCopy: true };
+    if (!kept.mediaCopy) {
+      if (kept.media) {
+        fs.rmSync(path.join(this.mediaDir(addressId), mediaFileName(kept.id, kept.media.mimetype, kept.media.fileName)), { force: true });
+      }
+      // Gone was the message's own media, not its copy's.
+      delete replaced.mediaGone;
+    }
+    return replaced;
   }
 
   /** Every kept mail, read past the cache: checking them all would push out the addresses in use. */

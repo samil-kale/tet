@@ -4,7 +4,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, describe, it } from "node:test";
-import { WAMessageStubType, type BaileysEventMap, type WAMessage, type WAMessageUpdate } from "baileys";
+import { proto, WAMessageStubType, type BaileysEventMap, type WAMessage, type WAMessageUpdate } from "baileys";
 import type { ImapFlow, MessageStructureObject } from "imapflow";
 import { ContactStore, MAX_MAILS } from "../../src/main/contacts/contact-store";
 import { Contacts } from "../../src/main/contacts/contacts";
@@ -20,7 +20,7 @@ import type {
   StoredWhatsAppMessage,
 } from "../../src/main/contacts/protocol";
 import { whatsappConnection } from "../../src/main/contacts/whatsapp-connection";
-import { incomingMessage, isDirectChat, messageChange, phoneOf } from "../../src/main/contacts/whatsapp-normalize";
+import { incomingMessage, isDirectChat, messageChange, phoneOf, sourceMessage } from "../../src/main/contacts/whatsapp-normalize";
 import { addressWords, type MailAccount, type MailStatus, type WhatsAppStatus } from "../../src/shared/types/contacts";
 import { deferred, forkedUtilities, forkUtilitiesInProcess, tempDir } from "../helpers";
 
@@ -90,6 +90,42 @@ describe("whatsapp-normalize", () => {
     assert.deepEqual(voice?.message.media, { kind: "voice", mimetype: "audio/ogg", seconds: 12 });
     const document = incomingMessage(waMessage(PN, { documentMessage: { fileName: "offer.pdf" } }));
     assert.deepEqual(document?.message.media, { kind: "document", fileName: "offer.pdf" });
+  });
+
+  it("reads a picture's copy in a higher quality as the message it names, with the copy's media", () => {
+    const hd = incomingMessage(
+      waMessage(
+        PN,
+        {
+          messageContextInfo: {
+            messageAssociation: {
+              associationType: proto.MessageAssociation.AssociationType.HD_IMAGE_DUAL_UPLOAD,
+              parentMessageKey: { remoteJid: PN, id: "SD" },
+            },
+          },
+          associatedChildMessage: { message: { imageMessage: { caption: "The invoice", mimetype: "image/jpeg", fileLength: 900 } } },
+        },
+        { messageTimestamp: 1_700_000_003 },
+      ),
+    );
+    assert.equal(hd?.message.id, "SD");
+    assert.equal(hd?.message.text, "The invoice");
+    assert.deepEqual(hd?.message.media, { kind: "image", mimetype: "image/jpeg", size: 900 });
+    assert.equal(hd?.message.mediaCopy, true);
+    assert.equal((sourceMessage(hd?.message.source ?? "{}").key as { id?: string }).id, "M1", "fetched as the copy");
+    const album = incomingMessage(
+      waMessage(PN, {
+        messageContextInfo: {
+          messageAssociation: {
+            associationType: proto.MessageAssociation.AssociationType.MEDIA_ALBUM,
+            parentMessageKey: { remoteJid: PN, id: "ALBUM" },
+          },
+        },
+        associatedChildMessage: { message: { imageMessage: { mimetype: "image/jpeg" } } },
+      }),
+    );
+    assert.equal(album?.message.id, "M1", "an album's picture is one of its own");
+    assert.equal(album?.message.mediaCopy, undefined);
   });
 
   it("unwraps a disappearing message, and words what it shows no other way", () => {
@@ -322,6 +358,40 @@ describe("ContactStore", () => {
     assert.deepEqual(gone(store), ["a"]);
     store.flush();
     assert.deepEqual(gone(storeIn(dir)), ["a"]);
+  });
+
+  it("shows a picture and its copy in a higher quality as one, with the copy's media, whichever came first", () => {
+    const dir = tempDir("contacts-store");
+    const store = storeIn(dir);
+    const address = store.ensureWhatsApp(PN, undefined, PHONE);
+    const id = store.ownerOf(address);
+    const sd = (name: string): StoredWhatsAppMessage =>
+      chat(name, 1, { text: "The invoice", media: { kind: "image", mimetype: "image/jpeg", size: 30 }, source: "sd" });
+    const hd = (name: string): StoredWhatsAppMessage =>
+      chat(name, 2, { text: "The invoice", media: { kind: "image", mimetype: "image/jpeg", size: 900 }, source: "hd", mediaCopy: true });
+    const fetched = path.join(store.mediaDir(address), "first.jpg");
+    fs.mkdirSync(path.dirname(fetched), { recursive: true });
+    fs.writeFileSync(fetched, "sd");
+    store.addMessages(address, [sd("first")]);
+    store.setMediaGone(address, "first");
+    store.setDone(id, `${address}:first`, true);
+    store.addMessages(address, [hd("first")]);
+    store.addMessages(address, [hd("second"), sd("second")]);
+    store.addMessages(address, [sd("first"), hd("second")]);
+    const { messages } = store.messages(id, undefined, 10);
+    assert.deepEqual(
+      messages.map(
+        (message) => message.channel === "whatsapp" && [message.id, message.at, message.media?.size, message.mediaGone, message.done],
+      ),
+      [
+        [`${address}:first`, chat("", 1).at, 900, undefined, true],
+        [`${address}:second`, chat("", 1).at, 900, undefined, undefined],
+      ],
+    );
+    assert.ok(messages.every((message) => !("mediaCopy" in message)));
+    const second = store.message(id, `${address}:second`)?.message;
+    assert.equal(second?.channel === "whatsapp" ? second.source : undefined, "hd", "fetched as the copy");
+    assert.equal(fs.existsSync(fetched), false, "the picture fetched before is fetched again, as the copy");
   });
 
   it("hands an agent a WhatsApp message's day up to it, and a mail's thread", () => {
