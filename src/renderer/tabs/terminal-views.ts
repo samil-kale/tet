@@ -10,6 +10,7 @@ import { CONTROL_START_SIZE } from "../../shared/ctl";
 import { errorMessage } from "../../shared/errors";
 import { refKeyOf } from "../../shared/types/project";
 import type { ProjectRef } from "../../shared/types/project";
+import { typedKeys } from "../../shared/types/terminals";
 import { dropAnnotating, isAnnotating, startAnnotating, stopAnnotating } from "./annotate-views";
 import { createFileLinkProvider } from "./links/file-links";
 import { endLinkHover } from "./links/link-provider";
@@ -212,17 +213,9 @@ async function pasteClipboard(view: TerminalView): Promise<void> {
   }
 }
 
-/**
- * Types text into the tab as keystrokes, not as a paste, which an agent may fold into a placeholder
- * that cannot be added to ("[Pasted text #1 +3 lines]"): a line break is the agent's Shift+Enter
- * (`shiftEnter`; a plain Enter would submit), any other control character a space.
- */
+/** Types text into the tab as keystrokes (`typedKeys`). */
 function typeText(view: TerminalView, text: string): void {
-  const typed = text
-    .split("\n")
-    .map((line) => line.replace(/\p{Cc}/gu, " "))
-    .join(view.shiftEnter ?? " ");
-  window.tet.tabs.input(view.ref, view.tabId, typed);
+  window.tet.tabs.input(view.ref, view.tabId, typedKeys(text, view.shiftEnter));
 }
 
 /** Copies the selection and clears it; false when there is none. */

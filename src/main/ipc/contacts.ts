@@ -13,6 +13,7 @@ import {
   createContactIssue,
   mergeContacts,
   sendContactToAgent,
+  sendContactToSession,
   updateContact,
   type ContactDeps,
 } from "../contact-sessions";
@@ -46,6 +47,9 @@ export function registerContactsIpc({
   handle("contacts:create", (_event, contact: NewContact) => createContact(deps, contact));
   handle("contacts:send-to-agent", (_event, ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) =>
     sendContactToAgent(deps, ref, contactId, messageId, agentId),
+  );
+  handle("contacts:send-to-session", (_event, projectId: string, contactId: number, messageId: string) =>
+    sendContactToSession(deps, projectId, contactId, messageId),
   );
   handle("contacts:create-issue", (_event, ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) =>
     createContactIssue(deps, ref, contactId, messageId, agentId),

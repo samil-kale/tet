@@ -13,21 +13,24 @@ import {
   type NewContact,
   type WhatsAppMessage,
 } from "../shared/types/contacts";
+import type { ActionResult } from "../shared/types/action";
 import type { ProjectRef } from "../shared/types/project";
 import type { HandoverResult } from "../shared/types/terminals";
 import type { Contacts } from "./contacts/contacts";
 import type { ContactOps } from "./ctl/ctl-verb";
 import type { AgentMessage } from "./contacts/protocol";
 import type { ProjectStore } from "./store/project-store";
+import { notOpenMessage } from "./store/resolved-ref";
 import type { SettingsAccess } from "./store/settings";
 import type { SessionManagerRegistry } from "./terminals/session-registry";
 import type { InitialFile } from "./terminals/tab-state";
-import { sendFileToAgent } from "./tracked";
+import { linkedSessions, sendFileToAgent } from "./tracked";
 
 /**
  * What the contacts do beyond reading them: a contact's message sent to an agent, as an issue is
- * (`sendFileToAgent`), or to make an issue of, and the changes that move its session — taken off a
- * project, or merged into another contact, whose session it becomes where that one has none.
+ * (`sendFileToAgent`), into the contact's session, or to make an issue of, and the changes that move
+ * its session — taken off a project, or merged into another contact, whose session it becomes where
+ * that one has none.
  */
 export interface ContactDeps {
   settings: SettingsAccess;
@@ -197,6 +200,40 @@ export function sendContactToAgent(
 ): Promise<HandoverResult> {
   const read = () => contactMessageFile(deps, ref, contactId, messageId, "contactMessage");
   return sendFileToAgent(deps, ref, { link: { kind: "contact", number: contactId }, name: "the contact" }, read, agentId, sandboxOnly);
+}
+
+/**
+ * The contact's message typed into the contact's session in the project, without Enter, as
+ * `sendContactToAgent` hands it to a new tab (TabSessionManager.typeFile): an archived session reopened
+ * first, one not running typed into once it runs. Refused for a contact not in the project or without
+ * a session there.
+ */
+export async function sendContactToSession(
+  deps: ContactDeps,
+  projectId: string,
+  contactId: number,
+  messageId: string,
+): Promise<ActionResult> {
+  try {
+    const file = await contactMessageFile(deps, { projectId }, contactId, messageId, "contactMessage");
+    const session = linkedSessions(deps, projectId, "contact")[contactId];
+    if (!session) {
+      throw new Error("The contact has no session");
+    }
+    const manager = deps.tabManagers.get(session.ref);
+    if (!manager) {
+      throw new Error(notOpenMessage(deps.store, session.ref));
+    }
+    if (session.archived) {
+      const reopened = await manager.reopenArchived(session.tabId);
+      if (!reopened.ok) {
+        return reopened;
+      }
+    }
+    return manager.typeFile(session.tabId, file);
+  } catch (error) {
+    return failure(error);
+  }
 }
 
 /**

@@ -241,6 +241,7 @@ const api: TETApi = {
     markRead: (contactId, at) => send("contacts:mark-read", contactId, at),
     setDone: (contactId, messageId, done) => invoke("contacts:set-done", contactId, messageId, done),
     sendToAgent: (ref, contactId, messageId, agentId) => invoke("contacts:send-to-agent", ref, contactId, messageId, agentId),
+    sendToSession: (projectId, contactId, messageId) => invoke("contacts:send-to-session", projectId, contactId, messageId),
     createIssue: (ref, contactId, messageId, agentId) => invoke("contacts:create-issue", ref, contactId, messageId, agentId),
     media: (contactId, messageId) => invoke("contacts:media", contactId, messageId),
     picture: (addressId, size) => invoke("contacts:picture", addressId, size),

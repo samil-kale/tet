@@ -289,8 +289,9 @@ per-line decision is for an agent.
 - An issue or change request reaches an agent through "Send to Agent" (its row's menu, its tab's
   menu and bar), a contact's message or mail from its row in the contact's tab: a new tab of the agent picked, with it as the
   first prompt. Each has one session per project, and a session one of each kind: once linked, those
-  places offer "Open Session", and the session's tab "Open Issue", "Open Pull/Merge Request" or
-  "Open Contact". Where the project has an issue tracker, a contact's message also goes to an agent
+  places offer "Open Session" — but a contact's message, whose button then sends it into the
+  session ("Send to Session"), typed into its prompt without Enter once it runs — and the session's
+  tab "Open Issue", "Open Pull/Merge Request" or "Open Contact". Where the project has an issue tracker, a contact's message also goes to an agent
   that makes an issue of it ("Create Issue with Agent"), its session linked to that issue, never to
   the contact. TET only reads WhatsApp and mail: it sends nothing there, not even a read receipt,
   and opens every mail folder read-only, so no mail turns seen.

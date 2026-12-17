@@ -7,6 +7,7 @@ import {
   createContactIssue,
   mergeContacts,
   sendContactToAgent,
+  sendContactToSession,
   updateContact,
   type ContactDeps,
 } from "../../src/main/contact-sessions";
@@ -93,11 +94,13 @@ interface Made {
   file: { name: string; content: string; prompt: string; attachments?: string[] };
 }
 
-/** One repository with `tabs` on its strip; the contacts answer `agent` and keep `contacts`. */
+/** One repository with `tabs` on its strip and `archived` in its archive; the contacts answer `agent`
+ *  and keep `contacts`. */
 function depsWith(
   agent: AgentMessage,
   tabs: TabDescriptor[] = [],
   contacts: Contact[] = [CONTACT],
+  archived: TabDescriptor[] = [],
 ): {
   deps: ContactDeps;
   made: Made[];
@@ -106,7 +109,12 @@ function depsWith(
   moved: string[];
   updates: ContactChange[];
   created: NewContact[];
+  /** What happened to existing tabs, in order: reopened and typed into. */
+  acted: string[];
+  typed: Made["file"][];
 } {
+  const acted: string[] = [];
+  const typed: Made["file"][] = [];
   const made: Made[] = [];
   const links: LinkRef[] = [];
   const forgotten: { projectId: string; link: LinkRef }[] = [];
@@ -116,12 +124,21 @@ function depsWith(
   const manager = {
     at: { ref: REF },
     snapshot: () => tabs,
-    archivedSnapshot: () => [],
+    archivedSnapshot: () => archived,
     createTabOnFile: (agentId: AgentId, file: Made["file"]) => {
       made.push({ agentId, file });
       return { tabId: "new", agentId, title: "", status: "running" };
     },
     link: (_tabId: string, link: LinkRef) => links.push(link),
+    reopenArchived: async (tabId: string) => {
+      acted.push(`reopened ${tabId}`);
+      return { ok: true };
+    },
+    typeFile: (tabId: string, file: Made["file"]) => {
+      acted.push(`typed into ${tabId}`);
+      typed.push(file);
+      return { ok: true };
+    },
   };
   const texts = Object.fromEntries(PROMPT_IDS.map((id) => [id, ""])) as PromptTexts;
   const deps = {
@@ -148,7 +165,7 @@ function depsWith(
       },
     },
   } as unknown as ContactDeps;
-  return { deps, made, links, forgotten, moved, updates, created };
+  return { deps, made, links, forgotten, moved, updates, created, acted, typed };
 }
 
 describe("contactMessageMarkdown", () => {
@@ -208,6 +225,40 @@ describe("sendContactToAgent", () => {
     const result = await sendContactToAgent(deps, REF, 7, "1:c", "claude");
     assert.deepEqual(result, { ok: false, error: "The contact has a session already" });
     assert.equal(made.length, 0);
+  });
+});
+
+describe("sendContactToSession", () => {
+  const linked: TabDescriptor = { tabId: "t1", agentId: "claude", title: "", status: "running", linked: { contact: 7 } };
+
+  it("types the message's file into the contact's session, its media attached, linking nothing", async () => {
+    const { deps, acted, typed, made, links } = depsWith(CHAT, [linked]);
+    assert.deepEqual(await sendContactToSession(deps, "p1", 7, "1:c"), { ok: true });
+    assert.deepEqual(acted, ["typed into t1"]);
+    assert.equal(typed[0].name, "contact-7.md");
+    assert.equal(typed[0].content, contactMessageMarkdown(CHAT));
+    assert.deepEqual(typed[0].attachments, [CHAT.channel === "whatsapp" && CHAT.mediaPath]);
+    assert.match(typed[0].prompt, /`tet-ctl contacts-set-done 7 <message-id> on`, its id quoted for your shell: 1:c\n\nThe file:$/);
+    assert.equal(made.length, 0);
+    assert.deepEqual(links, []);
+  });
+
+  it("reopens an archived session first", async () => {
+    const { deps, acted } = depsWith(CHAT, [], [CONTACT], [linked]);
+    assert.deepEqual(await sendContactToSession(deps, "p1", 7, "1:c"), { ok: true });
+    assert.deepEqual(acted, ["reopened t1", "typed into t1"]);
+  });
+
+  it("refuses a contact without a session in the project", async () => {
+    const { deps, acted } = depsWith(CHAT);
+    assert.deepEqual(await sendContactToSession(deps, "p1", 7, "1:c"), { ok: false, error: "The contact has no session" });
+    assert.deepEqual(acted, []);
+  });
+
+  it("refuses a contact not in the project", async () => {
+    const { deps, acted } = depsWith({ ...CHAT, contact: { ...CONTACT, projects: ["p2"] } }, [linked]);
+    assert.deepEqual(await sendContactToSession(deps, "p1", 7, "1:c"), { ok: false, error: "The contact is not in this project" });
+    assert.deepEqual(acted, []);
   });
 });
 

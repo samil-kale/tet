@@ -52,6 +52,9 @@ export interface TabState extends TabDescriptor {
   /** A file the tab starts on, its `prompt` naming it as its first prompt: written at the first start,
    *  once it is known where the tab runs. Made `initialPrompt` then. */
   initialFile?: InitialFile;
+  /** Files whose prompts are typed into the running CLI once it looks ready (TabRuns.typeFile), each
+   *  written where it runs then; kept for its next start while it runs none. */
+  filesToType?: InitialFile[];
   /** Another agent's session this tab takes over (handOver), handed over as it is — never converted,
    *  so no format change of the agent's breaks it — and made its first prompt on its first start,
    *  once it is known where the tab runs. Dropped then, like `initialPrompt`. */

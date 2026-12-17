@@ -546,6 +546,10 @@ export interface TETApi {
      *  the contact once it has one. Refused for a contact not in the project or with a session there
      *  already. */
     sendToAgent: (ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) => Promise<HandoverResult>;
+    /** The message typed into the contact's session in the project without Enter, handed as `sendToAgent`
+     *  hands it: an archived session reopened first, one not running typed into once it runs. Refused
+     *  for a contact not in the project or without a session there, or a session waiting for an answer. */
+    sendToSession: (projectId: string, contactId: number, messageId: string) => Promise<ActionResult>;
     /** A new tab of the agent in the repository or worktree that makes an issue of the message on the
      *  project's tracker and links its session to it, handed the message as `sendToAgent` hands it; the
      *  contact's session is left alone. Refused for a contact not in the project. */

@@ -195,6 +195,17 @@ export async function sendContactToAgent(ref: ProjectRef, contactId: number, mes
   showOpened(ref, await window.tet.contacts.sendToAgent(ref, contactId, messageId, agentId));
 }
 
+/** The contact's message typed into its session, shown, an archived one reopened by main; a notice of
+ *  what refused it. */
+export async function sendContactToSession(session: LinkedSession, contactId: number, messageId: string): Promise<void> {
+  const result = await window.tet.contacts.sendToSession(session.ref.projectId, contactId, messageId);
+  if (result.ok) {
+    trackedTabHandler?.(session.ref, session.tabId);
+  } else {
+    notify("error", result.error);
+  }
+}
+
 /** A new tab of the agent in the repository or worktree, shown, that makes an issue of the contact's
  *  message; a notice when it cannot be made. */
 export async function createContactIssue(ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId): Promise<void> {

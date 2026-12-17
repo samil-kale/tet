@@ -859,6 +859,20 @@ export class TabSessionManager {
     this.runs.write(tabId, data);
   }
 
+  /** TabRuns.typeFile, for a tab on the strip waiting for no answer, which typing would give. Answers
+   *  what refused it, as renameTab does. */
+  typeFile(tabId: string, file: InitialFile): ActionResult {
+    const tab = this.tabOf(tabId);
+    if (!tab) {
+      return { ok: false, error: "The tab is closed" };
+    }
+    if (tab.waitingAt !== undefined) {
+      return { ok: false, error: `The ${this.runtimeFor(tab.agentId).agent.displayName} session is waiting for an answer` };
+    }
+    this.runs.typeFile(tab, file);
+    return { ok: true };
+  }
+
   /** TabRuns.setOutputPaused. */
   setOutputPaused(tabId: string, paused: boolean): void {
     this.runs.setOutputPaused(tabId, paused);

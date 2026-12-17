@@ -115,6 +115,18 @@ export function turnMarked(tab: TabDescriptor): boolean {
   return tab.inTurn === true || tab.waitingAt !== undefined;
 }
 
+/**
+ * Text as keystrokes into an agent's prompt, not as a paste, which an agent may fold into a
+ * placeholder that cannot be added to ("[Pasted text #1 +3 lines]"): a line break is the agent's
+ * Shift+Enter (`shiftEnter`; a plain Enter would submit), any other control character a space.
+ */
+export function typedKeys(text: string, shiftEnter: string | undefined): string {
+  return text
+    .split("\n")
+    .map((line) => line.replace(/\p{Cc}/gu, " "))
+    .join(shiftEnter ?? " ");
+}
+
 /** A `tabs-list` entry: the window's descriptor plus what only the session manager knows. */
 export interface InspectedTab extends TabDescriptor {
   /** The session this tab's hooks named, claimed or not. */

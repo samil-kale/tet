@@ -7,7 +7,7 @@ import { effectivePrompt } from "../../shared/prompts";
 import { writeDropFile } from "../store/drops";
 import type { NoticeSeverity } from "../../shared/types/app";
 import type { ProjectRef } from "../../shared/types/project";
-import { turnMarked, type TerminalStatus } from "../../shared/types/terminals";
+import { turnMarked, typedKeys, type TerminalStatus } from "../../shared/types/terminals";
 import type { ResolvedRef } from "../store/resolved-ref";
 import type { SettingsStore } from "../store/settings";
 import { logError } from "../util/error-log";
@@ -18,7 +18,15 @@ import { spawnAgentProcess, storedEnvOf, type TerminalEnv } from "./pty";
 import { INTERRUPT_RECONCILE_MS } from "./reconcile-scheduler";
 import type { StartIndicators } from "./start-indicators";
 import type { HandoverFiles, Launch, LaunchInput, StartingPlace, TabPlace } from "./tab-place";
-import { answersQuestion, awaitsClaim, endTurnQuietly, isSavedCommandTab, resumeArgsOf, type TabState } from "./tab-state";
+import {
+  answersQuestion,
+  awaitsClaim,
+  endTurnQuietly,
+  isSavedCommandTab,
+  resumeArgsOf,
+  type InitialFile,
+  type TabState,
+} from "./tab-state";
 import { TerminalSession } from "./terminal-session";
 
 // How long after a fresh tab's Enter its close waits for the hook naming its session
@@ -82,6 +90,20 @@ function singleLine(text: string): string {
     .join(" ");
 }
 
+/** `file` written where `place` keeps what has no path of its own, and its prompt naming the path as
+ *  the tab sees it, then its attachments as it sees them, an existing file handed over as any dropped
+ *  one is, each path as `word` puts it. Undefined where the tab is refused a sight of the file; an
+ *  attachment refused is left out. */
+async function filePrompt(place: TabPlace, file: InitialFile, word = (seen: string) => seen): Promise<string | undefined> {
+  const written = await writeDropFile(place.dropsDir(), file.name, Buffer.from(file.content));
+  const [seen] = await place.handPaths([written]);
+  if (seen === undefined) {
+    return undefined;
+  }
+  const attached = file.attachments?.length ? await place.handPaths(file.attachments) : [];
+  return `${file.prompt} ${word(seen)}${attached.length > 0 ? `\n\nAttached: ${attached.map(word).join(" ")}` : ""}`;
+}
+
 /** Not awaited: nothing reads the copy once its tab is gone. */
 export function removeHandoverCopy(dir: string): void {
   fs.promises.rm(dir, { recursive: true, force: true }).catch((error: unknown) => logError("could not delete a handover's copy", error));
@@ -98,6 +120,8 @@ export class TabRuns {
   /** How often the environment profile changed: a start that began before one read the old one's
    *  variables and home, and is begun again (startTab). */
   private profileChanges = 0;
+  /** The processes whose CLI looked ready (createIsCliReady): what is typed into them goes in at once. */
+  private readonly readySessions = new WeakSet<TerminalSession>();
 
   constructor(
     private readonly at: ResolvedRef,
@@ -239,21 +263,51 @@ export class TabRuns {
       });
   }
 
-  /** The tab's `initialFile` written where `place` keeps what has no path of its own, and its prompt
-   *  naming the path as the tab sees it, then its attachments as it sees them, an existing file handed
-   *  over as any dropped one is. Refused a sight of the file, the tab starts without it; of an
-   *  attachment, without that one. */
+  /** The tab's `initialFile` made its first prompt (`filePrompt`). Refused a sight of the file, the tab
+   *  starts without it. */
   private async writeInitialFile(tab: TabState, place: TabPlace): Promise<void> {
     const { initialFile } = tab;
     if (!initialFile) {
       return;
     }
-    const file = await writeDropFile(place.dropsDir(), initialFile.name, Buffer.from(initialFile.content));
-    const [seen] = await place.handPaths([file]);
-    const attached = initialFile.attachments?.length ? await place.handPaths(initialFile.attachments) : [];
+    const prompt = await filePrompt(place, initialFile);
     tab.initialFile = undefined;
-    tab.initialPrompt =
-      seen === undefined ? undefined : `${initialFile.prompt} ${seen}${attached.length > 0 ? `\n\nAttached: ${attached.join(" ")}` : ""}`;
+    tab.initialPrompt = prompt;
+  }
+
+  /**
+   * A file's prompt (`filePrompt`) typed into the tab's prompt without Enter, its paths quoted for it
+   * (AgentDefinition.quotePath): at once where its CLI looks ready (createIsCliReady), else once it
+   * does, at its next start for a tab running none. The caller checks that the tab waits for no
+   * answer, which typing would give.
+   */
+  typeFile(tab: TabState, file: InitialFile): void {
+    (tab.filesToType ??= []).push(file);
+    void this.typeFiles(tab);
+  }
+
+  /** The tab's `filesToType`, typed in order where its CLI looks ready; kept otherwise. One refused a
+   *  sight of its file, or whose process ended meanwhile, is dropped; one not written, said so. */
+  private async typeFiles(tab: TabState): Promise<void> {
+    const session = this.sessionOf(tab.tabId);
+    const files = tab.filesToType;
+    if (!files || !session || !this.readySessions.has(session) || tab.status !== "running") {
+      return;
+    }
+    // Taken at once, so a second call meanwhile types none of them again.
+    tab.filesToType = undefined;
+    const { agent } = this.target.runtimeFor(tab.agentId);
+    const place = this.target.placeOf(tab);
+    for (const file of files) {
+      try {
+        const prompt = await filePrompt(place, file, (seen) => agent.quotePath(seen));
+        if (prompt !== undefined && this.sessionOf(tab.tabId) === session) {
+          this.write(tab.tabId, typedKeys(`${prompt} `, agent.terminal?.shiftEnter));
+        }
+      } catch (error) {
+        this.callbacks.onNotice("error", `Could not hand ${file.name} to the ${agent.displayName} session: ${errorMessage(error)}`);
+      }
+    }
   }
 
   /** The variables kept in TET, read for a start on `side`: only where they reach it. */
@@ -390,6 +444,8 @@ export class TabRuns {
           this.reportOutput(tab, data);
           if (isCliReady?.(data)) {
             hideIndicator();
+            this.readySessions.add(session);
+            void this.typeFiles(tab);
           }
           // A CLI persists or updates its session shortly after producing output; a watched store
           // reports that itself.

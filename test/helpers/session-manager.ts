@@ -12,12 +12,23 @@ import { tempDir, withEnvAsync } from ".";
 /** A process that leaves when asked to quit or killed, or with `hang` only when the test says so. */
 export class FakeProcess {
   exited = false;
+  /** What was typed into it, oldest first. */
+  readonly written: string[] = [];
+  private readonly dataListeners: ((data: string) => void)[] = [];
   private readonly exitListeners: ((exit: { exitCode: number }) => void)[] = [];
 
   constructor(private readonly hang: boolean) {}
 
-  onData(): { dispose(): void } {
+  onData(listener: (data: string) => void): { dispose(): void } {
+    this.dataListeners.push(listener);
     return { dispose: () => undefined };
+  }
+
+  /** Prints `data` as its output. */
+  print(data: string): void {
+    for (const listener of [...this.dataListeners]) {
+      listener(data);
+    }
   }
 
   onExit(listener: (exit: { exitCode: number }) => void): { dispose(): void } {
@@ -30,6 +41,7 @@ export class FakeProcess {
   }
 
   write(data: string): void {
+    this.written.push(data);
     if (data === "\x03") {
       this.leaveUnlessHanging();
     }

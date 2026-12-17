@@ -320,6 +320,53 @@ describe("a tab opened on a file", () => {
   });
 });
 
+describe("a file typed into a tab", () => {
+  /** Above Claude Code's readiness threshold (createIsCliReady). */
+  const FIRST_FRAME = "x".repeat(600);
+  const FILE = { name: "contact-7.md", content: "The message", prompt: "Read it:\n\nThe file:" };
+  /** `FILE`'s prompt as typed: its line breaks as Claude Code's Shift+Enter, then its path. */
+  const HEAD = "Read it:\x1b\r\x1b\rThe file: ";
+  /** The path typed after `HEAD`, unquoted. */
+  const typed = (written: string[]): string | undefined =>
+    written
+      .find((data) => data.startsWith(HEAD))
+      ?.slice(HEAD.length)
+      .trim()
+      .replace(/^"(.*)"$/, "$1");
+
+  it("waits for the CLI to look ready, writes the file where the tab runs and types its prompt without Enter", async () => {
+    await withLifecycle(async ({ manager, runningTab, processes }) => {
+      const tabId = await runningTab();
+      assert.deepEqual(manager.typeFile(tabId, FILE), { ok: true });
+      await sleep(SETTLE_MS);
+      assert.equal(typed(processes[0].written), undefined, "nothing is typed before the CLI looks ready");
+
+      processes[0].print(FIRST_FRAME);
+      await eventually("the prompt is typed", () => typed(processes[0].written) !== undefined);
+      const file = typed(processes[0].written) ?? "";
+      assert.equal(fs.readFileSync(file, "utf8"), "The message");
+
+      assert.deepEqual(manager.typeFile(tabId, FILE), { ok: true });
+      await eventually("a second is typed at once", () => processes[0].written.filter((data) => data.startsWith("Read it:")).length === 2);
+    });
+  });
+
+  it("keeps it for the start of a tab running none", async () => {
+    await withLifecycle(async ({ manager, runningTab, processes }) => {
+      assert.deepEqual(manager.typeFile(TAB, FILE), { ok: true });
+      await runningTab();
+      processes[0].print(FIRST_FRAME);
+      await eventually("the prompt is typed", () => typed(processes[0].written) !== undefined);
+    });
+  });
+
+  it("is refused for a closed tab", async () => {
+    await withLifecycle(async ({ manager }) => {
+      assert.deepEqual(manager.typeFile("gone", FILE), { ok: false, error: "The tab is closed" });
+    });
+  });
+});
+
 describe("a tab whose session could not be deleted", () => {
   it("comes back in no turn and starts at its next fit", async () => {
     await withLifecycle(async ({ manager, runningTab, spawned, tab, failRemoves, notices }) => {

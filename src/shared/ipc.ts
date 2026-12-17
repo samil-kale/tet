@@ -164,6 +164,7 @@ export interface InvokeChannels {
   "contacts:picture": TETApi["contacts"]["picture"];
   "contacts:set-done": TETApi["contacts"]["setDone"];
   "contacts:send-to-agent": TETApi["contacts"]["sendToAgent"];
+  "contacts:send-to-session": TETApi["contacts"]["sendToSession"];
   "contacts:create-issue": TETApi["contacts"]["createIssue"];
   "contacts:open-media": TETApi["contacts"]["openMedia"];
   "contacts:save-media": TETApi["contacts"]["saveMedia"];
