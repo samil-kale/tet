@@ -1,4 +1,18 @@
-import { contactName, mediaWords, type Contact, type ContactMessage, type MessagePreview } from "../../../shared/types/contacts";
+import {
+  CHANNELS,
+  contactName,
+  isLinked,
+  mediaWords,
+  reaches,
+  type Channel,
+  type Contact,
+  type ContactAddress,
+  type ContactMessage,
+  type MailAttachment,
+  type MailStatus,
+  type MessagePreview,
+  type WhatsAppStatus,
+} from "../../../shared/types/contacts";
 import { dayOf } from "../tracked/tracked-words";
 
 /** What every view shows a contact by: its name, or its company (`useShownBy`). */
@@ -17,6 +31,69 @@ export function timeOf(at: number): string {
   return new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+/** A message's day and time in one: "Yesterday, 16:42". */
+export function whenOf(at: number): string {
+  return `${dayOf(new Date(at).toISOString())}, ${timeOf(at)}`;
+}
+
+/** A file's size in words. */
+function sizeWords(size: number): string {
+  if (size < 1024) {
+    return `${size} B`;
+  }
+  return size < 1024 * 1024 ? `${Math.round(size / 1024)} KB` : `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** An attachment in words: its name, and its size where it is known. */
+export function attachmentWords({ fileName, size }: Pick<MailAttachment, "fileName" | "size">): string {
+  return `${fileName ?? "Attachment"}${size === undefined ? "" : ` · ${sizeWords(size)}`}`;
+}
+
+/** Why a contact cannot be written to on a channel, in words; unset where they can. */
+export type ChannelRefusals = Record<Channel, string | undefined>;
+
+/** Each channel's reason the contact cannot be written to on it: no address there, or no account of the
+ *  user's; a connection only lost for now is none. A status is undefined until main answered. */
+export function channelRefusals(
+  contact: Pick<Contact, "addresses">,
+  whatsapp: WhatsAppStatus | undefined,
+  mail: MailStatus | undefined,
+): ChannelRefusals {
+  const refusals: ChannelRefusals = { whatsapp: undefined, mail: undefined };
+  if (!reaches(contact, "whatsapp")) {
+    refusals.whatsapp = "The contact has no WhatsApp number.";
+  } else if (whatsapp && !isLinked(whatsapp)) {
+    refusals.whatsapp = "Link WhatsApp in Settings to send messages.";
+  }
+  if (!reaches(contact, "mail")) {
+    refusals.mail = "The contact has no email address.";
+  } else if (mail?.state === "signedOut") {
+    refusals.mail = "Sign in to Email in Settings to send emails.";
+  } else if (mail?.refused) {
+    refusals.mail = "The mail server refused the password; sign in again in Settings.";
+  }
+  return refusals;
+}
+
+/** The channel a message to the contact starts on: the one of its newest message, else of its first
+ *  address; the other where that one is refused and the other is not. */
+export function startChannel(contact: Pick<Contact, "addresses" | "last">, refusals: ChannelRefusals): Channel {
+  const wanted = contact.last?.channel ?? contact.addresses[0].channel;
+  return refusals[wanted] === undefined ? wanted : (CHANNELS.find((channel) => refusals[channel] === undefined) ?? wanted);
+}
+
+/** The contact's address a message on the channel starts with: the one the newest of `messages` there
+ *  came by, else the first. */
+export function startAddress(
+  contact: Pick<Contact, "addresses">,
+  channel: Channel,
+  messages: readonly ContactMessage[],
+): ContactAddress | undefined {
+  const newest = messages.filter((message) => message.channel === channel).at(-1);
+  const addresses = contact.addresses.filter((address) => address.channel === channel);
+  return addresses.find((address) => address.id === newest?.addressId) ?? addresses.at(0);
+}
+
 /** A contact's newest message as its row shows it: the user's own marked as theirs, media in words, a
  *  mail by its subject. */
 export function previewText(last: MessagePreview): string {
@@ -26,7 +103,7 @@ export function previewText(last: MessagePreview): string {
 
 /** What a row's detail says without a message: when there is one, its time and text. */
 export function previewLine(last: MessagePreview | undefined): string {
-  return last ? `${dayOf(new Date(last.at).toISOString())}, ${timeOf(last.at)} · ${previewText(last)}` : "No messages";
+  return last ? `${whenOf(last.at)} · ${previewText(last)}` : "No messages";
 }
 
 /** A contact's messages with each day's name before its first: "Today", "Yesterday", a date. */

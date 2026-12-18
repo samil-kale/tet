@@ -189,6 +189,8 @@ textarea:focus,
 .context-menu.truncating .context-menu-item > span:not(.line-icon),
 .status-list-label,
 .text-box-tools,
+.message-box-reply-text,
+.message-box-file-words,
 .change-request-segment-head > .tracked-none,
 .notice.session .notice-message {
   overflow: hidden;
@@ -2071,6 +2073,53 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+/* The box a message to the contact is written in (`MessageBox`), an issue's comment box but for what
+   follows. The contact's addresses to pick from, where there are several, at its bar's end. */
+.message-box-to {
+  display: flex;
+  margin-left: auto;
+  padding: 0 6px;
+  font-size: var(--small-font-size);
+}
+
+.message-box-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* The mail answered, in the subject field's place and as high, its icon where the field's text stands. */
+.message-box-reply {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--field-height);
+  padding-left: 7px;
+  font-size: var(--small-font-size);
+  color: var(--tet-descriptionForeground);
+}
+
+.message-box-reply-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.message-box-reply .mail-subject {
+  color: var(--tet-editor-foreground);
+}
+
+/* A file to send, its words set as on an attachment's button (`.message-media-button`), its remove
+   button at its end. */
+.message-box-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 1px 1px 1px 8px;
+  border: 1px solid var(--tet-app-border);
+  border-radius: var(--border-radius);
 }
 
 /* A contact's row in All Contacts, which only assigns and merges: it opens nothing. */

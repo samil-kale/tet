@@ -4,7 +4,7 @@ import type { NoticeSeverity } from "../../shared/types/app";
 import { isEmailAddress, type MailAccount, type MailSignIn, type MailStatus } from "../../shared/types/contacts";
 import { logError } from "../util/error-log";
 import type { ContactsProcess } from "./contacts-client";
-import type { MailAccountStore } from "./mail-accounts";
+import { accountOf, type MailAccountStore } from "./mail-accounts";
 import type { MailEvent } from "./protocol";
 import { Reconnect } from "./reconnect";
 
@@ -15,21 +15,24 @@ export interface MailEvents {
 }
 
 /** What signing in checks before asking the server: each field there. */
-function signInRefusal({ email, host, port, password }: MailSignIn): string | undefined {
+function signInRefusal({ email, host, port, smtpHost, smtpPort, password }: MailSignIn): string | undefined {
   if (!isEmailAddress(email.trim())) {
     return "Enter the email address.";
   }
   if (!host.trim()) {
     return "Enter the IMAP server.";
   }
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  if (!smtpHost.trim()) {
+    return "Enter the SMTP server.";
+  }
+  if ([port, smtpPort].some((entry) => !Number.isInteger(entry) || entry < 1 || entry > 65535)) {
     return "Enter a port between 1 and 65535.";
   }
   return password === "" ? "Enter the app password." : undefined;
 }
 
 /**
- * The mail account, read in the contacts process (mail-connection.ts), kept in `accounts`: signing
+ * The mail account, read and sent from in the contacts process (mail-connection.ts), kept in `accounts`: signing
  * in and out, staying connected. Connected at start where an account is kept, and again after every
  * connection lost or a process gone, waiting longer each time; never after the server refused the
  * password, until the user signs in again. What the user is told names no contact and no mail.
@@ -116,7 +119,9 @@ export class Mail {
   }
 
   onEvent(event: MailEvent): void {
-    if (event.type === "close" && this.current.state === "signedIn") {
+    if (event.type === "copyFailed") {
+      this.events.notice("warning", "The email was sent, but could not be saved to the sent mail");
+    } else if (this.current.state === "signedIn") {
       this.signedIn(this.current.account, { connected: false });
       this.connectLater();
     }
@@ -130,21 +135,23 @@ export class Mail {
     }
   }
 
-  /** Signs in at once, as a host's account does: kept once the server took the login, refused with
-   *  the server's own words where it did not. */
+  /** Signs in at once, as a host's account does: kept once both servers took the login, refused with
+   *  the server's own words where one did not; the one that sends is asked first, so nothing is read
+   *  of an account refused. */
   async signIn(signIn: MailSignIn): Promise<ActionResult> {
-    const fields = { ...signIn, email: signIn.email.trim(), host: signIn.host.trim() };
+    const fields = { ...signIn, email: signIn.email.trim(), host: signIn.host.trim(), smtpHost: signIn.smtpHost.trim() };
     const refusal = signInRefusal(fields);
     if (refusal) {
       return { ok: false, error: refusal };
     }
     try {
       const api = await this.process.api();
+      await api.mailCheckSending(fields);
       const result = await api.mailConnect(fields, this.newSenderDays());
       if (!result.ok) {
         return { ok: false, error: result.error };
       }
-      const account = { email: fields.email, host: fields.host, port: fields.port };
+      const account = accountOf(fields);
       try {
         await this.accounts.set(account, fields.password);
       } catch (error) {

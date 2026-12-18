@@ -1,5 +1,6 @@
 import type { MessageAddressObject, MessageStructureObject } from "imapflow";
 import type { MailAttachment, MailPerson } from "../../shared/types/contacts";
+import type { StoredMailMessage } from "./protocol";
 
 /** The headers a mail is fetched with beside its envelope: those telling a mailing list or an
  *  automatic mail apart, and the ids it answers. */
@@ -60,6 +61,24 @@ export function threadOf(inReplyTo: string | undefined, headers: Map<string, str
 /** TET's own id of a mail: its Message-ID, else where it lies on the server. */
 export function mailIdOf(messageId: string | undefined, uidValidity: string, uid: number): string {
   return messageIdsOf(messageId)[0] ?? `${uidValidity}-${uid}`;
+}
+
+/** The subject a reply to a mail carries: its own after "Re:", but one that says so already, in English
+ *  or in German. */
+export function replySubject(subject: string): string {
+  return /^(re|aw)\s*:/i.test(subject) ? subject : `Re: ${subject}`.trim();
+}
+
+/** The headers a reply to a mail names its thread by: the mail and those it answers; none for a mail
+ *  without a Message-ID. */
+export function replyHeaders({ id, uid, uidValidity, thread }: Pick<StoredMailMessage, "id" | "uid" | "uidValidity" | "thread">): {
+  inReplyTo?: string;
+  references?: string[];
+} {
+  if (id === mailIdOf(undefined, uidValidity, uid)) {
+    return {};
+  }
+  return { inReplyTo: `<${id}>`, references: [...thread, id].map((messageId) => `<${messageId}>`) };
 }
 
 export function personOf(address: MessageAddressObject | undefined): MailPerson {

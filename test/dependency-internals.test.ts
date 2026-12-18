@@ -8,7 +8,7 @@ import { ROOT, tempDir } from "./helpers";
 import { NO_TERMINAL_ENV } from "./helpers/session-manager";
 
 /** The private parts of dependencies TET reaches into (pty.ts's guardPtyInput, terminal-views.ts's
- *  releaseWebgl, diff-menu.ts's extendDiffMenu): each degrades quietly when one is renamed, so an
+ *  releaseWebgl, diff-menu.ts's extendDiffMenu, whatsapp-connection.ts's send): each degrades quietly when one is renamed, so an
  *  upgrade that renames one fails here instead. */
 
 function installed(...parts: string[]): string {
@@ -37,6 +37,12 @@ describe("node-pty's Windows input pipe", () => {
     } finally {
       spawned.kill();
     }
+  });
+});
+
+describe("Baileys' socket", () => {
+  it("still emits WhatsApp's answer to a message as `CB:ack,class:message`, which whatsapp-connection.ts's send waits for", () => {
+    assert.match(installed("baileys", "lib", "Socket", "messages-recv.js"), /ws\.on\('CB:ack,class:message'/);
   });
 });
 

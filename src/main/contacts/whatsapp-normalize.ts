@@ -10,11 +10,12 @@ import {
   PSA_WID,
   toNumber,
   WAMessageStubType,
+  type AnyMessageContent,
   type Contact,
   type WAMessage,
   type WAMessageUpdate,
 } from "baileys";
-import type { MessageMedia } from "../../shared/types/contacts";
+import type { MessageMedia, OutgoingFile } from "../../shared/types/contacts";
 import type { StoredWhatsAppMessage } from "./protocol";
 
 /** The most of a message's text kept: a pasted log cut there, never an address's whole store. */
@@ -200,6 +201,27 @@ export function incomingMessage(message: WAMessage): IncomingMessage | undefined
     ...(message.pushName && !stored.fromMe && { pushName: message.pushName }),
     message: stored,
   };
+}
+
+/** What a message the user writes is sent as: its text, no preview of a link in it fetched; or its file,
+ *  the text its caption. A picture and a video every phone shows are sent as such, any other file as a
+ *  document under its name. */
+export function outgoingContent(text: string, file: OutgoingFile | undefined): AnyMessageContent {
+  if (!file) {
+    return { text, linkPreview: null };
+  }
+  const { name, mimetype } = file;
+  const content = Buffer.from(file.dataBase64, "base64");
+  const caption = text === "" ? undefined : text;
+  switch (mimetype) {
+    case "image/jpeg":
+    case "image/png":
+      return { image: content, mimetype, caption };
+    case "video/mp4":
+      return { video: content, mimetype, caption };
+    default:
+      return { document: content, mimetype: mimetype || "application/octet-stream", fileName: name, caption };
+  }
 }
 
 /** An edit or a deletion of a direct chat's message, as Baileys tells of them; undefined for any

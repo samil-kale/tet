@@ -778,7 +778,7 @@ function deps(): ControlDeps {
         whatsapp: { state: "linking", qr: "2@code-to-scan", expired: true },
         mail: {
           state: "signedIn",
-          account: { email: "desk@example.com", host: "imap.example.com", port: 993 },
+          account: { email: "desk@example.com", host: "imap.example.com", port: 993, smtpHost: "smtp.example.com", smtpPort: 465 },
           connected: true,
           folders: ["INBOX"],
         },
@@ -1777,7 +1777,7 @@ describe("tet-ctl against the control server", () => {
       whatsapp: { state: "linking", expired: true },
       mail: {
         state: "signedIn",
-        account: { email: "desk@example.com", host: "imap.example.com", port: 993 },
+        account: { email: "desk@example.com", host: "imap.example.com", port: 993, smtpHost: "smtp.example.com", smtpPort: 465 },
         connected: true,
         folders: ["INBOX"],
       },

@@ -62,6 +62,7 @@ import {
   PowerOff,
   RefreshCw,
   Regex,
+  Reply,
   Save,
   Search,
   Send,
@@ -497,6 +498,11 @@ export function IssuesIcon(props: IconProps) {
 /** Lucide's `paperclip` — a file for an issue's text. */
 export function PaperclipIcon(props: IconProps) {
   return <Lucide {...props} icon={Paperclip} />;
+}
+
+/** Lucide's `reply` — a contact's mail to answer. */
+export function ReplyIcon(props: IconProps) {
+  return <Lucide {...props} icon={Reply} />;
 }
 
 /** Lucide's `pencil` — an issue's title or text to change. */

@@ -1,8 +1,15 @@
 import * as assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { initialsOf, previewText, withDays } from "../../src/renderer/editor/contact/contact-words";
+import {
+  channelRefusals,
+  initialsOf,
+  previewText,
+  startAddress,
+  startChannel,
+  withDays,
+} from "../../src/renderer/editor/contact/contact-words";
 import { contactRows, withProject } from "../../src/renderer/lanes/contacts/contact-rows";
-import type { Contact, ContactAddress, ContactMessage } from "../../src/shared/types/contacts";
+import type { Contact, ContactAddress, ContactMessage, MailStatus, WhatsAppStatus } from "../../src/shared/types/contacts";
 
 /** editor/contact/contact-words.ts and lanes/contacts/contact-rows.ts: how a contact's tab and the
  *  Contacts lane word a contact and its messages. */
@@ -26,6 +33,61 @@ function contact(id: number, fields: Partial<Contact> = {}): Contact {
 function message(id: string, at: Date): ContactMessage {
   return { channel: "whatsapp", id, addressId: 1, at: at.getTime(), fromMe: false, text: id };
 }
+
+const MAIL: ContactAddress = { id: 11, channel: "mail", email: "mira@acme.example", label: "" };
+
+describe("writing to a contact", () => {
+  const linked: WhatsAppStatus = { state: "linked", connected: false };
+  const account = { email: "me@example.com", host: "imap", port: 993, smtpHost: "smtp", smtpPort: 465 };
+  const signedIn: MailStatus = { state: "signedIn", account, connected: false, folders: [] };
+
+  it("is refused on a channel without an address or an account, not for a connection lost", () => {
+    const both = contact(1, { addresses: [WHATSAPP, MAIL] });
+    assert.deepEqual(channelRefusals(both, linked, signedIn), { whatsapp: undefined, mail: undefined });
+    assert.deepEqual(channelRefusals(both, undefined, undefined), { whatsapp: undefined, mail: undefined });
+    assert.deepEqual(channelRefusals(both, { state: "unlinked" }, { state: "signedOut" }), {
+      whatsapp: "Link WhatsApp in Settings to send messages.",
+      mail: "Sign in to Email in Settings to send emails.",
+    });
+    assert.equal(
+      channelRefusals(both, linked, { ...signedIn, refused: true }).mail,
+      "The mail server refused the password; sign in again in Settings.",
+    );
+    assert.equal(channelRefusals(contact(1, { addresses: [WHATSAPP] }), linked, signedIn).mail, "The contact has no email address.");
+    assert.equal(channelRefusals(contact(1, { addresses: [MAIL] }), linked, signedIn).whatsapp, "The contact has no WhatsApp number.");
+  });
+
+  it("starts on the newest message's channel, or the other where that one is refused", () => {
+    const last = { channel: "mail", at: 1, fromMe: false, text: "" } as const;
+    const both = contact(1, { addresses: [WHATSAPP, MAIL], last });
+    const free = { whatsapp: undefined, mail: undefined };
+    assert.equal(startChannel(both, free), "mail");
+    assert.equal(startChannel({ addresses: [WHATSAPP, MAIL] }, free), "whatsapp");
+    assert.equal(startChannel(both, { ...free, mail: "no" }), "whatsapp");
+    assert.equal(startChannel(both, { whatsapp: "no", mail: "no" }), "mail");
+  });
+
+  it("goes to the address the channel's newest message came by, else the first", () => {
+    const second: ContactAddress = { ...MAIL, id: 12, email: "mira@home.example" };
+    const both = contact(1, { addresses: [WHATSAPP, MAIL, second] });
+    const mail: ContactMessage = {
+      channel: "mail",
+      id: "12:a",
+      addressId: 12,
+      at: 1,
+      fromMe: false,
+      text: "",
+      subject: "",
+      from: { name: "", email: "" },
+      to: [],
+      cc: [],
+      attachments: [],
+    };
+    assert.equal(startAddress(both, "mail", [mail, message("b", new Date())])?.id, 12);
+    assert.equal(startAddress(both, "mail", [])?.id, 11);
+    assert.equal(startAddress(contact(1, { addresses: [WHATSAPP] }), "mail", []), undefined);
+  });
+});
 
 describe("contact-words", () => {
   it("names each day once, before its first message", () => {

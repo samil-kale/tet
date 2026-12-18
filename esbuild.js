@@ -51,8 +51,9 @@ const noElectron = {
   },
 };
 
-/** Baileys' optional packages, never installed: each is loaded inside a try, and only for sending
- *  (thumbnails, link previews, audio), which TET never does; ws's and pino's own optional ones alike. */
+/** Baileys' optional packages, never installed: each is loaded inside a try, and only for what a message
+ *  TET sends goes without (a picture's thumbnail) or never is (a link's preview, a voice message); ws's
+ *  and pino's own optional ones alike. */
 const CONTACTS_OPTIONAL = [
   "sharp",
   "jimp",

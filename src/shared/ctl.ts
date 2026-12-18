@@ -1081,7 +1081,7 @@ const VERBS = [
     group: "Contacts",
     usage: "contacts-status",
     summary:
-      "Where the linked WhatsApp account and the mail account stand, as Settings shows them: the contacts' messages are read from them. TET only reads them, it sends nothing.",
+      "Where the linked WhatsApp account and the mail account stand, as Settings shows them: the contacts' messages are read from them. What is sent there the user writes in the contact's tab; tet-ctl sends nothing.",
     positionals: [],
     sandbox: "any",
   },

@@ -8,10 +8,15 @@ interface StoredMailAccount extends MailAccount {
   password: string;
 }
 
+/** The account alone, without the password beside it. */
+export function accountOf({ email, host, port, smtpHost, smtpPort }: MailAccount): MailAccount {
+  return { email, host, port, smtpHost, smtpPort };
+}
+
 /**
- * The mail account TET reads, in `~/.tet/mail-accounts.json`: one at most, kept as a list as the
+ * The mail account, in `~/.tet/mail-accounts.json`: one at most, kept as a list as the
  * other accounts' files are. Its password leaves this class only decrypted into the contacts process
- * as it connects; the renderer never sees one.
+ * as it connects; the renderer never sees one. An entry without its SMTP server is none.
  */
 export class MailAccountStore {
   private readonly file: string;
@@ -19,12 +24,16 @@ export class MailAccountStore {
 
   constructor(dataRoot: string) {
     this.file = path.join(dataRoot, "mail-accounts.json");
-    this.accounts = readRows<StoredMailAccount>(this.file, ["email", "host", "password"], (entry) => typeof entry.port === "number");
+    this.accounts = readRows<StoredMailAccount>(
+      this.file,
+      ["email", "host", "smtpHost", "password"],
+      (entry) => typeof entry.port === "number" && typeof entry.smtpPort === "number",
+    );
   }
 
   get(): MailAccount | undefined {
     const [entry] = this.accounts;
-    return entry && { email: entry.email, host: entry.host, port: entry.port };
+    return entry && accountOf(entry);
   }
 
   /** The decrypted password; undefined where there is none or it cannot be decrypted. */
@@ -35,7 +44,7 @@ export class MailAccountStore {
 
   /** Keeps the account in place of any other; throws when it cannot be sealed or written. */
   async set(account: MailAccount, password: string): Promise<void> {
-    this.save([{ email: account.email, host: account.host, port: account.port, password: await seal(password) }]);
+    this.save([{ ...accountOf(account), password: await seal(password) }]);
   }
 
   remove(): void {

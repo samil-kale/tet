@@ -69,6 +69,59 @@ export const BOX_FORMATS: { format: MarkdownFormat; title: string; Icon: Compone
   { format: "tasks", title: "Task List", Icon: ListChecksIcon },
 ];
 
+/** How a text box takes files dropped on it (`drop`) or pasted into its field (`onPaste`): not at all
+ *  while `take` is unset. */
+export function fileIntake(take: ((files: File[]) => void) | undefined) {
+  return {
+    drop: {
+      onDragOver: (event: React.DragEvent): void => {
+        if (take && event.dataTransfer.types.includes("Files")) {
+          event.preventDefault();
+        }
+      },
+      onDrop: (event: React.DragEvent): void => {
+        const files = [...event.dataTransfer.files];
+        if (take && files.length > 0) {
+          event.preventDefault();
+          take(files);
+        }
+      },
+    },
+    onPaste: (event: React.ClipboardEvent): void => {
+      const files = [...event.clipboardData.files];
+      if (take && files.length > 0) {
+        event.preventDefault();
+        take(files);
+      }
+    },
+  };
+}
+
+/** The line under a text box that says how it takes files, and picks them on a click. `accept` is what
+ *  the picker offers; absent offers any file. */
+export function AttachButton({ accept, disabled, onFiles }: { accept?: string; disabled: boolean; onFiles: (files: File[]) => void }) {
+  const picker = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={picker}
+        type="file"
+        accept={accept}
+        multiple
+        hidden
+        onChange={(event) => {
+          onFiles([...(event.target.files ?? [])]);
+          event.target.value = "";
+        }}
+      />
+      <button type="button" className="text-box-attach" disabled={disabled} onClick={() => picker.current?.click()}>
+        <PaperclipIcon className="line-icon" />
+        Paste, drop, or click to add {accept === undefined ? "files" : "images"}
+      </button>
+    </>
+  );
+}
+
 /** The box text for the tracker is typed into, with a preview of it as the tracker will show it: with
  *  `upload`, a file picked, pasted or dropped is uploaded at once, its Markdown following what stands
  *  there. */
@@ -89,7 +142,6 @@ export function TextBox({
   height?: number;
 }) {
   const textMenu = useTextContextMenu(onChange);
-  const picker = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -128,22 +180,9 @@ export function TextBox({
     setUploading(false);
   };
   const busy = disabled || uploading;
+  const intake = fileIntake(upload && !busy ? (files) => void attach(files) : undefined);
   return (
-    <div
-      style={height === undefined ? undefined : ({ "--text-box-height": `${height}px` } as React.CSSProperties)}
-      onDragOver={(event) => {
-        if (upload && !busy && event.dataTransfer.types.includes("Files")) {
-          event.preventDefault();
-        }
-      }}
-      onDrop={(event) => {
-        const files = [...event.dataTransfer.files];
-        if (upload && !busy && files.length > 0) {
-          event.preventDefault();
-          void attach(files);
-        }
-      }}
-    >
+    <div style={height === undefined ? undefined : ({ "--text-box-height": `${height}px` } as React.CSSProperties)} {...intake.drop}>
       <div className="text-box-tabs">
         <SwitchTabs tabs={BOX_TABS} active={previewing ? "preview" : "write"} onSelect={(id) => switchTo(id === "preview")} locked={busy} />
         {!previewing && (
@@ -179,35 +218,11 @@ export function TextBox({
           disabled={busy}
           onChange={(event) => onChange(event.target.value)}
           onContextMenu={textMenu.onContextMenu}
-          onPaste={(event) => {
-            const files = [...event.clipboardData.files];
-            if (upload && files.length > 0) {
-              event.preventDefault();
-              void attach(files);
-            }
-          }}
+          onPaste={intake.onPaste}
         />
       )}
       {textMenu.menu}
-      {upload && (
-        <>
-          <input
-            ref={picker}
-            type="file"
-            accept={accept}
-            multiple
-            hidden
-            onChange={(event) => {
-              void attach([...(event.target.files ?? [])]);
-              event.target.value = "";
-            }}
-          />
-          <button type="button" className="text-box-attach" disabled={busy} onClick={() => picker.current?.click()}>
-            <PaperclipIcon className="line-icon" />
-            Paste, drop, or click to add {accept === undefined ? "files" : "images"}
-          </button>
-        </>
-      )}
+      {upload && <AttachButton accept={accept} disabled={busy} onFiles={(files) => void attach(files)} />}
     </div>
   );
 }

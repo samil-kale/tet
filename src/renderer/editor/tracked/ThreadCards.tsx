@@ -13,7 +13,7 @@ import type { ThreadEvent } from "./tracked-thread";
 
 /** Tells the tab while the box holds text not yet sent (`TrackedActions.draft`), and no longer once
  *  it is sent, dropped or gone. */
-function useDraft(draft: TrackedActions["draft"], drafting: boolean): void {
+export function useDraft(draft: TrackedActions["draft"], drafting: boolean): void {
   const key = useId();
   useEffect(() => {
     if (!drafting) {

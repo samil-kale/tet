@@ -12,6 +12,7 @@ import type {
   MediaResult,
   MessageCursor,
   NewContact,
+  OutgoingMessage,
   PictureSize,
   WhatsAppStatus,
 } from "../../shared/types/contacts";
@@ -27,6 +28,9 @@ import { WhatsApp } from "./whatsapp";
 
 /** The largest media shown in its tab; a larger one opens in the system's own app. */
 export const MAX_SHOWN_MEDIA_BYTES = 20 * 1024 * 1024;
+
+/** The most the files of one message may come to, held in memory on their way. */
+const MAX_SENT_BYTES = 100 * 1024 * 1024;
 
 /** The largest profile picture taken: the small one WhatsApp hands out is a few kilobytes, the large
  *  one well below it too. */
@@ -159,6 +163,15 @@ export class Contacts implements ContactsProcess {
 
   async setDone(contactId: number, messageId: string, done: boolean): Promise<void> {
     await (await this.api()).setDone(contactId, messageId, done);
+  }
+
+  /** Sends the user's message to the contact's address; throws where its channel did not take it. */
+  async send(contactId: number, message: OutgoingMessage): Promise<void> {
+    const files = message.channel === "mail" ? message.files : message.file ? [message.file] : [];
+    if (files.reduce((size, file) => size + Buffer.byteLength(file.dataBase64, "base64"), 0) > MAX_SENT_BYTES) {
+      throw new Error(files.length === 1 ? "The file is too large to send" : "The files are too large to send");
+    }
+    await (await this.api()).send(contactId, message);
   }
 
   /** A removed project taken off every contact; nothing to do where no contact was ever kept. */

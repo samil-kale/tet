@@ -1,11 +1,25 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { ImapFlow, type FetchMessageObject, type ImapFlowError, type ImapFlowOptions, type MailboxObject } from "imapflow";
+import { createTransport, type SMTPTransportOptions } from "nodemailer";
+import MailComposer from "nodemailer/lib/mail-composer";
 import { errorMessage } from "../../shared/errors";
-import type { MailAccount, MailSignIn } from "../../shared/types/contacts";
+import type { MailSignIn, OutgoingFile } from "../../shared/types/contacts";
 import { settledWithin } from "../util/async";
 import { DAY_MS, MAX_MAILS, type ContactStore } from "./contact-store";
-import { MAIL_HEADERS, MAX_MAIL_TEXT, headersOf, htmlToText, isBulk, mailIdOf, partsOf, personOf, threadOf } from "./mail-normalize";
+import {
+  MAIL_HEADERS,
+  MAX_MAIL_TEXT,
+  headersOf,
+  htmlToText,
+  isBulk,
+  mailIdOf,
+  partsOf,
+  personOf,
+  replyHeaders,
+  replySubject,
+  threadOf,
+} from "./mail-normalize";
 import { writeMedia } from "./media-file";
 import type { FetchedMedia, MailConnectResult, MailEvent, StoredMailMessage } from "./protocol";
 
@@ -18,6 +32,27 @@ const CLOSE_WAIT_MS = 2000;
 
 /** How many kept mails one search asks after: a longer command line is one a server may refuse. */
 const CHECK_UIDS = 500;
+
+/** The port SMTP takes over TLS from the start; on any other, it is turned on before the login. */
+const SMTPS_PORT = 465;
+
+/** How long the SMTP server has to answer: someone waits on it in a dialog or a contact's tab. */
+const SMTP_WAIT_MS = 30 * 1000;
+
+/** The account's SMTP server, never logged in to unencrypted. */
+function smtpOf({ email, password, smtpHost, smtpPort }: MailSignIn): SMTPTransportOptions {
+  return {
+    host: smtpHost,
+    port: smtpPort,
+    secure: smtpPort === SMTPS_PORT,
+    requireTLS: true,
+    auth: { user: email, pass: password },
+    connectionTimeout: SMTP_WAIT_MS,
+  };
+}
+
+/** A mail the user sends to one address: a new one by its `subject`, or the answer to a kept one. */
+type MailToSend = { to: string; text: string; files: OutgoingFile[] } & ({ subject: string } | { answers: StoredMailMessage });
 
 /** A file name as the system takes it: no separator, nothing it refuses. */
 function safeFileName(name: string): string {
@@ -61,23 +96,28 @@ async function inFolder<T>(connected: ImapFlow, folder: string, read: (mailbox: 
   }
 }
 
+/** What sending asks of nodemailer's transport. */
+type MailTransport = Pick<ReturnType<typeof createTransport>, "sendMail" | "verify">;
+
 /**
- * The mail account's connection, in the contacts process (contacts-module.ts), over IMAP. It only
- * reads: every folder is opened read-only (EXAMINE), so the server marks nothing seen, and nothing
- * here writes, moves or sends. What it reads is taken into the store: the mails of every known
+ * The mail account's connection, in the contacts process (contacts-module.ts): read over IMAP, every
+ * folder opened read-only (EXAMINE), so the server marks nothing seen and nothing is moved or changed;
+ * sent from over SMTP, only what the user wrote (`send`), whose copy in the sent mail is all it writes
+ * over IMAP. What it reads is taken into the store: the mails of every known
  * address, and those of new senders in the inbox for the last `newSenderDays`, but a mailing list's or
  * an automatic mail; one marked deleted is none, and a kept mail gone from its folder or marked deleted
  * there leaves the store again. Idles on the inbox for new mail, and reads the other folders every few
- * minutes. `makeClient` stands in for ImapFlow in the tests.
+ * minutes. `makeClient` and `makeTransport` stand in for ImapFlow and nodemailer in the tests.
  */
 export function mailConnection(
   store: () => ContactStore,
   emit: (event: MailEvent) => void,
   fail: (what: string, error: unknown) => void,
   makeClient: (options: ImapFlowOptions) => ImapFlow = (options) => new ImapFlow(options),
+  makeTransport: (options: SMTPTransportOptions) => MailTransport = (options) => createTransport(options),
 ) {
   let client: ImapFlow | undefined;
-  let account: MailAccount | undefined;
+  let account: MailSignIn | undefined;
   let days = 30;
   let folders: string[] = [];
   /** The sent mail, where it is one of `folders`. */
@@ -323,6 +363,27 @@ export function mailConnection(
       });
   };
 
+  /** A mail sent kept in the sent mail, as a mail client keeps it: but where the server keeps what it
+   *  sends itself, all of it (Gmail, whose one folder leaves `sent` unset) or this one already. Told
+   *  where it could not be, as the mail is sent all the same. */
+  const keepCopy = async (connected: ImapFlow, messageId: string, raw: Buffer): Promise<void> => {
+    const folder = sent;
+    try {
+      if (folder !== undefined) {
+        const found = await inFolder(connected, folder, () =>
+          connected.search({ header: { "message-id": messageId }, deleted: false }, { uid: true }),
+        );
+        if (!found || found.length === 0) {
+          await connected.append(folder, raw, ["\\Seen"]);
+        }
+      }
+    } catch (error) {
+      fail("could not save a sent mail to the sent mail", error);
+      emit({ type: "copyFailed" });
+    }
+    syncSoon();
+  };
+
   const disconnect = async (): Promise<void> => {
     stopTimer();
     const ending = client;
@@ -362,7 +423,7 @@ export function mailConnection(
         return { ok: false, refused: false, error: errorMessage(error) };
       }
       client = started;
-      account = { email: signIn.email, host: signIn.host, port: signIn.port };
+      account = signIn;
       days = newSenderDays;
       started.on("close", () => {
         if (client === started) {
@@ -378,6 +439,38 @@ export function mailConnection(
     },
 
     disconnect,
+
+    /** Whether the SMTP server takes the login; throws its words where it does not. */
+    async checkSending(signIn: MailSignIn): Promise<void> {
+      try {
+        await makeTransport(smtpOf(signIn)).verify();
+      } catch (error) {
+        throw new Error(`The SMTP server did not take the sign-in: ${errorMessage(error)}`, { cause: error });
+      }
+    },
+
+    /** Sends the mail to its one address, in the thread of the mail it answers. Done once the SMTP
+     *  server took it: its copy in the sent mail, which the timeline shows, follows (`keepCopy`). */
+    async send(mail: MailToSend): Promise<void> {
+      const connected = client;
+      if (!connected || !account) {
+        throw new Error("The mail account is not connected");
+      }
+      const message = new MailComposer({
+        from: account.email,
+        to: mail.to,
+        text: mail.text,
+        attachments: mail.files.map((file) => ({
+          filename: file.name,
+          contentType: file.mimetype || undefined,
+          content: Buffer.from(file.dataBase64, "base64"),
+        })),
+        ...("answers" in mail ? { subject: replySubject(mail.answers.subject), ...replyHeaders(mail.answers) } : { subject: mail.subject }),
+      }).compile();
+      const raw = await message.build();
+      await makeTransport(smtpOf(account)).sendMail({ envelope: message.getEnvelope(), raw });
+      void keepCopy(connected, message.messageId(), raw);
+    },
 
     /** Signed out: the mails and attachments deleted; the addresses and contacts kept. */
     async wipe(): Promise<void> {

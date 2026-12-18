@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import type { MailMessage } from "../../../shared/types/contacts";
 import type { ProjectRef } from "../../../shared/types/project";
 import { AgentIcon } from "../../ui/agent-icons";
 import { useContextMenu } from "../../ui/ContextMenu";
@@ -8,11 +9,13 @@ import { useAgents } from "../../ui/use-agents";
 import { useSelectionContextMenu } from "../../ui/use-selection-context-menu";
 import { openLinkedSession } from "../editor-tab";
 import { useLinkedSessions } from "../tracked/use-linked-sessions";
-import { shownName, withDays } from "./contact-words";
+import { channelRefusals, shownName, withDays } from "./contact-words";
 import { askContactName, ContactSide } from "./ContactSide";
 import { MailCard } from "./MailCard";
+import { MessageBox, type MessageBoxHandle } from "./MessageBox";
 import { openMedia, saveMedia, type MediaRef } from "./MessageCard";
 import { WhatsAppCard } from "./WhatsAppCard";
+import { useMailStatus, useWhatsAppStatus } from "./use-channel-status";
 import { useContactMessages } from "./use-contact-messages";
 import { contactOf, useContacts, useShownBy } from "./use-contacts";
 import { useHasIssueTracker } from "./use-issue-tracker";
@@ -30,9 +33,10 @@ const FOLLOW_WITHIN = 40;
  * from its row, as an issue does from its own: once the contact has a session in the project, the row
  * opens that instead. Where the project has an issue tracker, it goes to an agent making an issue of
  * it too. A message's media and a mail's attachment open in the system's own app or are saved where
- * the user picks, from their menu.
+ * the user picks, from their menu. The messages end in the box the user writes to the contact in
+ * (`MessageBox`), which a mail's card turns to a reply.
  */
-export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; contactId: number; onScreen: boolean }) {
+export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef; tabId: string; contactId: number; onScreen: boolean }) {
   const contact = contactOf(useContacts(), contactId);
   const shownBy = useShownBy();
   const { messages, more, loadOlder } = useContactMessages(contactId);
@@ -41,6 +45,10 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
   const hasTracker = useHasIssueTracker(at.projectId, onScreen);
   const mediaMenu = useContextMenu<MediaRef>();
   const selectionMenu = useSelectionContextMenu();
+  const whatsapp = useWhatsAppStatus();
+  const mail = useMailStatus();
+  const box = useRef<MessageBoxHandle>(null);
+  const reply = useCallback((message: MailMessage) => box.current?.reply(message), []);
   const scroller = useRef<HTMLDivElement>(null);
   /** Where the timeline was scrolled before the last change: at its end, or this far from it. */
   const fromEnd = useRef<number | null>(null);
@@ -80,6 +88,7 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
     return <div className="placeholder">The contact is not known.</div>;
   }
   const name = shownName(contact, shownBy);
+  const refusals = channelRefusals(contact, whatsapp, mail);
   return (
     <>
       <div className="editor-bar contact-bar">
@@ -118,6 +127,7 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
                   agents={agents}
                   hasTracker={hasTracker}
                   onMediaMenu={mediaMenu.open}
+                  onReply={refusals.mail === undefined ? reply : undefined}
                 />
               ) : (
                 <WhatsAppCard
@@ -132,6 +142,7 @@ export function ContactView({ at, contactId, onScreen }: { at: ProjectRef; conta
                 />
               ),
             )}
+            <MessageBox ref={box} tabId={tabId} contact={contact} messages={messages} refusals={refusals} />
           </div>
           <ContactSide contact={contact} session={session} />
         </div>

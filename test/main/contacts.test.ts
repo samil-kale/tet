@@ -4,8 +4,17 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, describe, it } from "node:test";
-import { proto, WAMessageStubType, type BaileysEventMap, type WAMessage, type WAMessageUpdate } from "baileys";
+import {
+  generateWAMessage,
+  proto,
+  WAMessageStubType,
+  type AnyMessageContent,
+  type BaileysEventMap,
+  type WAMessage,
+  type WAMessageUpdate,
+} from "baileys";
 import type { ImapFlow, MessageStructureObject } from "imapflow";
+import type { createTransport, SMTPTransportOptions } from "nodemailer";
 import { ContactStore, MAX_MAILS } from "../../src/main/contacts/contact-store";
 import { Contacts } from "../../src/main/contacts/contacts";
 import { contactsModule } from "../../src/main/contacts/contacts-module";
@@ -20,8 +29,15 @@ import type {
   StoredWhatsAppMessage,
 } from "../../src/main/contacts/protocol";
 import { whatsappConnection } from "../../src/main/contacts/whatsapp-connection";
-import { incomingMessage, isDirectChat, messageChange, phoneOf, sourceMessage } from "../../src/main/contacts/whatsapp-normalize";
-import { addressWords, type MailAccount, type MailStatus, type WhatsAppStatus } from "../../src/shared/types/contacts";
+import {
+  incomingMessage,
+  isDirectChat,
+  messageChange,
+  outgoingContent,
+  phoneOf,
+  sourceMessage,
+} from "../../src/main/contacts/whatsapp-normalize";
+import { addressWords, type MailAccount, type MailStatus, type OutgoingFile, type WhatsAppStatus } from "../../src/shared/types/contacts";
 import { deferred, forkedUtilities, forkUtilitiesInProcess, tempDir } from "../helpers";
 
 /** contacts/: what of WhatsApp's messages and the mail account's mails is kept and how
@@ -41,7 +57,41 @@ function waMessage(remoteJid: string, message: WAMessage["message"], fields: Par
   return { key: { remoteJid, id: "M1", fromMe }, messageTimestamp: 1_700_000_000, message, ...rest };
 }
 
+/** A file the user sends. */
+function outgoingFile(name: string, mimetype: string, content: string): OutgoingFile {
+  return { name, mimetype, dataBase64: Buffer.from(content).toString("base64") };
+}
+
+/** A message as Baileys' `sendMessage` makes and answers it, its media uploaded nowhere. */
+function sentMessage(jid: string, content: AnyMessageContent, messageId: string): Promise<WAMessage> {
+  return generateWAMessage(jid, content, {
+    userJid: "491700000000@s.whatsapp.net",
+    messageId,
+    upload: async () => ({ mediaUrl: "https://mmg.whatsapp.net/x", directPath: "/x" }),
+  });
+}
+
 describe("whatsapp-normalize", () => {
+  it("sends a picture and a video as such and any other file as a document, the text its caption, fetched again from what is kept", async () => {
+    const kindOf = (mimetype: string): string => Object.keys(outgoingContent("", outgoingFile("a", mimetype, "x")))[0];
+    assert.deepEqual(["image/jpeg", "image/png", "video/mp4", "image/svg+xml", "audio/mpeg", ""].map(kindOf), [
+      "image",
+      "image",
+      "video",
+      "document",
+      "document",
+      "document",
+    ]);
+    const content = outgoingContent("The offer", outgoingFile("offer.pdf", "application/pdf", "%PDF"));
+    const kept = incomingMessage(await sentMessage(PN, content, "S1"))?.message;
+    assert.equal(kept?.fromMe, true);
+    assert.equal(kept?.text, "The offer");
+    assert.deepEqual(kept?.media, { kind: "document", mimetype: "application/pdf", fileName: "offer.pdf", size: 4 });
+    // Kept as base64, which Baileys reads a media key from as well.
+    const mediaKey = sourceMessage(kept?.source ?? "").message?.documentMessage?.mediaKey;
+    assert.equal(Buffer.from(String(mediaKey), "base64").length, 32);
+  });
+
   it("keeps a person's chat, by number or LID, and nothing else", () => {
     assert.equal(isDirectChat(PN), true);
     assert.equal(isDirectChat(LID), true);
@@ -601,6 +651,8 @@ interface ServerMail {
   attachment?: string;
   /** Marked deleted, not yet expunged. */
   deleted?: true;
+  /** Its Message-ID in angle brackets; unset, one of where it lies. */
+  messageId?: string;
   /** Gmail's labels, as X-GM-LABELS names them. */
   labels?: string[];
 }
@@ -609,6 +661,7 @@ interface ServerMail {
 function fakeServer(folders: { path: string; specialUse?: string }[], mails: ServerMail[], refuse = false) {
   const log: string[] = [];
   const of = (path: string): ServerMail[] => mails.filter((entry) => entry.folder === path);
+  const messageIdOf = (entry: ServerMail): string => entry.messageId ?? `<${entry.folder}-${entry.uid}@mail.example>`;
   const make = (): ImapFlow => {
     let selected: string | undefined;
     const opened: { mailbox: false | { path: string; uidValidity: bigint; uidNext: number } } = { mailbox: false };
@@ -625,7 +678,27 @@ function fakeServer(folders: { path: string; specialUse?: string }[], mails: Ser
         client.mailbox = { path, uidValidity: 7n, uidNext: Math.max(0, ...of(path).map((entry) => entry.uid)) + 1 };
         return { path, release: () => undefined };
       },
-      search: async (query: { since?: Date; uid?: string; or?: { from?: string; to?: string }[]; deleted?: boolean }) => {
+      append: async (path: string, raw: Buffer, flags: string[]) => {
+        log.push(`append ${path} ${flags.join(",")}`);
+        const header = (name: string): string => new RegExp(`^${name}: (.*)$`, "im").exec(raw.toString())?.[1].trim() ?? "";
+        mails.push({
+          folder: path,
+          uid: Math.max(0, ...of(path).map((entry) => entry.uid)) + 1,
+          from: header("From"),
+          to: [header("To")],
+          at: new Date(),
+          subject: header("Subject"),
+          messageId: header("Message-ID"),
+        });
+        return { destination: path };
+      },
+      search: async (query: {
+        since?: Date;
+        uid?: string;
+        or?: { from?: string; to?: string }[];
+        header?: Record<string, string>;
+        deleted?: boolean;
+      }) => {
         // Every search leaves out what is marked deleted, so the log names the rest.
         assert.equal(query.deleted, false);
         const keys = Object.keys(query).flatMap((key) => (key === "deleted" ? [] : [key === "uid" ? `uid ${query.uid}` : key]));
@@ -642,6 +715,9 @@ function fakeServer(folders: { path: string; specialUse?: string }[], mails: Ser
             }
             if (query.uid) {
               return entry.uid >= Number(query.uid.split(":")[0]) || entry.uid === newest;
+            }
+            if (query.header) {
+              return messageIdOf(entry) === query.header["message-id"];
             }
             const email = query.or?.[0]?.from ?? "";
             return entry.from === email || (entry.to ?? [ME]).includes(email);
@@ -669,7 +745,7 @@ function fakeServer(folders: { path: string; specialUse?: string }[], mails: Ser
             envelope: {
               date: entry.at,
               subject: entry.subject ?? "",
-              messageId: `<${entry.folder}-${uid}@mail.example>`,
+              messageId: messageIdOf(entry),
               from: [{ name: "", address: entry.from }],
               to: (entry.to ?? [ME]).map((address) => ({ name: "", address })),
               cc: [],
@@ -695,9 +771,33 @@ function fakeServer(folders: { path: string; specialUse?: string }[], mails: Ser
   return { log, make };
 }
 
-const SIGN_IN = { email: ME, host: "imap.example.com", port: 993, password: "app-pass" };
+const MAIL_ACCOUNT: MailAccount = { email: ME, host: "imap.example.com", port: 993, smtpHost: "smtp.example.com", smtpPort: 465 };
+const SIGN_IN = { ...MAIL_ACCOUNT, password: "app-pass" };
 const INBOX = { path: "INBOX", specialUse: "\\Inbox" };
 const SENT = { path: "Sent", specialUse: "\\Sent" };
+
+/** nodemailer's transport faked: how it was made, and the mails it was handed; with `refuse`, every one
+ *  refused in its words. */
+function fakeSmtp(refuse?: string) {
+  const made: SMTPTransportOptions[] = [];
+  const sent: { to: string[]; raw: string }[] = [];
+  const answer = (): void => {
+    if (refuse !== undefined) {
+      throw new Error(refuse);
+    }
+  };
+  const make = (options: SMTPTransportOptions): ReturnType<typeof createTransport> => {
+    made.push(options);
+    return {
+      verify: async () => answer(),
+      sendMail: async ({ envelope, raw }: { envelope: { to: string[] }; raw: Buffer }) => {
+        answer();
+        sent.push({ to: envelope.to, raw: raw.toString() });
+      },
+    } as unknown as ReturnType<typeof createTransport>;
+  };
+  return { made, sent, make };
+}
 
 /** Signs in to the faked server and reads it once, the connection closed after. */
 async function readOnce(store: ContactStore, server: ReturnType<typeof fakeServer>, days = 30): Promise<MailConnectResult> {
@@ -931,6 +1031,126 @@ describe("mailConnection", () => {
     await connection.disconnect();
   });
 
+  /** Signed in to the faked servers, Mira's one mail read; `failed` what went wrong beside a call. */
+  const signedIn = async (folders: { path: string; specialUse?: string }[], smtp: ReturnType<typeof fakeSmtp>) => {
+    const store = storeIn(tempDir("contacts-mail"));
+    const mails: ServerMail[] = [
+      {
+        folder: folders[0].path,
+        uid: 1,
+        from: "mira@acme.example",
+        at: recent(1),
+        subject: "Login fails",
+        headers: "References: <first@acme.example>\r\n",
+      },
+    ];
+    const server = fakeServer(folders, mails);
+    const events: string[] = [];
+    const failed: string[] = [];
+    const connection = mailConnection(
+      () => store,
+      (event) => events.push(event.type),
+      (what) => failed.push(what),
+      () => server.make(),
+      smtp.make,
+    );
+    await connection.connect(SIGN_IN, 30);
+    await eventuallyRead(store);
+    await settle();
+    const [mira] = store.contacts();
+    const answers = store.message(mira.id, store.messages(mira.id, undefined, 10).messages[0].id)?.message;
+    assert.ok(answers?.channel === "mail");
+    server.log.length = 0;
+    return { store, server, mails, events, failed, connection, mira, answers };
+  };
+
+  it("sends a mail to the address alone, encrypted, and shows its copy from the sent mail", async () => {
+    const smtp = fakeSmtp();
+    const { store, server, connection, mira } = await signedIn([INBOX, SENT], smtp);
+    await connection.send({
+      to: "mira@acme.example",
+      subject: "The offer",
+      text: "Here it is.",
+      files: [outgoingFile("offer.pdf", "application/pdf", "%PDF")],
+    });
+    assert.deepEqual(
+      smtp.made.map(({ host, port, secure, requireTLS, auth }) => ({ host, port, secure, requireTLS, auth })),
+      [{ host: "smtp.example.com", port: 465, secure: true, requireTLS: true, auth: { user: ME, pass: "app-pass" } }],
+    );
+    const [{ to, raw }] = smtp.sent;
+    assert.deepEqual(to, ["mira@acme.example"]);
+    assert.match(raw, /^From: me@example\.com$/m);
+    assert.match(raw, /^Subject: The offer$/m);
+    assert.match(raw, /filename=offer\.pdf/);
+    assert.ok(raw.includes(Buffer.from("%PDF").toString("base64")));
+    assert.doesNotMatch(raw, /^(In-Reply-To|References):/m);
+    await settle();
+    assert.ok(server.log.includes("append Sent \\Seen"));
+    const shown = store.messages(mira.id, undefined, 10).messages.at(-1);
+    assert.deepEqual([shown?.fromMe, shown?.channel === "mail" && shown.subject], [true, "The offer"]);
+    assert.ok(!server.log.some((entry) => entry.startsWith("select")), "no folder opened to write");
+    await connection.disconnect();
+  });
+
+  it("answers a mail in its thread", async () => {
+    const smtp = fakeSmtp();
+    const { connection, answers } = await signedIn([INBOX, SENT], smtp);
+    await connection.send({ to: "mira@acme.example", text: "Fixed.", files: [], answers });
+    const [{ raw }] = smtp.sent;
+    assert.match(raw, /^Subject: Re: Login fails$/m);
+    assert.match(raw, /^In-Reply-To: <INBOX-1@mail\.example>$/m);
+    assert.match(raw, /^References: <first@acme\.example>\s+<INBOX-1@mail\.example>$/m);
+    await connection.disconnect();
+  });
+
+  it("writes no copy where the server keeps what it sends, and tells where one could not be written", async () => {
+    const gmail = await signedIn([{ path: "[Gmail]/All Mail", specialUse: "\\All" }], fakeSmtp());
+    await gmail.connection.send({ to: "mira@acme.example", subject: "", text: "Hi", files: [] });
+    await settle();
+    assert.ok(!gmail.server.log.some((entry) => entry.startsWith("append")));
+    await gmail.connection.disconnect();
+
+    const smtp = fakeSmtp();
+    const keeping = await signedIn([INBOX, SENT], {
+      ...smtp,
+      make: (options) => {
+        const transport = smtp.make(options);
+        return Object.assign(transport, {
+          sendMail: async ({ raw }: { raw: Buffer }) => {
+            const messageId = /^Message-ID: (.*)$/m.exec(raw.toString())?.[1].trim();
+            keeping.mails.push({ folder: "Sent", uid: 1, from: ME, to: ["mira@acme.example"], at: new Date(), messageId });
+          },
+        });
+      },
+    });
+    await keeping.connection.send({ to: "mira@acme.example", subject: "", text: "Hi", files: [] });
+    await settle();
+    assert.ok(!keeping.server.log.some((entry) => entry.startsWith("append")));
+    assert.deepEqual(keeping.events, []);
+    await keeping.connection.disconnect();
+
+    const refusing = await signedIn([INBOX, SENT], fakeSmtp());
+    const make = refusing.server.make;
+    refusing.server.make = () => Object.assign(make(), { append: () => Promise.reject(new Error("over quota")) });
+    await refusing.connection.connect(SIGN_IN, 30);
+    await refusing.connection.send({ to: "mira@acme.example", subject: "", text: "Hi", files: [] });
+    await settle();
+    assert.deepEqual(refusing.events, ["copyFailed"]);
+    assert.deepEqual(refusing.failed, ["could not save a sent mail to the sent mail"]);
+    await refusing.connection.disconnect();
+  });
+
+  it("refuses a mail the server did not take, or while not connected, writing no copy", async () => {
+    const { server, connection } = await signedIn([INBOX, SENT], fakeSmtp("Message rejected"));
+    const mail = { to: "mira@acme.example", subject: "", text: "Hi", files: [] };
+    await assert.rejects(connection.send(mail), { message: "Message rejected" });
+    await assert.rejects(connection.checkSending(SIGN_IN), { message: "The SMTP server did not take the sign-in: Message rejected" });
+    await settle();
+    assert.ok(!server.log.some((entry) => entry.startsWith("append")));
+    await connection.disconnect();
+    await assert.rejects(connection.send(mail), { message: "The mail account is not connected" });
+  });
+
   it("closes a connection whose server never answers its logout, without waiting for it", async (context) => {
     const store = storeIn(tempDir("contacts-mail"));
     const server = fakeServer([INBOX], []);
@@ -981,6 +1201,86 @@ describe("whatsappConnection", () => {
     context.mock.timers.tick(2000);
     await disconnected;
     assert.equal(ended, true);
+  });
+
+  /** A connection to a faked socket, open: WhatsApp answers each message sent with `ack`'s attributes,
+   *  or never, and knows the numbers `known`. */
+  const connected = async (ack: Record<string, string> | undefined, known = [PN]) => {
+    const store = storeIn(tempDir("contacts-store"));
+    const sent: AnyMessageContent[] = [];
+    let handle: ((events: Partial<BaileysEventMap>) => Promise<void>) | undefined;
+    const ws = new EventEmitter();
+    const socket = {
+      ev: {
+        process: (handler: typeof handle) => {
+          handle = handler;
+          return () => undefined;
+        },
+      },
+      ws,
+      user: { id: "491700000000@s.whatsapp.net", name: "Me" },
+      onWhatsApp: async (jid: string) => (known.includes(jid) ? [{ jid, exists: true }] : []),
+      sendMessage: async (jid: string, content: AnyMessageContent, { messageId }: { messageId: string }) => {
+        sent.push(content);
+        if (ack) {
+          setImmediate(() => {
+            ws.emit("CB:ack,class:message", { tag: "ack", attrs: { id: "another", error: "500" } });
+            ws.emit("CB:ack,class:message", { tag: "ack", attrs: { id: messageId, ...ack } });
+          });
+        }
+        return sentMessage(jid, content, messageId);
+      },
+      end: async () => undefined,
+    };
+    const connection = whatsappConnection(
+      () => store,
+      () => tempDir("contacts-auth"),
+      () => undefined,
+      (what, error) => assert.fail(`${what}: ${String(error)}`),
+      (() => socket) as unknown as Parameters<typeof whatsappConnection>[4],
+    );
+    await connection.connect();
+    await handle?.({ "connection.update": { connection: "open" } });
+    const address = store.ensureWhatsApp(PN, undefined, PHONE);
+    const texts = (): string[] => store.messages(store.ownerOf(address), undefined, 10).messages.map((message) => message.text);
+    return { store, connection, address, sent, texts, ws };
+  };
+
+  it("sends a message, kept once WhatsApp took it", async () => {
+    const { store, connection, address, sent, texts, ws } = await connected({});
+    await connection.send(address, "On it", undefined);
+    assert.deepEqual(sent, [{ text: "On it", linkPreview: null }]);
+    assert.deepEqual(texts(), ["On it"]);
+    assert.equal(store.contact(store.ownerOf(address)).last?.fromMe, true);
+    assert.equal(ws.listenerCount("CB:ack,class:message"), 0);
+    await connection.disconnect();
+  });
+
+  it("keeps none WhatsApp refused, or never confirmed", async (context) => {
+    const refused = await connected({ error: "463" });
+    await assert.rejects(refused.connection.send(refused.address, "Hi", undefined), {
+      message: "WhatsApp refused the message (error 463)",
+    });
+    assert.deepEqual(refused.texts(), []);
+    await refused.connection.disconnect();
+
+    const silent = await connected(undefined);
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const sending = assert.rejects(silent.connection.send(silent.address, "Hi", undefined), /^Error: WhatsApp did not confirm the message/);
+    await settle();
+    context.mock.timers.tick(20_000);
+    await sending;
+    assert.deepEqual(silent.texts(), []);
+    context.mock.timers.reset();
+    await silent.connection.disconnect();
+  });
+
+  it("sends nothing to a number not on WhatsApp, or while not connected", async () => {
+    const { connection, address, sent } = await connected({}, []);
+    await assert.rejects(connection.send(address, "Hi", undefined), { message: "The number is not on WhatsApp" });
+    await connection.disconnect();
+    await assert.rejects(connection.send(address, "Hi", undefined), { message: "WhatsApp is not connected" });
+    assert.deepEqual(sent, []);
   });
 
   it("refuses a message's media kept as gone, without asking WhatsApp or the phone", async () => {
@@ -1045,6 +1345,25 @@ describe("contactsModule", () => {
   });
 });
 
+describe("contactsModule's send", () => {
+  it("sends only to an address the contact has", async () => {
+    const module = contactsModule(() => undefined);
+    module.open(tempDir("contacts"));
+    const created = await module.createContact({ name: "Ole", email: "ole@shop.example", phone: "", projects: [] });
+    assert.ok(created.ok);
+    const [address] = module.contacts()[0].addresses;
+    const text = "Hi";
+    const mail = { channel: "mail" as const, text, files: [], subject: "" };
+    const gone = { message: "The contact no longer has this address" };
+    await assert.rejects(module.send(created.contactId, { ...mail, addressId: address.id + 1 }), gone);
+    await assert.rejects(module.send(created.contactId, { channel: "whatsapp", text, addressId: address.id }), gone);
+    await assert.rejects(module.send(created.contactId, { ...mail, addressId: address.id }), {
+      message: "The mail account is not connected",
+    });
+    await module.disconnect();
+  });
+});
+
 /** Waits until the store keeps a mail, as a read under way takes its first. */
 async function eventuallyRead(store: ContactStore): Promise<void> {
   for (let tries = 0; tries < 200 && !store.contacts().some((contact) => contact.last); tries++) {
@@ -1057,6 +1376,8 @@ interface FakeHost {
   emit: (event: HostEvent) => void;
   calls: string[];
   mailResult: MailConnectResult;
+  /** What the SMTP server refuses the login with, where it does. */
+  smtpRefusal?: string;
   /** What the store keeps of a profile picture, and what WhatsApp answers asked for one. */
   picture: PictureLookup;
   pictureAsked: PictureAsked;
@@ -1092,6 +1413,11 @@ function contactsWith(
   };
   const answers: Record<string, () => unknown> = {
     mailConnect: () => host.mailResult,
+    mailCheckSending: () => {
+      if (host.smtpRefusal !== undefined) {
+        throw new Error(host.smtpRefusal);
+      }
+    },
     whatsappPicture: () => host.picture,
     whatsappPictureUrl: () => host.pictureAsked,
   };
@@ -1124,6 +1450,7 @@ function contactsWith(
           "whatsappWipe",
           "whatsappAccount",
           "mailConnect",
+          "mailCheckSending",
           "mailWipe",
           "mailSetNewSenderDays",
           "whatsappPicture",
@@ -1249,8 +1576,6 @@ describe("WhatsApp", () => {
   });
 });
 
-const MAIL_ACCOUNT: MailAccount = { email: ME, host: "imap.example.com", port: 993 };
-
 describe("Mail", () => {
   it("signs in once the server took the login, keeping the account and its password", async () => {
     const accounts = accountsWith();
@@ -1259,7 +1584,7 @@ describe("Mail", () => {
     assert.deepEqual(accounts.get(), MAIL_ACCOUNT);
     assert.equal(await accounts.password(), "app-pass");
     assert.deepEqual(mail.status(), { state: "signedIn", account: MAIL_ACCOUNT, connected: true, folders: ["INBOX"] });
-    assert.deepEqual(host.calls, ["open", "mailConnect app-pass 30"]);
+    assert.deepEqual(host.calls, ["open", "mailCheckSending app-pass", "mailConnect app-pass 30"]);
     await contacts.stop();
   });
 
@@ -1273,6 +1598,25 @@ describe("Mail", () => {
     await contacts.stop();
   });
 
+  it("reads nothing of an account the SMTP server refused", async () => {
+    const accounts = accountsWith();
+    const { contacts, mail, host } = contactsWith(accounts);
+    host.smtpRefusal = "535 refused";
+    assert.deepEqual(await mail.signIn({ ...MAIL_ACCOUNT, password: "wrong" }), { ok: false, error: "535 refused" });
+    assert.equal(accounts.get(), undefined);
+    assert.deepEqual(host.calls, ["open", "mailCheckSending wrong"]);
+    await contacts.stop();
+  });
+
+  it("tells of a sent mail without a copy in the sent mail", async () => {
+    const { contacts, host, notices } = contactsWith(accountsWith({ account: MAIL_ACCOUNT, password: "app-pass" }));
+    contacts.start();
+    await settle();
+    host.emit({ type: "mail", event: { type: "copyFailed" } });
+    assert.deepEqual(notices, ["The email was sent, but could not be saved to the sent mail"]);
+    await contacts.stop();
+  });
+
   it("refuses an incomplete sign-in before asking the server", async () => {
     const { contacts, mail, host } = contactsWith();
     assert.deepEqual(await mail.signIn({ ...MAIL_ACCOUNT, email: "me", password: "app-pass" }), {
@@ -1282,6 +1626,10 @@ describe("Mail", () => {
     assert.deepEqual(await mail.signIn({ ...MAIL_ACCOUNT, port: 0, password: "app-pass" }), {
       ok: false,
       error: "Enter a port between 1 and 65535.",
+    });
+    assert.deepEqual(await mail.signIn({ ...MAIL_ACCOUNT, smtpHost: " ", password: "app-pass" }), {
+      ok: false,
+      error: "Enter the SMTP server.",
     });
     assert.deepEqual(host.calls, []);
     await contacts.stop();

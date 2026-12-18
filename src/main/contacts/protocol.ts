@@ -17,8 +17,9 @@ export type WhatsAppEvent =
   /** The phone handed over the chats it hands a new device. */
   | { type: "synced" };
 
-/** What the mail connection tells unasked: it closed, not asked to. */
-export type MailEvent = { type: "close" };
+/** What the mail connection tells unasked: it closed, not asked to, or a mail sent has no copy in the
+ *  sent mail, as it could not be written there. */
+export type MailEvent = { type: "close" } | { type: "copyFailed" };
 
 /** What the contacts process tells the main process unasked (`UtilityOptions.onEvent`). */
 export type HostEvent =

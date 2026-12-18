@@ -8,6 +8,9 @@ import { useBusy, useReported } from "../ui/use-busy";
 /** The port IMAP takes over TLS, which TET signs in on unless told otherwise. */
 const IMAP_PORT = 993;
 
+/** The port SMTP takes over TLS, offered alike. */
+const SMTP_PORT = 465;
+
 interface MailSettingsProps {
   status: MailStatus;
   /** How far back a new sender makes a contact, as the dialog holds it until Save. */
@@ -31,18 +34,21 @@ function daysOf(text: string): number | string {
 function SignInForm({ account, onBusy }: { account: MailAccount | undefined; onBusy: (busy: boolean) => void }) {
   const [host, setHost] = useState(account?.host ?? "");
   const [port, setPort] = useState(String(account?.port ?? IMAP_PORT));
+  const [smtpHost, setSmtpHost] = useState(account?.smtpHost ?? "");
+  const [smtpPort, setSmtpPort] = useState(String(account?.smtpPort ?? SMTP_PORT));
   const [email, setEmail] = useState(account?.email ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | undefined>(undefined);
   const { busy, run } = useBusy();
   useReported(busy, onBusy);
 
-  const ready = host.trim() !== "" && port.trim() !== "" && email.trim() !== "" && password !== "" && !busy;
+  const ready = [host, port, smtpHost, smtpPort, email].every((value) => value.trim() !== "") && password !== "" && !busy;
   const signIn = async (): Promise<void> => {
     if (!ready) {
       return;
     }
-    const refused = refusal(await run(() => window.tet.mail.signIn({ host, port: Number(port.trim()), email, password })));
+    const servers = { host, port: Number(port.trim()), smtpHost, smtpPort: Number(smtpPort.trim()) };
+    const refused = refusal(await run(() => window.tet.mail.signIn({ ...servers, email, password })));
     setError(refused);
     if (refused === undefined) {
       setPassword("");
@@ -52,7 +58,9 @@ function SignInForm({ account, onBusy }: { account: MailAccount | undefined; onB
     <>
       <FieldGroup label="Sign in to Email">
         <TextField label="IMAP server" value={host} onChange={setHost} disabled={busy} onEnter={() => void signIn()} />
-        <TextField label="Port" value={port} onChange={setPort} disabled={busy} onEnter={() => void signIn()} />
+        <TextField label="IMAP port" value={port} onChange={setPort} disabled={busy} onEnter={() => void signIn()} />
+        <TextField label="SMTP server" value={smtpHost} onChange={setSmtpHost} disabled={busy} onEnter={() => void signIn()} />
+        <TextField label="SMTP port" value={smtpPort} onChange={setSmtpPort} disabled={busy} onEnter={() => void signIn()} />
         <TextField label="Email address" value={email} onChange={setEmail} disabled={busy} onEnter={() => void signIn()} />
         <TextField
           label="App password"
@@ -75,8 +83,8 @@ function SignInForm({ account, onBusy }: { account: MailAccount | undefined; onB
 }
 
 /**
- * Settings' Email under Contacts: signs in to the mail account over IMAP and out of it, both at once,
- * as a host's account does; signed in, what is read and how far back a new sender counts, written on
+ * Settings' Email under Contacts: signs in to the mail account, over IMAP and SMTP, and out of it, both
+ * at once, as a host's account does; signed in, what is read and how far back a new sender counts, written on
  * Save. A password the server refused later asks to sign in again here.
  */
 export function MailSettings({ status, newSenderDays, onNewSenderDays, onMark, onBusy }: MailSettingsProps) {
@@ -140,9 +148,15 @@ export function MailSettings({ status, newSenderDays, onNewSenderDays, onMark, o
           <span>{account.email}</span>
         </div>
         <div className="settings-info-row">
-          <span>Server</span>
+          <span>IMAP server</span>
           <span>
             {account.host}:{account.port}
+          </span>
+        </div>
+        <div className="settings-info-row">
+          <span>SMTP server</span>
+          <span>
+            {account.smtpHost}:{account.smtpPort}
           </span>
         </div>
         <div className="settings-info-row">

@@ -4,16 +4,18 @@ import {
   Browsers,
   DisconnectReason,
   downloadMediaMessage,
+  generateMessageIDV2,
   isJidBroadcast,
   isJidGroup,
   isJidNewsletter,
   makeWASocket,
   useMultiFileAuthState,
   type BaileysEventMap,
+  type BinaryNode,
   type SocketConfig,
   type WAMessage,
 } from "baileys";
-import type { PictureSize, WhatsAppAccount } from "../../shared/types/contacts";
+import type { OutgoingFile, PictureSize, WhatsAppAccount } from "../../shared/types/contacts";
 import { settledWithin } from "../util/async";
 import type { ContactStore } from "./contact-store";
 import { mediaFileName, writeMedia } from "./media-file";
@@ -24,6 +26,7 @@ import {
   isAnnouncements,
   isDirectChat,
   messageChange,
+  outgoingContent,
   phoneOf,
   sourceMessage,
   userJid,
@@ -70,6 +73,13 @@ const MEDIA_NOT_ON_PHONE = 404;
 /** Why a message's media can be fetched no more, as the user is told. */
 const MEDIA_GONE = "WhatsApp's copy has expired and your phone no longer has it";
 
+/** The answer WhatsApp gives every message sent, as Baileys' socket emits it: refused where it carries an
+ *  `error`. `sendMessage` is done before it arrives, and tells of no refusal. */
+const MESSAGE_ACK = "CB:ack,class:message";
+
+/** How long a message sent waits for that answer. */
+const ACK_WAIT_MS = 20 * 1000;
+
 /** The HTTP status a Baileys error carries, as its Boom's `output.statusCode`. */
 function statusOf(error: unknown): number | undefined {
   return (error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
@@ -82,8 +92,8 @@ function closeReasonOf(error: unknown): CloseReason {
 
 /**
  * The linked WhatsApp account's connection, in the contacts process (contacts-module.ts): through
- * Baileys, its keys in `authDir`, what it hands over taken into the store. TET only reads: nothing here
- * sends a message, a read receipt or a presence. `makeSocket` stands in for Baileys' in the tests.
+ * Baileys, its keys in `authDir`, what it hands over taken into the store. It sends the messages the
+ * user writes (`send`), never a read receipt or a presence. `makeSocket` stands in for Baileys' in the tests.
  */
 export function whatsappConnection(
   store: () => ContactStore,
@@ -278,6 +288,8 @@ export function whatsappConnection(
         logger: SILENT,
         markOnlineOnConnect: false,
         syncFullHistory: false,
+        // A message sent is taken into the store once WhatsApp took it (`send`).
+        emitOwnEvents: false,
         // Groups, statuses, broadcasts, channels and WhatsApp's own account are none of TET's: never
         // even decrypted.
         shouldIgnoreJid: (jid) =>
@@ -358,6 +370,44 @@ export function whatsappConnection(
     async savePicture(addressId: number, size: PictureSize, bytes: Uint8Array, type: string): Promise<void> {
       await writeMedia(store().pictureFile(addressId, size, type), Buffer.from(bytes));
       store().setPicture(addressId, size, { at: Date.now(), type });
+    },
+
+    /** Sends the user's message to the address, with `file` its text as the caption, and keeps it once
+     *  WhatsApp took it. Refused for a number not on WhatsApp, which would never get it. */
+    async send(addressId: number, text: string, file: OutgoingFile | undefined): Promise<void> {
+      const connected = open ? socket : undefined;
+      const jid = store().whatsappJidOf(addressId);
+      if (!connected || jid === undefined) {
+        throw new Error("WhatsApp is not connected");
+      }
+      // A LID is only known of someone on WhatsApp.
+      if (phoneOf(jid) !== undefined && !(await connected.onWhatsApp(jid))?.some((found) => found.exists)) {
+        throw new Error("The number is not on WhatsApp");
+      }
+      const messageId = generateMessageIDV2(connected.user?.id);
+      let answer: (node: BinaryNode) => void = () => undefined;
+      const answered = new Promise<BinaryNode>((resolve) => {
+        answer = resolve;
+      });
+      const onAck = (node: BinaryNode): void => {
+        if (node.attrs.id === messageId) {
+          answer(node);
+        }
+      };
+      connected.ws.on(MESSAGE_ACK, onAck);
+      try {
+        const sent = await connected.sendMessage(jid, outgoingContent(text, file), { messageId });
+        if (!(await settledWithin(answered, ACK_WAIT_MS))) {
+          throw new Error("WhatsApp did not confirm the message; look at the chat on your phone before you send it again");
+        }
+        const { error } = (await answered).attrs;
+        if (error) {
+          throw new Error(`WhatsApp refused the message (error ${error})`);
+        }
+        takeMessages(sent ? [sent] : []);
+      } finally {
+        connected.ws.off(MESSAGE_ACK, onAck);
+      }
     },
 
     /** A message's media, fetched to its own file once; asked of the phone again where WhatsApp's copy

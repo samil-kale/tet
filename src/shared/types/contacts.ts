@@ -165,6 +165,23 @@ export interface ContactMessages {
   more: boolean;
 }
 
+/** A file the user sends with a message, its content base64-encoded. */
+export interface OutgoingFile {
+  name: string;
+  /** "" where the system knows no type for it. */
+  mimetype: string;
+  dataBase64: string;
+}
+
+/**
+ * A message the user writes to one of the contact's addresses in its tab, its text "" for a file
+ * alone: a WhatsApp message carries one file at most, its text the caption; a mail any number, and is a
+ * new one by its `subject`, or answers the contact's mail with the id `replyTo`.
+ */
+export type OutgoingMessage =
+  | { channel: "whatsapp"; addressId: number; text: string; file?: OutgoingFile }
+  | ({ channel: "mail"; addressId: number; text: string; files: OutgoingFile[] } & ({ subject: string } | { replyTo: string }));
+
 /** A WhatsApp message's media, fetched: shown from its data URL, or too large for one and opened by
  *  the system's own app (`contacts.openMedia`). */
 export type MediaResult = (ActionDone & ({ dataUrl: string } | { tooLarge: true })) | ActionRefused;
@@ -200,11 +217,13 @@ export function isLinked(status: WhatsAppStatus): boolean {
   return status.state === "linked" || status.state === "syncing";
 }
 
-/** The mail account TET reads, over IMAP, signed in as its address. */
+/** The mail account, signed in as its address: read over IMAP (`host`, `port`), sent from over SMTP. */
 export interface MailAccount {
   email: string;
   host: string;
   port: number;
+  smtpHost: string;
+  smtpPort: number;
 }
 
 /** What signing in takes: the account and its password, an app password where the host asks for one. */

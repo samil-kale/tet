@@ -13,6 +13,7 @@ import {
   type MessageCursor,
   type NewContact,
   type NewContactField,
+  type OutgoingMessage,
   type PictureSize,
   type WhatsAppAccount,
 } from "../../shared/types/contacts";
@@ -25,14 +26,16 @@ import { phoneJidOf } from "./whatsapp-normalize";
 /**
  * The contacts and the channels they write on, served in the contacts process (contacts-host.ts):
  * the store (contact-store.ts), the WhatsApp account's connection (whatsapp-connection.ts) and the
- * mail account's (mail-connection.ts). `open` names its folder before any other call. TET only reads:
- * nothing here sends a message, a read receipt or a presence, nor marks a mail seen. `makeSocket` and
- * `makeClient` stand in for Baileys' and ImapFlow in the tests.
+ * mail account's (mail-connection.ts). `open` names its folder before any other call. Nothing is sent
+ * but what the user writes (`send`): no read receipt, no presence, nor is a mail marked seen.
+ * `makeSocket`, `makeClient` and `makeTransport` stand in for Baileys', ImapFlow and nodemailer in the
+ * tests.
  */
 export function contactsModule(
   emit: (event: HostEvent) => void,
   makeSocket: typeof makeWASocket = makeWASocket,
   makeClient?: (options: ImapFlowOptions) => ImapFlow,
+  makeTransport?: Parameters<typeof mailConnection>[4],
 ) {
   let dir: string | undefined;
   let store: ContactStore | undefined;
@@ -53,7 +56,7 @@ export function contactsModule(
     fail,
     makeSocket,
   );
-  const mail = mailConnection(storeOf, (event) => emit({ type: "mail", event }), fail, makeClient);
+  const mail = mailConnection(storeOf, (event) => emit({ type: "mail", event }), fail, makeClient, makeTransport);
 
   const found = (contactId: number, messageId: string) => {
     const kept = storeOf().message(contactId, messageId);
@@ -93,6 +96,7 @@ export function contactsModule(
       whatsapp.savePicture(addressId, size, bytes, type),
 
     mailConnect: (signIn: MailSignIn, newSenderDays: number): Promise<MailConnectResult> => mail.connect(signIn, newSenderDays),
+    mailCheckSending: (signIn: MailSignIn): Promise<void> => mail.checkSending(signIn),
     mailWipe: (): Promise<void> => mail.wipe(),
     mailSetNewSenderDays: (days: number): void => mail.setNewSenderDays(days),
 
@@ -183,6 +187,30 @@ export function contactsModule(
     setDone(contactId: number, messageId: string, done: boolean): void {
       storeOf().setDone(contactId, messageId, done);
       storeOf().flush();
+    },
+
+    /** Sends the user's message to the contact's address; throws where its channel did not take it. */
+    async send(contactId: number, message: OutgoingMessage): Promise<void> {
+      const address = storeOf()
+        .contact(contactId)
+        .addresses.find(({ id }) => id === message.addressId);
+      if (message.channel === "whatsapp" && address?.channel === "whatsapp") {
+        await whatsapp.send(address.id, message.text, message.file);
+        storeOf().flush();
+      } else if (message.channel === "mail" && address?.channel === "mail") {
+        const { text, files } = message;
+        if ("subject" in message) {
+          await mail.send({ to: address.email, text, files, subject: message.subject });
+          return;
+        }
+        const answers = found(contactId, message.replyTo).message;
+        if (answers.channel !== "mail") {
+          throw new Error("Only a mail can be replied to");
+        }
+        await mail.send({ to: address.email, text, files, answers });
+      } else {
+        throw new Error("The contact no longer has this address");
+      }
     },
 
     forgetProject(projectId: string): void {

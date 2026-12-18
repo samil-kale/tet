@@ -218,7 +218,7 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
   if (contact !== undefined) {
     return (
       <div className={`editor-tab${active ? "" : " hidden"}`}>
-        <ContactView at={at} contactId={contact} onScreen={visible && active} />
+        <ContactView at={at} tabId={tabId} contactId={contact} onScreen={visible && active} />
       </div>
     );
   }

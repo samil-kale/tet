@@ -52,8 +52,8 @@ project's tabs.
      everything talking to it, and the Explorer's walk and search in their own process), `agents/` (each agent and what drives one: hooks, readiness, PATH,
      the install check, asking), `sbx/` (the `sbx` CLI), `providers/` (each host a folder, a file per
      group of `GitProvider` as `AgentDefinition`'s), `update/` (the auto-update), `contacts/` (the
-     contacts, each one person's WhatsApp chat and mails, read from the linked WhatsApp account and
-     the mail account by a `utilityProcess` of its own).
+     contacts, each one person's WhatsApp chat and mails, read and written over the linked WhatsApp
+     account and the mail account by a `utilityProcess` of its own).
   3. `terminals/`: pty, sessions, where a tab runs and the side it runs on (`TabSide`), its
      control token.
   4. `ctl/` (`tet-ctl`): drives the tabs through `ControlTerminals`; the caller's side
@@ -206,7 +206,7 @@ others.
   run under node takes it as a parameter defaulting to `net.fetch` (`resumableDownload`). One that
   reads a redirect instead of following it uses `net.request`, the same stack. The one exception is
   the contacts process (`contacts-host.ts`): Baileys opens its own WebSocket and fetches media
-  itself, ImapFlow its own TLS socket.
+  itself, ImapFlow and nodemailer their own TLS sockets.
 - A file another process reads (hook settings, launchers) is written beside the target and renamed
   into place.
 
@@ -269,7 +269,7 @@ per-line decision is for an agent.
   issues (read from its tracker, written from an issue's tab and the section's new issue, rename and
   delete), its repository's pull or merge requests (read from its own remote, written from their
   tab and opened from the section's new one, as from Branches), the contacts (their WhatsApp chats and mails,
-  read only, one who has not written yet made from the section's new one, left out until WhatsApp is linked or email signed in, in Settings) and the archived tabs (taken off the strip, their
+  written to from their tab, one who has not written yet made from the section's new one, left out until WhatsApp is linked or email signed in, in Settings) and the archived tabs (taken off the strip, their
   sessions kept). Only one is ever shown; the toggles swap it, each closing it on its
   own click (`use-lanes.ts`). No pinning, no reordering. Which lane is shown and its width are the
   window's layout storage. The tab strip is the agent, shell and editor tabs of the repository or a
@@ -293,8 +293,9 @@ per-line decision is for an agent.
   session ("Send to Session"), typed into its prompt without Enter once it runs — and the session's
   tab "Open Issue", "Open Pull/Merge Request" or "Open Contact". Where the project has an issue tracker, a contact's message also goes to an agent
   that makes an issue of it ("Create Issue with Agent"), its session linked to that issue, never to
-  the contact. TET only reads WhatsApp and mail: it sends nothing there, not even a read receipt,
-  and opens every mail folder read-only, so no mail turns seen.
+  the contact. TET sends on WhatsApp and by mail only what the user writes in the box at the end of
+  the contact's tab (a mail to the contact alone, never their Cc): never a read receipt, and every mail
+  folder is opened read-only, so no mail turns seen; a sent mail's copy is all it writes there.
 - **Split view**: up to four panes in fixed presets, reached only by dragging a tab onto a snap
   zone. Every rule is in `src/renderer/tabs/pane-layout.ts`, the state in
   `use-project-layouts.ts`, called from `App`.

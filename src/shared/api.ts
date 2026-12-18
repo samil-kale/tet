@@ -71,6 +71,7 @@ import type {
   MediaSaveResult,
   MessageCursor,
   NewContact,
+  OutgoingMessage,
   PictureSize,
   WhatsAppStatus,
 } from "./types/contacts";
@@ -515,8 +516,8 @@ export interface TETApi {
     /** The repository's or worktree's full list of archived tabs on every change. */
     onChanged: (listener: (payload: { ref: ProjectRef; tabs: TabDescriptor[] }) => void) => Unsubscribe;
   };
-  /** The contacts and their messages over every channel (the Contacts lane, a contact's tab). TET only
-   *  reads: nothing here sends a contact anything. */
+  /** The contacts and their messages over every channel (the Contacts lane, a contact's tab). TET sends
+   *  a contact what the user writes (`send`), and nothing else here does. */
   contacts: {
     /** Every contact, newest message first. */
     list: () => Promise<Contact[]>;
@@ -541,6 +542,8 @@ export interface TETApi {
     markRead: (contactId: number, at: number) => void;
     /** The message marked done, or no longer; refused for one no longer kept. */
     setDone: (contactId: number, messageId: string, done: boolean) => Promise<ActionResult>;
+    /** Sends the user's message to the contact's address; refused where the channel did not take it. */
+    send: (contactId: number, message: OutgoingMessage) => Promise<ActionResult>;
     /** A new tab of the agent in the repository or worktree, the message, what it is read with and the
      *  contact its first prompt, its media or attachments handed along; the tab's session is linked to
      *  the contact once it has one. Refused for a contact not in the project or with a session there
@@ -578,13 +581,13 @@ export interface TETApi {
     /** Removes TET from the phone's linked devices and deletes its messages; the contacts stay. */
     unlink: () => Promise<ActionResult>;
   };
-  /** The mail account TET reads over IMAP (Settings' Contacts tab). */
+  /** The mail account, read over IMAP and sent from over SMTP (Settings' Contacts tab). */
   mail: {
     status: () => Promise<MailStatus>;
     /** Every change of `status`: signed in or out, connected or not, the password refused. */
     onStatus: (listener: (status: MailStatus) => void) => Unsubscribe;
-    /** Signs in at once, as a host's account does; refused with the server's words where it did not
-     *  take the login. */
+    /** Signs in at once, as a host's account does; refused with the server's words where one of the
+     *  two did not take the login. */
     signIn: (signIn: MailSignIn) => Promise<ActionResult>;
     /** Signs out at once, deleting the mails read; the contacts stay. */
     signOut: () => Promise<ActionResult>;
