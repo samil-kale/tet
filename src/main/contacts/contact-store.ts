@@ -42,7 +42,8 @@ interface ContactRecord {
   fields: ContactField[];
   projects: string[];
   addresses: number[];
-  /** The user created it (New Contact), rather than a message at its first sight. */
+  /** The user created it (New Contact) or typed an address of it (Edit Contact), rather than a message
+   *  at its first sight. */
   created?: true;
 }
 
@@ -78,6 +79,10 @@ interface MailRecord extends AddressBase {
 }
 
 type AddressRecord = WhatsAppRecord | MailRecord;
+
+/** An address as the user typed it: a mail address, or a WhatsApp number by its ids (the number's, and
+ *  its LID where known). */
+export type TypedAddress = { channel: "mail"; email: string } | { channel: "whatsapp"; jids: string[]; phone: string };
 
 /** Where reading a mail folder stopped: its UIDVALIDITY, and the newest uid read. */
 export interface FolderState {
@@ -625,10 +630,10 @@ export class ContactStore {
     );
   }
 
-  /** The mail address's older mails were searched for. */
+  /** The mail address's older mails were searched for. One replaced meanwhile (`edit`) is left. */
   setHistory(addressId: number): void {
-    const record = this.address(addressId);
-    if (record.channel === "mail" && !record.history) {
+    const record: AddressRecord | undefined = this.file.addresses[addressId];
+    if (record?.channel === "mail" && !record.history) {
       record.history = true;
       this.touchContacts();
     }
@@ -1012,13 +1017,60 @@ export class ContactStore {
     record.projects = [...new Set(contact.projects)];
     record.created = true;
     if (email !== undefined) {
-      this.newAddress({ channel: "mail", email, label: "", readAt: 0 }, id);
+      this.newTyped({ channel: "mail", email }, id);
     }
     if (whatsapp) {
-      const label = whatsapp.jids.map((jid) => this.file.names[jid]).find(Boolean) ?? "";
-      this.newAddress({ channel: "whatsapp", jids: [...whatsapp.jids], phone: whatsapp.phone, label, readAt: 0 }, id);
+      this.newTyped({ channel: "whatsapp", ...whatsapp }, id);
     }
     return id;
+  }
+
+  /** The id of the address typed, none where no contact has it. */
+  typedAddressOf(typed: TypedAddress): number | undefined {
+    return typed.channel === "mail" ? this.mailAddressOf(typed.email) : this.whatsappAddressOf(typed.jids[0], typed.jids[1]);
+  }
+
+  /** The address typed, made the contact's. */
+  private newTyped(typed: TypedAddress, contactId: number): number {
+    if (typed.channel === "mail") {
+      return this.newAddress({ channel: "mail", email: typed.email, label: "", readAt: 0 }, contactId);
+    }
+    const label = typed.jids.map((jid) => this.file.names[jid]).find(Boolean) ?? "";
+    return this.newAddress({ channel: "whatsapp", jids: [...typed.jids], phone: typed.phone, label, readAt: 0 }, contactId);
+  }
+
+  /**
+   * The contact as the user edited it: `change` taken, and each address typed, one no contact has yet,
+   * made the contact's. It takes the place of `over`, the address it was typed over, where that has no
+   * message; else it joins beside it, as a message stays under the address it came by. The number of
+   * `over` itself, which WhatsApp hid until now, is noted there.
+   */
+  edit(contactId: number, change: ContactChange, addresses: { over?: number; typed: TypedAddress }[]): void {
+    const record = this.record(contactId);
+    for (const { over, typed } of addresses) {
+      if (over !== undefined && !record.addresses.includes(over)) {
+        throw new Error("The contact no longer has this address");
+      }
+      const known = this.typedAddressOf(typed);
+      if (known !== undefined && known !== over) {
+        throw new Error("The address is another contact's already");
+      }
+    }
+    this.update(contactId, change);
+    for (const { over, typed } of addresses) {
+      if (this.typedAddressOf(typed) !== undefined) {
+        if (typed.channel === "whatsapp") {
+          this.ensureWhatsApp(typed.jids[0], typed.jids[1], typed.phone);
+        }
+        continue;
+      }
+      const id = this.newTyped(typed, contactId);
+      record.created = true;
+      if (over !== undefined && this.messagesOf(over).length === 0) {
+        record.addresses = record.addresses.filter((address) => address !== id).map((address) => (address === over ? id : address));
+        this.dropAddress(over);
+      }
+    }
   }
 
   /** A removed project, taken off every contact. */
@@ -1049,6 +1101,19 @@ export class ContactStore {
     this.messagesChanged.add(this.ownerOf(addressId));
   }
 
+  /** An address gone with its messages and media; its contact's list is the caller's to change. */
+  private dropAddress(addressId: number): void {
+    this.dropMessages(addressId);
+    const record = this.address(addressId);
+    if (record.channel === "whatsapp") {
+      record.jids.forEach((jid) => this.jids.delete(jid));
+    } else {
+      this.emails.delete(record.email.toLowerCase());
+    }
+    this.owners.delete(addressId);
+    delete this.file.addresses[addressId];
+  }
+
   /**
    * A contact the user never touched (`isKept`), known by one mail address alone, whose newest mail is
    * older than `days`: gone with its mails, as someone who wrote once and was let be. Answers how
@@ -1062,12 +1127,8 @@ export class ContactStore {
       if (address?.channel !== "mail" || isKept(record) || (address.last?.at ?? 0) >= limit) {
         continue;
       }
-      const addressId = record.addresses[0];
-      this.dropMessages(addressId);
+      this.dropAddress(record.addresses[0]);
       this.messagesChanged.delete(Number(id));
-      this.emails.delete(address.email.toLowerCase());
-      this.owners.delete(addressId);
-      delete this.file.addresses[addressId];
       delete this.file.contacts[id];
       pruned++;
     }

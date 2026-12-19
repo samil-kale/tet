@@ -5,6 +5,7 @@ import {
   contactMessageMarkdown,
   createContact,
   createContactIssue,
+  editContact,
   mergeContacts,
   sendContactToAgent,
   sendContactToSession,
@@ -13,7 +14,7 @@ import {
 } from "../../src/main/contact-sessions";
 import type { AgentMessage } from "../../src/main/contacts/protocol";
 import type { AgentId } from "../../src/shared/types/agents";
-import type { Contact, ContactChange, MailMessage, NewContact, WhatsAppMessage } from "../../src/shared/types/contacts";
+import type { Contact, ContactChange, ContactEdit, MailMessage, NewContact, WhatsAppMessage } from "../../src/shared/types/contacts";
 import type { Project, ProjectRef } from "../../src/shared/types/project";
 import { PROMPT_IDS, type PromptTexts } from "../../src/shared/types/settings";
 import type { LinkRef, TabDescriptor } from "../../src/shared/types/terminals";
@@ -109,6 +110,7 @@ function depsWith(
   moved: string[];
   updates: ContactChange[];
   created: NewContact[];
+  edited: ContactEdit[];
   /** What happened to existing tabs, in order: reopened and typed into. */
   acted: string[];
   typed: Made["file"][];
@@ -121,6 +123,7 @@ function depsWith(
   const moved: string[] = [];
   const updates: ContactChange[] = [];
   const created: NewContact[] = [];
+  const edited: ContactEdit[] = [];
   const manager = {
     at: { ref: REF },
     snapshot: () => tabs,
@@ -163,9 +166,13 @@ function depsWith(
         created.push(contact);
         return { ok: true, contactId: 11 };
       },
+      editContact: async (_id: number, edit: ContactEdit) => {
+        edited.push(edit);
+        return { ok: true };
+      },
     },
   } as unknown as ContactDeps;
-  return { deps, made, links, forgotten, moved, updates, created, acted, typed };
+  return { deps, made, links, forgotten, moved, updates, created, edited, acted, typed };
 }
 
 describe("contactMessageMarkdown", () => {
@@ -367,5 +374,39 @@ describe("creating a contact", () => {
       );
     }
     assert.deepEqual(created, []);
+  });
+});
+
+describe("editing a contact", () => {
+  const edit = (...addresses: ContactEdit["addresses"]): ContactEdit => ({ name: " Mira ", company: " Acme ", notes: "", addresses });
+
+  it("hands over the texts trimmed, a number as its digits, with the address each was typed over", async () => {
+    const { deps, edited } = depsWith(CHAT);
+    const typed = edit({ id: 1, channel: "whatsapp", text: "+49 (151) 234-5678" }, { channel: "mail", text: " mira@home.example " });
+    assert.deepEqual(await editContact(deps, 7, typed), { ok: true });
+    assert.deepEqual(edited, [
+      {
+        name: "Mira",
+        company: "Acme",
+        notes: "",
+        addresses: [
+          { id: 1, channel: "whatsapp", text: "491512345678" },
+          { id: undefined, channel: "mail", text: "mira@home.example" },
+        ],
+      },
+    ]);
+  });
+
+  it("refuses at the address that is none, emptied, or typed twice", async () => {
+    const { deps, edited } = depsWith(CHAT);
+    const mail = { id: 2, channel: "mail" as const, text: "mira@home.example" };
+    for (const [addresses, address, error] of [
+      [[mail, { id: 1, channel: "whatsapp", text: "0151 2345678" }], 1, "Enter the number with its country code, after a + or 00."],
+      [[{ ...mail, text: " " }], 0, "Enter an email address."],
+      [[mail, { ...mail, id: 3, text: "Mira@home.example" }], 1, "The address is typed twice."],
+    ] as [ContactEdit["addresses"], number, string][]) {
+      assert.deepEqual(await editContact(deps, 7, edit(...addresses)), { ok: false, address, error });
+    }
+    assert.deepEqual(edited, []);
   });
 });

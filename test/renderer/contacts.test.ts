@@ -1,6 +1,7 @@
 import * as assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  addressEdits,
   channelRefusals,
   initialsOf,
   previewText,
@@ -90,6 +91,15 @@ describe("writing to a contact", () => {
 });
 
 describe("contact-words", () => {
+  it("opens Edit Contact on every address, email first, empty for a hidden number and a channel without one", () => {
+    assert.deepEqual(addressEdits(contact(1, { addresses: [WHATSAPP, { ...WHATSAPP, id: 12, phone: undefined }, MAIL] })), [
+      { id: 11, channel: "mail", text: "mira@acme.example" },
+      { id: 10, channel: "whatsapp", text: "+4915112345678" },
+      { id: 12, channel: "whatsapp", text: "" },
+    ]);
+    assert.deepEqual(addressEdits(contact(1, { addresses: [WHATSAPP] }))[0], { channel: "mail", text: "" });
+  });
+
   it("names each day once, before its first message", () => {
     const items = withDays([
       message("a", new Date(2026, 0, 5, 9)),

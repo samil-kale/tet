@@ -6,9 +6,12 @@ import {
   isEmailAddress,
   mediaWords,
   whatsappNumberOf,
+  type AddressEdit,
   type Contact,
   type ContactChange,
   type ContactCreated,
+  type ContactEdit,
+  type ContactEdited,
   type MailMessage,
   type NewContact,
   type WhatsAppMessage,
@@ -47,6 +50,7 @@ export interface ContactDeps {
     | "detach"
     | "addMailAddress"
     | "createContact"
+    | "editContact"
     | "markRead"
     | "setDone"
     | "whatsapp"
@@ -283,12 +287,16 @@ export async function mergeContacts(deps: ContactDeps, fromId: number, intoId: n
   moveSessions(deps, from, intoId);
 }
 
+/** What refuses a text that is no mail address, or no WhatsApp number with its country code. */
+const NO_EMAIL = "Enter an email address.";
+const NO_NUMBER = "Enter the number with its country code, after a + or 00.";
+
 /** The mail address added to the contact (`ContactStore.addMailAddress`); the contact that held it,
  *  merged in, moves its sessions along and is answered. */
 export async function addMailAddress(deps: ContactDeps, contactId: number, email: string): Promise<{ merged?: number }> {
   const address = email.trim();
   if (!isEmailAddress(address)) {
-    throw new Error("Enter an email address.");
+    throw new Error(NO_EMAIL);
   }
   // Read before: the contact merged in is gone after.
   const owners = await deps.contacts.contacts();
@@ -313,13 +321,35 @@ export async function createContact(deps: ContactDeps, contact: NewContact): Pro
     return { ok: false, error: "Enter an email address or a WhatsApp number." };
   }
   if (email !== "" && !isEmailAddress(email)) {
-    return { ok: false, field: "email", error: "Enter an email address." };
+    return { ok: false, field: "email", error: NO_EMAIL };
   }
   if (phone === undefined) {
-    return { ok: false, field: "phone", error: "Enter the number with its country code, after a + or 00." };
+    return { ok: false, field: "phone", error: NO_NUMBER };
   }
   try {
     return await deps.contacts.createContact({ name: contact.name.trim(), email, phone, projects: contact.projects });
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** A contact as the user edited it (`ContactEdit`), refused at the address whose text is no mail address
+ *  or no WhatsApp number with its country code, or is another's typed with it. */
+export async function editContact(deps: ContactDeps, contactId: number, edit: ContactEdit): Promise<ContactEdited> {
+  const addresses: AddressEdit[] = [];
+  for (const [address, { id, channel, text }] of edit.addresses.entries()) {
+    const email = text.trim();
+    const typed = channel === "whatsapp" ? whatsappNumberOf(text) : isEmailAddress(email) ? email : undefined;
+    if (typed === undefined) {
+      return { ok: false, address, error: channel === "mail" ? NO_EMAIL : NO_NUMBER };
+    }
+    if (addresses.some((other) => other.channel === channel && other.text.toLowerCase() === typed.toLowerCase())) {
+      return { ok: false, address, error: `The ${channel === "mail" ? "address" : "number"} is typed twice.` };
+    }
+    addresses.push({ id, channel, text: typed });
+  }
+  try {
+    return await deps.contacts.editContact(contactId, { ...edit, name: edit.name.trim(), company: edit.company.trim(), addresses });
   } catch (error) {
     return failure(error);
   }

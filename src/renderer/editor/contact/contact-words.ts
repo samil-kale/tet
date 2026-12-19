@@ -1,9 +1,11 @@
 import {
+  addressWords,
   CHANNELS,
   contactName,
   isLinked,
   mediaWords,
   reaches,
+  type AddressEdit,
   type Channel,
   type Contact,
   type ContactAddress,
@@ -24,6 +26,18 @@ export const SHOWN_BY: readonly ContactShownBy[] = ["name", "company"];
  *  `contactName`. */
 export function shownName(contact: Pick<Contact, "name" | "company" | "addresses">, by: ContactShownBy): string {
   return by === "company" && contact.company ? contact.company : contactName(contact);
+}
+
+/** The contact's addresses as Edit Contact opens on them: each on its channel, the email ones first as
+ *  in New Contact, or an empty text where the contact has none there, as where WhatsApp hides the
+ *  number. */
+export function addressEdits(contact: Pick<Contact, "addresses">): AddressEdit[] {
+  return (["mail", "whatsapp"] as const).flatMap((channel): AddressEdit[] => {
+    const kept = contact.addresses
+      .filter((address) => address.channel === channel)
+      .map((address) => ({ id: address.id, channel, text: address.channel === "whatsapp" && !address.phone ? "" : addressWords(address) }));
+    return kept.length > 0 ? kept : [{ channel, text: "" }];
+  });
 }
 
 /** A message's time of day, as the timeline shows it under its text. */

@@ -153,6 +153,28 @@ export interface ContactChange {
   projects?: string[];
 }
 
+/** An address typed in Edit Contact: the text typed over the contact's address `id`, or, without one,
+ *  the first on its channel. */
+export interface AddressEdit {
+  id?: number;
+  channel: Channel;
+  text: string;
+}
+
+/** What Edit Contact changes of a contact at once: TET's name for it, "" for the one its channels give,
+ *  its company, its notes, and the addresses typed anew. Such an address takes the place of the one it
+ *  was typed over where that has no message, else joins the contact beside it. */
+export interface ContactEdit {
+  name: string;
+  company: string;
+  notes: string;
+  addresses: AddressEdit[];
+}
+
+/** What editing a contact came to: done, or refused with nothing changed, naming the address to blame
+ *  by its place in `ContactEdit.addresses` where there is one. */
+export type ContactEdited = ActionDone | (ActionRefused & { address?: number });
+
 /** Where a page of a contact's messages ends: before this message, as they are ordered. */
 export interface MessageCursor {
   at: number;

@@ -7,6 +7,8 @@ import type {
   Contact,
   ContactChange,
   ContactCreated,
+  ContactEdit,
+  ContactEdited,
   ContactMessages,
   MailStatus,
   MediaResult,
@@ -155,6 +157,10 @@ export class Contacts implements ContactsProcess {
 
   async createContact(contact: NewContact): Promise<ContactCreated> {
     return (await this.api()).createContact(contact);
+  }
+
+  async editContact(contactId: number, edit: ContactEdit): Promise<ContactEdited> {
+    return (await this.api()).editContact(contactId, edit);
   }
 
   async markRead(contactId: number, at: number): Promise<void> {

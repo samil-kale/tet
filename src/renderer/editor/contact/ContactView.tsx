@@ -10,7 +10,7 @@ import { useSelectionContextMenu } from "../../ui/use-selection-context-menu";
 import { openLinkedSession } from "../editor-tab";
 import { useLinkedSessions } from "../tracked/use-linked-sessions";
 import { channelRefusals, shownName, withDays } from "./contact-words";
-import { askContactName, ContactSide } from "./ContactSide";
+import { askContactEdits, ContactSide } from "./ContactSide";
 import { MailCard } from "./MailCard";
 import { MessageBox, type MessageBoxHandle } from "./MessageBox";
 import { openMedia, saveMedia, type MediaRef } from "./MessageCard";
@@ -98,7 +98,7 @@ export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef
               <AgentIcon agentId={session.agentId} className="line-icon" />
             </IconButton>
           )}
-          <IconButton title="Rename Contact..." onClick={() => void askContactName(contact)}>
+          <IconButton title="Edit Contact..." onClick={() => void askContactEdits(contact)}>
             <PencilIcon />
           </IconButton>
         </div>

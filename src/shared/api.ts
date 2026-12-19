@@ -64,6 +64,8 @@ import type {
   Contact,
   ContactChange,
   ContactCreated,
+  ContactEdit,
+  ContactEdited,
   ContactMessages,
   MailSignIn,
   MailStatus,
@@ -538,6 +540,9 @@ export interface TETApi {
     /** A contact the user created before they wrote; refused at the field whose address is none, or is
      *  another contact's. */
     create: (contact: NewContact) => Promise<ContactCreated>;
+    /** The contact as the user edited it, all of it or nothing; refused at the address that is none, or
+     *  is a contact's already. */
+    edit: (contactId: number, edit: ContactEdit) => Promise<ContactEdited>;
     /** The user saw the contact's messages up to `at`. */
     markRead: (contactId: number, at: number) => void;
     /** The message marked done, or no longer; refused for one no longer kept. */

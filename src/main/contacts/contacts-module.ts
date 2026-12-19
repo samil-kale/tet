@@ -8,6 +8,8 @@ import {
   type Contact,
   type ContactChange,
   type ContactCreated,
+  type ContactEdit,
+  type ContactEdited,
   type ContactMessages,
   type MailSignIn,
   type MessageCursor,
@@ -17,7 +19,7 @@ import {
   type PictureSize,
   type WhatsAppAccount,
 } from "../../shared/types/contacts";
-import { ContactStore } from "./contact-store";
+import { ContactStore, type TypedAddress } from "./contact-store";
 import { mailConnection } from "./mail-connection";
 import type { AgentMessage, FetchedMedia, HostEvent, MailConnectResult, PictureAsked, PictureLookup } from "./protocol";
 import { whatsappConnection } from "./whatsapp-connection";
@@ -65,6 +67,21 @@ export function contactsModule(
     }
     return kept;
   };
+
+  /** The number's ids: its own, and its LID asked of WhatsApp where connected, so chats WhatsApp names by
+   *  it alone find the contact too. */
+  const whatsappIdsOf = async (phone: string): Promise<string[]> => {
+    const jid = phoneJidOf(phone);
+    const lid = await whatsapp.lidOf(jid).catch((error: unknown) => {
+      fail("could not ask WhatsApp for a number's LID", error);
+      return undefined;
+    });
+    return lid === undefined ? [jid] : [jid, lid];
+  };
+
+  /** What refuses an address typed that a contact has already. */
+  const hasAlready = (addressId: number, channel: Channel): string =>
+    `${contactName(storeOf().contact(storeOf().ownerOf(addressId)))} has this ${channel === "mail" ? "address" : "number"} already.`;
 
   /** A change the user made written at once; a contact they touched has its older mails read. */
   const changed = (): void => {
@@ -141,31 +158,17 @@ export function contactsModule(
 
     /**
      * A contact the user created (`ContactStore.create`), its mail address and WhatsApp number checked
-     * already, "" for none, the number as its digits: its LID asked of WhatsApp where connected, so
-     * chats WhatsApp names by it alone find the contact too. Refused at the field whose address another
+     * already, "" for none, the number as its digits. Refused at the field whose address another
      * contact has.
      */
     async createContact(contact: NewContact): Promise<ContactCreated> {
       const store = storeOf();
-      const jid = contact.phone === "" ? undefined : phoneJidOf(contact.phone);
-      const lid =
-        jid === undefined
-          ? undefined
-          : await whatsapp.lidOf(jid).catch((error: unknown) => {
-              fail("could not ask WhatsApp for a number's LID", error);
-              return undefined;
-            });
+      const jids = contact.phone === "" ? undefined : await whatsappIdsOf(contact.phone);
       const taken = (field: NewContactField, addressId: number | undefined): ContactCreated | undefined =>
-        addressId === undefined
-          ? undefined
-          : {
-              ok: false,
-              field,
-              error: `${contactName(store.contact(store.ownerOf(addressId)))} has this ${field === "email" ? "address" : "number"} already.`,
-            };
+        addressId === undefined ? undefined : { ok: false, field, error: hasAlready(addressId, field === "email" ? "mail" : "whatsapp") };
       const refused =
         (contact.email === "" ? undefined : taken("email", store.mailAddressOf(contact.email))) ??
-        (jid === undefined ? undefined : taken("phone", store.whatsappAddressOf(jid, lid)));
+        (jids === undefined ? undefined : taken("phone", store.whatsappAddressOf(jids[0], jids[1])));
       if (refused) {
         return refused;
       }
@@ -173,10 +176,31 @@ export function contactsModule(
         name: contact.name,
         projects: contact.projects,
         ...(contact.email !== "" && { email: contact.email }),
-        ...(jid !== undefined && { whatsapp: { jids: lid === undefined ? [jid] : [jid, lid], phone: contact.phone } }),
+        ...(jids !== undefined && { whatsapp: { jids, phone: contact.phone } }),
       });
       changed();
       return { ok: true, contactId };
+    },
+
+    /** The contact as the user edited it (`ContactStore.edit`), its addresses checked already, a number
+     *  as its digits. Refused at the address a contact has already, nothing changed then. */
+    async editContact(contactId: number, { addresses, ...change }: ContactEdit): Promise<ContactEdited> {
+      const store = storeOf();
+      const edits = await Promise.all(
+        addresses.map(async ({ id, channel, text }): Promise<{ over?: number; typed: TypedAddress }> => ({
+          over: id,
+          typed: channel === "mail" ? { channel, email: text } : { channel, jids: await whatsappIdsOf(text), phone: text },
+        })),
+      );
+      for (const [address, { over, typed }] of edits.entries()) {
+        const known = store.typedAddressOf(typed);
+        if (known !== undefined && known !== over) {
+          return { ok: false, address, error: hasAlready(known, typed.channel) };
+        }
+      }
+      store.edit(contactId, change, edits);
+      changed();
+      return { ok: true };
     },
 
     markRead(contactId: number, at: number): void {

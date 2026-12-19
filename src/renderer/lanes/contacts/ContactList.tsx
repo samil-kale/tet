@@ -1,7 +1,7 @@
 import { memo, useMemo, useRef, useState } from "react";
 import type { Channel, Contact, NewContact, NewContactField } from "../../../shared/types/contacts";
 import type { Project, ProjectRef } from "../../../shared/types/project";
-import { askContactName, askMergeContact } from "../../editor/contact/ContactSide";
+import { askContactEdits, askMergeContact } from "../../editor/contact/ContactSide";
 import { setShownBy, useContacts, useListedContacts, useShownBy } from "../../editor/contact/use-contacts";
 import { useTrackedRows } from "../../editor/tracked/use-tracked-rows";
 import { contactGone, openContactTab, openLinkedSession, type OpenEditor } from "../../editor/editor-tab";
@@ -243,7 +243,7 @@ export const ContactList = memo(function ContactList({
           : { label: "Add to Project", run: () => void assign(contact, projectId, true) },
         { label: "Merge Into...", run: () => void askMergeContact(contact, contacts) },
         SEPARATOR,
-        { label: "Rename...", run: () => void askContactName(contact) },
+        { label: "Edit...", run: () => void askContactEdits(contact) },
       ];
     }
     const session = linkedSessionsOf("contact", projectId)[contact.id];
@@ -251,7 +251,7 @@ export const ContactList = memo(function ContactList({
       { label: "Open", run: () => open(contact, { keep: true }) },
       ...(session ? [{ label: "Open Session", run: () => void openLinkedSession(session) }] : []),
       SEPARATOR,
-      { label: "Rename...", run: () => void askContactName(contact) },
+      { label: "Edit...", run: () => void askContactEdits(contact) },
       { label: "Remove from Project", run: () => void assign(contact, projectId, false) },
     ];
   };

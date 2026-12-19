@@ -238,6 +238,7 @@ const api: TETApi = {
     detach: (contactId, addressId) => invoke("contacts:detach", contactId, addressId),
     addMailAddress: (contactId, email) => invoke("contacts:add-mail-address", contactId, email),
     create: (contact) => invoke("contacts:create", contact),
+    edit: (contactId, edit) => invoke("contacts:edit", contactId, edit),
     markRead: (contactId, at) => send("contacts:mark-read", contactId, at),
     setDone: (contactId, messageId, done) => invoke("contacts:set-done", contactId, messageId, done),
     send: (contactId, message) => invoke("contacts:send", contactId, message),

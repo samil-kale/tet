@@ -5,12 +5,21 @@ import { app, dialog, shell } from "electron";
 import { attempt, errorMessage, failure } from "../../shared/errors";
 import type { ActionResult } from "../../shared/types/action";
 import type { AgentId } from "../../shared/types/agents";
-import type { AddressAdded, MediaSaveResult, MessageCursor, NewContact, OutgoingMessage, PictureSize } from "../../shared/types/contacts";
+import type {
+  AddressAdded,
+  ContactEdit,
+  MediaSaveResult,
+  MessageCursor,
+  NewContact,
+  OutgoingMessage,
+  PictureSize,
+} from "../../shared/types/contacts";
 import type { ProjectRef } from "../../shared/types/project";
 import {
   addMailAddress,
   createContact,
   createContactIssue,
+  editContact,
   mergeContacts,
   sendContactToAgent,
   sendContactToSession,
@@ -45,6 +54,7 @@ export function registerContactsIpc({
     }
   });
   handle("contacts:create", (_event, contact: NewContact) => createContact(deps, contact));
+  handle("contacts:edit", (_event, contactId: number, edit: ContactEdit) => editContact(deps, contactId, edit));
   handle("contacts:send", (_event, contactId: number, message: OutgoingMessage) => attempt(() => contacts.send(contactId, message)));
   handle("contacts:send-to-agent", (_event, ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) =>
     sendContactToAgent(deps, ref, contactId, messageId, agentId),

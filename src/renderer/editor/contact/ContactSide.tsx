@@ -5,11 +5,12 @@ import {
   type Contact,
   type ContactAddress,
   type ContactChange,
+  type ContactEdit,
   type ContactField,
 } from "../../../shared/types/contacts";
 import type { Project } from "../../../shared/types/project";
 import type { LinkedSession } from "../../../shared/types/terminals";
-import { prompt, refusal, singleField } from "../../ui/Dialog";
+import { prompt, refusal, singleField, type PromptFields } from "../../ui/Dialog";
 import { Dropdown } from "../../ui/Dropdown";
 import { Field, TextAreaField, TextField } from "../../ui/Field";
 import { IconButton } from "../../ui/IconButton";
@@ -17,7 +18,7 @@ import { ChannelIcon, CloseIcon, GearIcon, PencilIcon, PlusIcon } from "../../ui
 import { notify } from "../../ui/Notices";
 import { contactGone } from "../editor-tab";
 import { SessionSection, SideSection } from "../tracked/SideColumn";
-import { shownName } from "./contact-words";
+import { addressEdits, shownName } from "./contact-words";
 import { currentShownBy, useShownBy } from "./use-contacts";
 
 /** Takes a change of the contact; answers what refused it. */
@@ -30,58 +31,79 @@ function channelName(contact: Contact): string {
   return contactName({ name: "", addresses: contact.addresses });
 }
 
-/** The question renaming a contact asks, wherever it is offered: empty gives its channel's name back. */
-export async function askContactName(contact: Contact): Promise<void> {
-  await prompt({
-    title: "Rename Contact",
-    confirmLabel: "Rename",
-    value: contact.name,
-    ready: () => true,
-    render: singleField("Name"),
-    submit: (typed) => (typed.trim() === contact.name ? Promise.resolve(undefined) : changeContact(contact.id, { name: typed.trim() })),
-  });
-}
-
-interface ContactEdits {
-  name: string;
-  company: string;
-  notes: string;
-}
-
-/** The question changing what TET keeps of a contact: its name, company and notes. */
-async function askContactEdits(contact: Contact): Promise<void> {
-  await prompt<ContactEdits>({
+/** The question editing a contact, wherever it is offered: its name, empty for its channel's, its
+ *  company, its addresses and its notes. Only the addresses typed anew are handed over. */
+export async function askContactEdits(contact: Contact): Promise<void> {
+  const shown = addressEdits(contact);
+  // The address main blamed, for the refusal to stand under it; the name's where none is.
+  let refusedAt: number | undefined;
+  const blamed = (at: number | undefined, fields: PromptFields<ContactEdit>) =>
+    at === refusedAt ? { ref: fields.field, error: fields.error } : {};
+  await prompt<ContactEdit>({
     title: "Edit Contact",
+    detail:
+      "An email address or number typed over one with messages joins the contact beside it, so its messages stay. Detach in the contact's tab splits an address off.",
     confirmLabel: "Save",
-    value: { name: contact.name, company: contact.company, notes: contact.notes },
+    value: { name: contact.name, company: contact.company, notes: contact.notes, addresses: shown },
     ready: () => true,
-    render: ({ value, onChange, error, busy, field }) => (
-      <>
-        <TextField
-          label="Name"
-          placeholder={channelName(contact)}
-          value={value.name}
-          onChange={(name) => onChange((current) => ({ ...current, name }))}
-          disabled={busy}
-          ref={field}
-          error={error}
-        />
-        <TextField
-          label="Company"
-          value={value.company}
-          onChange={(company) => onChange((current) => ({ ...current, company }))}
-          disabled={busy}
-        />
-        <TextAreaField
-          label="Notes"
-          value={value.notes}
-          onChange={(notes) => onChange((current) => ({ ...current, notes }))}
-          disabled={busy}
-          sizeKey="contact-notes-height"
-        />
-      </>
-    ),
-    submit: ({ name, company, notes }) => changeContact(contact.id, { name: name.trim(), company: company.trim(), notes: notes.trim() }),
+    render: (fields) => {
+      const { value, onChange, busy } = fields;
+      return (
+        <>
+          <TextField
+            label="Name"
+            placeholder={channelName(contact)}
+            value={value.name}
+            onChange={(name) => onChange((current) => ({ ...current, name }))}
+            disabled={busy}
+            {...blamed(undefined, fields)}
+          />
+          <TextField
+            label="Company"
+            value={value.company}
+            onChange={(company) => onChange((current) => ({ ...current, company }))}
+            disabled={busy}
+          />
+          {value.addresses.map((address, at) => (
+            <TextField
+              key={at}
+              label={address.channel === "mail" ? "Email address" : "WhatsApp number"}
+              placeholder={address.channel === "mail" ? undefined : "+ country code and number"}
+              value={address.text}
+              onChange={(text) =>
+                onChange((current) => ({
+                  ...current,
+                  addresses: current.addresses.map((other, index) => (index === at ? { ...other, text } : other)),
+                }))
+              }
+              disabled={busy}
+              {...blamed(at, fields)}
+            />
+          ))}
+          <TextAreaField
+            label="Notes"
+            value={value.notes}
+            onChange={(notes) => onChange((current) => ({ ...current, notes }))}
+            disabled={busy}
+            sizeKey="contact-notes-height"
+          />
+        </>
+      );
+    },
+    submit: async ({ name, company, notes, addresses }) => {
+      const typed = addresses.flatMap((address, at) => (address.text.trim() === shown[at].text ? [] : [at]));
+      const result = await window.tet.contacts.edit(contact.id, {
+        name,
+        company,
+        notes: notes.trim(),
+        addresses: typed.map((at) => addresses[at]),
+      });
+      if (result.ok) {
+        return undefined;
+      }
+      refusedAt = result.address === undefined ? undefined : typed[result.address];
+      return result.error;
+    },
   });
 }
 
