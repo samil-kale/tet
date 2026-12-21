@@ -17,7 +17,6 @@ import {
   partsOf,
   personOf,
   replyHeaders,
-  replySubject,
   threadOf,
 } from "./mail-normalize";
 import { writeMedia } from "./media-file";
@@ -51,8 +50,14 @@ function smtpOf({ email, password, smtpHost, smtpPort }: MailSignIn): SMTPTransp
   };
 }
 
-/** A mail the user sends to one address: a new one by its `subject`, or the answer to a kept one. */
-type MailToSend = { to: string; text: string; files: OutgoingFile[] } & ({ subject: string } | { answers: StoredMailMessage });
+/** A mail the user sends to one address: a new one, or the answer to a kept one (`answers`). */
+interface MailToSend {
+  to: string;
+  subject: string;
+  text: string;
+  files: OutgoingFile[];
+  answers?: StoredMailMessage;
+}
 
 /** A file name as the system takes it: no separator, nothing it refuses. */
 function safeFileName(name: string): string {
@@ -465,7 +470,8 @@ export function mailConnection(
           contentType: file.mimetype || undefined,
           content: Buffer.from(file.dataBase64, "base64"),
         })),
-        ...("answers" in mail ? { subject: replySubject(mail.answers.subject), ...replyHeaders(mail.answers) } : { subject: mail.subject }),
+        subject: mail.subject,
+        ...(mail.answers && replyHeaders(mail.answers)),
       }).compile();
       const raw = await message.build();
       await makeTransport(smtpOf(account)).sendMail({ envelope: message.getEnvelope(), raw });

@@ -5,8 +5,10 @@ import {
   channelRefusals,
   initialsOf,
   previewText,
+  replySubject,
   startAddress,
   startChannel,
+  startReply,
   withDays,
 } from "../../src/renderer/editor/contact/contact-words";
 import { contactRows, withProject } from "../../src/renderer/lanes/contacts/contact-rows";
@@ -87,6 +89,32 @@ describe("writing to a contact", () => {
     assert.equal(startAddress(both, "mail", [mail, message("b", new Date())])?.id, 12);
     assert.equal(startAddress(both, "mail", [])?.id, 11);
     assert.equal(startAddress(contact(1, { addresses: [WHATSAPP] }), "mail", []), undefined);
+  });
+
+  it("answers the contact's newest mail, never the user's own", () => {
+    const mail = (id: string, fromMe: boolean): ContactMessage => ({
+      channel: "mail",
+      id,
+      addressId: 11,
+      at: 1,
+      fromMe,
+      text: "",
+      subject: id,
+      from: { name: "", email: "" },
+      to: [],
+      cc: [],
+      attachments: [],
+    });
+    assert.equal(startReply([mail("a", false), mail("b", false), mail("c", true), message("d", new Date())])?.id, "b");
+    assert.equal(startReply([mail("a", true), message("b", new Date())]), undefined);
+  });
+
+  it("starts a reply's subject after one Re:, whichever language said so already", () => {
+    assert.equal(replySubject("Login fails"), "Re: Login fails");
+    assert.equal(replySubject("RE: Login fails"), "RE: Login fails");
+    assert.equal(replySubject("AW: Login fails"), "AW: Login fails");
+    assert.equal(replySubject("Reports"), "Re: Reports");
+    assert.equal(replySubject(""), "Re:");
   });
 });
 

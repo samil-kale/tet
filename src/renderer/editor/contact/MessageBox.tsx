@@ -1,14 +1,15 @@
-import { useCallback, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useCallback, useState } from "react";
 import { addressWords, CHANNELS, type Channel, type Contact, type ContactMessage, type MailMessage } from "../../../shared/types/contacts";
 import { Dropdown } from "../../ui/Dropdown";
+import { Checkbox } from "../../ui/Field";
 import { IconButton } from "../../ui/IconButton";
-import { CloseIcon, PaperclipIcon, ReplyIcon } from "../../ui/icons";
+import { CloseIcon, PaperclipIcon } from "../../ui/icons";
 import { SwitchTabs } from "../../ui/SwitchTabs";
 import { useTextContextMenu } from "../../ui/use-text-context-menu";
 import { setTrackedDraft } from "../editor-views";
 import { AttachButton, fileIntake } from "../tracked/TextBox";
 import { useDraft } from "../tracked/ThreadCards";
-import { attachmentWords, startAddress, startChannel, whenOf, type ChannelRefusals } from "./contact-words";
+import { attachmentWords, replySubject, startAddress, startChannel, startReply, type ChannelRefusals } from "./contact-words";
 import { sendDraft, type MessageDraft } from "./send-message";
 
 /** What each channel's box says. */
@@ -17,76 +18,84 @@ const CHANNEL_WORDS: Record<Channel, { label: string; placeholder: string; send:
   mail: { label: "Email", placeholder: "Write an email", send: "Send Email" },
 };
 
-/** A channel's draft as the box holds it. Where it goes is held from its first change on, so a message
- *  arriving meanwhile redirects nothing; until then it follows the newest (`startAddress`). */
+/** A channel's draft as the box holds it, from its first change on: until then the box shows the one it
+ *  starts with, which follows the newest messages (`startAddress`, `startReply`), and from then on a
+ *  message arriving meanwhile redirects nothing. */
 interface BoxDraft extends MessageDraft {
   addressId?: number;
 }
-
-const EMPTY: BoxDraft = { text: "", files: [], subject: "" };
 
 /** The file under a name: a pasted image comes without one of its own. */
 function namedFile(file: File): File {
   return file.name ? file : new File([file], `pasted-${Date.now()}.${file.type.split("/")[1] ?? "bin"}`, { type: file.type });
 }
 
-/** What the contact's view asks of its message box. */
-export interface MessageBoxHandle {
-  /** Turns the box to a reply to the contact's mail. */
-  reply: (message: MailMessage) => void;
+/** The subject a mail starts with: the reply's to the mail it answers, none for a new one. */
+function startSubject(replyTo: MailMessage | undefined): string {
+  return replyTo ? replySubject(replyTo.subject) : "";
+}
+
+/** Whether the user wrote anything of the draft: a text, a file, a subject other than the one it starts
+ *  with. */
+function written(draft: BoxDraft | undefined): boolean {
+  return (
+    draft !== undefined &&
+    (draft.text.trim() !== "" || draft.files.length > 0 || draft.subject.trim() !== startSubject(draft.replyTo).trim())
+  );
 }
 
 /**
  * The box a message to the contact is written in, at the end of its timeline as an issue's comment box
  * stands (`CommentBox`): over WhatsApp or email, picked on its tabs, to the address picked beside them
- * where the contact has several there. Each channel keeps what was written for it until it is sent.
- * `refusals` names why a channel cannot be sent on; `messages` is the timeline the box starts from.
+ * where the contact has several there. An email answers the contact's newest mail, at the address it
+ * came by, unless its checkbox turns it to a new one. Each channel keeps what was written for it until
+ * it is sent. `refusals` names why a channel cannot be sent on; `messages` is the timeline the box
+ * starts from.
  */
 export function MessageBox({
-  ref,
   tabId,
   contact,
   messages,
   refusals,
 }: {
-  ref: Ref<MessageBoxHandle>;
   tabId: string;
   contact: Contact;
   messages: readonly ContactMessage[];
   refusals: ChannelRefusals;
 }) {
   const [picked, setPicked] = useState<Channel>();
-  const [drafts, setDrafts] = useState<Record<Channel, BoxDraft>>({ whatsapp: EMPTY, mail: EMPTY });
+  const [drafts, setDrafts] = useState<Partial<Record<Channel, BoxDraft>>>({});
   const [busy, setBusy] = useState(false);
-  const field = useRef<HTMLTextAreaElement>(null);
   const channel = picked ?? startChannel(contact, refusals);
-  const draft = drafts[channel];
+  const newestMail = startReply(messages);
+  const started = channel === "mail" ? newestMail : undefined;
+  const draft = drafts[channel] ?? {
+    text: "",
+    files: [],
+    subject: startSubject(started),
+    ...(started && { replyTo: started, addressId: started.addressId }),
+  };
   const addresses = contact.addresses.filter((entry) => entry.channel === channel);
   const address = addresses.find((entry) => entry.id === draft.addressId) ?? startAddress(contact, channel, messages);
   const disabled = busy || refusals[channel] !== undefined;
   const words = CHANNEL_WORDS[channel];
 
-  const put = (of: Channel, next: BoxDraft): void => setDrafts((current) => ({ ...current, [of]: next }));
-  /** A change of what is shown, which holds its channel and address from then on. */
+  const put = (of: Channel, next: BoxDraft | undefined): void => setDrafts((current) => ({ ...current, [of]: next }));
+  /** A change of what is shown, which holds its channel, address and the mail it answers from then on. */
   const change = (edit: Partial<BoxDraft>): void => {
     setPicked(channel);
     put(channel, { ...draft, addressId: address?.id, ...edit });
   };
-
-  useImperativeHandle(ref, () => ({
-    reply: (message) => {
-      if (!busy) {
-        setPicked("mail");
-        put("mail", { ...drafts.mail, replyTo: message, addressId: message.addressId });
-        field.current?.focus();
-      }
-    },
-  }));
+  /** Turns the email to the answer to the contact's newest mail, at its address, or to a new one. */
+  const answer = (replying: boolean): void => {
+    const replyTo = replying ? newestMail : undefined;
+    change({ replyTo, subject: startSubject(replyTo), ...(replyTo && { addressId: replyTo.addressId }) });
+  };
 
   const onDraft = useCallback((key: string, drafting: boolean) => setTrackedDraft(tabId, key, drafting), [tabId]);
   useDraft(
     onDraft,
-    CHANNELS.some((entry) => drafts[entry].text.trim() !== "" || drafts[entry].subject.trim() !== "" || drafts[entry].files.length > 0),
+    CHANNELS.some((entry) => written(drafts[entry])),
   );
 
   const textMenu = useTextContextMenu((text) => change({ text }));
@@ -101,7 +110,7 @@ export function MessageBox({
     setBusy(true);
     const to = { channel, addressId: address.id };
     if (await sendDraft(tabId, contact.id, to, draft, (left) => put(channel, { ...left, addressId: address.id }))) {
-      put(channel, EMPTY);
+      put(channel, undefined);
     }
     setBusy(false);
   };
@@ -130,30 +139,18 @@ export function MessageBox({
             )}
           </div>
           <div className="message-box-fields">
-            {channel === "mail" &&
-              (draft.replyTo ? (
-                <div className="message-box-reply">
-                  <ReplyIcon className="line-icon" />
-                  <span className="message-box-reply-text">
-                    Reply to <span className="mail-subject">{draft.replyTo.subject || "(No subject)"}</span> · {whenOf(draft.replyTo.at)}
-                  </span>
-                  <IconButton title="Write a New Email" disabled={busy} onClick={() => change({ replyTo: undefined })}>
-                    <CloseIcon />
-                  </IconButton>
-                </div>
-              ) : (
-                <input
-                  type="text"
-                  aria-label="Subject"
-                  placeholder="Subject"
-                  value={draft.subject}
-                  disabled={disabled}
-                  onChange={(event) => change({ subject: event.target.value })}
-                  onContextMenu={subjectMenu.onContextMenu}
-                />
-              ))}
+            {channel === "mail" && (
+              <input
+                type="text"
+                aria-label="Subject"
+                placeholder="Subject"
+                value={draft.subject}
+                disabled={disabled}
+                onChange={(event) => change({ subject: event.target.value })}
+                onContextMenu={subjectMenu.onContextMenu}
+              />
+            )}
             <textarea
-              ref={field}
               aria-label="Message"
               placeholder={words.placeholder}
               value={draft.text}
@@ -186,6 +183,9 @@ export function MessageBox({
         </div>
       </div>
       <div className="tracked-line">
+        {channel === "mail" && (draft.replyTo ?? newestMail) && (
+          <Checkbox label="Reply to the latest email" checked={draft.replyTo !== undefined} onChange={answer} disabled={disabled} />
+        )}
         <button
           type="button"
           className="button"

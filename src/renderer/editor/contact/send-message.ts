@@ -9,9 +9,9 @@ import { underTrackedBar } from "../tracked/tracked-views";
 export interface MessageDraft {
   text: string;
   files: File[];
-  /** A new mail's alone. */
+  /** A mail's alone. */
   subject: string;
-  /** The contact's mail it answers, in place of a subject. */
+  /** The contact's mail it answers; none for a new mail. */
   replyTo?: MailMessage;
 }
 
@@ -49,7 +49,8 @@ async function deliverMail(contactId: number, addressId: number, { text, files, 
     addressId,
     text: text.trim(),
     files: await Promise.all(files.map(outgoingFile)),
-    ...(replyTo ? { replyTo: replyTo.id } : { subject: subject.trim() }),
+    subject: subject.trim(),
+    ...(replyTo && { replyTo: replyTo.id }),
   });
 }
 

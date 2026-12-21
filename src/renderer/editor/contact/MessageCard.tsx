@@ -3,7 +3,7 @@ import type { ContactMessage } from "../../../shared/types/contacts";
 import type { ProjectRef } from "../../../shared/types/project";
 import type { LinkedSession } from "../../../shared/types/terminals";
 import { IconButton } from "../../ui/IconButton";
-import { ChannelIcon, DoneIcon, DownloadIcon, IssuesIcon, ReplyIcon, SendIcon } from "../../ui/icons";
+import { ChannelIcon, DoneIcon, DownloadIcon, IssuesIcon, SendIcon } from "../../ui/icons";
 import { MenuButton } from "../../ui/MenuButton";
 import { notify } from "../../ui/Notices";
 import { createContactIssue, sendContactToAgent, sendContactToSession } from "../editor-tab";
@@ -79,9 +79,8 @@ export function MediaButton({
  * the contact's on the left, the user's own on the right. A message of the contact offers in its head
  * to go to an agent of `agents`, picked from a list below the button, as an issue's bar offers it
  * (`TrackedBar`), or by the same button into the contact's session where it has one, and, where the
- * project has an issue tracker (`hasTracker`), to an agent making an issue of it, picked alike; before
- * them, with `onReply`, to be answered. Every message but a deleted one, the user's own too, is marked
- * done there.
+ * project has an issue tracker (`hasTracker`), to an agent making an issue of it, picked alike. Every
+ * message but a deleted one, the user's own too, is marked done there.
  */
 export function MessageCard({
   at,
@@ -90,7 +89,6 @@ export function MessageCard({
   session,
   agents,
   hasTracker,
-  onReply,
   children,
 }: {
   at: ProjectRef;
@@ -99,7 +97,6 @@ export function MessageCard({
   session: LinkedSession | undefined;
   agents: readonly AgentInfo[];
   hasTracker: boolean;
-  onReply?: () => void;
   children: React.ReactNode;
 }) {
   const own = message.fromMe;
@@ -115,11 +112,6 @@ export function MessageCard({
         </span>
         {!own && !deleted && (
           <>
-            {onReply && (
-              <IconButton title="Reply" onClick={onReply}>
-                <ReplyIcon />
-              </IconButton>
-            )}
             {session ? (
               <IconButton title="Send to Session" onClick={() => void sendContactToSession(session, contactId, message.id)}>
                 <SendIcon />

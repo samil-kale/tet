@@ -1,16 +1,7 @@
 import * as assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { MessageStructureObject } from "imapflow";
-import {
-  headersOf,
-  htmlToText,
-  isBulk,
-  mailIdOf,
-  partsOf,
-  replyHeaders,
-  replySubject,
-  threadOf,
-} from "../../src/main/contacts/mail-normalize";
+import { headersOf, htmlToText, isBulk, mailIdOf, partsOf, replyHeaders, threadOf } from "../../src/main/contacts/mail-normalize";
 
 /** contacts/mail-normalize.ts: what of a fetched mail is read, by its headers and its structure alone. */
 
@@ -47,14 +38,6 @@ describe("a mail's headers", () => {
 });
 
 describe("a reply to a mail", () => {
-  it("carries its subject after one Re:, whichever language said so already", () => {
-    assert.equal(replySubject("Login fails"), "Re: Login fails");
-    assert.equal(replySubject("RE: Login fails"), "RE: Login fails");
-    assert.equal(replySubject("AW: Login fails"), "AW: Login fails");
-    assert.equal(replySubject("Reports"), "Re: Reports");
-    assert.equal(replySubject(""), "Re:");
-  });
-
   it("names the mail and those it answers, and nothing for a mail without a Message-ID", () => {
     const at = { uid: 42, uidValidity: "7" };
     assert.deepEqual(replyHeaders({ ...at, id: "c@x", thread: ["a@x", "b@x"] }), {

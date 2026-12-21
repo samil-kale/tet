@@ -18,7 +18,7 @@ function personWords(person: MailPerson): string {
  * One mail in a contact's timeline: its subject, who wrote it to whom, its text — a long one folded
  * until "Show all" — and its attachments, each opened in the system's own app once fetched, a right
  * click opening its menu (`onMediaMenu`). In a card of its own (`MessageCard`), offering Send to Agent
- * as a WhatsApp message does, and a reply where mails can be sent (`onReply`).
+ * as a WhatsApp message does.
  */
 export const MailCard = memo(function MailCard({
   at,
@@ -28,7 +28,6 @@ export const MailCard = memo(function MailCard({
   agents,
   hasTracker,
   onMediaMenu,
-  onReply,
 }: {
   at: ProjectRef;
   contactId: number;
@@ -37,22 +36,13 @@ export const MailCard = memo(function MailCard({
   agents: readonly AgentInfo[];
   hasTracker: boolean;
   onMediaMenu: (event: React.MouseEvent, media: MediaRef) => void;
-  onReply: ((message: MailMessage) => void) | undefined;
 }) {
   const [unfolded, setUnfolded] = useState(false);
   const long = message.text.split("\n").length > FOLDED_LINES || message.text.length > FOLDED_CHARS;
   const folded = long && !unfolded;
   const to = [...message.to, ...message.cc].map(personWords).join(", ");
   return (
-    <MessageCard
-      at={at}
-      contactId={contactId}
-      message={message}
-      session={session}
-      agents={agents}
-      hasTracker={hasTracker}
-      onReply={onReply && (() => onReply(message))}
-    >
+    <MessageCard at={at} contactId={contactId} message={message} session={session} agents={agents} hasTracker={hasTracker}>
       <span className="mail-subject">{message.subject || "(No subject)"}</span>
       <span className="mail-people">
         {message.fromMe ? "You" : personWords(message.from)}

@@ -222,16 +222,16 @@ export function contactsModule(
         await whatsapp.send(address.id, message.text, message.file);
         storeOf().flush();
       } else if (message.channel === "mail" && address?.channel === "mail") {
-        const { text, files } = message;
-        if ("subject" in message) {
-          await mail.send({ to: address.email, text, files, subject: message.subject });
+        const { text, files, subject, replyTo } = message;
+        if (replyTo === undefined) {
+          await mail.send({ to: address.email, text, files, subject });
           return;
         }
-        const answers = found(contactId, message.replyTo).message;
+        const answers = found(contactId, replyTo).message;
         if (answers.channel !== "mail") {
           throw new Error("Only a mail can be replied to");
         }
-        await mail.send({ to: address.email, text, files, answers });
+        await mail.send({ to: address.email, text, files, subject, answers });
       } else {
         throw new Error("The contact no longer has this address");
       }

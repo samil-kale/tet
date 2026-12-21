@@ -1148,12 +1148,12 @@ describe("mailConnection", () => {
     await connection.disconnect();
   });
 
-  it("answers a mail in its thread", async () => {
+  it("answers a mail in its thread, under the subject the user gave it", async () => {
     const smtp = fakeSmtp();
     const { connection, answers } = await signedIn([INBOX, SENT], smtp);
-    await connection.send({ to: "mira@acme.example", text: "Fixed.", files: [], answers });
+    await connection.send({ to: "mira@acme.example", subject: "Re: Login fixed", text: "Fixed.", files: [], answers });
     const [{ raw }] = smtp.sent;
-    assert.match(raw, /^Subject: Re: Login fails$/m);
+    assert.match(raw, /^Subject: Re: Login fixed$/m);
     assert.match(raw, /^In-Reply-To: <INBOX-1@mail\.example>$/m);
     assert.match(raw, /^References: <first@acme\.example>\s+<INBOX-1@mail\.example>$/m);
     await connection.disconnect();

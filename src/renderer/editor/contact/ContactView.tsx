@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import type { MailMessage } from "../../../shared/types/contacts";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ProjectRef } from "../../../shared/types/project";
 import { AgentIcon } from "../../ui/agent-icons";
 import { useContextMenu } from "../../ui/ContextMenu";
@@ -12,7 +11,7 @@ import { useLinkedSessions } from "../tracked/use-linked-sessions";
 import { channelRefusals, shownName, withDays } from "./contact-words";
 import { askContactEdits, ContactSide } from "./ContactSide";
 import { MailCard } from "./MailCard";
-import { MessageBox, type MessageBoxHandle } from "./MessageBox";
+import { MessageBox } from "./MessageBox";
 import { openMedia, saveMedia, type MediaRef } from "./MessageCard";
 import { WhatsAppCard } from "./WhatsAppCard";
 import { useMailStatus, useWhatsAppStatus } from "./use-channel-status";
@@ -34,7 +33,7 @@ const FOLLOW_WITHIN = 40;
  * opens that instead. Where the project has an issue tracker, it goes to an agent making an issue of
  * it too. A message's media and a mail's attachment open in the system's own app or are saved where
  * the user picks, from their menu. The messages end in the box the user writes to the contact in
- * (`MessageBox`), which a mail's card turns to a reply.
+ * (`MessageBox`).
  */
 export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef; tabId: string; contactId: number; onScreen: boolean }) {
   const contact = contactOf(useContacts(), contactId);
@@ -47,8 +46,6 @@ export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef
   const selectionMenu = useSelectionContextMenu();
   const whatsapp = useWhatsAppStatus();
   const mail = useMailStatus();
-  const box = useRef<MessageBoxHandle>(null);
-  const reply = useCallback((message: MailMessage) => box.current?.reply(message), []);
   const scroller = useRef<HTMLDivElement>(null);
   /** Where the timeline was scrolled before the last change: at its end, or this far from it. */
   const fromEnd = useRef<number | null>(null);
@@ -127,7 +124,6 @@ export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef
                   agents={agents}
                   hasTracker={hasTracker}
                   onMediaMenu={mediaMenu.open}
-                  onReply={refusals.mail === undefined ? reply : undefined}
                 />
               ) : (
                 <WhatsAppCard
@@ -142,7 +138,7 @@ export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef
                 />
               ),
             )}
-            <MessageBox ref={box} tabId={tabId} contact={contact} messages={messages} refusals={refusals} />
+            <MessageBox tabId={tabId} contact={contact} messages={messages} refusals={refusals} />
           </div>
           <ContactSide contact={contact} session={session} />
         </div>

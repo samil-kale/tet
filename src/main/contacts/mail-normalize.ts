@@ -63,12 +63,6 @@ export function mailIdOf(messageId: string | undefined, uidValidity: string, uid
   return messageIdsOf(messageId)[0] ?? `${uidValidity}-${uid}`;
 }
 
-/** The subject a reply to a mail carries: its own after "Re:", but one that says so already, in English
- *  or in German. */
-export function replySubject(subject: string): string {
-  return /^(re|aw)\s*:/i.test(subject) ? subject : `Re: ${subject}`.trim();
-}
-
 /** The headers a reply to a mail names its thread by: the mail and those it answers; none for a mail
  *  without a Message-ID. */
 export function replyHeaders({ id, uid, uidValidity, thread }: Pick<StoredMailMessage, "id" | "uid" | "uidValidity" | "thread">): {

@@ -11,6 +11,7 @@ import {
   type ContactAddress,
   type ContactMessage,
   type MailAttachment,
+  type MailMessage,
   type MailStatus,
   type MessagePreview,
   type WhatsAppStatus,
@@ -106,6 +107,17 @@ export function startAddress(
   const newest = messages.filter((message) => message.channel === channel).at(-1);
   const addresses = contact.addresses.filter((address) => address.channel === channel);
   return addresses.find((address) => address.id === newest?.addressId) ?? addresses.at(0);
+}
+
+/** The mail a mail to the contact starts as the answer to: the newest of `messages` the contact wrote. */
+export function startReply(messages: readonly ContactMessage[]): MailMessage | undefined {
+  return messages.filter((message): message is MailMessage => message.channel === "mail" && !message.fromMe).at(-1);
+}
+
+/** The subject a reply to a mail starts with: its own after "Re:", but one that says so already, in
+ *  English or in German. */
+export function replySubject(subject: string): string {
+  return /^(re|aw)\s*:/i.test(subject) ? subject : `Re: ${subject}`.trim();
 }
 
 /** A contact's newest message as its row shows it: the user's own marked as theirs, media in words, a

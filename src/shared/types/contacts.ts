@@ -197,12 +197,12 @@ export interface OutgoingFile {
 
 /**
  * A message the user writes to one of the contact's addresses in its tab, its text "" for a file
- * alone: a WhatsApp message carries one file at most, its text the caption; a mail any number, and is a
- * new one by its `subject`, or answers the contact's mail with the id `replyTo`.
+ * alone: a WhatsApp message carries one file at most, its text the caption; a mail any number and its
+ * `subject`, a new one, or the answer to the contact's mail with the id `replyTo`.
  */
 export type OutgoingMessage =
   | { channel: "whatsapp"; addressId: number; text: string; file?: OutgoingFile }
-  | ({ channel: "mail"; addressId: number; text: string; files: OutgoingFile[] } & ({ subject: string } | { replyTo: string }));
+  | { channel: "mail"; addressId: number; text: string; files: OutgoingFile[]; subject: string; replyTo?: string };
 
 /** A WhatsApp message's media, fetched: shown from its data URL, or too large for one and opened by
  *  the system's own app (`contacts.openMedia`). */
