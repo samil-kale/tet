@@ -15,7 +15,7 @@ import {
 } from "baileys";
 import type { ImapFlow, MessageStructureObject } from "imapflow";
 import type { createTransport, SMTPTransportOptions } from "nodemailer";
-import { ContactStore, MAX_MAILS } from "../../src/main/contacts/contact-store";
+import { ContactStore, MAX_MAILS, type TypedAddress } from "../../src/main/contacts/contact-store";
 import { Contacts } from "../../src/main/contacts/contacts";
 import { contactsModule } from "../../src/main/contacts/contacts-module";
 import type { MailAccountStore } from "../../src/main/contacts/mail-accounts";
@@ -57,6 +57,10 @@ function waMessage(remoteJid: string, message: WAMessage["message"], fields: Par
   const { fromMe = false, ...rest } = fields;
   return { key: { remoteJid, id: "M1", fromMe }, messageTimestamp: 1_700_000_000, message, ...rest };
 }
+
+/** An address as the user typed it. */
+const typedMail = (email: string): TypedAddress => ({ channel: "mail", email });
+const typedPhone = (jids: string[]): TypedAddress => ({ channel: "whatsapp", jids, phone: PHONE });
 
 /** A file the user sends. */
 function outgoingFile(name: string, mimetype: string, content: string): OutgoingFile {
@@ -584,10 +588,9 @@ describe("ContactStore", () => {
     const both = store.create({
       name: " Mira ",
       projects: ["p1", "p1"],
-      email: "Mira@Acme.example",
-      whatsapp: { jids: [PN, LID], phone: PHONE },
+      addresses: [typedMail("Mira@Acme.example"), typedPhone([PN, LID])],
     });
-    const mailOnly = store.create({ name: "", projects: [], email: "ole@shop.example" });
+    const mailOnly = store.create({ name: "", projects: [], addresses: [typedMail("ole@shop.example")] });
     store.flush();
     const again = storeIn(dir);
     const mira = again.contact(both);
@@ -609,9 +612,9 @@ describe("ContactStore", () => {
     const store = storeIn(tempDir("contacts-store"));
     store.ensureMail("mira@acme.example", "");
     store.ensureWhatsApp(LID, undefined, undefined);
-    assert.throws(() => store.create({ name: "Mira", projects: [] }), /one address at least/);
-    assert.throws(() => store.create({ name: "", projects: [], email: "MIRA@acme.example" }), /another contact's/);
-    assert.throws(() => store.create({ name: "", projects: [], whatsapp: { jids: [PN, LID], phone: PHONE } }), /another contact's/);
+    assert.throws(() => store.create({ name: "Mira", projects: [], addresses: [] }), /one address at least/);
+    assert.throws(() => store.create({ name: "", projects: [], addresses: [typedMail("MIRA@acme.example")] }), /another contact's/);
+    assert.throws(() => store.create({ name: "", projects: [], addresses: [typedPhone([PN, LID])] }), /another contact's/);
     assert.equal(store.contacts().length, 2);
   });
 
@@ -620,8 +623,7 @@ describe("ContactStore", () => {
     const id = store.create({
       name: "Mira",
       projects: [],
-      email: "mria@acme.example",
-      whatsapp: { jids: [PN, LID], phone: PHONE },
+      addresses: [typedMail("mria@acme.example"), typedPhone([PN, LID])],
     });
     const [typo, phone] = store.contact(id).addresses.map((address) => address.id);
     store.addMessages(phone, [chat("a", 1)]);
@@ -663,7 +665,7 @@ describe("ContactStore", () => {
 
   it("refuses to edit in an address a contact has already, or over one no longer the contact's, changing nothing", () => {
     const store = storeIn(tempDir("contacts-store"));
-    const id = store.create({ name: "Mira", projects: [], email: "mira@acme.example" });
+    const id = store.create({ name: "Mira", projects: [], addresses: [typedMail("mira@acme.example")] });
     const ole = store.ensureMail("ole@shop.example", "");
     const typed = (email: string) => ({ channel: "mail" as const, email });
     assert.throws(() => store.edit(id, { name: "M" }, [{ typed: typed("OLE@shop.example") }]), /another contact's/);
@@ -678,7 +680,7 @@ describe("ContactStore", () => {
     const recent = store.ensureMail("new@shop.example", "");
     const named = store.ensureMail("named@shop.example", "");
     const phone = store.ensureWhatsApp(PN, undefined, PHONE);
-    const created = store.contact(store.create({ name: "", projects: [], email: "created@shop.example" })).addresses[0].id;
+    const created = store.contact(store.create({ name: "", projects: [], addresses: [typedMail("created@shop.example")] })).addresses[0].id;
     store.addMessages(old, [mail("o", 1)]);
     store.addMessages(recent, [mail("r", 1, { at: now - DAY_MS })]);
     store.addMessages(named, [mail("n", 1)]);
@@ -727,6 +729,80 @@ describe("ContactStore", () => {
     assert.deepEqual(again.messages(id, undefined, 10).messages, []);
   });
 
+  it("keeps a contact detached from another, and the one it was detached from, however old their mails", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const first = store.ensureMail("mira@acme.example", "");
+    const second = store.ensureMail("mira@home.example", "");
+    store.addMessages(first, [mail("a", 1)]);
+    store.addMessages(second, [mail("b", 1)]);
+    store.merge(store.ownerOf(second), store.ownerOf(first));
+    store.detach(store.ownerOf(first), second);
+    assert.equal(store.prune(30, mail("", 1).at + 400 * DAY_MS), 0);
+  });
+
+  it("writes a change of an address read while more than it keeps read wait to be written", () => {
+    const dir = tempDir("contacts-store");
+    const store = storeIn(dir);
+    const address = store.ensureWhatsApp(PN, undefined, PHONE);
+    store.addMessages(address, [chat("a", 1)]);
+    store.flush();
+    const again = storeIn(dir);
+    for (let other = 0; other < 40; other++) {
+      again.addMessages(again.ensureWhatsApp(`49170000${1000 + other}@s.whatsapp.net`, undefined, undefined), [chat("x", 1)]);
+    }
+    again.setReaction(address, "a", "contact", "👍");
+    again.flush();
+    const [message] = storeIn(dir).messages(again.ownerOf(address), undefined, 10).messages;
+    assert.deepEqual(message?.channel === "whatsapp" && message.reactions, { contact: "👍" });
+  });
+
+  it("counts a mail not yet seen unread, though its contact's older mails are read after it", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const address = store.ensureMail("mira@acme.example", "");
+    store.addMessages(address, [mail("new", 5)]);
+    store.addMessages(address, [mail("old", 1), mail("new", 5)], true);
+    assert.equal(store.contact(store.ownerOf(address)).unread, true);
+  });
+
+  it("deletes what was fetched of a message deleted for everyone, or of a mail no longer kept", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const fetched = (file: string): string => {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, "x");
+      return file;
+    };
+    const phone = store.ensureWhatsApp(PN, undefined, PHONE);
+    const picture = chat("a", 1, { media: { kind: "image", mimetype: "image/jpeg" }, source: "{}" });
+    store.addMessages(phone, [picture]);
+    const image = fetched(store.mediaFile(phone, picture));
+    store.changeMessage(phone, "a", { deleted: true });
+    assert.equal(fs.existsSync(image), false);
+    assert.equal(store.contact(store.ownerOf(phone)).last?.text, "[Deleted]");
+
+    const email = store.ensureMail("mira@acme.example", "");
+    store.addMessages(email, [mail("m0", 0)]);
+    const offer = fetched(path.join(store.attachmentsDir(email, "m0"), "2", "offer.pdf"));
+    store.addMessages(
+      email,
+      Array.from({ length: MAX_MAILS }, (_, minute) => mail(`m${minute + 1}`, minute + 1)),
+    );
+    assert.equal(fs.existsSync(offer), false);
+  });
+
+  it("never deletes beyond a mail's own files, whatever its sender named it", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const address = store.ensureMail("mira@acme.example", "");
+    const note = path.join(store.noteDir("note:a"), "1", "plan.pdf");
+    fs.mkdirSync(path.dirname(note), { recursive: true });
+    fs.writeFileSync(note, "x");
+    for (const id of ["..", ".", " .. ", ". ."]) {
+      assert.equal(path.dirname(store.attachmentsDir(address, id)), store.mediaDir(address), id);
+      store.addMessages(address, [mail(id, 1)]);
+      store.removeMail(address, id);
+    }
+    assert.ok(fs.existsSync(note));
+  });
+
   it("takes a removed project off every contact", () => {
     const store = storeIn(tempDir("contacts-store"));
     const first = store.ownerOf(store.ensureWhatsApp(PN, undefined, PHONE));
@@ -746,6 +822,8 @@ interface ServerMail {
   from: string;
   to?: string[];
   at: Date;
+  /** When it arrived, where that is not its own date. */
+  arrived?: Date;
   subject?: string;
   text?: string;
   headers?: string;
@@ -753,6 +831,7 @@ interface ServerMail {
   attachment?: string;
   /** Marked deleted, not yet expunged. */
   deleted?: true;
+  draft?: true;
   /** Its Message-ID in angle brackets; unset, one of where it lies. */
   messageId?: string;
   /** Gmail's labels, as X-GM-LABELS names them. */
@@ -776,6 +855,10 @@ function fakeServer(folders: { path: string; specialUse?: string }[], mails: Ser
       list: async () => folders,
       getMailboxLock: async (path: string, options?: { readOnly?: boolean }) => {
         log.push(`${options?.readOnly ? "examine" : "select"} ${path}`);
+        if (selected === path) {
+          // As ImapFlow: not selected again, so its `uidNext` stays the one of the first time.
+          return { path, release: () => undefined };
+        }
         selected = path;
         client.mailbox = { path, uidValidity: 7n, uidNext: Math.max(0, ...of(path).map((entry) => entry.uid)) + 1 };
         return { path, release: () => undefined };
@@ -800,12 +883,15 @@ function fakeServer(folders: { path: string; specialUse?: string }[], mails: Ser
         or?: { from?: string; to?: string }[];
         header?: Record<string, string>;
         deleted?: boolean;
+        draft?: boolean;
       }) => {
-        // Every search leaves out what is marked deleted, so the log names the rest.
-        assert.equal(query.deleted, false);
-        const keys = Object.keys(query).flatMap((key) => (key === "deleted" ? [] : [key === "uid" ? `uid ${query.uid}` : key]));
+        // Every search leaves out what is marked deleted and drafts, so the log names the rest.
+        assert.deepEqual([query.deleted, query.draft], [false, false]);
+        const keys = Object.keys(query).flatMap((key) =>
+          key === "deleted" || key === "draft" ? [] : [key === "uid" ? `uid ${query.uid}` : key],
+        );
         log.push(`search ${selected} ${keys.join(",")}`);
-        const inFolder = of(selected ?? "").filter((entry) => !entry.deleted);
+        const inFolder = of(selected ?? "").filter((entry) => !entry.deleted && !entry.draft);
         const newest = Math.max(0, ...inFolder.map((entry) => entry.uid));
         return inFolder
           .filter((entry) => {
@@ -854,7 +940,7 @@ function fakeServer(folders: { path: string; specialUse?: string }[], mails: Ser
             },
             bodyStructure: structure,
             headers: Buffer.from(entry.headers ?? ""),
-            internalDate: entry.at,
+            internalDate: entry.arrived ?? entry.at,
             labels: entry.labels && new Set(entry.labels),
           };
         }
@@ -947,7 +1033,7 @@ describe("mailConnection", () => {
       "never opened to write",
     );
     assert.ok(!server.log.some((entry) => entry.includes("Junk")));
-    assert.deepEqual(store.folderState("INBOX"), { uidValidity: "7", lastUid: 3 });
+    assert.deepEqual(store.folderState("INBOX"), { uidValidity: "7", lastUid: 3, days: 30 });
   });
 
   it("reads only what came since, in every folder for a known address, as unread", async () => {
@@ -1093,6 +1179,94 @@ describe("mailConnection", () => {
       [mira.id],
       "a new sender whose mails are all gone goes with them",
     );
+  });
+
+  it("takes no draft, and no mail as sent after it arrived", async () => {
+    const store = storeIn(tempDir("contacts-mail"));
+    const arrived = recent(1);
+    const server = fakeServer(
+      [INBOX],
+      [
+        { folder: "INBOX", uid: 1, from: "mira@acme.example", at: recent(-400), arrived, text: "From the future" },
+        { folder: "INBOX", uid: 2, from: ME, to: ["mira@acme.example"], at: recent(0), draft: true },
+      ],
+    );
+    await readOnce(store, server);
+    const { messages } = store.messages(store.contacts()[0].id, undefined, 10);
+    assert.deepEqual(
+      messages.map((message) => [message.text, message.at]),
+      [["From the future", arrived.getTime()]],
+    );
+  });
+
+  it("reads a mail that comes while connected, though its one folder stays selected", async () => {
+    const store = storeIn(tempDir("contacts-mail"));
+    const mails: ServerMail[] = [{ folder: "INBOX", uid: 1, from: "mira@acme.example", at: recent(2) }];
+    const server = fakeServer([INBOX], mails);
+    const connection = mailConnection(
+      () => store,
+      () => undefined,
+      (what, error) => assert.fail(`${what}: ${String(error)}`),
+      server.make,
+    );
+    await connection.connect(SIGN_IN, 30);
+    await eventuallyRead(store);
+    await settle();
+    mails.push({ folder: "INBOX", uid: 2, from: "mira@acme.example", at: recent(1), text: "Still failing" });
+    connection.syncSoon();
+    await settle();
+    await connection.disconnect();
+    const [mira] = store.contacts();
+    assert.equal(mira.last?.text, "Still failing");
+    assert.equal(mira.unread, true);
+  });
+
+  it("reads further back once more days are asked for, leaving what is unread so", async () => {
+    const store = storeIn(tempDir("contacts-mail"));
+    const mails: ServerMail[] = [
+      { folder: "INBOX", uid: 1, from: "ole@shop.example", at: recent(50) },
+      { folder: "INBOX", uid: 2, from: "mira@acme.example", at: recent(3) },
+    ];
+    const server = fakeServer([INBOX], mails);
+    await readOnce(store, server);
+    mails.push({ folder: "INBOX", uid: 3, from: "mira@acme.example", at: recent(1) });
+    await readOnce(store, server);
+    const unread = (): [string, boolean][] => store.contacts().map((contact) => [addressWords(contact.addresses[0]), contact.unread]);
+    assert.deepEqual(unread(), [["mira@acme.example", true]]);
+    await readOnce(store, server, 90);
+    assert.deepEqual(unread(), [
+      ["mira@acme.example", true],
+      ["ole@shop.example", false],
+    ]);
+    server.log.length = 0;
+    await readOnce(store, server, 90);
+    assert.ok(!server.log.includes("search INBOX since"), "read further back once");
+  });
+
+  it("keeps no connection signed out of while it was made, and never logs in unencrypted", async () => {
+    const store = storeIn(tempDir("contacts-mail"));
+    const server = fakeServer([INBOX], [{ folder: "INBOX", uid: 1, from: "mira@acme.example", at: recent(1) }]);
+    const reached = deferred();
+    let closed = false;
+    const made: { secure?: boolean; doSTARTTLS?: boolean }[] = [];
+    const connection = mailConnection(
+      () => store,
+      () => undefined,
+      (what, error) => assert.fail(`${what}: ${String(error)}`),
+      (options) => {
+        made.push({ secure: options.secure, doSTARTTLS: options.doSTARTTLS });
+        return Object.assign(server.make(), { connect: () => reached.promise, close: () => (closed = true) });
+      },
+    );
+    const connecting = connection.connect({ ...SIGN_IN, port: 143 }, 30);
+    await settle();
+    await connection.wipe();
+    reached.resolve();
+    assert.equal((await connecting).ok, false);
+    await settle();
+    assert.equal(closed, true);
+    assert.deepEqual(store.contacts(), []);
+    assert.deepEqual(made, [{ secure: false, doSTARTTLS: true }]);
   });
 
   it("reads Gmail's All Mail alone where the server has it", async () => {
@@ -1741,7 +1915,6 @@ function contactsWith(
           "whatsappConnect",
           "whatsappLogout",
           "whatsappWipe",
-          "whatsappAccount",
           "mailConnect",
           "mailCheckSending",
           "mailWipe",
@@ -1865,6 +2038,21 @@ describe("WhatsApp", () => {
     assert.deepEqual(await whatsapp.unlink(), { ok: true });
     assert.deepEqual(whatsapp.status(), { state: "unlinked" });
     assert.deepEqual(host.calls.slice(-2), ["whatsappLogout", "whatsappWipe"]);
+    await contacts.stop();
+  });
+});
+
+describe("WhatsApp unlinked while offline", () => {
+  it("asks for no code of its own", async (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const { contacts, whatsapp, host } = contactsWith();
+    await whatsapp.link();
+    host.emit(whatsappEvent({ type: "open", account: ACCOUNT, newLogin: false }));
+    host.emit(whatsappEvent({ type: "close", reason: "lost" }));
+    assert.deepEqual(await whatsapp.unlink(), { ok: true });
+    context.mock.timers.tick(MINUTE_MS);
+    await settle();
+    assert.equal(host.calls.filter((call) => call === "whatsappConnect").length, 1);
     await contacts.stop();
   });
 });

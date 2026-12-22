@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { errorMessage } from "../../shared/errors";
+import { failure } from "../../shared/errors";
 import type { ActionResult } from "../../shared/types/action";
 import type { NoticeSeverity } from "../../shared/types/app";
 import type { WhatsAppAccount, WhatsAppStatus } from "../../shared/types/contacts";
@@ -133,7 +133,7 @@ export class WhatsApp {
         void this.forget(linking ? undefined : "WhatsApp was unlinked on the phone");
         return;
       case "replaced":
-        this.setStatus({ state: "linked", ...this.accountOf(), connected: false });
+        this.offline();
         this.events.notice("warning", "Another client took over TET's WhatsApp connection; TET reads again at its next start");
         return;
       case "lost":
@@ -141,15 +141,17 @@ export class WhatsApp {
           // The phone scanned none of the codes in time.
           this.setStatus({ state: "linking", expired: true });
         } else {
-          this.setStatus({ state: "linked", ...this.accountOf(), connected: false });
+          this.offline();
           this.connectLater();
         }
         return;
     }
   }
 
-  private accountOf(): { account?: WhatsAppAccount } {
-    return "account" in this.current && this.current.account ? { account: this.current.account } : {};
+  /** Linked, but not connected, its account as last known. */
+  private offline(): void {
+    const account = "account" in this.current ? this.current.account : undefined;
+    this.setStatus({ state: "linked", ...(account && { account }), connected: false });
   }
 
   /** The contacts process ended unasked: connected again where linked. */
@@ -160,13 +162,14 @@ export class WhatsApp {
     if (this.current.state === "linking") {
       this.setStatus({ state: "linking", expired: true });
     } else if (this.current.state !== "unlinked") {
-      this.setStatus({ state: "linked", ...this.accountOf(), connected: false });
+      this.offline();
       this.connectLater();
     }
   }
 
   /** The keys and chats deleted, nothing linked; `told` says why, where the user did not ask. */
   private async forget(told: string | undefined): Promise<void> {
+    this.reconnect.cancel();
     try {
       await (await this.process.api()).whatsappWipe();
     } catch (error) {
@@ -191,7 +194,7 @@ export class WhatsApp {
       return { ok: true };
     } catch (error) {
       this.setStatus({ state: "unlinked" });
-      return { ok: false, error: errorMessage(error) };
+      return failure(error);
     }
   }
 
@@ -204,6 +207,8 @@ export class WhatsApp {
 
   /** Removes TET from the phone's linked devices and deletes the keys and chats; the contacts stay. */
   async unlink(): Promise<ActionResult> {
+    // Else it would ask for a code of its own once nothing is linked.
+    this.reconnect.cancel();
     try {
       const api = await this.process.api();
       await api.whatsappLogout();
@@ -211,7 +216,7 @@ export class WhatsApp {
       this.setStatus({ state: "unlinked" });
       return { ok: true };
     } catch (error) {
-      return { ok: false, error: errorMessage(error) };
+      return failure(error);
     }
   }
 

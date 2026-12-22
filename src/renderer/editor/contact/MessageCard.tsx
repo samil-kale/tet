@@ -1,5 +1,5 @@
 import type { AgentInfo } from "../../../shared/types/agents";
-import type { ContactMessage } from "../../../shared/types/contacts";
+import type { ContactMessage, MailAttachment } from "../../../shared/types/contacts";
 import type { ProjectRef } from "../../../shared/types/project";
 import type { LinkedSession } from "../../../shared/types/terminals";
 import { IconButton } from "../../ui/IconButton";
@@ -8,7 +8,7 @@ import { MenuButton } from "../../ui/MenuButton";
 import { notify } from "../../ui/Notices";
 import { createContactIssue, sendContactToAgent, sendContactToSession } from "../editor-tab";
 import { agentMenuEntries } from "../tracked/TrackedBar";
-import { timeOf } from "./contact-words";
+import { attachmentWords, timeOf } from "./contact-words";
 
 /** Opens a message's media, or a mail's attachment by its `part`, with the system's own app; a notice
  *  when it cannot. */
@@ -86,6 +86,44 @@ export function MediaButton({
   );
 }
 
+/** A mail's attachments or a note's files, each opened in the system's own app once fetched, a right click
+ *  opening its menu (`onMediaMenu`). */
+export function Attachments({
+  contactId,
+  message,
+  onMediaMenu,
+}: Pick<CardProps<ContactMessage & { attachments: MailAttachment[] }>, "contactId" | "message" | "onMediaMenu">) {
+  if (message.attachments.length === 0) {
+    return null;
+  }
+  return (
+    <div className="mail-attachments">
+      {message.attachments.map((attachment) => (
+        <MediaButton
+          key={attachment.part}
+          title="Open"
+          words={attachmentWords(attachment)}
+          onClick={() => void openMedia(contactId, message.id, attachment.part)}
+          onContextMenu={(event) => onMediaMenu(event, { messageId: message.id, part: attachment.part })}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** What the card of every kind of message is given by the timeline (`ContactView`). */
+export interface CardProps<Message extends ContactMessage> {
+  at: ProjectRef;
+  contactId: number;
+  message: Message;
+  /** The contact's session in the project. */
+  session: LinkedSession | undefined;
+  agents: readonly AgentInfo[];
+  /** The project has an issue tracker. */
+  hasTracker: boolean;
+  onMediaMenu: (event: React.MouseEvent, media: MediaRef) => void;
+}
+
 /**
  * A message's card, drawn as an issue's comment is (`.tracked-card`): headed by its channel and time,
  * the contact's on the left, the user's own on the right. A message of the contact offers in its head
@@ -104,13 +142,7 @@ export function MessageCard({
   hasTracker,
   actions,
   children,
-}: {
-  at: ProjectRef;
-  contactId: number;
-  message: ContactMessage;
-  session: LinkedSession | undefined;
-  agents: readonly AgentInfo[];
-  hasTracker: boolean;
+}: Omit<CardProps<ContactMessage>, "onMediaMenu"> & {
   /** Further buttons of its head, before the one marking it done. */
   actions?: React.ReactNode;
   children: React.ReactNode;

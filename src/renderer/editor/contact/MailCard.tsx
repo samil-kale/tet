@@ -1,10 +1,6 @@
 import { memo, useState } from "react";
-import type { AgentInfo } from "../../../shared/types/agents";
 import type { MailMessage, MailPerson } from "../../../shared/types/contacts";
-import type { ProjectRef } from "../../../shared/types/project";
-import type { LinkedSession } from "../../../shared/types/terminals";
-import { attachmentWords } from "./contact-words";
-import { MediaButton, MessageCard, openMedia, type MediaRef } from "./MessageCard";
+import { Attachments, MessageCard, type CardProps } from "./MessageCard";
 
 /** A text longer than this many lines or characters is shown folded until asked for whole. */
 const FOLDED_LINES = 8;
@@ -20,29 +16,14 @@ function personWords(person: MailPerson): string {
  * click opening its menu (`onMediaMenu`). In a card of its own (`MessageCard`), offering Send to Agent
  * as a WhatsApp message does.
  */
-export const MailCard = memo(function MailCard({
-  at,
-  contactId,
-  message,
-  session,
-  agents,
-  hasTracker,
-  onMediaMenu,
-}: {
-  at: ProjectRef;
-  contactId: number;
-  message: MailMessage;
-  session: LinkedSession | undefined;
-  agents: readonly AgentInfo[];
-  hasTracker: boolean;
-  onMediaMenu: (event: React.MouseEvent, media: MediaRef) => void;
-}) {
+export const MailCard = memo(function MailCard({ onMediaMenu, ...card }: CardProps<MailMessage>) {
+  const { contactId, message } = card;
   const [unfolded, setUnfolded] = useState(false);
   const long = message.text.split("\n").length > FOLDED_LINES || message.text.length > FOLDED_CHARS;
   const folded = long && !unfolded;
   const to = [...message.to, ...message.cc].map(personWords).join(", ");
   return (
-    <MessageCard at={at} contactId={contactId} message={message} session={session} agents={agents} hasTracker={hasTracker}>
+    <MessageCard {...card}>
       <span className="mail-subject">{message.subject || "(No subject)"}</span>
       <span className="mail-people">
         {message.fromMe ? "You" : personWords(message.from)}
@@ -54,19 +35,7 @@ export const MailCard = memo(function MailCard({
           {unfolded ? "Show less" : "Show all"}
         </button>
       )}
-      {message.attachments.length > 0 && (
-        <div className="mail-attachments">
-          {message.attachments.map((attachment) => (
-            <MediaButton
-              key={attachment.part}
-              title="Open"
-              words={attachmentWords(attachment)}
-              onClick={() => void openMedia(contactId, message.id, attachment.part)}
-              onContextMenu={(event) => onMediaMenu(event, { messageId: message.id, part: attachment.part })}
-            />
-          ))}
-        </div>
-      )}
+      <Attachments contactId={contactId} message={message} onMediaMenu={onMediaMenu} />
     </MessageCard>
   );
 });

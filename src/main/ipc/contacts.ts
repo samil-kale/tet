@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { app, dialog, shell } from "electron";
-import { attempt, errorMessage, failure } from "../../shared/errors";
+import { attempt, failure } from "../../shared/errors";
 import type { ActionResult } from "../../shared/types/action";
 import type { AgentId } from "../../shared/types/agents";
 import type {
@@ -94,7 +94,7 @@ export function registerContactsIpc({
       const error = await shell.openPath(media.path);
       return error ? { ok: false, error } : { ok: true };
     } catch (error) {
-      return { ok: false, error: errorMessage(error) };
+      return failure(error);
     }
   });
   /** Fetched first, then asked where to, in the downloads folder under the sender's file name. Copied
@@ -110,7 +110,7 @@ export function registerContactsIpc({
       await pipeline(fs.createReadStream(media.path), fs.createWriteStream(picked.filePath));
       return { ok: true, saved: path.basename(picked.filePath) };
     } catch (error) {
-      return { ok: false, error: errorMessage(error) };
+      return failure(error);
     }
   });
 

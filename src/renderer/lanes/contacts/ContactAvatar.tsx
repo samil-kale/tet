@@ -9,30 +9,30 @@ const LARGE_PICTURE_DELAY_MS = 1500;
 /** How far the large picture stands off the avatar. */
 const LARGE_PICTURE_OFFSET = 8;
 
-/** Each picture that came, by its size and its address's key: a row shown again draws it at once. */
+/** Each picture that came, by its size and its address's key: a row shown again draws it at once. One not
+ *  kept yet is left out: its key names every later picture not kept yet too. */
 const pictures = new Map<string, string>();
 
 /** Each picture being asked for, however many rows show its address. */
-const asking = new Map<string, Promise<void>>();
+const asking = new Map<string, Promise<string | null>>();
 
-/** The picture of `size` of the address `key` names (its id and when its small one was kept), as it
- *  came; none until then. */
-function pictureOf(key: string, size: PictureSize): string | undefined {
-  return pictures.get(`${size} ${key}`);
+/** What names an address's picture: its id, and when its small one was kept, "new" where none is yet. */
+function pictureKey(addressId: number, kept: number | "none" | undefined): string {
+  return `${addressId}:${kept ?? "new"}`;
 }
 
 /** Asks main for the address's picture of `size`, once however many ask: what does not come is asked
  *  for again on the next call, main answering at once for one it gave up on. */
-function askPicture(addressId: number, key: string, size: PictureSize): Promise<void> {
-  const cacheKey = `${size} ${key}`;
+function askPicture(addressId: number, cacheKey: string, size: PictureSize): Promise<string | null> {
   let asked = asking.get(cacheKey);
   if (!asked) {
     asked = window.tet.contacts
       .picture(addressId, size)
       .then((image) => {
-        if (image !== null) {
+        if (image !== null && !cacheKey.endsWith(pictureKey(addressId, undefined))) {
           pictures.set(cacheKey, image);
         }
+        return image;
       })
       .finally(() => asking.delete(cacheKey));
     asking.set(cacheKey, asked);
@@ -43,22 +43,26 @@ function askPicture(addressId: number, key: string, size: PictureSize): Promise<
 /** The picture of `size` of the address `key` names, as it came; asked for while `ask` holds and it has
  *  not come, the view drawn again once it does. */
 function usePicture(addressId: number | undefined, key: string | undefined, size: PictureSize, ask: boolean): string | undefined {
-  const [, setCame] = useState<string>();
+  const cacheKey = key === undefined ? undefined : `${size} ${key}`;
+  const [came, setCame] = useState<{ cacheKey: string; image: string }>();
   useEffect(() => {
-    if (addressId === undefined || key === undefined || !ask || pictureOf(key, size) !== undefined) {
+    if (addressId === undefined || cacheKey === undefined || !ask || pictures.has(cacheKey)) {
       return;
     }
     let current = true;
-    void askPicture(addressId, key, size).then(() => {
-      if (current) {
-        setCame(key);
+    void askPicture(addressId, cacheKey, size).then((image) => {
+      if (current && image !== null) {
+        setCame({ cacheKey, image });
       }
     });
     return () => {
       current = false;
     };
-  }, [addressId, key, size, ask]);
-  return key === undefined ? undefined : pictureOf(key, size);
+  }, [addressId, cacheKey, size, ask]);
+  if (cacheKey === undefined) {
+    return undefined;
+  }
+  return pictures.get(cacheKey) ?? (came?.cacheKey === cacheKey ? came.image : undefined);
 }
 
 /** An avatar the pointer rests on: its address, the small picture it shows, and where it stands. */
@@ -90,7 +94,7 @@ export function ContactAvatar({
   const address = contact.addresses.find((entry) => entry.channel === "whatsapp" && entry.picture !== "none");
   const addressId = address?.id;
   const kept = address?.channel === "whatsapp" ? address.picture : undefined;
-  const key = addressId === undefined ? undefined : `${addressId}:${kept ?? "new"}`;
+  const key = addressId === undefined ? undefined : pictureKey(addressId, kept);
   // One not kept yet is asked of WhatsApp, which answers only while connected.
   const image = usePicture(addressId, key, "small", kept !== undefined || online);
   const resting = useRef<ReturnType<typeof setTimeout>>(undefined);

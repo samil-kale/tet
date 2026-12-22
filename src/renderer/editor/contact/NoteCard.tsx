@@ -1,8 +1,5 @@
 import { memo, useCallback, useState } from "react";
-import type { AgentInfo } from "../../../shared/types/agents";
 import type { NoteMessage } from "../../../shared/types/contacts";
-import type { ProjectRef } from "../../../shared/types/project";
-import type { LinkedSession } from "../../../shared/types/terminals";
 import { confirmed } from "../../ui/Dialog";
 import { IconButton } from "../../ui/IconButton";
 import { PencilIcon, TrashIcon } from "../../ui/icons";
@@ -10,8 +7,7 @@ import { notify } from "../../ui/Notices";
 import { useTextContextMenu } from "../../ui/use-text-context-menu";
 import { setTrackedDraft } from "../editor-views";
 import { useDraft } from "../tracked/ThreadCards";
-import { attachmentWords } from "./contact-words";
-import { MediaButton, MessageCard, openMedia, type MediaRef } from "./MessageCard";
+import { Attachments, MessageCard, type CardProps } from "./MessageCard";
 
 /** Deletes the note once the user confirmed it; a notice when main refuses. */
 async function deleteNote(contactId: number, noteId: string): Promise<void> {
@@ -35,25 +31,8 @@ async function deleteNote(contactId: number, noteId: string): Promise<void> {
  * own app, a right click opening its menu (`onMediaMenu`). In a card of its own (`MessageCard`), whose
  * head also edits its text, in the card as an issue's comment is, and deletes it.
  */
-export const NoteCard = memo(function NoteCard({
-  at,
-  tabId,
-  contactId,
-  message,
-  session,
-  agents,
-  hasTracker,
-  onMediaMenu,
-}: {
-  at: ProjectRef;
-  tabId: string;
-  contactId: number;
-  message: NoteMessage;
-  session: LinkedSession | undefined;
-  agents: readonly AgentInfo[];
-  hasTracker: boolean;
-  onMediaMenu: (event: React.MouseEvent, media: MediaRef) => void;
-}) {
+export const NoteCard = memo(function NoteCard({ tabId, onMediaMenu, ...card }: CardProps<NoteMessage> & { tabId: string }) {
+  const { contactId, message } = card;
   const [draft, setDraft] = useState<string>();
   const [busy, setBusy] = useState(false);
   const onDraft = useCallback((key: string, drafting: boolean) => setTrackedDraft(tabId, key, drafting), [tabId]);
@@ -75,12 +54,7 @@ export const NoteCard = memo(function NoteCard({
   };
   return (
     <MessageCard
-      at={at}
-      contactId={contactId}
-      message={message}
-      session={session}
-      agents={agents}
-      hasTracker={hasTracker}
+      {...card}
       actions={
         <>
           <IconButton title="Edit" disabled={draft !== undefined} onClick={() => setDraft(message.text)}>
@@ -114,19 +88,7 @@ export const NoteCard = memo(function NoteCard({
       ) : (
         message.text && <span className="message-text">{message.text}</span>
       )}
-      {message.attachments.length > 0 && (
-        <div className="mail-attachments">
-          {message.attachments.map((attachment) => (
-            <MediaButton
-              key={attachment.part}
-              title="Open"
-              words={attachmentWords(attachment)}
-              onClick={() => void openMedia(contactId, message.id, attachment.part)}
-              onContextMenu={(event) => onMediaMenu(event, { messageId: message.id, part: attachment.part })}
-            />
-          ))}
-        </div>
-      )}
+      <Attachments contactId={contactId} message={message} onMediaMenu={onMediaMenu} />
     </MessageCard>
   );
 });

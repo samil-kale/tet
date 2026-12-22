@@ -27,6 +27,29 @@ export function settledWithin(promise: Promise<unknown>, ms: number): Promise<bo
   ]).finally(() => clearTimeout(timer));
 }
 
+/**
+ * `run` one at a time: `start` runs it now or, asked while it runs, once more after, however often it was
+ * asked. `running` waits for the run under way. What goes wrong is `run`'s to catch.
+ */
+export function coalesced(run: () => Promise<void>): { start: () => void; running: () => Promise<void> } {
+  let current: Promise<void> | undefined;
+  let again = false;
+  const start = (): void => {
+    if (current) {
+      again = true;
+      return;
+    }
+    current = run().finally(() => {
+      current = undefined;
+      if (again) {
+        again = false;
+        start();
+      }
+    });
+  };
+  return { start, running: () => current ?? Promise.resolve() };
+}
+
 /** `fn` over `items` with at most `limit` calls pending at once; results in the order of `items`. */
 export async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array<R>(items.length);

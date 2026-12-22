@@ -20,6 +20,7 @@ import {
   Copy,
   Download,
   Eraser,
+  FaceSlightlySmilingPlus,
   File,
   FileCode,
   FilePlus,
@@ -68,7 +69,6 @@ import {
   Send,
   Settings,
   Shield,
-  Smile,
   SquareArrowOutUpRight,
   SquareCheck,
   SquareCode,
@@ -259,9 +259,10 @@ export function DoneIcon(props: IconProps) {
   return <Lucide {...props} icon={SquareCheck} extent={16.5} />;
 }
 
-/** Lucide's `smile` — react to a contact's WhatsApp message. */
+/** Lucide's `face-slightly-smiling-plus` — react to a contact's WhatsApp message, drawn a little
+ *  smaller than Done beside it. */
 export function ReactIcon(props: IconProps) {
-  return <Lucide {...props} icon={Smile} extent={16.5} />;
+  return <Lucide {...props} icon={FaceSlightlySmilingPlus} extent={18} />;
 }
 
 /** Lucide's `list-check` — mark all issues or change requests as read. */

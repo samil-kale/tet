@@ -1,11 +1,10 @@
 import * as fs from "node:fs";
-import * as path from "node:path";
 import { ImapFlow, type FetchMessageObject, type ImapFlowError, type ImapFlowOptions, type MailboxObject } from "imapflow";
 import { createTransport, type SMTPTransportOptions } from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
 import { errorMessage } from "../../shared/errors";
 import type { MailSignIn, OutgoingFile } from "../../shared/types/contacts";
-import { settledWithin } from "../util/async";
+import { coalesced, settledWithin } from "../util/async";
 import { DAY_MS, MAX_MAILS, type ContactStore } from "./contact-store";
 import {
   MAIL_HEADERS,
@@ -19,7 +18,7 @@ import {
   replyHeaders,
   threadOf,
 } from "./mail-normalize";
-import { safeFileName, writeMedia } from "./media-file";
+import { attachmentFile, UNKNOWN_TYPE, writeMedia } from "./media-file";
 import type { FetchedMedia, MailConnectResult, MailEvent, StoredMailMessage } from "./protocol";
 
 /** How often the folders not idled on are read for new mail. */
@@ -31,6 +30,12 @@ const CLOSE_WAIT_MS = 2000;
 
 /** How many kept mails one search asks after: a longer command line is one a server may refuse. */
 const CHECK_UIDS = 500;
+
+/** What every search leaves out: a mail marked deleted, and a draft, which nobody sent. */
+const SHOWN = { deleted: false, draft: false };
+
+/** The port IMAP takes over TLS from the start; on any other, it is turned on before the login. */
+const IMAPS_PORT = 993;
 
 /** The port SMTP takes over TLS from the start; on any other, it is turned on before the login. */
 const SMTPS_PORT = 465;
@@ -104,8 +109,8 @@ type MailTransport = Pick<ReturnType<typeof createTransport>, "sendMail" | "veri
  * sent from over SMTP, only what the user wrote (`send`), whose copy in the sent mail is all it writes
  * over IMAP. What it reads is taken into the store: the mails of every known
  * address, and those of new senders in the inbox for the last `newSenderDays`, but a mailing list's or
- * an automatic mail; one marked deleted is none, and a kept mail gone from its folder or marked deleted
- * there leaves the store again. Idles on the inbox for new mail, and reads the other folders every few
+ * an automatic mail; one marked deleted and a draft are none (`SHOWN`), and a kept mail gone from its
+ * folder or marked deleted there leaves the store again. Idles on the inbox for new mail, and reads the other folders every few
  * minutes. `makeClient` and `makeTransport` stand in for ImapFlow and nodemailer in the tests.
  */
 export function mailConnection(
@@ -122,8 +127,8 @@ export function mailConnection(
   /** The sent mail, where it is one of `folders`. */
   let sent: string | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
-  let running: Promise<void> | undefined;
-  let again = false;
+  /** Counts each connect and disconnect: a connect overtaken by a later one keeps no connection. */
+  let attempt = 0;
 
   const stopTimer = (): void => {
     if (timer) {
@@ -131,9 +136,6 @@ export function mailConnection(
       timer = undefined;
     }
   };
-
-  /** Where a kept mail's fetched attachments lie, each part a folder of its own. */
-  const attachmentsDir = (addressId: number, messageId: string): string => path.join(store().mediaDir(addressId), safeFileName(messageId));
 
   /** Whether the address is the account's: the one signed in with, or one it sent mail from. */
   const isOwn = (email: string): boolean => email.toLowerCase() === account?.email.toLowerCase() || store().isOwnEmail(email);
@@ -161,8 +163,9 @@ export function mailConnection(
       text = (parts.text.html ? htmlToText(read) : read.trim()).slice(0, MAX_MAIL_TEXT);
     }
     const from = personOf(envelope.from?.[0]);
-    const date = envelope.date ?? message.internalDate;
-    const at = date === undefined ? NaN : new Date(date).getTime();
+    // The sender writes the date: one after the mail arrived would keep it the newest, and seen, for good.
+    const times = [envelope.date, message.internalDate].flatMap((date) => (date === undefined ? [] : [new Date(date).getTime()]));
+    const at = Math.min(...times.filter(Number.isFinite));
     return {
       channel: "mail",
       id: mailIdOf(envelope.messageId, uidValidity, message.uid),
@@ -183,8 +186,8 @@ export function mailConnection(
 
   /**
    * The mails of `uids` in the selected folder, each to every known address it names; where it names
-   * none, from a new sender to a folder that takes them (`newSenders`), its sender made one. `read`
-   * marks them seen in TET, as what a first look finds. The sender of a mail the account sent is one
+   * none, from a new sender to a folder that takes them (`newSenders`), its sender made one. Those up
+   * to the uid `readUpTo` are marked seen in TET, as what a first look finds. The sender of a mail the account sent is one
    * of its own addresses (`isOwn`), never a contact's; answers whether one was new.
    */
   const take = async (
@@ -192,7 +195,7 @@ export function mailConnection(
     folder: string,
     uidValidity: string,
     uids: number[],
-    { newSenders, read }: { newSenders: boolean; read: boolean },
+    { newSenders, readUpTo }: { newSenders: boolean; readUpTo: number },
   ): Promise<boolean> => {
     if (uids.length === 0) {
       return false;
@@ -233,16 +236,16 @@ export function mailConnection(
       }
       const stored = await storedMail(connected, folder, uidValidity, message);
       if (stored) {
-        addresses.forEach((id) => store().addMessages(id, [stored], read));
+        addresses.forEach((id) => store().addMessages(id, [stored], message.uid <= readUpTo));
       }
     }
     return learned;
   };
 
   /**
-   * Each folder's mails since it was last read; a folder read the first time, or anew, from the last
-   * `days` on. `reread` reads every folder from there, marking none of it read: what it finds now went
-   * unseen. Answers whether an own address was new.
+   * Each folder's mails since it was last read; a folder read the first time, or anew, or less far back
+   * than `days` now asks for, from the last `days` on. `reread` reads every folder from there, marking
+   * none of it read: what it finds now went unseen. Answers whether an own address was new.
    */
   const readFolders = async (connected: ImapFlow, reread: boolean): Promise<boolean> => {
     let learned = false;
@@ -254,21 +257,21 @@ export function mailConnection(
         const uidValidity = String(mailbox.uidValidity);
         const stored = store().folderState(folder);
         // Where the server numbered its mails anew, nothing read before counts.
-        const since = !reread && stored?.uidValidity === uidValidity ? stored.lastUid : undefined;
-        const found =
-          since === undefined
-            ? await connected.search({ since: new Date(Date.now() - days * DAY_MS), deleted: false }, { uid: true })
-            : mailbox.uidNext > since + 1
-              ? await connected.search({ uid: `${since + 1}:*`, deleted: false }, { uid: true })
-              : [];
+        const known = !reread && stored?.uidValidity === uidValidity ? stored : undefined;
+        const since = known && days <= (known.days ?? days) ? known.lastUid : undefined;
+        // Always asked: a folder that stays selected tells no new `uidNext`.
+        const found = await connected.search(
+          since === undefined ? { since: new Date(Date.now() - days * DAY_MS), ...SHOWN } : { uid: `${since + 1}:*`, ...SHOWN },
+          { uid: true },
+        );
         // `n:*` names the newest mail even where it is older than `n`.
         const uids = (found || []).filter((uid) => since === undefined || uid > since);
-        const read = since === undefined && !reread;
-        if (await take(connected, folder, uidValidity, uids, { newSenders: folder === folders[0], read })) {
+        const readUpTo = reread || since !== undefined ? 0 : (known?.lastUid ?? Infinity);
+        if (await take(connected, folder, uidValidity, uids, { newSenders: folder === folders[0], readUpTo })) {
           learned = true;
         }
-        const lastUid = uids.reduce((newest, uid) => Math.max(newest, uid), Math.max(mailbox.uidNext - 1, since ?? 0));
-        store().setFolderState(folder, { uidValidity, lastUid });
+        const lastUid = uids.reduce((newest, uid) => Math.max(newest, uid), Math.max(mailbox.uidNext - 1, known?.lastUid ?? 0));
+        store().setFolderState(folder, { uidValidity, lastUid, days });
       });
     }
     return learned;
@@ -291,12 +294,11 @@ export function mailConnection(
         const uids = [...new Set(checked.map((mail) => mail.uid))];
         const present = new Set<number>();
         for (let at = 0; at < uids.length; at += CHECK_UIDS) {
-          const found = await connected.search({ uid: uids.slice(at, at + CHECK_UIDS).join(","), deleted: false }, { uid: true });
+          const found = await connected.search({ uid: uids.slice(at, at + CHECK_UIDS).join(","), ...SHOWN }, { uid: true });
           (found || []).forEach((uid) => present.add(uid));
         }
         for (const mail of checked.filter((entry) => !present.has(entry.uid))) {
           store().removeMail(mail.addressId, mail.id);
-          fs.rmSync(attachmentsDir(mail.addressId, mail.id), { recursive: true, force: true });
         }
       });
     }
@@ -312,10 +314,10 @@ export function mailConnection(
       for (const folder of folders) {
         await inFolder(connected, folder, async (mailbox) => {
           const email = address.email;
-          const found = await connected.search({ or: [{ from: email }, { to: email }, { cc: email }], deleted: false }, { uid: true });
+          const found = await connected.search({ or: [{ from: email }, { to: email }, { cc: email }], ...SHOWN }, { uid: true });
           // The newest of each folder: the store keeps the newest of them all.
           const uids = (found || []).sort((a, b) => a - b).slice(-MAX_MAILS);
-          await take(connected, folder, String(mailbox.uidValidity), uids, { newSenders: false, read: true });
+          await take(connected, folder, String(mailbox.uidValidity), uids, { newSenders: false, readUpTo: Infinity });
         });
       }
       store().setHistory(address.id);
@@ -326,11 +328,7 @@ export function mailConnection(
     }
   };
 
-  const sync = async (): Promise<void> => {
-    const connected = client;
-    if (!connected) {
-      return;
-    }
+  const readAccount = async (connected: ImapFlow): Promise<void> => {
     const readBefore = folders.some((folder) => store().folderState(folder) !== undefined);
     if ((await readFolders(connected, false)) && readBefore) {
       // Mails read before to an own address learned now were taken as to someone else.
@@ -342,25 +340,14 @@ export function mailConnection(
     store().prune(days, Date.now());
   };
 
+  const sync = coalesced(async () => {
+    const connected = client;
+    if (connected) {
+      await readAccount(connected).catch((error: unknown) => fail("could not read the mail account", error));
+    }
+  });
   /** Reads the account again now, or right after the read under way. */
-  const syncSoon = (): void => {
-    if (!client) {
-      return;
-    }
-    if (running) {
-      again = true;
-      return;
-    }
-    running = sync()
-      .catch((error: unknown) => fail("could not read the mail account", error))
-      .finally(() => {
-        running = undefined;
-        if (again) {
-          again = false;
-          syncSoon();
-        }
-      });
-  };
+  const syncSoon = sync.start;
 
   /** A mail sent kept in the sent mail, as a mail client keeps it: but where the server keeps what it
    *  sends itself, all of it (Gmail, whose one folder leaves `sent` unset) or this one already. Told
@@ -370,7 +357,7 @@ export function mailConnection(
     try {
       if (folder !== undefined) {
         const found = await inFolder(connected, folder, () =>
-          connected.search({ header: { "message-id": messageId }, deleted: false }, { uid: true }),
+          connected.search({ header: { "message-id": messageId }, ...SHOWN }, { uid: true }),
         );
         if (!found || found.length === 0) {
           await connected.append(folder, raw, ["\\Seen"]);
@@ -384,6 +371,7 @@ export function mailConnection(
   };
 
   const disconnect = async (): Promise<void> => {
+    attempt++;
     stopTimer();
     const ending = client;
     client = undefined;
@@ -392,17 +380,23 @@ export function mailConnection(
       // A LOGOUT refused or never answered leaves the socket open; after one taken this changes nothing.
       ending.close();
     }
-    await running;
+    await sync.running();
   };
 
   return {
-    /** Signs in and reads the account, then keeps it read; answers whether the server took the login. */
+    /** Signs in and reads the account, then keeps it read; answers whether the server took the login. One
+     *  overtaken by another, or by signing out, is closed again. */
     async connect(signIn: MailSignIn, newSenderDays: number): Promise<MailConnectResult> {
-      await disconnect();
+      const closing = disconnect();
+      const own = attempt;
+      await closing;
+      const secure = signIn.port === IMAPS_PORT;
       const started = makeClient({
         host: signIn.host,
         port: signIn.port,
-        secure: signIn.port === 993,
+        secure,
+        // Never logged in to unencrypted, as over SMTP.
+        ...(!secure && { doSTARTTLS: true }),
         auth: { user: signIn.email, pass: signIn.password },
         logger: false,
         clientInfo: { name: "TET" },
@@ -420,6 +414,10 @@ export function mailConnection(
       } catch (error) {
         started.close();
         return { ok: false, refused: false, error: errorMessage(error) };
+      }
+      if (own !== attempt) {
+        started.close();
+        return { ok: false, refused: false, error: "The connection was given up for another" };
       }
       client = started;
       account = signIn;
@@ -479,9 +477,10 @@ export function mailConnection(
       store().wipe("mail");
     },
 
-    /** How far back a new sender's mails are taken, from the next read on. */
+    /** How far back a new sender's mails are taken, read again now. */
     setNewSenderDays(newSenderDays: number): void {
       days = newSenderDays;
+      syncSoon();
     },
 
     syncSoon,
@@ -492,12 +491,8 @@ export function mailConnection(
       if (!attachment) {
         throw new Error("The mail has no such attachment");
       }
-      const mimetype = attachment.mimetype ?? "application/octet-stream";
-      const file = path.join(
-        attachmentsDir(addressId, message.id),
-        safeFileName(part),
-        safeFileName(attachment.fileName ?? `attachment-${part}`),
-      );
+      const mimetype = attachment.mimetype ?? UNKNOWN_TYPE;
+      const file = attachmentFile(store().attachmentsDir(addressId, message.id), attachment);
       if (fs.existsSync(file)) {
         return { path: file, size: fs.statSync(file).size, mimetype };
       }
@@ -506,6 +501,10 @@ export function mailConnection(
         throw new Error("The mail account is not connected");
       }
       const written = await inFolder(connected, message.folder, async (mailbox) => {
+        // Fetched by another call while this one waited for the folder.
+        if (fs.existsSync(file)) {
+          return true;
+        }
         if (String(mailbox.uidValidity) !== message.uidValidity) {
           return false;
         }
@@ -523,5 +522,3 @@ export function mailConnection(
     },
   };
 }
-
-export type MailConnection = ReturnType<typeof mailConnection>;

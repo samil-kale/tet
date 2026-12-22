@@ -2,6 +2,10 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import type { MailAttachment } from "../../shared/types/contacts";
+
+/** The type of media whose sender named none. */
+export const UNKNOWN_TYPE = "application/octet-stream";
 
 /** A file name's extension by a media type, where the sender gave no file name. */
 const EXTENSIONS: Record<string, string> = {
@@ -27,10 +31,18 @@ export function mediaFileName(id: string, mimetype: string | undefined, fileName
   return `${id.replace(/[^A-Za-z0-9_-]/g, "_")}${extension}`;
 }
 
-/** A file name as the system takes it: no separator, nothing it refuses. */
+/** A file name as the system takes it: no separator, nothing it refuses, and no dot or space at its end,
+ *  so a sender's ".." never names the folder above. */
 export function safeFileName(name: string): string {
   // eslint-disable-next-line no-control-regex
-  return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim() || "attachment";
+  const taken = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_");
+  return taken.trimStart().replace(/[. ]+$/, "") || "attachment";
+}
+
+/** Where an attachment is kept in `dir`, its message's folder: under its own name, each part in a folder of
+ *  its own. */
+export function attachmentFile(dir: string, { part, fileName }: MailAttachment): string {
+  return path.join(dir, safeFileName(part), safeFileName(fileName ?? `attachment-${part}`));
 }
 
 /** Media fetched, written beside its file first and renamed into place, readable by the user alone. */

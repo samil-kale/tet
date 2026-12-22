@@ -1,4 +1,4 @@
-import { errorMessage } from "../../shared/errors";
+import { failure } from "../../shared/errors";
 import type { ActionResult } from "../../shared/types/action";
 import type { NoticeSeverity } from "../../shared/types/app";
 import { isEmailAddress, type MailAccount, type MailSignIn, type MailStatus } from "../../shared/types/contacts";
@@ -156,13 +156,13 @@ export class Mail {
         await this.accounts.set(account, fields.password);
       } catch (error) {
         await api.mailWipe();
-        return { ok: false, error: errorMessage(error) };
+        return failure(error);
       }
       this.reconnect.succeeded();
       this.signedIn(account, { connected: true, folders: result.folders });
       return { ok: true };
     } catch (error) {
-      return { ok: false, error: errorMessage(error) };
+      return failure(error);
     }
   }
 
@@ -175,11 +175,11 @@ export class Mail {
       this.setStatus({ state: "signedOut" });
       return { ok: true };
     } catch (error) {
-      return { ok: false, error: errorMessage(error) };
+      return failure(error);
     }
   }
 
-  /** The setting changed: the next read takes new senders that far back. */
+  /** The setting changed: new senders are taken that far back, now or as it connects again. */
   newSenderDaysChanged(): void {
     if (this.current.state === "signedIn" && this.current.connected) {
       void this.process

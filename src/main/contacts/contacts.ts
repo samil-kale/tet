@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { errorMessage } from "../../shared/errors";
+import { failure } from "../../shared/errors";
 import type { NoticeSeverity } from "../../shared/types/app";
 import type {
   Channel,
@@ -43,6 +43,10 @@ const MAX_PICTURE_BYTES = 1024 * 1024;
 /** One address's picture of one size, as `Contacts` holds what it asks for. */
 function pictureKey(addressId: number, size: PictureSize): string {
   return `${addressId} ${size}`;
+}
+
+function dataUrlOf(type: string, content: Buffer): string {
+  return `data:${type};base64,${content.toString("base64")}`;
 }
 
 /** Refuses files over `MAX_SENT_BYTES` in sum, as too large to `what`. */
@@ -224,10 +228,9 @@ export class Contacts implements ContactsProcess {
       if (media.size > MAX_SHOWN_MEDIA_BYTES) {
         return { ok: true, tooLarge: true };
       }
-      const content = await fs.promises.readFile(media.path);
-      return { ok: true, dataUrl: `data:${media.mimetype};base64,${content.toString("base64")}` };
+      return { ok: true, dataUrl: dataUrlOf(media.mimetype, await fs.promises.readFile(media.path)) };
     } catch (error) {
-      return { ok: false, error: errorMessage(error) };
+      return failure(error);
     }
   }
 
@@ -260,8 +263,7 @@ export class Contacts implements ContactsProcess {
     const api = await this.api();
     const lookup = await api.whatsappPicture(addressId, size);
     if ("kept" in lookup) {
-      const content = await fs.promises.readFile(lookup.kept.path);
-      return `data:${lookup.kept.type};base64,${content.toString("base64")}`;
+      return dataUrlOf(lookup.kept.type, await fs.promises.readFile(lookup.kept.path));
     }
     if ("none" in lookup) {
       return null;
@@ -282,7 +284,7 @@ export class Contacts implements ContactsProcess {
       throw new Error("WhatsApp's picture is no image TET takes");
     }
     await api.whatsappSavePicture(addressId, size, image.bytes, image.type);
-    return `data:${image.type};base64,${image.bytes.toString("base64")}`;
+    return dataUrlOf(image.type, image.bytes);
   }
 
   async agentMessage(contactId: number, messageId: string): Promise<AgentMessage> {

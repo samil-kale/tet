@@ -17,17 +17,15 @@ import {
   type MailSignIn,
   type MessageCursor,
   type NewContact,
-  type NewContactField,
   type NewNote,
   type NoteMessage,
   type OutgoingMessage,
   type PictureSize,
-  type WhatsAppAccount,
 } from "../../shared/types/contacts";
 import { ContactStore, isNoteId, noteIdOf, type TypedAddress } from "./contact-store";
 import { mailConnection } from "./mail-connection";
-import { safeFileName, writeMedia } from "./media-file";
-import type { AgentMessage, FetchedMedia, HostEvent, MailConnectResult, PictureAsked, PictureLookup } from "./protocol";
+import { attachmentFile, UNKNOWN_TYPE, writeMedia } from "./media-file";
+import type { AgentMessage, FetchedMedia, HostEvent, MailConnectResult, PictureAsked, PictureLookup, StoredMessage } from "./protocol";
 import { whatsappConnection } from "./whatsapp-connection";
 import { phoneJidOf } from "./whatsapp-normalize";
 
@@ -82,9 +80,12 @@ export function contactsModule(
     return note;
   };
 
-  /** Where a note's file is kept, under its own name, as a mail's attachment is. */
-  const noteFile = (noteId: string, { part, fileName }: MailAttachment): string =>
-    path.join(storeOf().noteDir(noteId), safeFileName(part), safeFileName(fileName ?? `attachment-${part}`));
+  /** Where a note's file is kept, as a mail's attachment is. */
+  const noteFile = (noteId: string, attachment: MailAttachment): string => attachmentFile(storeOf().noteDir(noteId), attachment);
+
+  /** A kept message's media, or a mail's attachment by its `part`, fetched to a file. */
+  const fetchOf = (addressId: number, message: StoredMessage, part: string | undefined): Promise<FetchedMedia> =>
+    message.channel === "whatsapp" ? whatsapp.fetchMedia(addressId, message) : mail.fetchAttachment(addressId, message, part ?? "");
 
   /** The number's ids: its own, and its LID asked of WhatsApp where connected, so chats WhatsApp names by
    *  it alone find the contact too. */
@@ -97,9 +98,17 @@ export function contactsModule(
     return lid === undefined ? [jid] : [jid, lid];
   };
 
-  /** What refuses an address typed that a contact has already. */
-  const hasAlready = (addressId: number, channel: Channel): string =>
-    `${contactName(storeOf().contact(storeOf().ownerOf(addressId)))} has this ${channel === "mail" ? "address" : "number"} already.`;
+  /** An address as typed, a number as its digits. */
+  const typedOf = async (channel: Channel, text: string): Promise<TypedAddress> =>
+    channel === "mail" ? { channel, email: text } : { channel, jids: await whatsappIdsOf(text), phone: text };
+
+  /** What refuses an address typed that a contact has already, but the one it was typed over (`over`). */
+  const takenBy = (typed: TypedAddress, over?: number): string | undefined => {
+    const known = storeOf().typedAddressOf(typed);
+    return known === undefined || known === over
+      ? undefined
+      : `${contactName(storeOf().contact(storeOf().ownerOf(known)))} has this ${typed.channel === "mail" ? "address" : "number"} already.`;
+  };
 
   /** A change the user made written at once; a contact they touched has its older mails read, and
    *  one now in a project its recent media fetched. */
@@ -126,7 +135,6 @@ export function contactsModule(
     whatsappConnect: (): Promise<void> => whatsapp.connect(),
     whatsappLogout: (): Promise<void> => whatsapp.logout(),
     whatsappWipe: (): Promise<void> => whatsapp.wipe(),
-    whatsappAccount: (): WhatsAppAccount | undefined => whatsapp.account(),
     whatsappPicture: (addressId: number, size: PictureSize): PictureLookup => storeOf().picture(addressId, size),
     whatsappPictureUrl: (addressId: number, size: PictureSize): Promise<PictureAsked> => whatsapp.pictureUrl(addressId, size),
     whatsappSavePicture: (addressId: number, size: PictureSize, bytes: Uint8Array, type: string): Promise<void> =>
@@ -182,22 +190,21 @@ export function contactsModule(
      * contact has.
      */
     async createContact(contact: NewContact): Promise<ContactCreated> {
-      const store = storeOf();
-      const jids = contact.phone === "" ? undefined : await whatsappIdsOf(contact.phone);
-      const taken = (field: NewContactField, addressId: number | undefined): ContactCreated | undefined =>
-        addressId === undefined ? undefined : { ok: false, field, error: hasAlready(addressId, field === "email" ? "mail" : "whatsapp") };
-      const refused =
-        (contact.email === "" ? undefined : taken("email", store.mailAddressOf(contact.email))) ??
-        (jids === undefined ? undefined : taken("phone", store.whatsappAddressOf(jids[0], jids[1])));
-      if (refused) {
-        return refused;
+      const addresses: TypedAddress[] = [];
+      for (const [field, channel] of [
+        ["email", "mail"],
+        ["phone", "whatsapp"],
+      ] as const) {
+        if (contact[field] !== "") {
+          const typed = await typedOf(channel, contact[field]);
+          const error = takenBy(typed);
+          if (error !== undefined) {
+            return { ok: false, field, error };
+          }
+          addresses.push(typed);
+        }
       }
-      const contactId = store.create({
-        name: contact.name,
-        projects: contact.projects,
-        ...(contact.email !== "" && { email: contact.email }),
-        ...(jids !== undefined && { whatsapp: { jids, phone: contact.phone } }),
-      });
+      const contactId = storeOf().create({ name: contact.name, projects: contact.projects, addresses });
       changed();
       return { ok: true, contactId };
     },
@@ -205,20 +212,14 @@ export function contactsModule(
     /** The contact as the user edited it (`ContactStore.edit`), its addresses checked already, a number
      *  as its digits. Refused at the address a contact has already, nothing changed then. */
     async editContact(contactId: number, { addresses, ...change }: ContactEdit): Promise<ContactEdited> {
-      const store = storeOf();
-      const edits = await Promise.all(
-        addresses.map(async ({ id, channel, text }): Promise<{ over?: number; typed: TypedAddress }> => ({
-          over: id,
-          typed: channel === "mail" ? { channel, email: text } : { channel, jids: await whatsappIdsOf(text), phone: text },
-        })),
-      );
+      const edits = await Promise.all(addresses.map(async ({ id, channel, text }) => ({ over: id, typed: await typedOf(channel, text) })));
       for (const [address, { over, typed }] of edits.entries()) {
-        const known = store.typedAddressOf(typed);
-        if (known !== undefined && known !== over) {
-          return { ok: false, address, error: hasAlready(known, typed.channel) };
+        const error = takenBy(typed, over);
+        if (error !== undefined) {
+          return { ok: false, address, error };
         }
       }
-      store.edit(contactId, change, edits);
+      storeOf().edit(contactId, change, edits);
       changed();
       return { ok: true };
     },
@@ -322,12 +323,10 @@ export function contactsModule(
           throw new Error("The note has no such file");
         }
         const file = noteFile(messageId, attachment);
-        return { path: file, size: fs.statSync(file).size, mimetype: attachment.mimetype ?? "application/octet-stream" };
+        return { path: file, size: fs.statSync(file).size, mimetype: attachment.mimetype ?? UNKNOWN_TYPE };
       }
       const { addressId, message } = found(contactId, messageId);
-      return message.channel === "whatsapp"
-        ? whatsapp.fetchMedia(addressId, message)
-        : mail.fetchAttachment(addressId, message, part ?? "");
+      return fetchOf(addressId, message, part);
     },
 
     /** What an agent is handed of a message: the contact and the messages it is read with. Its files,
@@ -352,23 +351,18 @@ export function contactsModule(
           .filter((file) => fs.existsSync(file));
       }
       const { addressId, message } = found(contactId, messageId);
-      if (message.channel === "whatsapp") {
-        if (!message.media || message.mediaGone) {
-          return [];
-        }
-        try {
-          return [(await whatsapp.fetchMedia(addressId, message)).path];
-        } catch (error) {
-          fail("could not fetch a message's media for an agent", error);
-          return [];
-        }
-      }
+      const parts =
+        message.channel === "mail"
+          ? message.attachments.map((attachment) => attachment.part)
+          : message.media && !message.mediaGone
+            ? [undefined]
+            : [];
       const paths: string[] = [];
-      for (const { part } of message.attachments) {
+      for (const part of parts) {
         try {
-          paths.push((await mail.fetchAttachment(addressId, message, part)).path);
+          paths.push((await fetchOf(addressId, message, part)).path);
         } catch (error) {
-          fail("could not fetch a mail's attachment for an agent", error);
+          fail("could not fetch a message's file for an agent", error);
         }
       }
       return paths;

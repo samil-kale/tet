@@ -17,7 +17,7 @@ import {
   type PictureSize,
   type WhatsAppMessage,
 } from "../../shared/types/contacts";
-import { hasStrings, isRecord, readJson, writeJson } from "../util/json-file";
+import { hasStrings, isRecord, logFailure, readJson, writeJson } from "../util/json-file";
 import { mediaFileName, safeFileName } from "./media-file";
 import type { PictureLookup, StoredMailMessage, StoredMessage, StoredWhatsAppMessage } from "./protocol";
 import { isDirectChat } from "./whatsapp-normalize";
@@ -44,8 +44,8 @@ interface ContactRecord {
   fields: ContactField[];
   projects: string[];
   addresses: number[];
-  /** The user created it (New Contact) or typed an address of it (Edit Contact), rather than a message
-   *  at its first sight. */
+  /** The user created it (New Contact), typed an address of it (Edit Contact) or detached one, rather than
+   *  a message at its first sight. */
   created?: true;
   /** How many notes its file holds, and how many of them are not done; unset without one. */
   posted?: { notes: number; open: number };
@@ -88,10 +88,12 @@ type AddressRecord = WhatsAppRecord | MailRecord;
  *  its LID where known). */
 export type TypedAddress = { channel: "mail"; email: string } | { channel: "whatsapp"; jids: string[]; phone: string };
 
-/** Where reading a mail folder stopped: its UIDVALIDITY, and the newest uid read. */
+/** Where reading a mail folder stopped: its UIDVALIDITY, the newest uid read, and how many days back it was
+ *  read for new senders, unset where that was not noted. */
 export interface FolderState {
   uidValidity: string;
   lastUid: number;
+  days?: number;
 }
 
 /** A kept mail as the mail connection checks it is still on the server: where it was last read. */
@@ -248,6 +250,9 @@ function previewOfMessage(message: StoredMessage): MessagePreview {
   if (message.channel === "mail") {
     return { channel: "mail", at: message.at, fromMe: message.fromMe, text: message.subject || message.text.split("\n", 1)[0] };
   }
+  if (message.deleted) {
+    return { channel: "whatsapp", at: message.at, fromMe: message.fromMe, text: "[Deleted]" };
+  }
   return {
     channel: "whatsapp",
     at: message.at,
@@ -370,7 +375,11 @@ export class ContactStore {
       }
       for (const [folder, state] of Object.entries(isRecord(parsed.folders) ? parsed.folders : {})) {
         if (hasStrings(state, "uidValidity") && typeof state.lastUid === "number") {
-          file.folders[folder] = { uidValidity: state.uidValidity as string, lastUid: state.lastUid };
+          file.folders[folder] = {
+            uidValidity: state.uidValidity as string,
+            lastUid: state.lastUid,
+            ...(typeof state.days === "number" && { days: state.days }),
+          };
         }
       }
       file.ownEmails = strings(parsed.ownEmails).map((email) => email.toLowerCase());
@@ -418,6 +427,22 @@ export class ContactStore {
   /** Where an address's fetched media and attachments lie. */
   mediaDir(addressId: number): string {
     return path.join(this.dir, "media", String(addressId));
+  }
+
+  /** Where a WhatsApp message's media is kept once fetched. */
+  mediaFile(addressId: number, { id, media }: StoredWhatsAppMessage): string {
+    return path.join(this.mediaDir(addressId), mediaFileName(id, media?.mimetype, media?.fileName));
+  }
+
+  /** Where a mail's fetched attachments lie (`attachmentFile`). */
+  attachmentsDir(addressId: number, messageId: string): string {
+    return path.join(this.mediaDir(addressId), safeFileName(messageId));
+  }
+
+  /** What was fetched of a message deleted, as it no longer shows it. One a program holds open stays. */
+  private dropFiles(addressId: number, message: StoredMessage): void {
+    const fetched = message.channel === "mail" ? this.attachmentsDir(addressId, message.id) : this.mediaFile(addressId, message);
+    logFailure("delete a message's media", () => fs.rmSync(fetched, { recursive: true, force: true }));
   }
 
   private record(id: number): ContactRecord {
@@ -607,26 +632,32 @@ export class ContactStore {
    * number either id holds.
    */
   ensureWhatsApp(jid: string, altJid: string | undefined, phone: string | undefined): number {
+    const ids = altJid === undefined ? [jid] : [jid, altJid];
     let id = this.whatsappAddressOf(jid, altJid);
     if (id === undefined) {
-      const label = this.file.names[jid] ?? (altJid === undefined ? "" : (this.file.names[altJid] ?? ""));
-      id = this.newAddress({ channel: "whatsapp", jids: [], label, readAt: 0 });
+      id = this.newAddress({ channel: "whatsapp", jids: [], label: this.nameOf(ids), readAt: 0 });
     }
     const record = this.address(id);
     if (record.channel !== "whatsapp") {
       throw new Error("Not a WhatsApp address");
     }
-    for (const known of altJid === undefined ? [jid] : [jid, altJid]) {
+    for (const known of ids) {
       if (!this.jids.has(known)) {
         this.jids.set(known, id);
         record.jids.push(known);
+        this.touchContacts();
       }
     }
     if (phone && !record.phone) {
       record.phone = phone;
+      this.touchContacts();
     }
-    this.touchContacts();
     return id;
+  }
+
+  /** The name kept of the first of WhatsApp's ids that has one (`setWhatsAppName`), "" for none. */
+  private nameOf(jids: readonly string[]): string {
+    return jids.map((jid) => this.file.names[jid]).find(Boolean) ?? "";
   }
 
   /** The name the phone's address book (or the contact) gives `jid`, kept for an address seen later. */
@@ -689,8 +720,11 @@ export class ContactStore {
   }
 
   setFolderState(folder: string, state: FolderState): void {
-    this.file.folders[folder] = state;
-    this.touchContacts();
+    const before = this.folderState(folder);
+    if (before?.uidValidity !== state.uidValidity || before.lastUid !== state.lastUid || before.days !== state.days) {
+      this.file.folders[folder] = state;
+      this.touchContacts();
+    }
   }
 
   /** Whether the mail account sent mail from the address (`addOwnEmail`). */
@@ -717,6 +751,12 @@ export class ContactStore {
     return Array.isArray(parsed) ? parsed.flatMap((entry) => messageOf(entry) ?? []).slice(-this.maxMessagesOf(addressId)) : [];
   }
 
+  /** The same for a look at many addresses, past the cache: it would push out those in use. */
+  private peekMessages(addressId: number): StoredMessage[] {
+    return this.cache.get(addressId) ?? this.readMessages(addressId);
+  }
+
+  /** The address's messages, kept read. The caller may change them in place, then calls `touchAddress`. */
   private messagesOf(addressId: number): StoredMessage[] {
     let messages = this.cache.get(addressId);
     if (messages) {
@@ -729,7 +769,8 @@ export class ContactStore {
       if (this.cache.size <= CACHED_ADDRESSES) {
         break;
       }
-      if (!this.dirtyAddresses.has(cached)) {
+      // Never the one asked for: a change of it would be lost.
+      if (cached !== addressId && !this.dirtyAddresses.has(cached)) {
         this.cache.delete(cached);
       }
     }
@@ -738,18 +779,25 @@ export class ContactStore {
 
   /**
    * Messages of the address, new or newer than those kept, merged in by id (`merged`), oldest first.
-   * Its preview follows its newest; one of the user's own marks it read up to it, and so does `read`,
-   * for what a first look at an address finds.
+   * Its preview follows its newest; one of the user's own marks it read up to it, and so does, with `read`,
+   * one not kept yet, for what a first look at an address finds. What no longer fits goes with its files.
    */
   addMessages(addressId: number, added: StoredMessage[], read = false): void {
     if (added.length === 0) {
       return;
     }
-    const byId = new Map(this.messagesOf(addressId).map((message) => [message.id, message]));
+    const before = new Map(this.messagesOf(addressId).map((message) => [message.id, message]));
+    const byId = new Map(before);
     for (const message of added) {
       byId.set(message.id, this.merged(addressId, byId.get(message.id), message));
     }
-    const messages = [...byId.values()].sort(compare).slice(-this.maxMessagesOf(addressId));
+    const sorted = [...byId.values()].sort(compare);
+    const messages = sorted.slice(-this.maxMessagesOf(addressId));
+    for (const message of sorted.slice(0, sorted.length - messages.length)) {
+      if (before.has(message.id)) {
+        this.dropFiles(addressId, message);
+      }
+    }
     this.cache.set(addressId, messages);
     this.touchAddress(addressId);
     const record = this.address(addressId);
@@ -757,7 +805,8 @@ export class ContactStore {
     if (!record.last || newest.at >= record.last.at) {
       record.last = previewOfMessage(newest);
     }
-    const readUpTo = added.filter((message) => read || message.fromMe).reduce((at, message) => Math.max(at, message.at), 0);
+    const seen = added.filter((message) => message.fromMe || (read && !before.has(message.id)));
+    const readUpTo = seen.reduce((at, message) => Math.max(at, message.at), 0);
     if (readUpTo > record.readAt) {
       record.readAt = readUpTo;
     }
@@ -779,7 +828,7 @@ export class ContactStore {
     const replaced: StoredWhatsAppMessage = { ...kept, media: message.media, source: message.source, mediaCopy: true };
     if (!kept.mediaCopy) {
       if (kept.media) {
-        fs.rmSync(path.join(this.mediaDir(addressId), mediaFileName(kept.id, kept.media.mimetype, kept.media.fileName)), { force: true });
+        this.dropFiles(addressId, kept);
       }
       // Gone was the message's own media, not its copy's.
       delete replaced.mediaGone;
@@ -787,14 +836,14 @@ export class ContactStore {
     return replaced;
   }
 
-  /** Every kept mail, read past the cache: checking them all would push out the addresses in use. */
+  /** Every kept mail. */
   keptMails(): KeptMail[] {
     return Object.entries(this.file.addresses).flatMap(([id, record]) => {
       if (record.channel !== "mail") {
         return [];
       }
       const addressId = Number(id);
-      return (this.cache.get(addressId) ?? this.readMessages(addressId)).flatMap((message) =>
+      return this.peekMessages(addressId).flatMap((message) =>
         message.channel === "mail"
           ? [{ addressId, id: message.id, folder: message.folder, uid: message.uid, uidValidity: message.uidValidity }]
           : [],
@@ -803,14 +852,14 @@ export class ContactStore {
   }
 
   /** The WhatsApp messages with media still to be had, sent since `since`, of the contacts in a project,
-   *  newest first: read past the cache, as `keptMails` does. */
+   *  newest first. */
   recentMedia(since: number): KeptMedia[] {
     return Object.values(this.file.contacts)
       .filter((record) => record.projects.length > 0)
       .flatMap((record) => record.addresses)
       .filter((addressId) => this.address(addressId).channel === "whatsapp" && (this.address(addressId).last?.at ?? 0) >= since)
       .flatMap((addressId) =>
-        (this.cache.get(addressId) ?? this.readMessages(addressId)).flatMap((message) =>
+        this.peekMessages(addressId).flatMap((message) =>
           message.channel === "whatsapp" && message.at >= since && message.media && message.source && !message.mediaGone
             ? [{ addressId, message }]
             : [],
@@ -819,7 +868,7 @@ export class ContactStore {
       .sort((a, b) => compare(b.message, a.message));
   }
 
-  /** A kept mail gone from the server; its address's preview follows the newest left, or goes with
+  /** A kept mail gone from the server, its fetched attachments with it; its address's preview follows the newest left, or goes with
    *  the last. One not kept is left. */
   removeMail(addressId: number, messageId: string): void {
     const messages = this.messagesOf(addressId);
@@ -827,7 +876,8 @@ export class ContactStore {
     if (index < 0) {
       return;
     }
-    messages.splice(index, 1);
+    const [gone] = messages.splice(index, 1);
+    this.dropFiles(addressId, gone);
     this.touchAddress(addressId);
     if (index === messages.length) {
       const record = this.address(addressId);
@@ -841,13 +891,17 @@ export class ContactStore {
     }
   }
 
-  /** A kept WhatsApp message changed: edited to `text`, or deleted for everyone. One not kept is left. */
+  /** A kept WhatsApp message changed: edited to `text`, or deleted for everyone, its fetched media with it.
+   *  One not kept is left. */
   changeMessage(addressId: number, messageId: string, change: { text: string } | { deleted: true }): void {
     const messages = this.messagesOf(addressId);
     const index = messages.findIndex((message) => message.id === messageId);
     const message = messages[index];
     if (message?.channel !== "whatsapp") {
       return;
+    }
+    if ("deleted" in change) {
+      this.dropFiles(addressId, message);
     }
     messages[index] =
       "deleted" in change
@@ -860,11 +914,17 @@ export class ContactStore {
     }
   }
 
+  /** A kept WhatsApp message by WhatsApp's own id; undefined for one not kept. */
+  private whatsappMessage(addressId: number, messageId: string): StoredWhatsAppMessage | undefined {
+    const message = this.messagesOf(addressId).find((kept) => kept.id === messageId);
+    return message?.channel === "whatsapp" ? message : undefined;
+  }
+
   /** What `by` reacted to a kept WhatsApp message with, "" for a reaction taken back. One not kept, or
    *  deleted, is left. */
   setReaction(addressId: number, messageId: string, by: keyof MessageReactions, emoji: string): void {
-    const message = this.messagesOf(addressId).find((kept) => kept.id === messageId);
-    if (message?.channel !== "whatsapp" || message.deleted) {
+    const message = this.whatsappMessage(addressId, messageId);
+    if (!message || message.deleted) {
       return;
     }
     const reactions = { ...message.reactions };
@@ -883,8 +943,8 @@ export class ContactStore {
 
   /** A kept WhatsApp message's media can be fetched no more. One not kept is left. */
   setMediaGone(addressId: number, messageId: string): void {
-    const message = this.messagesOf(addressId).find((kept) => kept.id === messageId);
-    if (message?.channel !== "whatsapp") {
+    const message = this.whatsappMessage(addressId, messageId);
+    if (!message) {
       return;
     }
     message.mediaGone = true;
@@ -1119,7 +1179,8 @@ export class ContactStore {
   }
 
   /** The address taken off the contact into one of its own, its messages with it; answers that
-   *  contact's id. The notes stay. A contact keeps one address at least. */
+   *  contact's id. The notes stay. A contact keeps one address at least. Both are then ones the user
+   *  touched: neither goes as an old sender (`prune`). */
   detach(contactId: number, addressId: number): number {
     const record = this.record(contactId);
     if (!record.addresses.includes(addressId)) {
@@ -1130,6 +1191,8 @@ export class ContactStore {
     }
     record.addresses = record.addresses.filter((address) => address !== addressId);
     const detached = this.newContact([addressId]);
+    record.created = true;
+    this.record(detached).created = true;
     this.messagesChanged.add(contactId);
     this.messagesChanged.add(detached);
     return detached;
@@ -1143,7 +1206,7 @@ export class ContactStore {
     this.record(contactId);
     const known = this.mailAddressOf(email);
     if (known === undefined) {
-      this.newAddress({ channel: "mail", email, label: "", readAt: 0 }, contactId);
+      this.newTyped({ channel: "mail", email }, contactId);
       return {};
     }
     const owner = this.ownerOf(known);
@@ -1156,28 +1219,19 @@ export class ContactStore {
 
   /**
    * A contact the user created (`ContactRecord.created`), named `name` ("" for the one its channels
-   * give), in `projects`: of the mail address, of the WhatsApp number by its ids (the number's, and its
-   * LID where known) or of both, each an address no contact has yet. Answers its id.
+   * give), in `projects`, of the addresses typed, each one no contact has yet. Answers its id.
    */
-  create(contact: { name: string; projects: string[]; email?: string; whatsapp?: { jids: string[]; phone: string } }): number {
-    const { email, whatsapp } = contact;
-    if (email === undefined && whatsapp === undefined) {
+  create(contact: { name: string; projects: string[]; addresses: TypedAddress[] }): number {
+    if (contact.addresses.length === 0) {
       throw new Error("A contact keeps one address at least");
     }
-    if ((email !== undefined && this.mailAddressOf(email) !== undefined) || whatsapp?.jids.some((jid) => this.jids.has(jid))) {
+    if (contact.addresses.some((typed) => this.typedAddressOf(typed) !== undefined)) {
       throw new Error("The address is another contact's already");
     }
     const id = this.newContact([]);
-    const record = this.record(id);
-    record.name = contact.name.trim();
-    record.projects = [...new Set(contact.projects)];
-    record.created = true;
-    if (email !== undefined) {
-      this.newTyped({ channel: "mail", email }, id);
-    }
-    if (whatsapp) {
-      this.newTyped({ channel: "whatsapp", ...whatsapp }, id);
-    }
+    this.record(id).created = true;
+    this.update(id, { name: contact.name, projects: contact.projects });
+    contact.addresses.forEach((typed) => this.newTyped(typed, id));
     return id;
   }
 
@@ -1191,8 +1245,8 @@ export class ContactStore {
     if (typed.channel === "mail") {
       return this.newAddress({ channel: "mail", email: typed.email, label: "", readAt: 0 }, contactId);
     }
-    const label = typed.jids.map((jid) => this.file.names[jid]).find(Boolean) ?? "";
-    return this.newAddress({ channel: "whatsapp", jids: [...typed.jids], phone: typed.phone, label, readAt: 0 }, contactId);
+    const { jids, phone } = typed;
+    return this.newAddress({ channel: "whatsapp", jids: [...jids], phone, label: this.nameOf(jids), readAt: 0 }, contactId);
   }
 
   /**

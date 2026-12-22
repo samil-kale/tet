@@ -1,10 +1,7 @@
 import { memo, useState } from "react";
-import type { AgentInfo } from "../../../shared/types/agents";
 import { mediaWords, type MessageMedia, type WhatsAppMessage } from "../../../shared/types/contacts";
-import type { ProjectRef } from "../../../shared/types/project";
-import type { LinkedSession } from "../../../shared/types/terminals";
 import { notify } from "../../ui/Notices";
-import { MediaButton, MessageCard, openMedia, react, type MediaRef } from "./MessageCard";
+import { MediaButton, MessageCard, openMedia, react, type CardProps, type MediaRef } from "./MessageCard";
 
 /** A message's media as its card holds it: its words until asked for, then fetched and shown. */
 type MediaState = { kind: "idle" } | { kind: "loading" } | { kind: "shown"; dataUrl: string };
@@ -86,25 +83,10 @@ function MediaView({
 
 /** One WhatsApp message: its media, its text and the reactions to it, the user's own taken back by a
  *  press, in a card of its own (`MessageCard`). */
-export const WhatsAppCard = memo(function WhatsAppCard({
-  at,
-  contactId,
-  message,
-  session,
-  agents,
-  hasTracker,
-  onMediaMenu,
-}: {
-  at: ProjectRef;
-  contactId: number;
-  message: WhatsAppMessage;
-  session: LinkedSession | undefined;
-  agents: readonly AgentInfo[];
-  hasTracker: boolean;
-  onMediaMenu: (event: React.MouseEvent, media: MediaRef) => void;
-}) {
+export const WhatsAppCard = memo(function WhatsAppCard({ onMediaMenu, ...card }: CardProps<WhatsAppMessage>) {
+  const { contactId, message } = card;
   return (
-    <MessageCard at={at} contactId={contactId} message={message} session={session} agents={agents} hasTracker={hasTracker}>
+    <MessageCard {...card}>
       {message.deleted ? (
         <span className="message-deleted">This message was deleted.</span>
       ) : (

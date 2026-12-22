@@ -88,6 +88,7 @@ export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef
   }
   const name = shownName(contact, shownBy);
   const refusals = channelRefusals(contact, whatsapp, mail);
+  const card = { at, contactId, session, agents, hasTracker, onMediaMenu: mediaMenu.open };
   return (
     <>
       <div className="editor-bar contact-bar">
@@ -117,39 +118,11 @@ export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef
                   {item.day}
                 </div>
               ) : item.message.channel === "mail" ? (
-                <MailCard
-                  key={item.message.id}
-                  at={at}
-                  contactId={contactId}
-                  message={item.message}
-                  session={session}
-                  agents={agents}
-                  hasTracker={hasTracker}
-                  onMediaMenu={mediaMenu.open}
-                />
+                <MailCard key={item.message.id} message={item.message} {...card} />
               ) : item.message.channel === "note" ? (
-                <NoteCard
-                  key={item.message.id}
-                  at={at}
-                  tabId={tabId}
-                  contactId={contactId}
-                  message={item.message}
-                  session={session}
-                  agents={agents}
-                  hasTracker={hasTracker}
-                  onMediaMenu={mediaMenu.open}
-                />
+                <NoteCard key={item.message.id} message={item.message} tabId={tabId} {...card} />
               ) : (
-                <WhatsAppCard
-                  key={item.message.id}
-                  at={at}
-                  contactId={contactId}
-                  message={item.message}
-                  session={session}
-                  agents={agents}
-                  hasTracker={hasTracker}
-                  onMediaMenu={mediaMenu.open}
-                />
+                <WhatsAppCard key={item.message.id} message={item.message} {...card} />
               ),
             )}
             <MessageBox tabId={tabId} contact={contact} messages={messages} refusals={refusals} />

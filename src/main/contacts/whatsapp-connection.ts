@@ -1,5 +1,4 @@
 import * as fs from "node:fs";
-import * as path from "node:path";
 import {
   Browsers,
   DisconnectReason,
@@ -17,9 +16,9 @@ import {
   type WAMessage,
 } from "baileys";
 import type { OutgoingFile, PictureSize, WhatsAppAccount } from "../../shared/types/contacts";
-import { inTurn, settledWithin } from "../util/async";
+import { coalesced, inTurn, settledWithin } from "../util/async";
 import { DAY_MS, messageIdOf, type ContactStore } from "./contact-store";
-import { mediaFileName, writeMedia } from "./media-file";
+import { UNKNOWN_TYPE, writeMedia } from "./media-file";
 import type { CloseReason, FetchedMedia, PictureAsked, StoredWhatsAppMessage, WhatsAppEvent } from "./protocol";
 import {
   contactNameOf,
@@ -126,17 +125,31 @@ export function whatsappConnection(
   /** The messages whose media could not be fetched unasked, by TET's id: left until asked for, or
    *  connected again. */
   const unfetched = new Set<string>();
-  let fetching = false;
-  let fetchAgain = false;
+  /** Counts each connect and close: a connect overtaken by a later one opens no socket. */
+  let attempt = 0;
 
   /** Lets go of the socket, its events no longer heard; answers it, for the caller to close. */
   const release = (): ReturnType<typeof makeWASocket> | undefined => {
     const released = socket;
+    attempt++;
     open = false;
     unsubscribe?.();
     unsubscribe = undefined;
     socket = undefined;
     return released;
+  };
+
+  /** The socket while it is open. */
+  const online = (): ReturnType<typeof makeWASocket> | undefined => (open ? socket : undefined);
+
+  /** The open socket and the address's chat there; throws while not connected. */
+  const chatOf = (addressId: number): { connected: ReturnType<typeof makeWASocket>; jid: string } => {
+    const connected = online();
+    const jid = store().whatsappJidOf(addressId);
+    if (!connected || jid === undefined) {
+      throw new Error("WhatsApp is not connected");
+    }
+    return { connected, jid };
   };
 
   const accountOf = (): WhatsAppAccount | undefined => {
@@ -199,9 +212,6 @@ export function whatsappConnection(
     }
   };
 
-  const mediaFileOf = (addressId: number, { id, media }: StoredWhatsAppMessage): string =>
-    path.join(store().mediaDir(addressId), mediaFileName(id, media?.mimetype ?? "application/octet-stream", media?.fileName));
-
   /** The recent media of the contacts in a project fetched, one after the other. The phone is not asked
    *  for what expired: that waits until the user asks. */
   const fetchRecentMedia = async (): Promise<void> => {
@@ -212,7 +222,7 @@ export function whatsappConnection(
       if (!source || media?.kind === "video" || (media?.size ?? Infinity) > MAX_FETCHED_BYTES || unfetched.has(id)) {
         continue;
       }
-      const file = mediaFileOf(addressId, message);
+      const file = store().mediaFile(addressId, message);
       await inTurn(fetches, file, async () => {
         if (socket !== connected || fs.existsSync(file)) {
           return;
@@ -231,25 +241,11 @@ export function whatsappConnection(
   };
 
   /** Fetches the recent media not yet fetched (`fetchRecentMedia`), again once done where asked meanwhile. */
-  const fetchMediaSoon = (): void => {
-    if (!open) {
-      return;
+  const fetchMediaSoon = coalesced(async () => {
+    if (open) {
+      await fetchRecentMedia().catch((error: unknown) => fail("could not fetch WhatsApp's recent media", error));
     }
-    if (fetching) {
-      fetchAgain = true;
-      return;
-    }
-    fetching = true;
-    void fetchRecentMedia()
-      .catch((error: unknown) => fail("could not fetch WhatsApp's recent media", error))
-      .finally(() => {
-        fetching = false;
-        if (fetchAgain) {
-          fetchAgain = false;
-          fetchMediaSoon();
-        }
-      });
-  };
+  }).start;
 
   const handle = async (events: Partial<BaileysEventMap>, saveCreds: () => Promise<void>): Promise<void> => {
     const update = events["connection.update"];
@@ -391,11 +387,16 @@ export function whatsappConnection(
   return {
     /** Connects with the keys kept, or shows codes to link a new device where none are. */
     async connect(): Promise<void> {
-      await endSocket();
+      const closing = endSocket();
+      const own = attempt;
+      await closing;
       // The SQLite store Baileys recommends instead takes a native module; this one writes each key
       // atomically, which is enough for the one process that uses it.
       // eslint-disable-next-line @typescript-eslint/no-deprecated
       const { state, saveCreds } = await useMultiFileAuthState(authDir());
+      if (own !== attempt) {
+        return;
+      }
       const started = makeSocket({
         auth: state,
         browser: BROWSER,
@@ -442,12 +443,10 @@ export function whatsappConnection(
       store().wipe("whatsapp");
     },
 
-    account: (): WhatsAppAccount | undefined => accountOf(),
-
     /** The LID WhatsApp hides the number's chat behind (`jid` the number's id), as the keys kept know it
      *  or WhatsApp answers; none while not connected, or where WhatsApp knows none. */
     async lidOf(jid: string): Promise<string | undefined> {
-      const connected = open ? socket : undefined;
+      const connected = online();
       const lid = connected && (await connected.signalRepository.lidMapping.getLIDForPN(jid));
       return isDirectChat(lid) ? userJid(lid) : undefined;
     },
@@ -462,7 +461,7 @@ export function whatsappConnection(
       if (jid === undefined) {
         return { none: true };
       }
-      const connected = open ? socket : undefined;
+      const connected = online();
       if (!connected) {
         return { offline: true };
       }
@@ -489,11 +488,7 @@ export function whatsappConnection(
     /** Sends the user's message to the address, with `file` its text as the caption, and keeps it once
      *  WhatsApp took it. Refused for a number not on WhatsApp, which would never get it. */
     async send(addressId: number, text: string, file: OutgoingFile | undefined): Promise<void> {
-      const connected = open ? socket : undefined;
-      const jid = store().whatsappJidOf(addressId);
-      if (!connected || jid === undefined) {
-        throw new Error("WhatsApp is not connected");
-      }
+      const { connected, jid } = chatOf(addressId);
       // A LID is only known of someone on WhatsApp.
       if (phoneOf(jid) !== undefined && !(await connected.onWhatsApp(jid))?.some((found) => found.exists)) {
         throw new Error("The number is not on WhatsApp");
@@ -505,11 +500,7 @@ export function whatsappConnection(
     /** Sends the user's reaction to the address's message, "" taking it back, and keeps it once WhatsApp
      *  took it. */
     async react(addressId: number, message: StoredWhatsAppMessage, emoji: string): Promise<void> {
-      const connected = open ? socket : undefined;
-      const jid = store().whatsappJidOf(addressId);
-      if (!connected || jid === undefined) {
-        throw new Error("WhatsApp is not connected");
-      }
+      const { connected, jid } = chatOf(addressId);
       const key = { remoteJid: jid, id: message.id, fromMe: message.fromMe };
       await sendConfirmed(connected, jid, { react: { text: emoji, key } }, "reaction");
       store().setReaction(addressId, message.id, "own", emoji);
@@ -524,9 +515,9 @@ export function whatsappConnection(
       if (!message.media || !message.source) {
         throw new Error("The message has no media");
       }
-      const { mimetype = "application/octet-stream", fileName } = message.media;
+      const { mimetype = UNKNOWN_TYPE, fileName } = message.media;
       const source = sourceMessage(message.source);
-      const file = mediaFileOf(addressId, message);
+      const file = store().mediaFile(addressId, message);
       // One being fetched unasked is waited for, then found.
       await fetches.get(file)?.catch(() => undefined);
       if (fs.existsSync(file)) {
@@ -565,5 +556,3 @@ export function whatsappConnection(
     },
   };
 }
-
-export type WhatsAppConnection = ReturnType<typeof whatsappConnection>;

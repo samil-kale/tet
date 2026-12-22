@@ -12,6 +12,7 @@ import {
   type ContactCreated,
   type ContactEdit,
   type ContactEdited,
+  type MailAttachment,
   type MailMessage,
   type NewContact,
   type NoteMessage,
@@ -82,6 +83,12 @@ function quoted(text: string): string[] {
   return text ? text.split("\n").map((line) => `> ${line}`) : [];
 }
 
+/** The line naming a mail's attachments or a note's files, `label` before them; none without any. */
+function filesLine(label: string, files: readonly MailAttachment[], attached: boolean): string[] {
+  const names = files.map((file) => file.fileName ?? "attachment").join(", ");
+  return names ? [`${label}: ${names}${attached ? " (attached)" : ""}`] : [];
+}
+
 /** One WhatsApp message as the agent reads it: who wrote it when, its media in words, its text quoted. */
 function whatsappMarkdown(message: WhatsAppMessage, sender: string, selected: boolean, attached: boolean): string {
   const head = `**${message.fromMe ? "You" : sender}**, ${clock(message.at)}${selected ? " — the message sent to you" : ""}:`;
@@ -89,7 +96,7 @@ function whatsappMarkdown(message: WhatsAppMessage, sender: string, selected: bo
     return `${head}\n> (deleted)`;
   }
   const media = message.media ? [`${mediaWords(message.media)}${attached ? " (attached)" : ""}`] : [];
-  return [head, ...[...media, ...(message.text ? message.text.split("\n") : [])].map((line) => `> ${line}`)].join("\n");
+  return [head, ...media.flatMap(quoted), ...quoted(message.text)].join("\n");
 }
 
 /** One mail as the agent reads it: who wrote it when, its subject and attachments, its text quoted.
@@ -97,21 +104,19 @@ function whatsappMarkdown(message: WhatsAppMessage, sender: string, selected: bo
 function mailMarkdown(message: MailMessage, sender: string, selected: boolean, attached: boolean): string {
   const from = message.fromMe ? "You" : message.from.name || sender;
   const head = `**${from}**, ${dateOf(message.at)} ${clock(message.at)}${selected ? " — the mail sent to you" : ""}:`;
-  const names = message.attachments.map((attachment) => attachment.fileName ?? "attachment").join(", ");
   return [
     head,
     `Subject: ${message.subject || "(none)"}`,
-    ...(names ? [`Attachments: ${names}${attached ? " (attached)" : ""}`] : []),
+    ...filesLine("Attachments", message.attachments, attached),
     ...quoted(message.text),
   ].join("\n");
 }
 
 /** The user's note as the agent reads it: when it was posted, its files, its text quoted. */
 function noteMarkdown(note: NoteMessage, attached: boolean): string {
-  const names = note.attachments.map((attachment) => attachment.fileName ?? "attachment").join(", ");
   return [
     `**Internal note**, ${dateOf(note.at)} ${clock(note.at)} — the note sent to you, which the contact never saw:`,
-    ...(names ? [`Files: ${names}${attached ? " (attached)" : ""}`] : []),
+    ...filesLine("Files", note.attachments, attached),
     ...quoted(note.text),
   ].join("\n");
 }

@@ -17,6 +17,7 @@ import {
   type WAMessageUpdate,
 } from "baileys";
 import type { MessageMedia, MessageReactions, OutgoingFile } from "../../shared/types/contacts";
+import { UNKNOWN_TYPE } from "./media-file";
 import type { StoredWhatsAppMessage } from "./protocol";
 
 /** The most of a message's text kept: a pasted log cut there, never an address's whole store. */
@@ -243,7 +244,7 @@ export function outgoingContent(text: string, file: OutgoingFile | undefined): A
     case "video/mp4":
       return { video: content, mimetype, caption };
     default:
-      return { document: content, mimetype: mimetype || "application/octet-stream", fileName: name, caption };
+      return { document: content, mimetype: mimetype || UNKNOWN_TYPE, fileName: name, caption };
   }
 }
 
