@@ -179,6 +179,12 @@ export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: Owne
       return { result: { messageId, done } };
     },
 
+    "contacts-add-note": async (args, caller) => {
+      const contact = await reached(args, caller);
+      const body = text(args, "text", "note text");
+      return { result: { messageId: await refusable(() => deps.contacts.addNote(contact.id, body)) } };
+    },
+
     "contacts-create": async (args, caller) => {
       const { project } = refFrom(args, caller);
       const typed = (name: string): string => optionalText(args, name) ?? "";

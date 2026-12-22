@@ -14,6 +14,7 @@ import {
   type MailMessage,
   type MailStatus,
   type MessagePreview,
+  type NoteMessage,
   type WhatsAppStatus,
 } from "../../../shared/types/contacts";
 import { dayOf } from "../tracked/tracked-words";
@@ -104,7 +105,7 @@ export function startAddress(
   channel: Channel,
   messages: readonly ContactMessage[],
 ): ContactAddress | undefined {
-  const newest = messages.filter((message) => message.channel === channel).at(-1);
+  const newest = messages.filter((message): message is Exclude<ContactMessage, NoteMessage> => message.channel === channel).at(-1);
   const addresses = contact.addresses.filter((address) => address.channel === channel);
   return addresses.find((address) => address.id === newest?.addressId) ?? addresses.at(0);
 }

@@ -11,11 +11,12 @@ import {
   toNumber,
   WAMessageStubType,
   type AnyMessageContent,
+  type BaileysEventMap,
   type Contact,
   type WAMessage,
   type WAMessageUpdate,
 } from "baileys";
-import type { MessageMedia, OutgoingFile } from "../../shared/types/contacts";
+import type { MessageMedia, MessageReactions, OutgoingFile } from "../../shared/types/contacts";
 import type { StoredWhatsAppMessage } from "./protocol";
 
 /** The most of a message's text kept: a pasted log cut there, never an address's whole store. */
@@ -62,6 +63,15 @@ export interface IncomingMessage {
 
 /** What changes a kept message: a new text, or deleted for everyone. */
 export type MessageChange = { jid: string; altJid?: string; id: string } & ({ text: string } | { deleted: true });
+
+/** A reaction to a kept message: whose it is, and its emoji, "" for one taken back. */
+export interface ReactionChange {
+  jid: string;
+  altJid?: string;
+  id: string;
+  by: keyof MessageReactions;
+  emoji: string;
+}
 
 /** Content types that only carry what another message does (a reaction, an edit, keys): no message. */
 const SKIPPED = new Set<string>([
@@ -170,8 +180,19 @@ function copyOf(message: proto.IMessage | null | undefined): string | undefined 
   return (COPIES.has(association?.associationType) && association?.parentMessageKey?.id) || undefined;
 }
 
+/** The reactions a message of a direct chat is handed with (a new device's history); undefined for none. */
+function reactionsOf(reactions: proto.IReaction[] | null | undefined): MessageReactions | undefined {
+  const given: MessageReactions = {};
+  for (const { key, text } of reactions ?? []) {
+    if (text) {
+      given[key?.fromMe ? "own" : "contact"] = text;
+    }
+  }
+  return given.own || given.contact ? given : undefined;
+}
+
 /** A message of a direct chat as kept; undefined for anything else (a group's, a system notice, a
- *  reaction, an edit or deletion, which `messageChange` reads). A copy of another's media in a higher
+ *  reaction, which `reactionChange` reads, an edit or deletion, which `messageChange` does). A copy of another's media in a higher
  *  quality (`COPIES`) is kept as that one, by its id (`mediaCopy`). */
 export function incomingMessage(message: WAMessage): IncomingMessage | undefined {
   const { key } = message;
@@ -183,12 +204,14 @@ export function incomingMessage(message: WAMessage): IncomingMessage | undefined
     return undefined;
   }
   const copied = copyOf(message.message);
+  const reactions = reactionsOf(message.reactions);
   const stored: StoredWhatsAppMessage = {
     channel: "whatsapp",
     id: copied ?? key.id,
     at: toNumber(message.messageTimestamp ?? 0) * 1000,
     fromMe: key.fromMe === true,
     text: content.text,
+    ...(reactions && { reactions }),
     ...(content.media && {
       media: content.media,
       source: JSON.stringify({ key, message: message.message }, BufferJSON.replacer),
@@ -237,6 +260,24 @@ export function messageChange({ key, update }: WAMessageUpdate): MessageChange |
   const edited = update.message?.editedMessage?.message;
   const content = edited ? contentOf(edited) : undefined;
   return content ? { ...at, text: content.text } : undefined;
+}
+
+/** A reaction in a direct chat, as Baileys tells of it: `key` the message it is to, the reaction's own
+ *  key its chat and whose it is; undefined for one in any other chat. */
+export function reactionChange({ key, reaction }: BaileysEventMap["messages.reaction"][number]): ReactionChange | undefined {
+  const chat = reaction.key;
+  if (!isDirectChat(chat?.remoteJid) || !key.id) {
+    return undefined;
+  }
+  // Baileys keeps the chat's other id on the key, which the protobuf's type does not name.
+  const { remoteJidAlt } = chat as WAMessage["key"];
+  return {
+    jid: userJid(chat.remoteJid),
+    ...(isDirectChat(remoteJidAlt) && { altJid: userJid(remoteJidAlt) }),
+    id: key.id,
+    by: chat.fromMe ? "own" : "contact",
+    emoji: reaction.text ?? "",
+  };
 }
 
 /** The name the user's phone gives a contact, else the one it gives itself. */

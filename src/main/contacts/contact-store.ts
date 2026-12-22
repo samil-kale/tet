@@ -12,11 +12,13 @@ import {
   type MailMessage,
   type MessageCursor,
   type MessagePreview,
+  type MessageReactions,
+  type NoteMessage,
   type PictureSize,
   type WhatsAppMessage,
 } from "../../shared/types/contacts";
 import { hasStrings, isRecord, readJson, writeJson } from "../util/json-file";
-import { mediaFileName } from "./media-file";
+import { mediaFileName, safeFileName } from "./media-file";
 import type { PictureLookup, StoredMailMessage, StoredMessage, StoredWhatsAppMessage } from "./protocol";
 import { isDirectChat } from "./whatsapp-normalize";
 
@@ -45,6 +47,8 @@ interface ContactRecord {
   /** The user created it (New Contact) or typed an address of it (Edit Contact), rather than a message
    *  at its first sight. */
   created?: true;
+  /** How many notes its file holds, and how many of them are not done; unset without one. */
+  posted?: { notes: number; open: number };
 }
 
 /** What every address keeps: the name its channel gives it, when the user last saw its messages (a
@@ -97,6 +101,12 @@ export interface KeptMail {
   folder: string;
   uid: number;
   uidValidity: string;
+}
+
+/** A kept WhatsApp message with media, as the WhatsApp connection fetches it unasked. */
+export interface KeptMedia {
+  addressId: number;
+  message: StoredWhatsAppMessage;
 }
 
 /** A mail address as the mail connection asks after it: whether its contact is one the user touched,
@@ -199,6 +209,9 @@ function contactRecordOf(value: unknown): ContactRecord | undefined {
     projects: strings(value.projects),
     addresses: value.addresses.filter((id): id is number => Number.isInteger(id)),
     ...(value.created === true && { created: true }),
+    ...(isRecord(value.posted) &&
+      typeof value.posted.notes === "number" &&
+      typeof value.posted.open === "number" && { posted: { notes: value.posted.notes, open: value.posted.open } }),
   };
 }
 
@@ -209,11 +222,19 @@ function messageOf(value: unknown): StoredMessage | undefined {
   return value as unknown as StoredMessage;
 }
 
-/** Whether the user touched the contact: created it, named it, kept something of it, put it in a
+function noteOf(value: unknown): NoteMessage | undefined {
+  if (!hasStrings(value, "id", "text") || typeof value.at !== "number" || value.channel !== "note" || !Array.isArray(value.attachments)) {
+    return undefined;
+  }
+  return value as unknown as NoteMessage;
+}
+
+/** Whether the user touched the contact: created it, named it, kept something of it, posted a note, put it in a
  *  project or merged two of them. One untouched is only someone who wrote. */
 function isKept(record: ContactRecord): boolean {
   return (
     record.created === true ||
+    record.posted !== undefined ||
     record.name !== "" ||
     record.company !== "" ||
     record.notes !== "" ||
@@ -253,6 +274,19 @@ export function parseMessageId(id: string): { addressId: number; ownId: string }
   return at > 0 && Number.isInteger(addressId) ? { addressId, ownId: id.slice(at + 1) } : undefined;
 }
 
+/** What a note's id starts with, in place of an address: `parseMessageId` reads none in it. */
+const NOTE_ID_PREFIX = "note:";
+
+/** The id of a new note, `ownId` unique among all notes. */
+export function noteIdOf(ownId: string): string {
+  return `${NOTE_ID_PREFIX}${ownId}`;
+}
+
+/** Whether the id is a note's, not a channel's message's. */
+export function isNoteId(id: string): boolean {
+  return id.startsWith(NOTE_ID_PREFIX);
+}
+
 /** A message as the window gets it: its address named, without what fetching its media takes or
  *  where it lies on the server. */
 function shown(addressId: number, message: StoredMessage): ContactMessage {
@@ -274,7 +308,8 @@ function shown(addressId: number, message: StoredMessage): ContactMessage {
 /**
  * The contacts and their messages, under `~/.tet/contacts/`: `contacts.json`, and a file of messages
  * per address (`messages/<address id>.json`, oldest first, the newest `MAX_MESSAGES` or `MAX_MAILS` kept), so moving
- * an address to another contact moves no message. Run in the contacts process alone, which writes them
+ * an address to another contact moves no message. The user's notes are the contact's, not an address's:
+ * a file of them per contact (`notes/<contact id>.json`, oldest first, all kept). Run in the contacts process alone, which writes them
  * a moment after they change (`flush` writes at once). A file that cannot be read starts empty.
  */
 export class ContactStore {
@@ -371,6 +406,15 @@ export class ContactStore {
     return path.join(this.messagesDir(), `${addressId}.json`);
   }
 
+  private notesFile(contactId: number): string {
+    return path.join(this.dir, "notes", `${contactId}.json`);
+  }
+
+  /** Where a note's files lie, apart from any contact, so a merge moves none. */
+  noteDir(noteId: string): string {
+    return path.join(this.dir, "media", "notes", safeFileName(noteId));
+  }
+
   /** Where an address's fetched media and attachments lie. */
   mediaDir(addressId: number): string {
     return path.join(this.dir, "media", String(addressId));
@@ -440,6 +484,7 @@ export class ContactStore {
       ),
       ...(last && { last }),
       unread: addresses.some(([, address]) => address.last !== undefined && !address.last.fromMe && address.last.at > address.readAt),
+      ...(record.posted && record.posted.open > 0 && { openNotes: record.posted.open }),
     };
   }
 
@@ -757,6 +802,23 @@ export class ContactStore {
     });
   }
 
+  /** The WhatsApp messages with media still to be had, sent since `since`, of the contacts in a project,
+   *  newest first: read past the cache, as `keptMails` does. */
+  recentMedia(since: number): KeptMedia[] {
+    return Object.values(this.file.contacts)
+      .filter((record) => record.projects.length > 0)
+      .flatMap((record) => record.addresses)
+      .filter((addressId) => this.address(addressId).channel === "whatsapp" && (this.address(addressId).last?.at ?? 0) >= since)
+      .flatMap((addressId) =>
+        (this.cache.get(addressId) ?? this.readMessages(addressId)).flatMap((message) =>
+          message.channel === "whatsapp" && message.at >= since && message.media && message.source && !message.mediaGone
+            ? [{ addressId, message }]
+            : [],
+        ),
+      )
+      .sort((a, b) => compare(b.message, a.message));
+  }
+
   /** A kept mail gone from the server; its address's preview follows the newest left, or goes with
    *  the last. One not kept is left. */
   removeMail(addressId: number, messageId: string): void {
@@ -798,6 +860,27 @@ export class ContactStore {
     }
   }
 
+  /** What `by` reacted to a kept WhatsApp message with, "" for a reaction taken back. One not kept, or
+   *  deleted, is left. */
+  setReaction(addressId: number, messageId: string, by: keyof MessageReactions, emoji: string): void {
+    const message = this.messagesOf(addressId).find((kept) => kept.id === messageId);
+    if (message?.channel !== "whatsapp" || message.deleted) {
+      return;
+    }
+    const reactions = { ...message.reactions };
+    if (emoji) {
+      reactions[by] = emoji;
+    } else {
+      delete reactions[by];
+    }
+    if (reactions.own || reactions.contact) {
+      message.reactions = reactions;
+    } else {
+      delete message.reactions;
+    }
+    this.touchAddress(addressId);
+  }
+
   /** A kept WhatsApp message's media can be fetched no more. One not kept is left. */
   setMediaGone(addressId: number, messageId: string): void {
     const message = this.messagesOf(addressId).find((kept) => kept.id === messageId);
@@ -824,25 +907,24 @@ export class ContactStore {
 
   /**
    * The newest `limit` of the contact's messages before `before` (the newest without), of every
-   * address or of `channel`'s alone, oldest first. A mail kept under two of its addresses shows once.
+   * address and its notes among them, or of `channel`'s alone, oldest first. A mail kept under two of its addresses shows once.
    */
   messages(contactId: number, before: MessageCursor | undefined, limit: number, channel?: Channel): ContactMessages {
     const mails = new Set<string>();
-    const all = this.record(contactId)
+    const sent = this.record(contactId)
       .addresses.filter((addressId) => channel === undefined || this.address(addressId).channel === channel)
-      .flatMap((addressId) => this.messagesOf(addressId).map((message) => shown(addressId, message)))
-      .sort(compare)
-      .filter((message) => {
-        if (message.channel !== "mail") {
-          return true;
-        }
-        const own = parseMessageId(message.id)?.ownId ?? message.id;
-        if (mails.has(own)) {
-          return false;
-        }
-        mails.add(own);
+      .flatMap((addressId) => this.messagesOf(addressId).map((message) => shown(addressId, message)));
+    const all = [...sent, ...(channel === undefined ? this.notesOf(contactId) : [])].sort(compare).filter((message) => {
+      if (message.channel !== "mail") {
         return true;
-      });
+      }
+      const own = parseMessageId(message.id)?.ownId ?? message.id;
+      if (mails.has(own)) {
+        return false;
+      }
+      mails.add(own);
+      return true;
+    });
     const end = before === undefined ? -1 : all.findIndex((message) => compare(message, before) >= 0);
     const until = end === -1 ? all.length : end;
     const start = Math.max(0, until - limit);
@@ -859,18 +941,88 @@ export class ContactStore {
     return message && { addressId: parsed.addressId, message };
   }
 
-  /** One of the contact's messages marked done, or no longer. */
+  /** One of the contact's messages or notes marked done, or no longer. */
   setDone(contactId: number, messageId: string, done: boolean): void {
+    const mark = (message: StoredMessage | NoteMessage): void => {
+      if (done) {
+        message.done = true;
+      } else {
+        delete message.done;
+      }
+    };
+    if (isNoteId(messageId)) {
+      this.changeNote(contactId, messageId, mark);
+      return;
+    }
     const found = this.message(contactId, messageId);
     if (!found) {
       throw new Error("The message is no longer kept");
     }
-    if (done) {
-      found.message.done = true;
-    } else {
-      delete found.message.done;
-    }
+    mark(found.message);
     this.touchAddress(found.addressId);
+  }
+
+  /** The contact's notes as its file holds them. */
+  private notesOf(contactId: number): NoteMessage[] {
+    const parsed = readJson(this.notesFile(contactId));
+    return Array.isArray(parsed) ? parsed.flatMap((entry) => noteOf(entry) ?? []) : [];
+  }
+
+  /** The contact's notes, written at once: only the user changes them, one at a time. */
+  private writeNotes(contactId: number, notes: NoteMessage[]): void {
+    const record = this.record(contactId);
+    const file = this.notesFile(contactId);
+    if (notes.length > 0) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      writeJson(file, notes);
+      record.posted = { notes: notes.length, open: notes.filter((note) => !note.done).length };
+    } else {
+      fs.rmSync(file, { force: true });
+      delete record.posted;
+    }
+    this.messagesChanged.add(contactId);
+    this.touchContacts();
+  }
+
+  /** One of the contact's notes; undefined for one no longer kept. */
+  note(contactId: number, noteId: string): NoteMessage | undefined {
+    this.record(contactId);
+    return this.notesOf(contactId).find((note) => note.id === noteId);
+  }
+
+  /** A note the user posted, its files in `noteDir` already. */
+  addNote(contactId: number, note: NoteMessage): void {
+    this.record(contactId);
+    this.writeNotes(contactId, [...this.notesOf(contactId), note].sort(compare));
+  }
+
+  private changeNote(contactId: number, noteId: string, change: (note: NoteMessage) => void): void {
+    this.record(contactId);
+    const notes = this.notesOf(contactId);
+    const note = notes.find((kept) => kept.id === noteId);
+    if (!note) {
+      throw new Error("The note is no longer kept");
+    }
+    change(note);
+    this.writeNotes(contactId, notes);
+  }
+
+  editNote(contactId: number, noteId: string, text: string): void {
+    this.changeNote(contactId, noteId, (note) => {
+      note.text = text;
+    });
+  }
+
+  /** The note gone with its files; one no longer kept is left. */
+  removeNote(contactId: number, noteId: string): void {
+    if (!this.note(contactId, noteId)) {
+      return;
+    }
+    this.writeNotes(
+      contactId,
+      this.notesOf(contactId).filter((note) => note.id !== noteId),
+    );
+    fs.rmSync(this.noteDir(noteId), { recursive: true, force: true });
   }
 
   /** The WhatsApp messages of the day `messageId` was sent on, up to it, of its address. */
@@ -940,7 +1092,7 @@ export class ContactStore {
   }
 
   /**
-   * `fromId` taken into `intoId`, and gone: its addresses and projects join, a name or company the
+   * `fromId` taken into `intoId`, and gone: its addresses, projects and posted notes join, a name or company the
    * other lacks fills it, both notes are kept, and its fields join where the other has none of the name.
    */
   merge(fromId: number, intoId: number): void {
@@ -957,13 +1109,17 @@ export class ContactStore {
     const keys = new Set(into.fields.map((field) => field.key.toLowerCase()));
     into.fields.push(...from.fields.filter((field) => !keys.has(field.key.toLowerCase())));
     into.projects = [...new Set([...into.projects, ...from.projects])];
+    if (from.posted) {
+      this.writeNotes(intoId, [...this.notesOf(intoId), ...this.notesOf(fromId)].sort(compare));
+      fs.rmSync(this.notesFile(fromId), { force: true });
+    }
     delete this.file.contacts[fromId];
     this.messagesChanged.add(intoId);
     this.touchContacts();
   }
 
   /** The address taken off the contact into one of its own, its messages with it; answers that
-   *  contact's id. A contact keeps one address at least. */
+   *  contact's id. The notes stay. A contact keeps one address at least. */
   detach(contactId: number, addressId: number): number {
     const record = this.record(contactId);
     if (!record.addresses.includes(addressId)) {

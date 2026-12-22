@@ -12,6 +12,7 @@ import { channelRefusals, shownName, withDays } from "./contact-words";
 import { askContactEdits, ContactSide } from "./ContactSide";
 import { MailCard } from "./MailCard";
 import { MessageBox } from "./MessageBox";
+import { NoteCard } from "./NoteCard";
 import { openMedia, saveMedia, type MediaRef } from "./MessageCard";
 import { WhatsAppCard } from "./WhatsAppCard";
 import { useMailStatus, useWhatsAppStatus } from "./use-channel-status";
@@ -26,7 +27,7 @@ const FOLLOW_WITHIN = 40;
 
 /**
  * A contact in its tab: a bar with its name, the messages of every channel
- * oldest first — WhatsApp's as bubbles, mails as cards — each day named, and beside them what TET keeps
+ * oldest first, the user's notes among them (`NoteCard`), each day named, and beside them what TET keeps
  * of the contact (`ContactSide`). It opens at the newest message and reads older ones as it is
  * scrolled up. While on screen, the contact counts as read. A message of the contact goes to an agent
  * from its row, as an issue does from its own: once the contact has a session in the project, the row
@@ -73,7 +74,8 @@ export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef
     }
   };
 
-  const newest = messages.at(-1)?.at;
+  // Never a note's: a message sent before it may still arrive after.
+  const newest = messages.filter((message) => message.channel !== "note").at(-1)?.at;
   const unread = contact?.unread === true;
   useEffect(() => {
     if (onScreen && unread && newest !== undefined) {
@@ -118,6 +120,18 @@ export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef
                 <MailCard
                   key={item.message.id}
                   at={at}
+                  contactId={contactId}
+                  message={item.message}
+                  session={session}
+                  agents={agents}
+                  hasTracker={hasTracker}
+                  onMediaMenu={mediaMenu.open}
+                />
+              ) : item.message.channel === "note" ? (
+                <NoteCard
+                  key={item.message.id}
+                  at={at}
+                  tabId={tabId}
                   contactId={contactId}
                   message={item.message}
                   session={session}

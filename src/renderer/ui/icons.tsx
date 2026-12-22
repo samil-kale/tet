@@ -4,6 +4,7 @@ import {
   Bell,
   Bold,
   BookOpen,
+  BookText,
   Building2,
   CaseSensitive,
   Check,
@@ -67,9 +68,11 @@ import {
   Send,
   Settings,
   Shield,
+  Smile,
   SquareArrowOutUpRight,
   SquareCheck,
   SquareCode,
+  StickyNote,
   SquareSparkles,
   SquareSplitHorizontal,
   SquareTerminal,
@@ -80,13 +83,12 @@ import {
   User,
   UserPlus,
   Users,
-  UsersRound,
   WholeWord,
   X,
   type LucideIcon,
 } from "lucide-react";
 import type { NoticeSeverity } from "../../shared/types/app";
-import type { Channel } from "../../shared/types/contacts";
+import type { TimelineKind } from "../../shared/types/contacts";
 
 export interface IconProps {
   className?: string;
@@ -257,6 +259,11 @@ export function DoneIcon(props: IconProps) {
   return <Lucide {...props} icon={SquareCheck} extent={16.5} />;
 }
 
+/** Lucide's `smile` — react to a contact's WhatsApp message. */
+export function ReactIcon(props: IconProps) {
+  return <Lucide {...props} icon={Smile} extent={16.5} />;
+}
+
 /** Lucide's `list-check` — mark all issues or change requests as read. */
 export function ListCheckIcon(props: IconProps) {
   return <Lucide {...props} icon={ListCheck} extent={17.5} />;
@@ -312,8 +319,8 @@ export function ReopenIcon(props: IconProps) {
   return <Lucide {...props} icon={SquareArrowOutUpRight} extent={17.5} />;
 }
 
-/** Lucide's `square-code` — the projects lane, drawn a little larger: its box reads small beside
- *  the other lanes. */
+/** Lucide's `square-code` — the projects lane, and the Contacts section's switch to the project's
+ *  contacts, drawn a little larger: its box reads small beside the other lanes. */
 export function ProjectsIcon(props: IconProps) {
   return <Lucide {...props} icon={SquareCode} extent={17.5} />;
 }
@@ -524,19 +531,20 @@ export function CompanyIcon(props: IconProps) {
   return <Lucide {...props} icon={Building2} />;
 }
 
-/** Lucide's `users-round` — the Contacts lane's switch to every contact. */
+/** Lucide's `book-text` — the Contacts section's switch to every contact. */
 export function AllContactsIcon(props: IconProps) {
-  return <Lucide {...props} icon={UsersRound} />;
+  return <Lucide {...props} icon={BookText} />;
 }
 
-const CHANNEL_ICONS: Record<Channel, LucideIcon> = {
+const CHANNEL_ICONS: Record<TimelineKind, LucideIcon> = {
   whatsapp: MessageCircle,
   mail: Mail,
+  note: StickyNote,
 };
 
 /** The channel a contact writes on — Lucide's `message-circle` for WhatsApp, `mail` for email — by a
- *  message, an address or a row of its channels. */
-export function ChannelIcon({ channel, ...props }: IconProps & { channel: Channel }) {
+ *  message, an address or a row of its channels; `sticky-note` for the user's note. */
+export function ChannelIcon({ channel, ...props }: IconProps & { channel: TimelineKind }) {
   return <Lucide {...props} icon={CHANNEL_ICONS[channel]} />;
 }
 

@@ -14,6 +14,8 @@ import type {
   MediaResult,
   MessageCursor,
   NewContact,
+  NewNote,
+  OutgoingFile,
   OutgoingMessage,
   PictureSize,
   WhatsAppStatus,
@@ -31,7 +33,7 @@ import { WhatsApp } from "./whatsapp";
 /** The largest media shown in its tab; a larger one opens in the system's own app. */
 export const MAX_SHOWN_MEDIA_BYTES = 20 * 1024 * 1024;
 
-/** The most the files of one message may come to, held in memory on their way. */
+/** The most the files of one message or note may come to, held in memory on their way. */
 const MAX_SENT_BYTES = 100 * 1024 * 1024;
 
 /** The largest profile picture taken: the small one WhatsApp hands out is a few kilobytes, the large
@@ -41,6 +43,13 @@ const MAX_PICTURE_BYTES = 1024 * 1024;
 /** One address's picture of one size, as `Contacts` holds what it asks for. */
 function pictureKey(addressId: number, size: PictureSize): string {
   return `${addressId} ${size}`;
+}
+
+/** Refuses files over `MAX_SENT_BYTES` in sum, as too large to `what`. */
+function checkSize(files: readonly OutgoingFile[], what: string): void {
+  if (files.reduce((size, file) => size + Buffer.byteLength(file.dataBase64, "base64"), 0) > MAX_SENT_BYTES) {
+    throw new Error(files.length === 1 ? `The file is too large to ${what}` : `The files are too large to ${what}`);
+  }
 }
 
 /** What the contacts and their channels tell the window. */
@@ -173,11 +182,28 @@ export class Contacts implements ContactsProcess {
 
   /** Sends the user's message to the contact's address; throws where its channel did not take it. */
   async send(contactId: number, message: OutgoingMessage): Promise<void> {
-    const files = message.channel === "mail" ? message.files : message.file ? [message.file] : [];
-    if (files.reduce((size, file) => size + Buffer.byteLength(file.dataBase64, "base64"), 0) > MAX_SENT_BYTES) {
-      throw new Error(files.length === 1 ? "The file is too large to send" : "The files are too large to send");
-    }
+    checkSize(message.channel === "mail" ? message.files : message.file ? [message.file] : [], "send");
     await (await this.api()).send(contactId, message);
+  }
+
+  /** Posts the user's note among the contact's messages, sent nowhere; answers its id. */
+  async addNote(contactId: number, note: NewNote): Promise<string> {
+    checkSize(note.files, "keep");
+    return (await this.api()).addNote(contactId, note);
+  }
+
+  async editNote(contactId: number, noteId: string, text: string): Promise<void> {
+    await (await this.api()).editNote(contactId, noteId, text);
+  }
+
+  async removeNote(contactId: number, noteId: string): Promise<void> {
+    await (await this.api()).removeNote(contactId, noteId);
+  }
+
+  /** Sends the user's reaction to the WhatsApp message, "" taking it back; throws where WhatsApp did not
+   *  take it. */
+  async react(contactId: number, messageId: string, emoji: string): Promise<void> {
+    await (await this.api()).react(contactId, messageId, emoji);
   }
 
   /** A removed project taken off every contact; nothing to do where no contact was ever kept. */

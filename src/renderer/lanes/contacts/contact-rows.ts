@@ -72,9 +72,13 @@ export function contactRows(
         projectNames: names,
         channels: view === "all" ? CHANNELS.filter((each) => reaches(contact, each)) : contact.last ? [contact.last.channel] : [],
         detail: view === "all" ? addresses.join(", ") : previewLine(contact.last),
-        tooltip: [contactName(contact), ...(contact.company ? [contact.company] : []), ...addresses, `Projects: ${names || "none"}`].join(
-          "\n",
-        ),
+        tooltip: [
+          contactName(contact),
+          ...(contact.company ? [contact.company] : []),
+          ...addresses,
+          `Projects: ${names || "none"}`,
+          ...(contact.openNotes ? [`Notes not done: ${contact.openNotes}`] : []),
+        ].join("\n"),
       };
     });
 }

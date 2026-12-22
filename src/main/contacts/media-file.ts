@@ -27,6 +27,12 @@ export function mediaFileName(id: string, mimetype: string | undefined, fileName
   return `${id.replace(/[^A-Za-z0-9_-]/g, "_")}${extension}`;
 }
 
+/** A file name as the system takes it: no separator, nothing it refuses. */
+export function safeFileName(name: string): string {
+  // eslint-disable-next-line no-control-regex
+  return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim() || "attachment";
+}
+
 /** Media fetched, written beside its file first and renamed into place, readable by the user alone. */
 export async function writeMedia(file: string, content: Buffer | Readable): Promise<void> {
   await fs.promises.mkdir(path.dirname(file), { recursive: true });

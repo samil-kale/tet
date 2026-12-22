@@ -14,6 +14,8 @@ import {
   type ContactEdited,
   type MailMessage,
   type NewContact,
+  type NoteMessage,
+  type TimelineKind,
   type WhatsAppMessage,
 } from "../shared/types/contacts";
 import type { ActionResult } from "../shared/types/action";
@@ -54,6 +56,7 @@ export interface ContactDeps {
     | "editContact"
     | "markRead"
     | "setDone"
+    | "addNote"
     | "whatsapp"
     | "mail"
   >;
@@ -103,6 +106,19 @@ function mailMarkdown(message: MailMessage, sender: string, selected: boolean, a
   ].join("\n");
 }
 
+/** The user's note as the agent reads it: when it was posted, its files, its text quoted. */
+function noteMarkdown(note: NoteMessage, attached: boolean): string {
+  const names = note.attachments.map((attachment) => attachment.fileName ?? "attachment").join(", ");
+  return [
+    `**Internal note**, ${dateOf(note.at)} ${clock(note.at)} — the note sent to you, which the contact never saw:`,
+    ...(names ? [`Files: ${names}${attached ? " (attached)" : ""}`] : []),
+    ...quoted(note.text),
+  ].join("\n");
+}
+
+/** What the agent reads a message's channel as. */
+const CHANNEL_WORDS: Record<TimelineKind, string> = { whatsapp: "WhatsApp", mail: "Email", note: "Internal note" };
+
 /** The name the agent reads a contact by: TET's, else the one a channel gives, never an address. */
 function agentName(contact: Contact): string {
   return contact.name || contact.addresses.find((address) => address.label)?.label || "The customer";
@@ -111,7 +127,7 @@ function agentName(contact: Contact): string {
 /**
  * The file a tab opened on a contact's message reads: who the contact is to the user (the name, the
  * company, the fields and the notes), then the message — a WhatsApp message after that day's before
- * it, a mail after the mails of its thread — marked, and whether its files are `attached`. No number
+ * it, a mail after the mails of its thread, a note alone — marked, and whether its files are `attached`. No number
  * and no address: the agent needs nothing of them.
  */
 export function contactMessageMarkdown(agent: AgentMessage, attached: boolean): string {
@@ -121,9 +137,7 @@ export function contactMessageMarkdown(agent: AgentMessage, attached: boolean): 
   const fields = contact.fields.map(({ key, value }) => `- ${key}: ${value}`);
   const head = [
     `# Contact: ${name}`,
-    [...(contact.company ? [`Company: ${contact.company}`] : []), `Channel: ${agent.channel === "mail" ? "Email" : "WhatsApp"}`].join(
-      "\n\n",
-    ),
+    [...(contact.company ? [`Company: ${contact.company}`] : []), `Channel: ${CHANNEL_WORDS[agent.channel]}`].join("\n\n"),
     ...(fields.length > 0 ? ["## Metadata", fields.join("\n")] : []),
     ...(contact.notes ? ["## Notes", contact.notes] : []),
   ];
@@ -133,6 +147,9 @@ export function contactMessageMarkdown(agent: AgentMessage, attached: boolean): 
       `## Messages of ${dateOf(selected.at)}`,
       ...agent.messages.map((message) => whatsappMarkdown(message, name, message === selected, message === selected && attached)),
     ].join("\n\n");
+  }
+  if (agent.channel === "note") {
+    return [...head, "## Note", ...agent.messages.map((note) => noteMarkdown(note, attached))].join("\n\n");
   }
   const subject = (selected as MailMessage).subject;
   return [
@@ -373,6 +390,7 @@ export function contactOps(deps: ContactDeps): ContactOps {
     },
     markRead: (contactId, at) => contacts.markRead(contactId, at),
     setDone: (contactId, messageId, done) => contacts.setDone(contactId, messageId, done),
+    addNote: (contactId, text) => contacts.addNote(contactId, { text, files: [] }),
     status: () => ({ whatsapp: contacts.whatsapp.status(), mail: contacts.mail.status() }),
   };
 }

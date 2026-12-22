@@ -19,9 +19,9 @@ import {
   AllContactsIcon,
   ChannelIcon,
   CompanyIcon,
-  ContactsIcon,
   MergeIcon,
   PlusIcon,
+  ProjectsIcon,
   RemoveFromProjectIcon,
   UserIcon,
 } from "../../ui/icons";
@@ -95,6 +95,7 @@ function ContactRowView({
             <ChannelIcon key={channel} channel={channel} className="line-icon" />
           ))}
           <span className="list-detail">{row.detail}</span>
+          {contact.openNotes !== undefined && <span className="row-dot open-note" />}
           {contact.unread && <span className="row-dot" />}
         </span>
       </span>
@@ -117,7 +118,8 @@ function ContactRowView({
  * The contacts, of every channel: those assigned to the active project ("Contacts"), which open here as
  * a file does — a click in the preview tab, a double click kept — or every one ("All Contacts"), to
  * assign them and merge one into another, narrowed to a channel where one is picked. A contact can be
- * in several projects; its session is the project's own. While WhatsApp hands over the chats after
+ * in several projects; its session is the project's own. A row shows a dot of its own colour while a note
+ * of the contact is not marked done, beside the unread one. While WhatsApp hands over the chats after
  * linking, the bar runs.
  */
 export const ContactList = memo(function ContactList({
@@ -272,7 +274,7 @@ export const ContactList = memo(function ContactList({
               {shownBy === "name" ? <CompanyIcon /> : <UserIcon />}
             </IconButton>
             <IconButton title={other === "all" ? "All Contacts" : "Contacts"} onClick={() => setView(other)}>
-              {other === "all" ? <AllContactsIcon /> : <ContactsIcon />}
+              {other === "all" ? <AllContactsIcon /> : <ProjectsIcon />}
             </IconButton>
             <IconButton title="New Contact..." onClick={() => void askNewContact()}>
               <PlusIcon />

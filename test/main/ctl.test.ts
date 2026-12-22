@@ -774,6 +774,10 @@ function deps(): ControlDeps {
         }
         calls.contactCalls.push(`done:${contactId}:${messageId}:${done}`);
       },
+      addNote: async (contactId, text) => {
+        calls.contactCalls.push(`note:${contactId}:${text}`);
+        return "note:n1";
+      },
       status: () => ({
         whatsapp: { state: "linking", qr: "2@code-to-scan", expired: true },
         mail: {
@@ -1714,6 +1718,13 @@ describe("tet-ctl against the control server", () => {
     assertUsage(await tetCtl(["contacts-set-done", "1", "11:c", "yes"]), /on, off/);
     assertUsage(await tetCtl(["contacts-set-done", "1", "11:gone", "on"]), /no longer kept/);
     assert.deepEqual(calls.contactCalls, ["done:1:11:c:true", "done:1:11:c:false"]);
+  });
+
+  it("posts a note among a contact's messages, from a sandbox its own project's contact's alone", async () => {
+    assert.deepEqual((await tetCtl(["contacts-add-note", "1", "Wants a refund"])).result, { messageId: "note:n1" });
+    assertUsage(await tetCtl(["contacts-add-note", "1"]), /note text/);
+    assertUsage(await tetCtl(["contacts-add-note", "3", "x"], FROM_SANDBOX), /unknown contact: 3/);
+    assert.deepEqual(calls.contactCalls, ["note:1:Wants a refund"]);
   });
 
   it("changes what TET keeps of a contact, an empty text emptying its own", async () => {

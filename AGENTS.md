@@ -130,7 +130,7 @@ change, and every agent added, fits it. The one file TET writes elsewhere is sbx
   askpass/                         for TET's git runs and its host tabs
   update/
   config/<agent>/                  a host tab's setup, once per agent (HostSetups)
-  contacts/                        the contacts, each address's messages and fetched media, the linked WhatsApp's keys (whatsapp/auth/)
+  contacts/                        the contacts, each address's messages and fetched media, each contact's notes and their files, the linked WhatsApp's keys (whatsapp/auth/)
   projects/<id>/                   id: the repository's `tet.id`
     archive.json                   the sessions kept archived in the repository and its worktrees
     issues-seen.json               each issue's update as its tab showed it, and since when others count as unread
@@ -294,8 +294,10 @@ per-line decision is for an agent.
   tab "Open Issue", "Open Pull/Merge Request" or "Open Contact". Where the project has an issue tracker, a contact's message also goes to an agent
   that makes an issue of it ("Create Issue with Agent"), its session linked to that issue, never to
   the contact. TET sends on WhatsApp and by mail only what the user writes in the box at the end of
-  the contact's tab (a mail to the contact alone, never their Cc): never a read receipt, and every mail
+  the contact's tab, and the reaction they pick on a WhatsApp message (a mail to the contact alone, never their Cc): never a read receipt, and every mail
   folder is opened read-only, so no mail turns seen; a sent mail's copy is all it writes there.
+  The box's Note tab sends nothing: a note stands among the messages, never counts as the contact's newest one, goes to an agent as
+  a message does, and marks the contact's row until it is done.
 - **Split view**: up to four panes in fixed presets, reached only by dragging a tab onto a snap
   zone. Every rule is in `src/renderer/tabs/pane-layout.ts`, the state in
   `use-project-layouts.ts`, called from `App`.
@@ -348,7 +350,7 @@ per-line decision is for an agent.
   points — but the Navigation Bar's shown lane, a filled box as IntelliJ's stripe draws it.
   Exceptions: git status letters, the error mark, a notice's severity icon, an editor tab's unsaved
   dot, the file icons, an issue's avatars, a change request's meters and check dots and a contact's
-  message marked done (the terminal's ANSI green, yellow, red). A theme whose own mark colour differs sets it in place of the accent
+  message marked done and its row's dot for a note not done (the terminal's ANSI green, yellow, red). A theme whose own mark colour differs sets it in place of the accent
   (`THEMES.md`).
 - **A git name or a file's path in a sentence is set apart from the words around it** — a branch,
   a remote, a tag, a stash — in every menu entry and every question (message, detail, checkbox,

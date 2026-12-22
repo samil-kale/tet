@@ -214,6 +214,20 @@ describe("contactMessageMarkdown", () => {
   });
 });
 
+describe("contactMessageMarkdown of a note", () => {
+  it("hands the note alone, said to be internal, with its files", () => {
+    const at = new Date(2026, 9, 1, 12, 5).getTime();
+    const attachments = [{ part: "1", fileName: "plan.pdf" }];
+    const note = { channel: "note", id: "note:n1", at, fromMe: true, text: "Wants a refund", attachments } as const;
+    const text = contactMessageMarkdown({ channel: "note", contact: CONTACT, messages: [{ ...note, attachments }] }, true);
+    assert.match(text, /Channel: Internal note/);
+    assert.match(
+      text,
+      /## Note\n\n\*\*Internal note\*\*, 2026-10-01 12:05 — the note sent to you, which the contact never saw:\nFiles: plan\.pdf \(attached\)\n> Wants a refund$/,
+    );
+  });
+});
+
 describe("sendContactToAgent", () => {
   it("opens a tab on the message's file with its media attached, and links the contact", async () => {
     const { deps, made, links, fetches } = depsWith(CHAT);

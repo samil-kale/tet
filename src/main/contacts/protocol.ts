@@ -1,4 +1,4 @@
-import type { Contact, MailMessage, WhatsAppAccount, WhatsAppMessage } from "../../shared/types/contacts";
+import type { Contact, MailMessage, NoteMessage, WhatsAppAccount, WhatsAppMessage } from "../../shared/types/contacts";
 
 /**
  * Why WhatsApp's connection closed, read off Baileys' `DisconnectReason` (never an error's words):
@@ -58,10 +58,12 @@ export type StoredMessage = StoredWhatsAppMessage | StoredMailMessage;
 
 /**
  * A contact's message sent to an agent, with what it is read with: a WhatsApp message with the
- * messages of its day before it, a mail with the mails of its thread before it.
+ * messages of its day before it, a mail with the mails of its thread before it, a note alone.
  */
 export type AgentMessage =
-  { channel: "whatsapp"; contact: Contact; messages: WhatsAppMessage[] } | { channel: "mail"; contact: Contact; messages: MailMessage[] };
+  | { channel: "whatsapp"; contact: Contact; messages: WhatsAppMessage[] }
+  | { channel: "mail"; contact: Contact; messages: MailMessage[] }
+  | { channel: "note"; contact: Contact; messages: NoteMessage[] };
 
 /** A WhatsApp address's profile picture as kept: its file and type; none to show; or not asked for yet. */
 export type PictureLookup = { kept: { path: string; type: string } } | { none: true } | { unknown: true };

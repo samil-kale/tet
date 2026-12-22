@@ -302,6 +302,8 @@ export interface ContactOps {
   markRead(contactId: number, at: number): Promise<void>;
   /** The message marked done, or no longer. */
   setDone(contactId: number, messageId: string, done: boolean): Promise<void>;
+  /** Answers the id of the note posted among the contact's messages. */
+  addNote(contactId: number, text: string): Promise<string>;
   /** Where the linked WhatsApp account and the mail account stand. */
   status(): { whatsapp: WhatsAppStatus; mail: MailStatus };
 }

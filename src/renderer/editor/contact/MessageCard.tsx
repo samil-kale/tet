@@ -3,7 +3,7 @@ import type { ContactMessage } from "../../../shared/types/contacts";
 import type { ProjectRef } from "../../../shared/types/project";
 import type { LinkedSession } from "../../../shared/types/terminals";
 import { IconButton } from "../../ui/IconButton";
-import { ChannelIcon, DoneIcon, DownloadIcon, IssuesIcon, SendIcon } from "../../ui/icons";
+import { ChannelIcon, DoneIcon, DownloadIcon, IssuesIcon, ReactIcon, SendIcon } from "../../ui/icons";
 import { MenuButton } from "../../ui/MenuButton";
 import { notify } from "../../ui/Notices";
 import { createContactIssue, sendContactToAgent, sendContactToSession } from "../editor-tab";
@@ -35,6 +35,18 @@ async function setDone(contactId: number, messageId: string, done: boolean): Pro
   const result = await window.tet.contacts.setDone(contactId, messageId, done);
   if (!result.ok) {
     notify("error", result.error);
+  }
+}
+
+/** The reactions offered, those WhatsApp offers first. */
+const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+
+/** Sends the user's reaction to a WhatsApp message, "" taking it back; a notice when WhatsApp did not
+ *  take it. */
+export async function react(contactId: number, messageId: string, emoji: string): Promise<void> {
+  const result = await window.tet.contacts.react(contactId, messageId, emoji);
+  if (!result.ok) {
+    notify("error", `Could not send the reaction: ${result.error}`);
   }
 }
 
@@ -80,7 +92,8 @@ export function MediaButton({
  * to go to an agent of `agents`, picked from a list below the button, as an issue's bar offers it
  * (`TrackedBar`), or by the same button into the contact's session where it has one, and, where the
  * project has an issue tracker (`hasTracker`), to an agent making an issue of it, picked alike. Every
- * message but a deleted one, the user's own too, is marked done there.
+ * message but a deleted one, the user's own too, is marked done there, and one of WhatsApp reacted to.
+ * A note goes to an agent as the contact's messages do, with `actions` of its own.
  */
 export function MessageCard({
   at,
@@ -89,6 +102,7 @@ export function MessageCard({
   session,
   agents,
   hasTracker,
+  actions,
   children,
 }: {
   at: ProjectRef;
@@ -97,9 +111,12 @@ export function MessageCard({
   session: LinkedSession | undefined;
   agents: readonly AgentInfo[];
   hasTracker: boolean;
+  /** Further buttons of its head, before the one marking it done. */
+  actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const own = message.fromMe;
+  const note = message.channel === "note";
   const deleted = message.channel === "whatsapp" && message.deleted;
   const edited = message.channel === "whatsapp" && message.edited;
   return (
@@ -110,7 +127,17 @@ export function MessageCard({
           {edited && "Edited · "}
           {timeOf(message.at)}
         </span>
-        {!own && !deleted && (
+        {message.channel === "whatsapp" && !deleted && (
+          <MenuButton
+            className="icon-button"
+            title="React"
+            entries={REACTIONS.map((emoji) => ({ label: emoji, run: () => void react(contactId, message.id, emoji) }))}
+            menuClassName="reaction-menu"
+          >
+            <ReactIcon />
+          </MenuButton>
+        )}
+        {(!own || note) && !deleted && (
           <>
             {session ? (
               <IconButton title="Send to Session" onClick={() => void sendContactToSession(session, contactId, message.id)}>
@@ -138,6 +165,7 @@ export function MessageCard({
             )}
           </>
         )}
+        {actions}
         {!deleted && (
           <IconButton
             title={message.done ? "Mark as Not Done" : "Mark as Done"}

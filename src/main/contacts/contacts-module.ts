@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import * as fs from "node:fs";
 import * as path from "node:path";
 import { makeWASocket } from "baileys";
 import type { ImapFlow, ImapFlowOptions } from "imapflow";
@@ -11,16 +13,20 @@ import {
   type ContactEdit,
   type ContactEdited,
   type ContactMessages,
+  type MailAttachment,
   type MailSignIn,
   type MessageCursor,
   type NewContact,
   type NewContactField,
+  type NewNote,
+  type NoteMessage,
   type OutgoingMessage,
   type PictureSize,
   type WhatsAppAccount,
 } from "../../shared/types/contacts";
-import { ContactStore, type TypedAddress } from "./contact-store";
+import { ContactStore, isNoteId, noteIdOf, type TypedAddress } from "./contact-store";
 import { mailConnection } from "./mail-connection";
+import { safeFileName, writeMedia } from "./media-file";
 import type { AgentMessage, FetchedMedia, HostEvent, MailConnectResult, PictureAsked, PictureLookup } from "./protocol";
 import { whatsappConnection } from "./whatsapp-connection";
 import { phoneJidOf } from "./whatsapp-normalize";
@@ -29,7 +35,7 @@ import { phoneJidOf } from "./whatsapp-normalize";
  * The contacts and the channels they write on, served in the contacts process (contacts-host.ts):
  * the store (contact-store.ts), the WhatsApp account's connection (whatsapp-connection.ts) and the
  * mail account's (mail-connection.ts). `open` names its folder before any other call. Nothing is sent
- * but what the user writes (`send`): no read receipt, no presence, nor is a mail marked seen.
+ * but what the user writes (`send`) and reacts with (`react`): no read receipt, no presence, nor is a mail marked seen.
  * `makeSocket`, `makeClient` and `makeTransport` stand in for Baileys', ImapFlow and nodemailer in the
  * tests.
  */
@@ -68,6 +74,18 @@ export function contactsModule(
     return kept;
   };
 
+  const foundNote = (contactId: number, noteId: string): NoteMessage => {
+    const note = storeOf().note(contactId, noteId);
+    if (!note) {
+      throw new Error("The note is no longer kept");
+    }
+    return note;
+  };
+
+  /** Where a note's file is kept, under its own name, as a mail's attachment is. */
+  const noteFile = (noteId: string, { part, fileName }: MailAttachment): string =>
+    path.join(storeOf().noteDir(noteId), safeFileName(part), safeFileName(fileName ?? `attachment-${part}`));
+
   /** The number's ids: its own, and its LID asked of WhatsApp where connected, so chats WhatsApp names by
    *  it alone find the contact too. */
   const whatsappIdsOf = async (phone: string): Promise<string[]> => {
@@ -83,10 +101,12 @@ export function contactsModule(
   const hasAlready = (addressId: number, channel: Channel): string =>
     `${contactName(storeOf().contact(storeOf().ownerOf(addressId)))} has this ${channel === "mail" ? "address" : "number"} already.`;
 
-  /** A change the user made written at once; a contact they touched has its older mails read. */
+  /** A change the user made written at once; a contact they touched has its older mails read, and
+   *  one now in a project its recent media fetched. */
   const changed = (): void => {
     storeOf().flush();
     mail.syncSoon();
+    whatsapp.fetchMediaSoon();
   };
 
   return {
@@ -237,13 +257,73 @@ export function contactsModule(
       }
     },
 
+    /** A note the user posts among the contact's messages, kept here and sent nowhere; answers its id. */
+    async addNote(contactId: number, { text, files }: NewNote): Promise<string> {
+      storeOf().contact(contactId);
+      const typed = text.trim();
+      if (typed === "" && files.length === 0) {
+        throw new Error("The note is empty");
+      }
+      const id = noteIdOf(randomUUID());
+      const attachments: MailAttachment[] = [];
+      try {
+        for (const [index, { name, mimetype, dataBase64 }] of files.entries()) {
+          const content = Buffer.from(dataBase64, "base64");
+          const attachment = { part: String(index + 1), fileName: name, ...(mimetype && { mimetype }), size: content.length };
+          await writeMedia(noteFile(id, attachment), content);
+          attachments.push(attachment);
+        }
+        storeOf().addNote(contactId, { channel: "note", id, at: Date.now(), fromMe: true, text: typed, attachments });
+      } catch (error) {
+        fs.rmSync(storeOf().noteDir(id), { recursive: true, force: true });
+        throw error;
+      }
+      storeOf().flush();
+      return id;
+    },
+
+    /** The note's text as the user edited it, its files left. */
+    editNote(contactId: number, noteId: string, text: string): void {
+      const typed = text.trim();
+      if (typed === "" && foundNote(contactId, noteId).attachments.length === 0) {
+        throw new Error("The note is empty");
+      }
+      storeOf().editNote(contactId, noteId, typed);
+      storeOf().flush();
+    },
+
+    removeNote(contactId: number, noteId: string): void {
+      storeOf().removeNote(contactId, noteId);
+      storeOf().flush();
+    },
+
+    /** Sends the user's reaction to the WhatsApp message, "" taking it back; throws where WhatsApp did
+     *  not take it. */
+    async react(contactId: number, messageId: string, emoji: string): Promise<void> {
+      const { addressId, message } = found(contactId, messageId);
+      if (message.channel !== "whatsapp") {
+        throw new Error("Only a WhatsApp message can be reacted to");
+      }
+      await whatsapp.react(addressId, message, emoji);
+      storeOf().flush();
+    },
+
     forgetProject(projectId: string): void {
       storeOf().forgetProject(projectId);
       storeOf().flush();
     },
 
-    /** A WhatsApp message's media, or a mail's attachment by its `part`, fetched to a file. */
+    /** A WhatsApp message's media, or a mail's attachment by its `part`, fetched to a file; a note's file
+     *  by its `part`, which is kept. */
     async fetchMedia(contactId: number, messageId: string, part?: string): Promise<FetchedMedia> {
+      if (isNoteId(messageId)) {
+        const attachment = foundNote(contactId, messageId).attachments.find((entry) => entry.part === part);
+        if (!attachment) {
+          throw new Error("The note has no such file");
+        }
+        const file = noteFile(messageId, attachment);
+        return { path: file, size: fs.statSync(file).size, mimetype: attachment.mimetype ?? "application/octet-stream" };
+      }
       const { addressId, message } = found(contactId, messageId);
       return message.channel === "whatsapp"
         ? whatsapp.fetchMedia(addressId, message)
@@ -253,6 +333,9 @@ export function contactsModule(
     /** What an agent is handed of a message: the contact and the messages it is read with. Its files,
      *  slow to fetch, are asked for apart (`agentFiles`). */
     agentMessage(contactId: number, messageId: string): AgentMessage {
+      if (isNoteId(messageId)) {
+        return { channel: "note", contact: storeOf().contact(contactId), messages: [foundNote(contactId, messageId)] };
+      }
       const { message } = found(contactId, messageId);
       const contact = storeOf().contact(contactId);
       return message.channel === "whatsapp"
@@ -260,9 +343,14 @@ export function contactsModule(
         : { channel: "mail", contact, messages: storeOf().threadUpTo(contactId, messageId) };
     },
 
-    /** The paths of a WhatsApp message's media or a mail's attachments, fetched for an agent; one that
+    /** The paths of a note's files, a WhatsApp message's media or a mail's attachments, fetched for an agent; one that
      *  could not be is left out. */
     async agentFiles(contactId: number, messageId: string): Promise<string[]> {
+      if (isNoteId(messageId)) {
+        return foundNote(contactId, messageId)
+          .attachments.map((attachment) => noteFile(messageId, attachment))
+          .filter((file) => fs.existsSync(file));
+      }
       const { addressId, message } = found(contactId, messageId);
       if (message.channel === "whatsapp") {
         if (!message.media || message.mediaGone) {

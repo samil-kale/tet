@@ -35,6 +35,7 @@ import {
   messageChange,
   outgoingContent,
   phoneOf,
+  reactionChange,
   sourceMessage,
 } from "../../src/main/contacts/whatsapp-normalize";
 import { addressWords, type MailAccount, type MailStatus, type OutgoingFile, type WhatsAppStatus } from "../../src/shared/types/contacts";
@@ -195,6 +196,29 @@ describe("whatsapp-normalize", () => {
     assert.deepEqual(messageChange(revoke), { jid: PN, id: "M1", deleted: true });
     assert.equal(messageChange({ key, update: {} }), undefined);
   });
+
+  it("reads a reaction by the chat and side of its own key, one taken back as empty, and those a message is handed with", () => {
+    const key = { remoteJid: PN, id: "M1", fromMe: true };
+    const theirs = { remoteJid: LID, remoteJidAlt: PN, id: "R1", fromMe: false };
+    assert.deepEqual(reactionChange({ key, reaction: { key: theirs, text: "👍" } }), {
+      jid: LID,
+      altJid: PN,
+      id: "M1",
+      by: "contact",
+      emoji: "👍",
+    });
+    const own = { remoteJid: PN, id: "R2", fromMe: true };
+    assert.deepEqual(reactionChange({ key, reaction: { key: own, text: "" } }), { jid: PN, id: "M1", by: "own", emoji: "" });
+    assert.equal(reactionChange({ key, reaction: { key: { ...own, remoteJid: "1@g.us" }, text: "👍" } }), undefined);
+    const reactions = [
+      { key: theirs, text: "👍" },
+      { key: own, text: "🙏" },
+    ];
+    assert.deepEqual(incomingMessage(waMessage(PN, { conversation: "Hi" }, { reactions }))?.message.reactions, {
+      contact: "👍",
+      own: "🙏",
+    });
+  });
 });
 
 /** A WhatsApp message at `minutes` past a fixed day's noon. */
@@ -301,7 +325,7 @@ describe("ContactStore", () => {
     store.addMessages(address, [chat("b", 2, { text: "b again" })]);
     const { messages, more } = store.messages(id, undefined, 10);
     assert.deepEqual(
-      messages.map((message) => [message.id, message.addressId, message.text]),
+      messages.map((message) => [message.id, "addressId" in message && message.addressId, message.text]),
       [
         [`${address}:a`, address, "a"],
         [`${address}:b`, address, "b again"],
@@ -388,6 +412,28 @@ describe("ContactStore", () => {
     again.setDone(id, `${address}:a`, false);
     assert.deepEqual(done(again), []);
     assert.throws(() => again.setDone(id, `${address}:gone`, true));
+  });
+
+  it("keeps each side's reaction across a restart and through a channel handing the message again, until taken back", () => {
+    const dir = tempDir("contacts-store");
+    const store = storeIn(dir);
+    const address = store.ensureWhatsApp(PN, undefined, PHONE);
+    const id = store.ownerOf(address);
+    store.addMessages(address, [chat("a", 1)]);
+    const reactions = (kept: ContactStore) =>
+      kept.messages(id, undefined, 10).messages.map((message) => (message.channel === "whatsapp" ? message.reactions : undefined));
+    store.setReaction(address, "a", "contact", "👍");
+    store.setReaction(address, "a", "own", "😂");
+    store.setReaction(address, "a", "own", "🙏");
+    store.setReaction(address, "gone", "own", "🙏");
+    store.addMessages(address, [chat("a", 1)]);
+    store.flush();
+    const again = storeIn(dir);
+    assert.deepEqual(reactions(again), [{ contact: "👍", own: "🙏" }]);
+    again.setReaction(address, "a", "contact", "");
+    assert.deepEqual(reactions(again), [{ own: "🙏" }]);
+    again.setReaction(address, "a", "own", "");
+    assert.deepEqual(reactions(again), [undefined]);
   });
 
   it("keeps a message's media gone across a restart and through a channel handing it again", () => {
@@ -591,7 +637,7 @@ describe("ContactStore", () => {
     assert.equal(store.mailAddressOf("mria@acme.example"), undefined);
     assert.notEqual(edited.addresses[0].id, typo, "what was read for the one replaced never counts for the new one");
     assert.deepEqual(
-      store.messages(id, undefined, 10).messages.map((message) => message.addressId),
+      store.messages(id, undefined, 10).messages.map((message) => "addressId" in message && message.addressId),
       [phone],
     );
     assert.doesNotThrow(() => store.setHistory(typo), "a history read under way outlives the address");
@@ -1299,7 +1345,7 @@ describe("whatsappConnection", () => {
     await handle?.({ "connection.update": { connection: "open" } });
     const address = store.ensureWhatsApp(PN, undefined, PHONE);
     const texts = (): string[] => store.messages(store.ownerOf(address), undefined, 10).messages.map((message) => message.text);
-    return { store, connection, address, sent, texts, ws };
+    return { store, connection, address, sent, texts, ws, handle };
   };
 
   it("sends a message, kept once WhatsApp took it", async () => {
@@ -1337,6 +1383,113 @@ describe("whatsappConnection", () => {
     await connection.disconnect();
     await assert.rejects(connection.send(address, "Hi", undefined), { message: "WhatsApp is not connected" });
     assert.deepEqual(sent, []);
+  });
+
+  it("sends a reaction, kept once WhatsApp took it, and takes the contact's", async () => {
+    const { store, connection, address, sent, handle } = await connected({});
+    store.addMessages(address, [chat("a", 1)]);
+    const reactions = () => {
+      const message = store.message(store.ownerOf(address), `${address}:a`)?.message;
+      return message?.channel === "whatsapp" ? message.reactions : undefined;
+    };
+    await connection.react(address, chat("a", 1), "👍");
+    const key = { remoteJid: PN, id: "a", fromMe: false };
+    assert.partialDeepStrictEqual(sent, [{ react: { text: "👍", key } }]);
+    assert.deepEqual(reactions(), { own: "👍" });
+    await handle?.({ "messages.reaction": [{ key, reaction: { key: { ...key, id: "R1" }, text: "🙏" } }] });
+    assert.deepEqual(reactions(), { own: "👍", contact: "🙏" });
+    await connection.react(address, chat("a", 1), "");
+    assert.deepEqual(reactions(), { contact: "🙏" });
+    await connection.disconnect();
+    await assert.rejects(connection.react(address, chat("a", 1), "👍"), { message: "WhatsApp is not connected" });
+
+    const refused = await connected({ error: "463" });
+    refused.store.addMessages(refused.address, [chat("a", 1)]);
+    await assert.rejects(refused.connection.react(refused.address, chat("a", 1), "👍"), {
+      message: "WhatsApp refused the reaction (error 463)",
+    });
+    assert.ok(!("reactions" in (refused.store.message(refused.store.ownerOf(refused.address), `${refused.address}:a`)?.message ?? {})));
+    await refused.connection.disconnect();
+  });
+
+  it("fetches the recent media of a project's contact unasked, but no video, nothing large, old or of anyone else", async () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const address = store.ensureWhatsApp(PN, undefined, PHONE);
+    const other = store.ensureWhatsApp("491700000001@s.whatsapp.net", undefined, "491700000001");
+    const contact = store.ownerOf(address);
+    const image = (id: string, fields: Partial<StoredWhatsAppMessage> = {}): StoredWhatsAppMessage =>
+      chat(id, 0, {
+        at: Date.now() - MINUTE_MS,
+        media: { kind: "image", mimetype: "image/jpeg", size: 10 },
+        source: JSON.stringify({ key: { id } }),
+        ...fields,
+      });
+    store.addMessages(address, [
+      image("new"),
+      image("expired"),
+      image("video", { media: { kind: "video", mimetype: "video/mp4", size: 10 } }),
+      image("large", { media: { kind: "image", mimetype: "image/jpeg", size: 21 * 1024 * 1024 } }),
+      image("old", { at: Date.now() - 31 * DAY_MS }),
+    ]);
+    store.addMessages(other, [image("private")]);
+    const asked: string[] = [];
+    let handle: ((events: Partial<BaileysEventMap>) => Promise<void>) | undefined;
+    const socket = {
+      ev: {
+        process: (handler: typeof handle) => {
+          handle = handler;
+          return () => undefined;
+        },
+      },
+      user: { id: "491700000000@s.whatsapp.net", name: "Me" },
+      end: async () => undefined,
+    };
+    const connection = whatsappConnection(
+      () => store,
+      () => tempDir("contacts-auth"),
+      () => undefined,
+      (what, error) => assert.fail(`${what}: ${String(error)}`),
+      (() => socket) as unknown as Parameters<typeof whatsappConnection>[4],
+      (async ({ key }: WAMessage) => {
+        asked.push(key.id ?? "");
+        if (key.id === "expired") {
+          throw Object.assign(new Error("Forbidden"), { output: { statusCode: 403 } });
+        }
+        if (key.id === "deleted") {
+          store.changeMessage(address, "deleted", { deleted: true });
+        }
+        return Buffer.from("picture");
+      }) as unknown as Parameters<typeof whatsappConnection>[5],
+    );
+    const files = (): string[] => (fs.existsSync(store.mediaDir(address)) ? fs.readdirSync(store.mediaDir(address)) : []);
+    const eventually = async (done: () => boolean): Promise<void> => {
+      for (let tries = 0; tries < 200 && !done(); tries++) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      await settle();
+    };
+    await connection.connect();
+    await handle?.({ "connection.update": { connection: "open" } });
+    await settle();
+    assert.equal(asked.length, 0);
+
+    store.update(contact, { projects: ["p"] });
+    connection.fetchMediaSoon();
+    await eventually(() => asked.length === 2 && files().includes("new.jpg"));
+    assert.deepEqual([...asked].sort(), ["expired", "new"]);
+    assert.deepEqual(files(), ["new.jpg"]);
+
+    store.addMessages(address, [image("deleted")]);
+    connection.fetchMediaSoon();
+    await eventually(() => asked.includes("deleted"));
+    assert.deepEqual([...asked].sort(), ["deleted", "expired", "new"]);
+    assert.deepEqual(files(), ["new.jpg"]);
+
+    const kept = store.message(contact, `${address}:new`)?.message;
+    assert.equal(kept?.channel, "whatsapp");
+    assert.equal((await connection.fetchMedia(address, kept)).size, 7);
+    assert.equal(asked.length, 3);
+    await connection.disconnect();
   });
 
   it("refuses a message's media kept as gone, without asking WhatsApp or the phone", async () => {
@@ -1417,6 +1570,71 @@ describe("contactsModule", () => {
     const edited = module.contact(ole.contactId);
     assert.deepEqual([edited?.company, edited?.addresses.map(addressWords)], ["Shop", ["ole@shop.example", `+${PHONE}`]]);
     await module.disconnect();
+  });
+});
+
+describe("contactsModule's notes", () => {
+  it("keeps a note with its files among the messages, open until done, and deletes both", async () => {
+    const dir = tempDir("contacts");
+    const module = contactsModule(() => undefined);
+    module.open(dir);
+    const created = await module.createContact({ name: "Ole", email: "ole@shop.example", phone: "", projects: [] });
+    assert.ok(created.ok);
+    const id = created.contactId;
+    await assert.rejects(module.addNote(id, { text: " ", files: [] }), { message: "The note is empty" });
+    const noteId = await module.addNote(id, { text: " Wants a refund ", files: [outgoingFile("plan.pdf", "application/pdf", "%PDF")] });
+    const [note] = module.messages(id, undefined, 10).messages;
+    assert.deepEqual([note.id, note.channel, note.text], [noteId, "note", "Wants a refund"]);
+    const attachments = [{ part: "1", fileName: "plan.pdf", mimetype: "application/pdf", size: 4 }];
+    assert.deepEqual(note.channel === "note" && note.attachments, attachments);
+    assert.deepEqual(module.messages(id, undefined, 10, "mail").messages, [], "of no channel");
+    // The contact's row stays the messages' alone but for the note not done.
+    assert.deepEqual([module.contact(id)?.last, module.contact(id)?.unread, module.contact(id)?.openNotes], [undefined, false, 1]);
+
+    const file = await module.fetchMedia(id, noteId, "1");
+    assert.equal(fs.readFileSync(file.path, "utf8"), "%PDF");
+    assert.equal(path.basename(file.path), "plan.pdf");
+    assert.deepEqual(await module.agentFiles(id, noteId), [file.path]);
+    assert.equal(module.agentMessage(id, noteId).channel, "note");
+
+    module.setDone(id, noteId, true);
+    assert.equal(module.contact(id)?.openNotes, undefined);
+    module.editNote(id, noteId, "");
+    assert.equal(module.messages(id, undefined, 10).messages[0].text, "", "its file is left of it");
+    module.removeNote(id, noteId);
+    assert.deepEqual(module.messages(id, undefined, 10).messages, []);
+    assert.equal(fs.existsSync(file.path), false);
+    assert.throws(() => module.editNote(id, noteId, "x"), { message: "The note is no longer kept" });
+    await module.disconnect();
+  });
+
+  it("moves them with a merge, leaves them at a detach and keeps their contact from being pruned, across a restart", () => {
+    const dir = tempDir("contacts-store");
+    const store = storeIn(dir);
+    const note = (id: string, at: number) => ({ channel: "note" as const, id, at, fromMe: true as const, text: id, attachments: [] });
+    const mira = store.ownerOf(store.ensureMail("mira@acme.example", ""));
+    assert.equal(store.prune(30, Date.now()), 1);
+    const address = store.ensureMail("mira@acme.example", "");
+    const from = store.ownerOf(address);
+    assert.notEqual(from, mira);
+    const into = store.ownerOf(store.ensureWhatsApp(PN, undefined, PHONE));
+    store.addNote(from, note("note:b", 2));
+    assert.equal(store.prune(30, Date.now()), 0);
+    store.addNote(into, note("note:a", 1));
+    store.setDone(into, "note:a", true);
+    store.merge(from, into);
+    store.detach(into, address);
+    store.flush();
+    const again = storeIn(dir);
+    assert.deepEqual(
+      again.messages(into, undefined, 10).messages.map((message) => [message.id, message.done]),
+      [
+        ["note:a", true],
+        ["note:b", undefined],
+      ],
+    );
+    assert.equal(again.contact(into).openNotes, 1);
+    assert.equal(again.contact(again.ownerOf(address)).openNotes, undefined);
   });
 });
 

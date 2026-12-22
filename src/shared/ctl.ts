@@ -1090,7 +1090,7 @@ const VERBS = [
     group: "Contacts",
     usage: `contacts-list [--all] [--channel <${CHANNELS.join("|")}>] [--project <id>]`,
     summary:
-      "The project's contacts, newest message first, as the Contacts section lists them: id, name (TET's, \"\" for none), company, notes, fields, projects, addresses, the newest message and whether it is unread. --all lists every contact, as All Contacts does; --channel those writing on it.",
+      "The project's contacts, newest message first, as the Contacts section lists them: id, name (TET's, \"\" for none), company, notes, fields, projects, addresses, the newest message, whether it is unread and how many of its notes are not done (openNotes). --all lists every contact, as All Contacts does; --channel those writing on it.",
     positionals: [],
     sandbox: "ownProject",
   },
@@ -1107,7 +1107,7 @@ const VERBS = [
     group: "Contacts",
     usage: `contacts-read <id> [--limit <count>] [--before <cursor>] [--channel <${CHANNELS.join("|")}>]`,
     summary:
-      "A contact and its newest messages of every channel, oldest first (default 50); `older`, where there are more, is the --before that reads the ones before them. Reading marks nothing read (contacts-mark-read).",
+      "A contact and its newest messages of every channel, the user's internal notes among them (channel note, never sent to the contact), oldest first (default 50); --channel reads that one's alone, without notes; `older`, where there are more, is the --before that reads the ones before them. Reading marks nothing read (contacts-mark-read).",
     positionals: ["contact"],
     sandbox: "ownProject",
   },
@@ -1126,6 +1126,15 @@ const VERBS = [
     usage: "contacts-set-done <id> <message-id> <on|off>",
     summary: "Mark a message of the contact (its id from contacts-read) done, or no longer, as the check in the contact's tab does.",
     positionals: ["contact", "messageId", "value"],
+    sandbox: "ownProject",
+  },
+  {
+    verb: "contacts-add-note",
+    group: "Contacts",
+    usage: "contacts-add-note <id> <text>",
+    summary:
+      "Post an internal note among the contact's messages, as the Note tab of the contact's tab does: kept in TET, never sent to the contact. Answers its id, which contacts-set-done takes.",
+    positionals: ["contact", "text"],
     sandbox: "ownProject",
   },
   {
@@ -1535,6 +1544,7 @@ export type ControlResults = EveryVerb<{
   "contacts-read": { contact: Contact; messages: ContactMessage[]; older?: string };
   "contacts-mark-read": { read: number };
   "contacts-set-done": { messageId: string; done: boolean };
+  "contacts-add-note": { messageId: string };
   "contacts-create": { created: number };
   "contacts-update": { updated: number };
   "contacts-set-field": { set: string; value: string };

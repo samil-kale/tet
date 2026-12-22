@@ -5,10 +5,14 @@ export const CHANNELS = ["whatsapp", "mail"] as const;
 
 export type Channel = (typeof CHANNELS)[number];
 
+/** What a contact's timeline holds: messages of a channel, and the user's notes among them. */
+export type TimelineKind = Channel | "note";
+
 /** What a WhatsApp message carries besides text: a voice message is a recorded audio, apart from a sent file. */
 export type MediaKind = "image" | "video" | "audio" | "voice" | "document" | "sticker";
 
-/** A WhatsApp message's media, as WhatsApp describes it: fetched only once asked for (`contacts.media`). */
+/** A WhatsApp message's media, as WhatsApp describes it: fetched once asked for (`contacts.media`), a
+ *  project's contact's recent one by TET itself (`whatsappConnection`'s `fetchMediaSoon`). */
 export interface MessageMedia {
   kind: MediaKind;
   mimetype?: string;
@@ -19,9 +23,10 @@ export interface MessageMedia {
   size?: number;
 }
 
-/** A mail's attachment, as its structure names it: fetched only once opened (`contacts.openMedia`). */
+/** A mail's attachment, as its structure names it: fetched only once opened (`contacts.openMedia`). Or a
+ *  note's file, which TET keeps from the start. */
 export interface MailAttachment {
-  /** Its part of the mail, as IMAP numbers them ("2", "1.2"). */
+  /** Its part of the mail, as IMAP numbers them ("2", "1.2"); a note's file by its place, from "1". */
   part: string;
   fileName?: string;
   mimetype?: string;
@@ -35,11 +40,10 @@ export interface MailPerson {
   email: string;
 }
 
-/** What every message has: TET's id of it, unique within its contact (`<address id>:<the channel's
- *  own id>`), the address it came by, when it was sent in ms, and whether the user wrote it. */
+/** What every message and note has: TET's id of it, unique within its contact (`<address id>:<the
+ *  channel's own id>`, a note's `note:<uuid>`), when it was sent in ms, and whether the user wrote it. */
 interface MessageBase {
   id: string;
-  addressId: number;
   at: number;
   fromMe: boolean;
   /** Its text; for WhatsApp, its media's caption, "" for neither. */
@@ -48,8 +52,19 @@ interface MessageBase {
   done?: true;
 }
 
+/** A message of a channel, with the address it came by. */
+interface ChannelMessageBase extends MessageBase {
+  addressId: number;
+}
+
+/** The emoji each side reacted to a WhatsApp message with; a side without a reaction is left out. */
+export interface MessageReactions {
+  own?: string;
+  contact?: string;
+}
+
 /** One WhatsApp message: the contact's, or the user's own, written on the phone. */
-export interface WhatsAppMessage extends MessageBase {
+export interface WhatsAppMessage extends ChannelMessageBase {
   channel: "whatsapp";
   /** Something TET shows no other way (a location, a contact card, a poll) is a word in brackets in
    *  `text`. */
@@ -57,12 +72,13 @@ export interface WhatsAppMessage extends MessageBase {
   /** Its media can be fetched no more: WhatsApp's copy expired and the phone no longer has it. */
   mediaGone?: true;
   edited?: true;
-  /** Deleted for everyone: no text and no media is left. */
+  reactions?: MessageReactions;
+  /** Deleted for everyone: no text, no media and no reaction is left. */
   deleted?: true;
 }
 
 /** One mail of the contact's, or the user's own to them: its text alone, any HTML read as text. */
-export interface MailMessage extends MessageBase {
+export interface MailMessage extends ChannelMessageBase {
   channel: "mail";
   subject: string;
   from: MailPerson;
@@ -71,7 +87,14 @@ export interface MailMessage extends MessageBase {
   attachments: MailAttachment[];
 }
 
-export type ContactMessage = WhatsAppMessage | MailMessage;
+/** A note the user posted among the contact's messages: kept in TET alone, never sent to the contact. */
+export interface NoteMessage extends MessageBase {
+  channel: "note";
+  fromMe: true;
+  attachments: MailAttachment[];
+}
+
+export type ContactMessage = WhatsAppMessage | MailMessage | NoteMessage;
 
 /** A contact's newest message, as its row shows it: a mail by its subject. */
 export interface MessagePreview {
@@ -121,9 +144,12 @@ export interface Contact {
   projects: string[];
   /** Never empty. */
   addresses: ContactAddress[];
+  /** Never a note. */
   last?: MessagePreview;
   /** Whether a message of the contact came after the user last saw it. */
   unread: boolean;
+  /** How many of its notes (`NoteMessage`) are not marked done; unset for none. */
+  openNotes?: number;
 }
 
 /** A contact the user creates before they wrote (New Contact): TET's name for it, "" for the one its
@@ -203,6 +229,12 @@ export interface OutgoingFile {
 export type OutgoingMessage =
   | { channel: "whatsapp"; addressId: number; text: string; file?: OutgoingFile }
   | { channel: "mail"; addressId: number; text: string; files: OutgoingFile[]; subject: string; replyTo?: string };
+
+/** A note the user posts among the contact's messages, its text "" for files alone. */
+export interface NewNote {
+  text: string;
+  files: OutgoingFile[];
+}
 
 /** A WhatsApp message's media, fetched: shown from its data URL, or too large for one and opened by
  *  the system's own app (`contacts.openMedia`). */

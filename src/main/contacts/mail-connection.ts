@@ -19,7 +19,7 @@ import {
   replyHeaders,
   threadOf,
 } from "./mail-normalize";
-import { writeMedia } from "./media-file";
+import { safeFileName, writeMedia } from "./media-file";
 import type { FetchedMedia, MailConnectResult, MailEvent, StoredMailMessage } from "./protocol";
 
 /** How often the folders not idled on are read for new mail. */
@@ -57,12 +57,6 @@ interface MailToSend {
   text: string;
   files: OutgoingFile[];
   answers?: StoredMailMessage;
-}
-
-/** A file name as the system takes it: no separator, nothing it refuses. */
-function safeFileName(name: string): string {
-  // eslint-disable-next-line no-control-regex
-  return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim() || "attachment";
 }
 
 async function textOf(content: NodeJS.ReadableStream): Promise<string> {

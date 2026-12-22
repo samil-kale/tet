@@ -198,6 +198,12 @@ describe("contact-rows", () => {
     assert.match(rows[0].tooltip, /^Mira\nAcme\n/);
   });
 
+  it("says in the tooltip how many notes are not done, none where all are", () => {
+    const [open, done] = contactRows([contact(1, { openNotes: 2 }), contact(2)], "all", "p1", names, "", undefined, "name");
+    assert.match(open.tooltip, /\nNotes not done: 2$/);
+    assert.doesNotMatch(done.tooltip, /Notes/);
+  });
+
   it("narrows to the contacts writing on a channel", () => {
     assert.deepEqual(
       contactRows(contacts, "all", "p1", names, "", "mail", "name").map((row) => row.contact.id),

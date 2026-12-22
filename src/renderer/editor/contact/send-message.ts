@@ -1,11 +1,11 @@
 import { errorMessage } from "../../../shared/errors";
-import type { Channel, MailMessage, OutgoingFile, OutgoingMessage } from "../../../shared/types/contacts";
+import type { Channel, MailMessage, OutgoingFile, OutgoingMessage, TimelineKind } from "../../../shared/types/contacts";
 import { toBase64 } from "../../ui/base64";
 import { notify } from "../../ui/Notices";
 import { viewOf } from "../editor-views";
 import { underTrackedBar } from "../tracked/tracked-views";
 
-/** What was written for a channel and not sent yet. */
+/** What was written for a channel, or as a note, and not sent yet. */
 export interface MessageDraft {
   text: string;
   files: File[];
@@ -54,12 +54,25 @@ async function deliverMail(contactId: number, addressId: number, { text, files, 
   });
 }
 
-/** Sends what was written to the contact's address under the tab's progress bar; false, with a notice,
+async function deliverNote(contactId: number, { text, files }: MessageDraft): Promise<void> {
+  const result = await window.tet.contacts.addNote(contactId, { text: text.trim(), files: await Promise.all(files.map(outgoingFile)) });
+  if (!result.ok) {
+    throw new Error(result.error);
+  }
+}
+
+const REFUSED: Record<TimelineKind, string> = {
+  whatsapp: "Could not send the WhatsApp message",
+  mail: "Could not send the email",
+  note: "Could not add the note",
+};
+
+/** Sends what was written to the contact's address, or posts it as a note, under the tab's progress bar; false, with a notice,
  *  when it was refused: then `onLeft` was told of what did go out, and the rest is still to send. */
 export async function sendDraft(
   tabId: string,
   contactId: number,
-  to: { channel: Channel; addressId: number },
+  to: { channel: Channel; addressId: number } | { channel: "note" },
   draft: MessageDraft,
   onLeft: (left: MessageDraft) => void,
 ): Promise<boolean> {
@@ -68,12 +81,19 @@ export async function sendDraft(
     return false;
   }
   try {
-    await underTrackedBar(view, () =>
-      to.channel === "mail" ? deliverMail(contactId, to.addressId, draft) : deliverWhatsApp(contactId, to.addressId, draft, onLeft),
-    );
+    await underTrackedBar(view, () => {
+      switch (to.channel) {
+        case "whatsapp":
+          return deliverWhatsApp(contactId, to.addressId, draft, onLeft);
+        case "mail":
+          return deliverMail(contactId, to.addressId, draft);
+        case "note":
+          return deliverNote(contactId, draft);
+      }
+    });
     return true;
   } catch (error) {
-    notify("error", `Could not send the ${to.channel === "mail" ? "email" : "WhatsApp message"}: ${errorMessage(error)}`);
+    notify("error", `${REFUSED[to.channel]}: ${errorMessage(error)}`);
     return false;
   }
 }

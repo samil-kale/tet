@@ -11,6 +11,7 @@ import type {
   MediaSaveResult,
   MessageCursor,
   NewContact,
+  NewNote,
   OutgoingMessage,
   PictureSize,
 } from "../../shared/types/contacts";
@@ -56,6 +57,14 @@ export function registerContactsIpc({
   handle("contacts:create", (_event, contact: NewContact) => createContact(deps, contact));
   handle("contacts:edit", (_event, contactId: number, edit: ContactEdit) => editContact(deps, contactId, edit));
   handle("contacts:send", (_event, contactId: number, message: OutgoingMessage) => attempt(() => contacts.send(contactId, message)));
+  handle("contacts:add-note", (_event, contactId: number, note: NewNote) => attempt(() => contacts.addNote(contactId, note)));
+  handle("contacts:edit-note", (_event, contactId: number, noteId: string, text: string) =>
+    attempt(() => contacts.editNote(contactId, noteId, text)),
+  );
+  handle("contacts:remove-note", (_event, contactId: number, noteId: string) => attempt(() => contacts.removeNote(contactId, noteId)));
+  handle("contacts:react", (_event, contactId: number, messageId: string, emoji: string) =>
+    attempt(() => contacts.react(contactId, messageId, emoji)),
+  );
   handle("contacts:send-to-agent", (_event, ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) =>
     sendContactToAgent(deps, ref, contactId, messageId, agentId),
   );

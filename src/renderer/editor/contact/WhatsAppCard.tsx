@@ -4,7 +4,7 @@ import { mediaWords, type MessageMedia, type WhatsAppMessage } from "../../../sh
 import type { ProjectRef } from "../../../shared/types/project";
 import type { LinkedSession } from "../../../shared/types/terminals";
 import { notify } from "../../ui/Notices";
-import { MediaButton, MessageCard, openMedia, type MediaRef } from "./MessageCard";
+import { MediaButton, MessageCard, openMedia, react, type MediaRef } from "./MessageCard";
 
 /** A message's media as its card holds it: its words until asked for, then fetched and shown. */
 type MediaState = { kind: "idle" } | { kind: "loading" } | { kind: "shown"; dataUrl: string };
@@ -12,7 +12,7 @@ type MediaState = { kind: "idle" } | { kind: "loading" } | { kind: "shown"; data
 /**
  * A message's media: its words and a button to fetch it, then the picture, video or recording itself,
  * a picture opened in the system's own app on a click. A document opens there, as does media too large
- * to show here. Fetched only once asked for, as WhatsApp keeps it on its servers until then. A right
+ * to show here. Read only once asked for, from TET's copy or else from WhatsApp's servers. A right
  * click opens its menu (`onMenu`). Media that can be fetched no more (`gone`) is its words alone.
  */
 function MediaView({
@@ -84,7 +84,8 @@ function MediaView({
   );
 }
 
-/** One WhatsApp message: its media and text, in a card of its own (`MessageCard`). */
+/** One WhatsApp message: its media, its text and the reactions to it, the user's own taken back by a
+ *  press, in a card of its own (`MessageCard`). */
 export const WhatsAppCard = memo(function WhatsAppCard({
   at,
   contactId,
@@ -118,6 +119,25 @@ export const WhatsAppCard = memo(function WhatsAppCard({
             />
           )}
           {message.text && <span className="message-text">{message.text}</span>}
+          {message.reactions && (
+            <div className="message-reactions">
+              {message.reactions.contact && (
+                <span className="message-reaction" title="The contact's reaction">
+                  {message.reactions.contact}
+                </span>
+              )}
+              {message.reactions.own && (
+                <button
+                  type="button"
+                  className="message-reaction"
+                  title="Remove Your Reaction"
+                  onClick={() => void react(contactId, message.id, "")}
+                >
+                  {message.reactions.own}
+                </button>
+              )}
+            </div>
+          )}
         </>
       )}
     </MessageCard>

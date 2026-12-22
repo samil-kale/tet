@@ -73,6 +73,7 @@ import type {
   MediaSaveResult,
   MessageCursor,
   NewContact,
+  NewNote,
   OutgoingMessage,
   PictureSize,
   WhatsAppStatus,
@@ -519,13 +520,14 @@ export interface TETApi {
     onChanged: (listener: (payload: { ref: ProjectRef; tabs: TabDescriptor[] }) => void) => Unsubscribe;
   };
   /** The contacts and their messages over every channel (the Contacts lane, a contact's tab). TET sends
-   *  a contact what the user writes (`send`), and nothing else here does. */
+   *  a contact what the user writes (`send`) and reacts with (`react`), and nothing else here does. */
   contacts: {
     /** Every contact, newest message first. */
     list: () => Promise<Contact[]>;
     /** The contacts as they now are, and those whose messages changed. */
     onChanged: (listener: (change: { contacts: Contact[]; messages: number[] }) => void) => Unsubscribe;
-    /** The newest `limit` messages of the contact sent before `before`, of every channel. */
+    /** The newest `limit` messages of the contact sent before `before`, of every channel, and its notes
+     *  among them. */
     messages: (contactId: number, before: MessageCursor | undefined, limit: number) => Promise<ContactMessages>;
     /** Takes TET's name, the company, the notes, the fields or the projects of a contact; a project left
      *  out forgets the contact's session there. */
@@ -549,6 +551,15 @@ export interface TETApi {
     setDone: (contactId: number, messageId: string, done: boolean) => Promise<ActionResult>;
     /** Sends the user's message to the contact's address; refused where the channel did not take it. */
     send: (contactId: number, message: OutgoingMessage) => Promise<ActionResult>;
+    /** Posts the user's note among the contact's messages: kept in TET, never sent; refused where empty. */
+    addNote: (contactId: number, note: NewNote) => Promise<ActionResult>;
+    /** The note's text changed, its files left; refused where nothing would be left of it. */
+    editNote: (contactId: number, noteId: string, text: string) => Promise<ActionResult>;
+    /** The note deleted for good, its files with it. */
+    removeNote: (contactId: number, noteId: string) => Promise<ActionResult>;
+    /** Sends the user's reaction to the WhatsApp message, in place of the one before, "" taking it back;
+     *  refused where WhatsApp did not take it. */
+    react: (contactId: number, messageId: string, emoji: string) => Promise<ActionResult>;
     /** A new tab of the agent in the repository or worktree, the message, what it is read with and the
      *  contact its first prompt, its media or attachments handed along; the tab's session is linked to
      *  the contact once it has one. Refused for a contact not in the project or with a session there

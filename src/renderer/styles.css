@@ -1342,6 +1342,11 @@ button.status-bar-item:hover,
   background: var(--tet-errorForeground);
 }
 
+/* A contact's note not marked done: the unread dot's shape in the terminal's ANSI yellow, beside it. */
+.row-dot.open-note {
+  background: var(--tet-terminal-ansiYellow);
+}
+
 /* An issue row without an assignee holds the avatar's place, so its texts are cut where the other
    rows' are. */
 .user-avatar.vacant {
@@ -1955,6 +1960,30 @@ button.change-request-check:hover {
 .message-deleted {
   font-style: italic;
   color: var(--tet-descriptionForeground);
+}
+
+/* The reactions to a message, the contact's first; the user's own is a button taking it back. */
+.message-reactions {
+  display: flex;
+  gap: 6px;
+}
+
+.message-reaction {
+  padding: 0 8px;
+  border: 1px solid var(--tet-app-border);
+  border-radius: var(--border-radius);
+  background: none;
+  color: inherit;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+button.message-reaction {
+  cursor: pointer;
+}
+
+button.message-reaction:hover {
+  background: var(--tet-toolbar-hoverBackground);
 }
 
 /* A message's media until it is fetched: its words, a press fetching it. */
@@ -2593,6 +2622,17 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 .new-tab-menu,
 .context-menu .context-menu {
   min-width: 120px;
+}
+
+/* The reactions to pick from (`MessageCard`), side by side. */
+.reaction-menu {
+  display: flex;
+}
+
+.reaction-menu > .context-menu-item {
+  margin: 0 2px;
+  padding: 0 6px;
+  font-size: 16px;
 }
 
 /* A pane's slides down from behind its tab strip, an issue tab's from behind its bar, and back up,
