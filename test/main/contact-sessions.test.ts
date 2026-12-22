@@ -13,6 +13,7 @@ import {
   type ContactDeps,
 } from "../../src/main/contact-sessions";
 import type { AgentMessage } from "../../src/main/contacts/protocol";
+import type { FetchedContent } from "../../src/main/terminals/tab-state";
 import type { AgentId } from "../../src/shared/types/agents";
 import type { Contact, ContactChange, ContactEdit, MailMessage, NewContact, WhatsAppMessage } from "../../src/shared/types/contacts";
 import type { Project, ProjectRef } from "../../src/shared/types/project";
@@ -76,7 +77,6 @@ const CHAT: AgentMessage = {
     whatsapp("b", 10, { fromMe: true, text: "We look into it" }),
     whatsapp("c", 11, { media: { kind: "image" } }),
   ],
-  mediaPath: "/data/contacts/media/1/c.jpg",
 };
 
 const THREAD: AgentMessage = {
@@ -87,12 +87,14 @@ const THREAD: AgentMessage = {
     mail("m2", 10, { fromMe: true, from: { name: "Me", email: "me@example.com" }, text: "Which browser?" }),
     mail("m3", 11, { subject: "Re: Login fails", attachments: [{ part: "2", fileName: "screen.png" }] }),
   ],
-  attachmentPaths: ["/data/contacts/media/2/m3/2/screen.png"],
 };
+
+const CHAT_FILES = ["/data/contacts/media/1/c.jpg"];
+const THREAD_FILES = ["/data/contacts/media/2/m3/2/screen.png"];
 
 interface Made {
   agentId: AgentId;
-  file: { name: string; content: string; prompt: string; attachments?: string[] };
+  file: { name: string; content: () => Promise<FetchedContent>; prompt: string };
 }
 
 /** One repository with `tabs` on its strip and `archived` in its archive; the contacts answer `agent`
@@ -114,7 +116,10 @@ function depsWith(
   /** What happened to existing tabs, in order: reopened and typed into. */
   acted: string[];
   typed: Made["file"][];
+  /** The channel of each fetch of a message's files. */
+  fetches: string[];
 } {
+  const fetches: string[] = [];
   const acted: string[] = [];
   const typed: Made["file"][] = [];
   const made: Made[] = [];
@@ -155,6 +160,10 @@ function depsWith(
     },
     contacts: {
       agentMessage: async () => agent,
+      agentFiles: async () => {
+        fetches.push(agent.channel);
+        return agent.channel === "whatsapp" ? CHAT_FILES : THREAD_FILES;
+      },
       contacts: async () => contacts,
       contact: async (id: number) => contacts.find((contact) => contact.id === id),
       updateContact: async (_id: number, change: ContactChange) => {
@@ -172,12 +181,12 @@ function depsWith(
       },
     },
   } as unknown as ContactDeps;
-  return { deps, made, links, forgotten, moved, updates, created, edited, acted, typed };
+  return { deps, made, links, forgotten, moved, updates, created, edited, acted, typed, fetches };
 }
 
 describe("contactMessageMarkdown", () => {
   it("says who the contact is, then the day up to the WhatsApp message sent, marked, without an address", () => {
-    const text = contactMessageMarkdown(CHAT);
+    const text = contactMessageMarkdown(CHAT, true);
     assert.match(text, /^# Contact: Mira/);
     assert.match(text, /Company: Acme/);
     assert.match(text, /Channel: WhatsApp/);
@@ -189,8 +198,13 @@ describe("contactMessageMarkdown", () => {
     assert.doesNotMatch(text, /4915112345678|acme\.example/);
   });
 
+  it("says nothing attached where no file could be fetched", () => {
+    assert.doesNotMatch(contactMessageMarkdown(CHAT, false), /\(attached\)/);
+    assert.doesNotMatch(contactMessageMarkdown(THREAD, false), /\(attached\)/);
+  });
+
   it("hands a mail with its thread, the one sent marked with its attachments, without an address", () => {
-    const text = contactMessageMarkdown(THREAD);
+    const text = contactMessageMarkdown(THREAD, true);
     assert.match(text, /Channel: Email/);
     assert.match(text, /## Email thread: Re: Login fails/);
     assert.match(text, /\*\*Mira Kovač\*\*, 2026-10-01 09:05:\nSubject: Login fails\n> text of m1/);
@@ -202,12 +216,13 @@ describe("contactMessageMarkdown", () => {
 
 describe("sendContactToAgent", () => {
   it("opens a tab on the message's file with its media attached, and links the contact", async () => {
-    const { deps, made, links } = depsWith(CHAT);
+    const { deps, made, links, fetches } = depsWith(CHAT);
     const result = await sendContactToAgent(deps, REF, 7, "1:c", "claude");
     assert.equal(result.ok, true);
     assert.equal(made.length, 1);
     assert.equal(made[0].file.name, "contact-7.md");
-    assert.deepEqual(made[0].file.attachments, [CHAT.channel === "whatsapp" && CHAT.mediaPath]);
+    assert.deepEqual(fetches, [], "the tab is there before its files are fetched");
+    assert.deepEqual(await made[0].file.content(), { text: contactMessageMarkdown(CHAT, true), attachments: CHAT_FILES });
     assert.match(made[0].file.prompt, /ask the user whether to mark the message done/);
     assert.match(made[0].file.prompt, /`tet-ctl contacts-set-done 7 <message-id> on`, its id quoted for your shell: 1:c\n\nThe file:$/);
     assert.deepEqual(links, [{ kind: "contact", number: 7 }]);
@@ -216,7 +231,7 @@ describe("sendContactToAgent", () => {
   it("hands a mail's attachments along", async () => {
     const { deps, made } = depsWith(THREAD);
     await sendContactToAgent(deps, REF, 7, "2:m3", "claude");
-    assert.deepEqual(made[0].file.attachments, ["/data/contacts/media/2/m3/2/screen.png"]);
+    assert.deepEqual((await made[0].file.content()).attachments, THREAD_FILES);
   });
 
   it("refuses a contact not in the project", async () => {
@@ -243,8 +258,7 @@ describe("sendContactToSession", () => {
     assert.deepEqual(await sendContactToSession(deps, "p1", 7, "1:c"), { ok: true });
     assert.deepEqual(acted, ["typed into t1"]);
     assert.equal(typed[0].name, "contact-7.md");
-    assert.equal(typed[0].content, contactMessageMarkdown(CHAT));
-    assert.deepEqual(typed[0].attachments, [CHAT.channel === "whatsapp" && CHAT.mediaPath]);
+    assert.deepEqual(await typed[0].content(), { text: contactMessageMarkdown(CHAT, true), attachments: CHAT_FILES });
     assert.match(typed[0].prompt, /`tet-ctl contacts-set-done 7 <message-id> on`, its id quoted for your shell: 1:c\n\nThe file:$/);
     assert.equal(made.length, 0);
     assert.deepEqual(links, []);
@@ -276,8 +290,7 @@ describe("createContactIssue", () => {
     assert.equal(result.ok, true);
     assert.equal(made.length, 1);
     assert.equal(made[0].file.name, "contact-7.md");
-    assert.equal(made[0].file.content, contactMessageMarkdown(CHAT));
-    assert.deepEqual(made[0].file.attachments, [CHAT.channel === "whatsapp" && CHAT.mediaPath]);
+    assert.deepEqual(await made[0].file.content(), { text: contactMessageMarkdown(CHAT, true), attachments: CHAT_FILES });
     assert.match(made[0].file.prompt, /^Read the customer's message .* Create an issue on the project's tracker/);
     assert.match(made[0].file.prompt, /`tet-ctl issues-create <title> <description>`/);
     assert.match(

@@ -95,12 +95,13 @@ function singleLine(text: string): string {
  *  one is, each path as `word` puts it. Undefined where the tab is refused a sight of the file; an
  *  attachment refused is left out. */
 async function filePrompt(place: TabPlace, file: InitialFile, word = (seen: string) => seen): Promise<string | undefined> {
-  const written = await writeDropFile(place.dropsDir(), file.name, Buffer.from(file.content));
+  const { text, attachments } = typeof file.content === "string" ? { text: file.content, attachments: [] } : await file.content();
+  const written = await writeDropFile(place.dropsDir(), file.name, Buffer.from(text));
   const [seen] = await place.handPaths([written]);
   if (seen === undefined) {
     return undefined;
   }
-  const attached = file.attachments?.length ? await place.handPaths(file.attachments) : [];
+  const attached = attachments.length > 0 ? await place.handPaths(attachments) : [];
   return `${file.prompt} ${word(seen)}${attached.length > 0 ? `\n\nAttached: ${attached.map(word).join(" ")}` : ""}`;
 }
 
@@ -287,7 +288,8 @@ export class TabRuns {
   }
 
   /** The tab's `filesToType`, typed in order where its CLI looks ready; kept otherwise. One refused a
-   *  sight of its file, or whose process ended meanwhile, is dropped; one not written, said so. */
+   *  sight of its file, or whose process ended meanwhile, is dropped; one not written, or whose tab
+   *  came to wait for an answer meanwhile, which typing would give, said so. */
   private async typeFiles(tab: TabState): Promise<void> {
     const session = this.sessionOf(tab.tabId);
     const files = tab.filesToType;
@@ -299,13 +301,19 @@ export class TabRuns {
     const { agent } = this.target.runtimeFor(tab.agentId);
     const place = this.target.placeOf(tab);
     for (const file of files) {
+      this.target.indicators.acquire(tab.tabId);
       try {
         const prompt = await filePrompt(place, file, (seen) => agent.quotePath(seen));
         if (prompt !== undefined && this.sessionOf(tab.tabId) === session) {
+          if (tab.waitingAt !== undefined) {
+            throw new Error("It is waiting for an answer");
+          }
           this.write(tab.tabId, typedKeys(`${prompt} `, agent.terminal?.shiftEnter));
         }
       } catch (error) {
         this.callbacks.onNotice("error", `Could not hand ${file.name} to the ${agent.displayName} session: ${errorMessage(error)}`);
+      } finally {
+        this.target.indicators.release(tab.tabId);
       }
     }
   }

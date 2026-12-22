@@ -250,31 +250,40 @@ export function contactsModule(
         : mail.fetchAttachment(addressId, message, part ?? "");
     },
 
-    /** What an agent is handed of a message: the contact, the messages it is read with, its files. */
-    async agentMessage(contactId: number, messageId: string): Promise<AgentMessage> {
-      const { addressId, message } = found(contactId, messageId);
+    /** What an agent is handed of a message: the contact and the messages it is read with. Its files,
+     *  slow to fetch, are asked for apart (`agentFiles`). */
+    agentMessage(contactId: number, messageId: string): AgentMessage {
+      const { message } = found(contactId, messageId);
       const contact = storeOf().contact(contactId);
+      return message.channel === "whatsapp"
+        ? { channel: "whatsapp", contact, messages: storeOf().dayUpTo(contactId, messageId) }
+        : { channel: "mail", contact, messages: storeOf().threadUpTo(contactId, messageId) };
+    },
+
+    /** The paths of a WhatsApp message's media or a mail's attachments, fetched for an agent; one that
+     *  could not be is left out. */
+    async agentFiles(contactId: number, messageId: string): Promise<string[]> {
+      const { addressId, message } = found(contactId, messageId);
       if (message.channel === "whatsapp") {
-        const messages = storeOf().dayUpTo(contactId, messageId);
-        let mediaPath: string | undefined;
-        if (message.media && !message.mediaGone) {
-          try {
-            mediaPath = (await whatsapp.fetchMedia(addressId, message)).path;
-          } catch (error) {
-            fail("could not fetch a message's media for an agent", error);
-          }
+        if (!message.media || message.mediaGone) {
+          return [];
         }
-        return { channel: "whatsapp", contact, messages, ...(mediaPath && { mediaPath }) };
+        try {
+          return [(await whatsapp.fetchMedia(addressId, message)).path];
+        } catch (error) {
+          fail("could not fetch a message's media for an agent", error);
+          return [];
+        }
       }
-      const attachmentPaths: string[] = [];
+      const paths: string[] = [];
       for (const { part } of message.attachments) {
         try {
-          attachmentPaths.push((await mail.fetchAttachment(addressId, message, part)).path);
+          paths.push((await mail.fetchAttachment(addressId, message, part)).path);
         } catch (error) {
           fail("could not fetch a mail's attachment for an agent", error);
         }
       }
-      return { channel: "mail", contact, messages: storeOf().threadUpTo(contactId, messageId), attachmentPaths };
+      return paths;
     },
   };
 }

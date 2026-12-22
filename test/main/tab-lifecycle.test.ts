@@ -360,6 +360,27 @@ describe("a file typed into a tab", () => {
     });
   });
 
+  it("shows progress while its content is fetched, and types nothing into a question asked meanwhile", async () => {
+    await withLifecycle(async ({ manager, runningTab, processes, tab, notices }) => {
+      const tabId = await runningTab();
+      processes[0].print(FIRST_FRAME);
+      await eventually("the start's progress ends", () => tab(tabId)?.starting !== true);
+      let fetched = (): void => undefined;
+      const content = () =>
+        new Promise<{ text: string; attachments: string[] }>((resolve) => {
+          fetched = () => resolve({ text: "The message", attachments: [] });
+        });
+      assert.deepEqual(manager.typeFile(tabId, { ...FILE, content }), { ok: true });
+      assert.equal(tab(tabId)?.starting, true);
+      manager.hookEvent(tabId, "permission", '{"session_id":"s1"}', Date.now(), HOST_CALLER);
+      assert.notEqual(tab(tabId)?.waitingAt, undefined);
+      fetched();
+      await eventually("the progress ends", () => tab(tabId)?.starting !== true);
+      assert.equal(typed(processes[0].written), undefined);
+      assert.ok(notices.some((notice) => notice.includes("waiting for an answer")));
+    });
+  });
+
   it("is refused for a closed tab", async () => {
     await withLifecycle(async ({ manager }) => {
       assert.deepEqual(manager.typeFile("gone", FILE), { ok: false, error: "The tab is closed" });

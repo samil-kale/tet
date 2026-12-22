@@ -5,12 +5,18 @@ import type { HandoverFiles, TabPlace } from "./tab-place";
 /** A tab as its session manager holds it, and what reads or sets its marks. */
 
 /** What `TabState.initialFile` holds: a file by its name and content, and the prompt its path ends;
- *  `attachments`, files of this machine handed along after it (a message's media). */
+ *  a content still to be fetched is asked for only as the file is written, the tab showing progress
+ *  meanwhile. */
 export interface InitialFile {
   name: string;
-  content: string;
+  content: string | (() => Promise<FetchedContent>);
   prompt: string;
-  attachments?: string[];
+}
+
+/** A file's text and `attachments`, files of this machine handed along after it (a message's media). */
+export interface FetchedContent {
+  text: string;
+  attachments: string[];
 }
 
 export interface TabState extends TabDescriptor {

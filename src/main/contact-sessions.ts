@@ -42,6 +42,7 @@ export interface ContactDeps {
   contacts: Pick<
     Contacts,
     | "agentMessage"
+    | "agentFiles"
     | "contact"
     | "contacts"
     | "messages"
@@ -110,10 +111,10 @@ function agentName(contact: Contact): string {
 /**
  * The file a tab opened on a contact's message reads: who the contact is to the user (the name, the
  * company, the fields and the notes), then the message — a WhatsApp message after that day's before
- * it, a mail after the mails of its thread — marked. No number and no address: the agent needs
- * nothing of them.
+ * it, a mail after the mails of its thread — marked, and whether its files are `attached`. No number
+ * and no address: the agent needs nothing of them.
  */
-export function contactMessageMarkdown(agent: AgentMessage): string {
+export function contactMessageMarkdown(agent: AgentMessage, attached: boolean): string {
   const { contact } = agent;
   const name = agentName(contact);
   const selected = agent.messages[agent.messages.length - 1];
@@ -130,18 +131,14 @@ export function contactMessageMarkdown(agent: AgentMessage): string {
     return [
       ...head,
       `## Messages of ${dateOf(selected.at)}`,
-      ...agent.messages.map((message) =>
-        whatsappMarkdown(message, name, message === selected, message === selected && agent.mediaPath !== undefined),
-      ),
+      ...agent.messages.map((message) => whatsappMarkdown(message, name, message === selected, message === selected && attached)),
     ].join("\n\n");
   }
   const subject = (selected as MailMessage).subject;
   return [
     ...head,
     `## Email thread${subject ? `: ${subject}` : ""}`,
-    ...agent.messages.map((message) =>
-      mailMarkdown(message, name, message === selected, message === selected && agent.attachmentPaths.length > 0),
-    ),
+    ...agent.messages.map((message) => mailMarkdown(message, name, message === selected, message === selected && attached)),
   ].join("\n\n");
 }
 
@@ -165,8 +162,8 @@ function contactIssuePrompt(text: string, contactId: number, messageId: string):
 const CONTACT_PROMPTS = { contactMessage: contactPrompt, contactIssue: contactIssuePrompt };
 
 /** The file a tab opened on the contact's message reads (`contactMessageMarkdown`), its first prompt
- *  the setting `promptId`'s (`CONTACT_PROMPTS`), its media or attachments handed along. Refused for a
- *  contact not in the project. */
+ *  the setting `promptId`'s (`CONTACT_PROMPTS`), its media or attachments handed along: fetched only as
+ *  the tab writes the file, so the tab is there at once. Refused for a contact not in the project. */
 async function contactMessageFile(
   deps: ContactDeps,
   ref: ProjectRef,
@@ -178,13 +175,14 @@ async function contactMessageFile(
   if (!agent.contact.projects.includes(ref.projectId)) {
     throw new Error("The contact is not in this project");
   }
-  const attachments = agent.channel === "whatsapp" ? (agent.mediaPath ? [agent.mediaPath] : []) : agent.attachmentPaths;
   const text = effectivePrompt(deps.settings.get().prompts.texts, promptId);
   return {
     name: contactFileName(contactId),
-    content: contactMessageMarkdown(agent),
+    content: async () => {
+      const attachments = await deps.contacts.agentFiles(contactId, messageId);
+      return { text: contactMessageMarkdown(agent, attachments.length > 0), attachments };
+    },
     prompt: CONTACT_PROMPTS[promptId](text, contactId, messageId),
-    ...(attachments.length > 0 && { attachments }),
   };
 }
 

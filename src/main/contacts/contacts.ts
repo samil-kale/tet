@@ -263,6 +263,10 @@ export class Contacts implements ContactsProcess {
     return (await this.api()).agentMessage(contactId, messageId);
   }
 
+  async agentFiles(contactId: number, messageId: string): Promise<string[]> {
+    return (await this.api()).agentFiles(contactId, messageId);
+  }
+
   /** At quit: what is pending written, the connections closed, the process ended. */
   async stop(): Promise<void> {
     this.stopped = true;

@@ -58,12 +58,10 @@ export type StoredMessage = StoredWhatsAppMessage | StoredMailMessage;
 
 /**
  * A contact's message sent to an agent, with what it is read with: a WhatsApp message with the
- * messages of its day before it and the path of its media where it could be fetched; a mail with the
- * mails of its thread before it and the paths of its attachments that could be.
+ * messages of its day before it, a mail with the mails of its thread before it.
  */
 export type AgentMessage =
-  | { channel: "whatsapp"; contact: Contact; messages: WhatsAppMessage[]; mediaPath?: string }
-  | { channel: "mail"; contact: Contact; messages: MailMessage[]; attachmentPaths: string[] };
+  { channel: "whatsapp"; contact: Contact; messages: WhatsAppMessage[] } | { channel: "mail"; contact: Contact; messages: MailMessage[] };
 
 /** A WhatsApp address's profile picture as kept: its file and type; none to show; or not asked for yet. */
 export type PictureLookup = { kept: { path: string; type: string } } | { none: true } | { unknown: true };
