@@ -47,10 +47,11 @@ function written(draft: BoxDraft | undefined): boolean {
 /**
  * The box a message to the contact is written in, at the end of its timeline as an issue's comment box
  * stands (`CommentBox`): over WhatsApp or email, picked on its tabs, to the address picked beside them
- * where the contact has several there. An email answers the contact's newest mail, at the address it
- * came by, unless its checkbox turns it to a new one. Each channel keeps what was written for it until
- * it is sent. `refusals` names why a channel cannot be sent on; `messages` is the timeline the box
- * starts from.
+ * where the contact has several there. It stands on the channel of the contact's newest message, but on
+ * the one picked or written on until a newer comes, never leaving what is written. An email answers the
+ * contact's newest mail, at the address it came by, unless its checkbox turns it to a new one. Each
+ * channel keeps what was written for it until it is sent. `refusals` names why a channel cannot be sent
+ * on; `messages` is the timeline the box starts from.
  */
 export function MessageBox({
   tabId,
@@ -63,10 +64,14 @@ export function MessageBox({
   messages: readonly ContactMessage[];
   refusals: ChannelRefusals;
 }) {
-  const [picked, setPicked] = useState<Channel>();
+  // The channel picked or written on, and the time of the contact's newest message then.
+  const [picked, setPicked] = useState<{ channel: Channel; lastAt: number | undefined }>();
   const [drafts, setDrafts] = useState<Partial<Record<Channel, BoxDraft>>>({});
   const [busy, setBusy] = useState(false);
-  const channel = picked ?? startChannel(contact, refusals);
+  const lastAt = contact.last?.at;
+  // Held until a newer message comes, and past it while something is written there or on its way.
+  const held = picked && (busy || picked.lastAt === lastAt || written(drafts[picked.channel]));
+  const channel = held ? picked.channel : startChannel(contact, refusals);
   const newestMail = startReply(messages);
   const started = channel === "mail" ? newestMail : undefined;
   const draft = drafts[channel] ?? {
@@ -83,7 +88,7 @@ export function MessageBox({
   const put = (of: Channel, next: BoxDraft | undefined): void => setDrafts((current) => ({ ...current, [of]: next }));
   /** A change of what is shown, which holds its channel, address and the mail it answers from then on. */
   const change = (edit: Partial<BoxDraft>): void => {
-    setPicked(channel);
+    setPicked({ channel, lastAt });
     put(channel, { ...draft, addressId: address?.id, ...edit });
   };
   /** Turns the email to the answer to the contact's newest mail, at its address, or to a new one. */
@@ -123,7 +128,7 @@ export function MessageBox({
             <SwitchTabs
               tabs={CHANNELS.map((id) => ({ id, label: CHANNEL_WORDS[id].label, disabled: refusals[id] }))}
               active={channel}
-              onSelect={setPicked}
+              onSelect={(id) => setPicked({ channel: id, lastAt })}
               locked={busy}
             />
             {address && addresses.length > 1 && (
@@ -140,15 +145,20 @@ export function MessageBox({
           </div>
           <div className="message-box-fields">
             {channel === "mail" && (
-              <input
-                type="text"
-                aria-label="Subject"
-                placeholder="Subject"
-                value={draft.subject}
-                disabled={disabled}
-                onChange={(event) => change({ subject: event.target.value })}
-                onContextMenu={subjectMenu.onContextMenu}
-              />
+              <div className="message-box-subject">
+                <input
+                  type="text"
+                  aria-label="Subject"
+                  placeholder="Subject"
+                  value={draft.subject}
+                  disabled={disabled}
+                  onChange={(event) => change({ subject: event.target.value })}
+                  onContextMenu={subjectMenu.onContextMenu}
+                />
+                {(draft.replyTo ?? newestMail) && (
+                  <Checkbox label="Reply" checked={draft.replyTo !== undefined} onChange={answer} disabled={disabled} />
+                )}
+              </div>
             )}
             <textarea
               aria-label="Message"
@@ -183,9 +193,6 @@ export function MessageBox({
         </div>
       </div>
       <div className="tracked-line">
-        {channel === "mail" && (draft.replyTo ?? newestMail) && (
-          <Checkbox label="Reply to the latest email" checked={draft.replyTo !== undefined} onChange={answer} disabled={disabled} />
-        )}
         <button
           type="button"
           className="button"
