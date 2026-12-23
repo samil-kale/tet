@@ -3,6 +3,15 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.31.0 (2026-12-23)
+
+- **Contacts.** A new lane lists the people who write to you, their WhatsApp chats and mails merged in one tab per contact. Link WhatsApp or sign in to a mail account in Settings, then assign contacts to projects, or create one by hand.
+- **Write to a contact.** Send WhatsApp messages and emails, with files, from the contact's tab, and react to a WhatsApp message. TET sends only what you write there, and never a read receipt.
+- **Messages for agents.** Send a contact's message to an agent, and later ones into the same session. Where the project has an issue tracker, an agent can make an issue of a message.
+- **Notes and done marks.** Post internal notes among a contact's messages, which are never sent, and mark messages and notes as done.
+- **Contacts through `tet-ctl`.** Agents can list, read, create and edit contacts and add notes, but send nothing.
+- **Fixes.** The fields beside an issue or change request stay in place while its thread scrolls, a session deleted while TET lists them no longer fails the list, and the status bar no longer shows whether the computer is kept awake; the setting stays in Settings.
+
 ## 0.30.3 (2026-12-06)
 
 - **Interrupted Codex turns.** A turn ended with Escape or a declined approval ends in its tab the moment Codex says so, without a mark.
