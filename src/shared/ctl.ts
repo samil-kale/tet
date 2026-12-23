@@ -737,9 +737,9 @@ const VERBS = [
   {
     verb: "contacts-send-to-agent",
     group: "Tabs",
-    usage: "contacts-send-to-agent <id> <message-id> --agent <id> [--background] [TARGET]",
+    usage: "contacts-send-to-agent <id> [<message-id>] --agent <id> [--background] [TARGET]",
     summary:
-      "Open a tab of an agent (see agents-list) on a message of the project's contact (its id from contacts-read), as Send to Agent in the contact's tab does, and bring it to the front. Refused for a contact that has a session in the project (contacts-session): a contact has one per project.",
+      "Open a tab of an agent (see agents-list) on a message of the project's contact (its id from contacts-read), or without one on what TET keeps of the contact, as Send to Agent in the contact's tab does, and bring it to the front. Refused for a contact that has a session in the project (contacts-session): a contact has one per project.",
     positionals: ["contact", "messageId"],
     sandbox: "ownProject",
   },
@@ -1090,7 +1090,7 @@ const VERBS = [
     group: "Contacts",
     usage: `contacts-list [--all] [--channel <${CHANNELS.join("|")}>] [--project <id>]`,
     summary:
-      "The project's contacts, newest message first, as the Contacts section lists them: id, name (TET's, \"\" for none), company, notes, fields, projects, addresses, the newest message, whether it is unread and how many of its notes are not done (openNotes). --all lists every contact, as All Contacts does; --channel those writing on it.",
+      "The project's contacts as the Contacts section lists them, the unread first, then those with a note not done, each newest message first: id, name (TET's, \"\" for none), company, notes, fields, projects, addresses, the newest message, whether it is unread and how many of its notes are not done (openNotes). --all lists every contact, those of no project too; --channel those writing on it.",
     positionals: [],
     sandbox: "ownProject",
   },

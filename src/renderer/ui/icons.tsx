@@ -25,7 +25,6 @@ import {
   FileCode,
   FilePlus,
   FolderGit2,
-  FolderMinus,
   FolderPlus,
   GitBranch,
   GitGraph,
@@ -532,8 +531,8 @@ export function CompanyIcon(props: IconProps) {
   return <Lucide {...props} icon={Building2} />;
 }
 
-/** Lucide's `book-text` — the Contacts section's switch to every contact. */
-export function AllContactsIcon(props: IconProps) {
+/** Lucide's `book-text` — the Contacts section's switch to those not in the project. */
+export function OtherContactsIcon(props: IconProps) {
   return <Lucide {...props} icon={BookText} />;
 }
 
@@ -552,16 +551,6 @@ export function ChannelIcon({ channel, ...props }: IconProps & { channel: Timeli
 /** Lucide's `merge` — a contact merged into another. */
 export function MergeIcon(props: IconProps) {
   return <Lucide {...props} icon={Merge} />;
-}
-
-/** Lucide's `folder-plus` — a contact taken into the active project. */
-export function AddToProjectIcon(props: IconProps) {
-  return <Lucide {...props} icon={FolderPlus} />;
-}
-
-/** Lucide's `folder-minus` — a contact taken off the active project. */
-export function RemoveFromProjectIcon(props: IconProps) {
-  return <Lucide {...props} icon={FolderMinus} />;
 }
 
 /** Lucide's `download` — a message's media, fetched to show. */

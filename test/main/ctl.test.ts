@@ -109,7 +109,7 @@ interface Calls {
   /** `[refKey, contactId, keep, background]` per contact opened. */
   contactsOpened: [string, number, boolean, boolean][];
   /** `[refKey, contactId, messageId, agentId, sandboxOnly]` per tab opened on a contact's message. */
-  contactAgents: [string, number, string, string, boolean][];
+  contactAgents: [string, number, string | undefined, string, boolean][];
   /** The same per tab opened to make an issue of a contact's message. */
   contactIssues: [string, number, string, string, boolean][];
   added: string[];
@@ -1814,11 +1814,18 @@ describe("tet-ctl against the control server", () => {
     assertUsage(await tetCtl(["contacts-send-to-agent", "3", "31:a", "--agent", "claude"]), /contact 3 is not in one/);
     assertUsage(await tetCtl(["contacts-send-to-agent", "1", "11:c", "--agent", "shell"]), /a shell tab takes no contact/);
     assertUsage(await tetCtl(["contacts-send-to-agent", "1", "11:gone", "--agent", "claude"]), /The message is not known/);
-    assert.equal((await tetCtl(["contacts-send-to-agent", "1", "--agent", "claude"])).status, EXIT_CODES.usage, "no message");
     assert.deepEqual(calls.contactAgents, [
       [PROJECT.id, 1, "11:c", "claude", false],
       [PROJECT.id, 1, "11:gone", "claude", false],
     ]);
+  });
+
+  it("opens a tab of an agent on the project's contact alone where no message is named", async () => {
+    assert.deepEqual((await tetCtl(["contacts-send-to-agent", "1", "--agent", "claude"])).result, tab("tab-contact"));
+    assertUsage(await tetCtl(["contacts-send-to-agent", "3", "--agent", "claude"]), /contact 3 is not in one/);
+    assert.deepEqual(calls.contactAgents, [[PROJECT.id, 1, undefined, "claude", false]]);
+    assert.equal((await tetCtl(["contacts-create-issue", "1", "--agent", "claude"])).status, EXIT_CODES.usage, "no message");
+    assert.deepEqual(calls.contactIssues, []);
   });
 
   it("opens a tab of an agent making an issue of a message of the project's contact and brings it to the front", async () => {

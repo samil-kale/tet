@@ -3,7 +3,6 @@ import {
   CHANNELS,
   contactName,
   isLinked,
-  mediaWords,
   reaches,
   type AddressEdit,
   type Channel,
@@ -121,16 +120,9 @@ export function replySubject(subject: string): string {
   return /^(re|aw)\s*:/i.test(subject) ? subject : `Re: ${subject}`.trim();
 }
 
-/** A contact's newest message as its row shows it: the user's own marked as theirs, media in words, a
- *  mail by its subject. */
-export function previewText(last: MessagePreview): string {
-  const text = last.text || (last.media ? mediaWords({ kind: last.media }) : "");
-  return last.fromMe ? `You: ${text}` : text;
-}
-
-/** What a row's detail says without a message: when there is one, its time and text. */
-export function previewLine(last: MessagePreview | undefined): string {
-  return last ? `${whenOf(last.at)} · ${previewText(last)}` : "No messages";
+/** When a contact's newest message was, as its row shows it: never what it says. */
+export function lastMessageWhen(last: MessagePreview | undefined): string {
+  return last ? whenOf(last.at) : "No messages";
 }
 
 /** A contact's messages with each day's name before its first: "Today", "Yesterday", a date. */

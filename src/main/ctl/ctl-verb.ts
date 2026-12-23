@@ -281,7 +281,7 @@ export interface ChangeRequestOps {
 /** What the Contacts section and a contact's tab do of the contacts, for `tet-ctl`'s contact verbs
  *  (contact-sessions.ts's `contactOps`); each throws what refused it (`refusable`). */
 export interface ContactOps {
-  /** Every contact, newest message first. */
+  /** Every contact: the unread first, then those with a note not done, each newest message first. */
   list(): Promise<Contact[]>;
   /** The contact with the id; undefined for one not kept. */
   get(contactId: number): Promise<Contact | undefined>;
@@ -395,7 +395,7 @@ export interface ControlDeps {
   sendContactToAgent(
     ref: ProjectRef,
     contactId: number,
-    messageId: string,
+    messageId: string | undefined,
     agentId: AgentId,
     sandboxOnly: boolean,
   ): Promise<HandoverResult>;

@@ -4,7 +4,8 @@ import type { Project, ProjectRef } from "../../../shared/types/project";
 import { askContactEdits, askMergeContact } from "../../editor/contact/ContactSide";
 import { setShownBy, useContacts, useListedContacts, useShownBy } from "../../editor/contact/use-contacts";
 import { useTrackedRows } from "../../editor/tracked/use-tracked-rows";
-import { contactGone, openContactTab, openLinkedSession, type OpenEditor } from "../../editor/editor-tab";
+import { contactGone, openContactTab, sendContactToAgent, type OpenEditor } from "../../editor/editor-tab";
+import { trackedSessionEntry } from "../../editor/tracked/TrackedBar";
 import { linkedSessionsOf, useLinkedSessions } from "../../editor/tracked/use-linked-sessions";
 import type { ResolvedRef } from "../../resolved-ref";
 import { ActionLink } from "../../ui/ActionLink";
@@ -14,20 +15,11 @@ import { TextField } from "../../ui/Field";
 import { StateFilter } from "../../ui/FilterControl";
 import { FilterField } from "../../ui/FilterField";
 import { IconButton } from "../../ui/IconButton";
-import {
-  AddToProjectIcon,
-  AllContactsIcon,
-  ChannelIcon,
-  CompanyIcon,
-  MergeIcon,
-  PlusIcon,
-  ProjectsIcon,
-  RemoveFromProjectIcon,
-  UserIcon,
-} from "../../ui/icons";
+import { ChannelIcon, CompanyIcon, MergeIcon, OtherContactsIcon, PlusIcon, ProjectsIcon, UserIcon } from "../../ui/icons";
 import { useStoredChoice } from "../../ui/layout-storage";
 import { notify } from "../../ui/Notices";
 import { Section } from "../../ui/Section";
+import { useAgents } from "../../ui/use-agents";
 import { RowSpacer, TWO_LINE_ROW_HEIGHT, useWindowedRows } from "../../ui/use-windowed-rows";
 import { ContactAvatar, LargePicture, type PictureHover } from "./ContactAvatar";
 import {
@@ -70,12 +62,12 @@ function ContactRowView({
   online: boolean;
   onOpen: (how: OpenEditor) => void;
   onMenu: (event: React.MouseEvent) => void;
-  onAssign: (assigned: boolean) => void;
+  onAssign: () => void;
   onMerge: () => void;
   onPictureHover: (hover: PictureHover | undefined) => void;
 }) {
   const { contact } = row;
-  // All Contacts only assigns and merges: a contact opens from the project's own list.
+  // Other Contacts only assigns and merges: a contact opens from the project's own list.
   const opens = view === "contacts";
   return (
     <div
@@ -88,7 +80,7 @@ function ContactRowView({
       <span className="list-main">
         <span className="contact-name-line">
           <span className="list-label">{row.name}</span>
-          {view === "all" && row.projectNames && <span className="list-extra">{row.projectNames}</span>}
+          {view === "others" && row.projectNames && <span className="list-extra">{row.projectNames}</span>}
         </span>
         <span className="tracked-detail-line">
           {row.channels.map((channel) => (
@@ -99,13 +91,13 @@ function ContactRowView({
           {contact.unread && <span className="row-dot" />}
         </span>
       </span>
-      {view === "all" && (
+      {view === "others" && (
         <>
           <IconButton title="Merge Into..." className="contact-merge" isolated onClick={onMerge}>
             <MergeIcon />
           </IconButton>
-          <IconButton title={row.inProject ? "Remove from Project" : "Add to Project"} isolated onClick={() => onAssign(!row.inProject)}>
-            {row.inProject ? <RemoveFromProjectIcon /> : <AddToProjectIcon />}
+          <IconButton title="Add to Project" isolated onClick={onAssign}>
+            <PlusIcon />
           </IconButton>
         </>
       )}
@@ -116,7 +108,7 @@ function ContactRowView({
 
 /**
  * The contacts, of every channel: those assigned to the active project ("Contacts"), which open here as
- * a file does — a click in the preview tab, a double click kept — or every one ("All Contacts"), to
+ * a file does — a click in the preview tab, a double click kept — or those not in it ("Other Contacts"), to
  * assign them and merge one into another, narrowed to a channel where one is picked. A contact can be
  * in several projects; its session is the project's own. A row shows a dot of its own colour while a note
  * of the contact is not marked done, beside the unread one. While WhatsApp hands over the chats after
@@ -152,7 +144,7 @@ export const ContactList = memo(function ContactList({
   const [filter, setFilter] = useState("");
   const [channel, setChannel] = useState<Channel | undefined>(undefined);
   const projectNames = useMemo(() => new Map(projects.map((project) => [project.id, project.name])), [projects]);
-  const shownChannel = view === "all" ? channel : undefined;
+  const shownChannel = view === "others" ? channel : undefined;
   const shownBy = useShownBy();
   const rows = useMemo(
     () => contactRows(contacts, view, projectId, projectNames, filter, shownChannel, shownBy),
@@ -161,6 +153,7 @@ export const ContactList = memo(function ContactList({
   // Unfolding and folding away as an issue's: a new sender, a contact added to the project or taken off.
   const shownRows = useTrackedRows(listed === undefined ? undefined : rows, { view, projectId, filter, shownChannel }, contactIdOf);
   const sessions = useLinkedSessions("contact", projectId);
+  const agents = useAgents();
   const scroller = useRef<HTMLDivElement>(null);
   // Not while a row unfolds or folds away: it is then no fixed height.
   const windowing = useWindowedRows(
@@ -179,7 +172,7 @@ export const ContactList = memo(function ContactList({
   };
 
   /** The question creating a contact who has not written yet: in the project's list it joins the
-   *  project and opens, in All Contacts it joins none. */
+   *  project and opens, in Other Contacts it joins none. */
   const askNewContact = async (): Promise<void> => {
     const inProject = view === "contacts";
     let created: number | undefined;
@@ -236,38 +229,40 @@ export const ContactList = memo(function ContactList({
     }
   };
 
-  const menuEntries = ({ contact, inProject }: ContactRow): ContextMenuEntry[] => {
-    if (view === "all") {
+  const menuEntries = ({ contact }: ContactRow): ContextMenuEntry[] => {
+    if (view === "others") {
       return [
-        inProject
-          ? { label: "Remove from Project", run: () => void assign(contact, projectId, false) }
-          : { label: "Add to Project", run: () => void assign(contact, projectId, true) },
+        { label: "Add to Project", run: () => void assign(contact, projectId, true) },
         { label: "Merge Into...", run: () => void askMergeContact(contact, contacts) },
         SEPARATOR,
         { label: "Edit...", run: () => void askContactEdits(contact) },
       ];
     }
-    const session = linkedSessionsOf("contact", projectId)[contact.id];
     return [
       { label: "Open", run: () => open(contact, { keep: true }) },
-      ...(session ? [{ label: "Open Session", run: () => void openLinkedSession(session) }] : []),
+      trackedSessionEntry(
+        linkedSessionsOf("contact", projectId)[contact.id],
+        agents,
+        (agentId) => void sendContactToAgent(resolved.ref, contact.id, undefined, agentId),
+      ),
       SEPARATOR,
       { label: "Edit...", run: () => void askContactEdits(contact) },
+      { label: "Merge Into...", run: () => void askMergeContact(contact, contacts) },
       { label: "Remove from Project", run: () => void assign(contact, projectId, false) },
     ];
   };
 
-  const other: ContactListView = view === "contacts" ? "all" : "contacts";
+  const other: ContactListView = view === "contacts" ? "others" : "contacts";
   return (
     <div className={`lane-content${shown ? "" : " hidden"}`}>
       <Section
-        title={view === "contacts" ? "Contacts" : "All Contacts"}
+        title={view === "contacts" ? "Contacts" : "Other Contacts"}
         count={rows.length}
         busy={loading}
         actions={
           <>
-            <IconButton title={other === "all" ? "All Contacts" : "Contacts"} onClick={() => setView(other)}>
-              {other === "all" ? <AllContactsIcon /> : <ProjectsIcon />}
+            <IconButton title={other === "others" ? "Other Contacts" : "Contacts"} onClick={() => setView(other)}>
+              {other === "others" ? <OtherContactsIcon /> : <ProjectsIcon />}
             </IconButton>
             <IconButton
               title={shownBy === "name" ? "Show Companies" : "Show Names"}
@@ -283,7 +278,7 @@ export const ContactList = memo(function ContactList({
       >
         <div className="filter-list">
           <FilterField placeholder="Filter contacts..." value={filter} onChange={setFilter} />
-          {view === "all" && (
+          {view === "others" && (
             <div className="filter-bar">
               <StateFilter title="Channel" states={CHANNEL_NAMES} value={channel} onChange={setChannel} />
             </div>
@@ -294,10 +289,10 @@ export const ContactList = memo(function ContactList({
                 {view === "contacts" ? (
                   <>
                     <div>No contacts in this project yet.</div>
-                    <ActionLink onClick={() => setView("all")}>Add them from All Contacts</ActionLink>
+                    <ActionLink onClick={() => setView("others")}>Add them from Other Contacts</ActionLink>
                   </>
                 ) : (
-                  <div>{loading ? "Loading your chats..." : "No contacts yet."}</div>
+                  <div>{loading ? "Loading your chats..." : "No other contacts."}</div>
                 )}
               </div>
             )}
@@ -311,7 +306,7 @@ export const ContactList = memo(function ContactList({
                   online={whatsappOnline}
                   onOpen={(how) => open(row.contact, how)}
                   onMenu={(event) => menu.open(event, row)}
-                  onAssign={(assigned) => void assign(row.contact, projectId, assigned)}
+                  onAssign={() => void assign(row.contact, projectId, true)}
                   onMerge={() => void askMergeContact(row.contact, contacts)}
                   onPictureHover={setPictureHover}
                 />

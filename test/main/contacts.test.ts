@@ -396,6 +396,32 @@ describe("ContactStore", () => {
     assert.equal(store.contact(store.ownerOf(phone)).unread, false);
   });
 
+  it("lists the unread first, then those with a note not done, each newest message first", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const added = (name: string, minutes: number, read: boolean): number => {
+      const address = store.ensureMail(`${name}@acme.example`, name);
+      store.addMessages(address, [mail(name, minutes)]);
+      const id = store.ownerOf(address);
+      if (read) {
+        store.markRead(id, mail(name, minutes).at);
+      }
+      return id;
+    };
+    const note = (id: string) => ({ channel: "note" as const, id, at: 1, fromMe: true as const, text: id, attachments: [] });
+    const unreadOld = added("a", 1, false);
+    const noteOld = added("b", 2, true);
+    const unreadNew = added("c", 3, false);
+    const noteNew = added("d", 4, true);
+    const seen = added("e", 5, true);
+    store.addNote(noteOld, note("note:b"));
+    store.addNote(noteNew, note("note:d"));
+    store.addNote(unreadOld, note("note:a"));
+    const order = (): number[] => store.contacts().map((contact) => contact.id);
+    assert.deepEqual(order(), [unreadNew, unreadOld, noteNew, noteOld, seen]);
+    store.setDone(noteNew, "note:d", true);
+    assert.deepEqual(order(), [unreadNew, unreadOld, noteOld, seen, noteNew]);
+  });
+
   it("marks a message done and no longer, kept across a restart and through a channel handing it again", () => {
     const dir = tempDir("contacts-store");
     const store = storeIn(dir);

@@ -1,10 +1,10 @@
 import { addressWords, CHANNELS, contactName, reaches, type Channel, type Contact } from "../../../shared/types/contacts";
-import { previewLine, shownName, type ContactShownBy } from "../../editor/contact/contact-words";
+import { lastMessageWhen, shownName, type ContactShownBy } from "../../editor/contact/contact-words";
 
-/** What the Contacts lane lists: the project's contacts, or every one, to assign and merge them. */
-export type ContactListView = "contacts" | "all";
+/** What the Contacts lane lists: the project's contacts, or the others, to assign and merge them. */
+export type ContactListView = "contacts" | "others";
 
-export const CONTACT_LIST_VIEWS: readonly ContactListView[] = ["contacts", "all"];
+export const CONTACT_LIST_VIEWS: readonly ContactListView[] = ["contacts", "others"];
 
 /** The channels by the names the Channel filter lists. */
 export const CHANNEL_NAMES = { WhatsApp: "whatsapp", Email: "mail" } as const satisfies Record<string, Channel>;
@@ -13,14 +13,12 @@ export const CHANNEL_NAMES = { WhatsApp: "whatsapp", Email: "mail" } as const sa
 export interface ContactRow {
   contact: Contact;
   name: string;
-  /** Assigned to the active project. */
-  inProject: boolean;
-  /** The names of the projects it is assigned to, as All Contacts shows them. */
+  /** The names of the projects it is assigned to, as Other Contacts shows them. */
   projectNames: string;
-  /** The channels its detail is of: its newest message's in the project's list, its addresses' in All
+  /** The channels its detail is of: its newest message's in the project's list, its addresses' in Other
    *  Contacts. */
   channels: Channel[];
-  /** Its newest message, when and what; in All Contacts its addresses. */
+  /** When its newest message was; in Other Contacts its addresses. */
   detail: string;
   tooltip: string;
 }
@@ -40,8 +38,8 @@ function matches(contact: Contact, words: readonly string[]): boolean {
 }
 
 /**
- * The rows of the Contacts lane, newest message first as main lists them: the active project's
- * contacts, or every one, of `channel` alone where one is picked; those the filter's words match. Each
+ * The rows of the Contacts lane, in main's order (`ContactStore.contacts`): the active project's
+ * contacts, or those not in it, of `channel` alone where one is picked; those the filter's words match. Each
  * named as `shownBy` says, its tooltip giving its name and company both.
  */
 export function contactRows(
@@ -57,7 +55,7 @@ export function contactRows(
   return contacts
     .filter(
       (contact) =>
-        (view === "all" || contact.projects.includes(projectId)) &&
+        contact.projects.includes(projectId) === (view === "contacts") &&
         (channel === undefined || reaches(contact, channel)) &&
         matches(contact, words),
     )
@@ -68,10 +66,9 @@ export function contactRows(
       return {
         contact,
         name,
-        inProject: contact.projects.includes(projectId),
         projectNames: names,
-        channels: view === "all" ? CHANNELS.filter((each) => reaches(contact, each)) : contact.last ? [contact.last.channel] : [],
-        detail: view === "all" ? addresses.join(", ") : previewLine(contact.last),
+        channels: view === "others" ? CHANNELS.filter((each) => reaches(contact, each)) : contact.last ? [contact.last.channel] : [],
+        detail: view === "others" ? addresses.join(", ") : lastMessageWhen(contact.last),
         tooltip: [
           contactName(contact),
           ...(contact.company ? [contact.company] : []),

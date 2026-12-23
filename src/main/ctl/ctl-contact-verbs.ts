@@ -7,7 +7,9 @@ import {
   type ContactChange,
   type MessageCursor,
 } from "../../shared/types/contacts";
+import type { AgentId } from "../../shared/types/agents";
 import type { Project, ProjectRef } from "../../shared/types/project";
+import type { HandoverResult } from "../../shared/types/terminals";
 import { linkVerbs } from "./ctl-tracked-verbs";
 import {
   bringToFront,
@@ -98,16 +100,21 @@ export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: Owne
   const changeContact = (contact: Contact, change: ContactChange): Promise<void> =>
     refusable(() => deps.contacts.update(contact.id, change));
 
-  /** A tab of the agent `--agent` names, opened by `open` on a message of the project's contact and
-   *  brought to the front unless `--background`. */
-  const messageToAgent = async (args: Record<string, unknown>, caller: Caller, open: "sendContactToAgent" | "createContactIssue") => {
+  const messageIdArg = (args: Record<string, unknown>): string => text(args, "messageId", "message id (see contacts-read)");
+
+  /** A tab of the agent `--agent` names, opened by `open` on the project's contact and brought to the
+   *  front unless `--background`. */
+  const contactToAgent = async (
+    args: Record<string, unknown>,
+    caller: Caller,
+    open: (ref: ProjectRef, contactId: number, agentId: AgentId, sandboxOnly: boolean) => Promise<HandoverResult>,
+  ) => {
     const { contact, ref } = await inProject(args, caller);
-    const messageId = text(args, "messageId", "message id (see contacts-read)");
     const agent = openableAgent(deps, args, caller);
     if (!agent.terminal) {
       throw new ControlError("bad_args", `a ${agent.id} tab takes no contact`);
     }
-    const opened = await deps[open](ref, contact.id, messageId, agent.id, caller.side.holdsTabs);
+    const opened = await open(ref, contact.id, agent.id, caller.side.holdsTabs);
     if (!opened.ok) {
       throw new ControlError("bad_args", opened.error);
     }
@@ -173,7 +180,7 @@ export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: Owne
 
     "contacts-set-done": async (args, caller) => {
       const contact = await reached(args, caller);
-      const messageId = text(args, "messageId", "message id (see contacts-read)");
+      const messageId = messageIdArg(args);
       const done = onOff(args, "value");
       await refusable(() => deps.contacts.setDone(contact.id, messageId, done));
       return { result: { messageId, done } };
@@ -280,9 +287,19 @@ export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: Owne
       return { result: { opened: contact.id, keep } };
     },
 
-    "contacts-send-to-agent": (args, caller) => messageToAgent(args, caller, "sendContactToAgent"),
+    "contacts-send-to-agent": (args, caller) => {
+      const messageId = optionalText(args, "messageId");
+      return contactToAgent(args, caller, (ref, contactId, agentId, sandboxOnly) =>
+        deps.sendContactToAgent(ref, contactId, messageId, agentId, sandboxOnly),
+      );
+    },
 
-    "contacts-create-issue": (args, caller) => messageToAgent(args, caller, "createContactIssue"),
+    "contacts-create-issue": (args, caller) => {
+      const messageId = messageIdArg(args);
+      return contactToAgent(args, caller, (ref, contactId, agentId, sandboxOnly) =>
+        deps.createContactIssue(ref, contactId, messageId, agentId, sandboxOnly),
+      );
+    },
 
     "contacts-link-session": async (args, caller) => {
       await inProject(args, caller);

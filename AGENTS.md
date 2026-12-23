@@ -278,7 +278,7 @@ per-line decision is for an agent.
   `CommandList`, Branches `BranchTree` (its header's button swaps it for Graph `CommitGraph`),
   Local Changes `ChangesList`, Search `FileSearch`, Explorer `Explorer`, Issues `IssueList`, Pull Requests or
   Merge Requests (the host's word) `ChangeRequestList`, Contacts `ContactList` (its header's button
-  swaps it for All Contacts, where a contact is assigned to projects), Archive `ArchiveList`. Each title heads a
+  swaps it for Other Contacts, those not in the project, to assign them), Archive `ArchiveList`. Each title heads a
   `Section`, drawn by the list itself or, for the git and files lanes, by `GitLane` and `FilesLane`
   around them — never a "pane".
 - **A section's rows drag onto a terminal**, which types what was dropped: a file's or folder's
@@ -287,7 +287,7 @@ per-line decision is for an agent.
   new kind of row in one, comes with an *offer* to add its drag — the user decides. An Issues,
   change requests or Archive row opens instead: the pane or snap zone it drops on takes its tab.
 - An issue or change request reaches an agent through "Send to Agent" (its row's menu, its tab's
-  menu and bar), a contact from its tab's bar, a contact's message or mail from its row in the tab: a new tab of the agent picked, with it as the
+  menu and bar), a contact from its row's menu and its tab's bar, a contact's message or mail from its row in the tab: a new tab of the agent picked, with it as the
   first prompt. Each has one session per project, and a session one of each kind: once linked, those
   places offer "Open Session" — but a contact's message, whose button then sends it into the
   session ("Send to Session"), typed into its prompt without Enter once it runs — and the session's

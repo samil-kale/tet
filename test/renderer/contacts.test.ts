@@ -4,7 +4,6 @@ import {
   addressEdits,
   channelRefusals,
   initialsOf,
-  previewText,
   replySubject,
   startAddress,
   startChannel,
@@ -140,13 +139,6 @@ describe("contact-words", () => {
     );
   });
 
-  it("marks the user's own newest message, and words media without a caption", () => {
-    assert.equal(previewText({ channel: "whatsapp", at: 0, fromMe: true, text: "On it" }), "You: On it");
-    assert.equal(previewText({ channel: "whatsapp", at: 0, fromMe: false, text: "", media: "voice" }), "[Voice message]");
-    assert.equal(previewText({ channel: "whatsapp", at: 0, fromMe: false, text: "See this", media: "image" }), "See this");
-    assert.equal(previewText({ channel: "mail", at: 0, fromMe: false, text: "Invoice 42" }), "Invoice 42");
-  });
-
   it("takes the first letters of the first and last word, '#' for a number", () => {
     assert.equal(initialsOf("Mira Kovač"), "MK");
     assert.equal(initialsOf("anna maria lopez"), "AL");
@@ -173,24 +165,34 @@ describe("contact-rows", () => {
     contact(3, { addresses: [{ id: 30, channel: "mail", email: "news@shop.example", label: "" }] }),
   ];
 
-  it("lists the project's contacts, or every one with the projects it is in and its addresses", () => {
+  it("lists the project's contacts, or the others with the projects they are in and their addresses", () => {
     assert.deepEqual(
       contactRows(contacts, "contacts", "p1", names, "", undefined, "name").map((row) => [row.name, row.channels]),
       [["Mira", ["mail"]]],
     );
-    const all = contactRows(contacts, "all", "p1", names, "", undefined, "name");
+    const others = contactRows(contacts, "others", "p1", names, "", undefined, "name");
     assert.deepEqual(
-      all.map((row) => [row.name, row.inProject, row.projectNames, row.channels, row.detail]),
+      others.map((row) => [row.name, row.projectNames, row.channels, row.detail]),
       [
-        ["Mira", true, "shop, api", ["whatsapp", "mail"], "+4915112345678, mira@acme.example"],
-        ["Contact 2", false, "api", ["whatsapp"], "Hidden number"],
-        ["news@shop.example", false, "", ["mail"], "news@shop.example"],
+        ["Contact 2", "api", ["whatsapp"], "Hidden number"],
+        ["news@shop.example", "", ["mail"], "news@shop.example"],
       ],
     );
+    assert.deepEqual(contactRows(contacts, "others", "p3", names, "", undefined, "name").map((row) => [row.projectNames, row.detail])[0], [
+      "shop, api",
+      "+4915112345678, mira@acme.example",
+    ]);
+  });
+
+  it("says when a project's contact's newest message was, never what it says", () => {
+    const [mira] = contactRows(contacts, "contacts", "p1", names, "", undefined, "name");
+    assert.doesNotMatch(mira.detail, /Invoice/);
+    const [silent] = contactRows([contact(4, { projects: ["p1"] })], "contacts", "p1", names, "", undefined, "name");
+    assert.equal(silent.detail, "No messages");
   });
 
   it("shows a contact by its company where asked and it has one, its tooltip naming both", () => {
-    const rows = contactRows(contacts, "all", "p1", names, "", undefined, "company");
+    const rows = contactRows(contacts, "others", "p3", names, "", undefined, "company");
     assert.deepEqual(
       rows.map((row) => row.name),
       ["Acme", "Contact 2", "news@shop.example"],
@@ -199,37 +201,37 @@ describe("contact-rows", () => {
   });
 
   it("says in the tooltip how many notes are not done, none where all are", () => {
-    const [open, done] = contactRows([contact(1, { openNotes: 2 }), contact(2)], "all", "p1", names, "", undefined, "name");
+    const [open, done] = contactRows([contact(1, { openNotes: 2 }), contact(2)], "others", "p3", names, "", undefined, "name");
     assert.match(open.tooltip, /\nNotes not done: 2$/);
     assert.doesNotMatch(done.tooltip, /Notes/);
   });
 
   it("narrows to the contacts writing on a channel", () => {
     assert.deepEqual(
-      contactRows(contacts, "all", "p1", names, "", "mail", "name").map((row) => row.contact.id),
+      contactRows(contacts, "others", "p3", names, "", "mail", "name").map((row) => row.contact.id),
       [1, 3],
     );
     assert.deepEqual(
-      contactRows(contacts, "all", "p1", names, "", "whatsapp", "name").map((row) => row.contact.id),
+      contactRows(contacts, "others", "p3", names, "", "whatsapp", "name").map((row) => row.contact.id),
       [1, 2],
     );
   });
 
   it("filters by every word typed, over name, company, addresses, the names channels give and fields", () => {
     assert.deepEqual(
-      contactRows(contacts, "all", "p1", names, "acme mi", undefined, "name").map((row) => row.contact.id),
+      contactRows(contacts, "others", "p3", names, "acme mi", undefined, "name").map((row) => row.contact.id),
       [1],
     );
     assert.deepEqual(
-      contactRows(contacts, "all", "p1", names, "49151", undefined, "name").map((row) => row.contact.id),
+      contactRows(contacts, "others", "p3", names, "49151", undefined, "name").map((row) => row.contact.id),
       [1],
     );
     assert.deepEqual(
-      contactRows(contacts, "all", "p1", names, "u-4711", undefined, "name").map((row) => row.contact.id),
+      contactRows(contacts, "others", "p3", names, "u-4711", undefined, "name").map((row) => row.contact.id),
       [1],
     );
     assert.deepEqual(
-      contactRows(contacts, "all", "p1", names, "shop.example", undefined, "name").map((row) => row.contact.id),
+      contactRows(contacts, "others", "p3", names, "shop.example", undefined, "name").map((row) => row.contact.id),
       [3],
     );
   });

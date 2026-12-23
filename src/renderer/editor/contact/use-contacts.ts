@@ -4,7 +4,7 @@ import { layoutChoice } from "../../ui/layout-storage";
 import { createStore, useStore } from "../../ui/store";
 import { SHOWN_BY, shownName, type ContactShownBy } from "./contact-words";
 
-/** Every contact, newest message first, as main last said; undefined until main first answered. */
+/** Every contact, in the order main last listed them; undefined until main first answered. */
 const contacts = createStore<readonly Contact[] | undefined>(undefined);
 const NO_CONTACTS: readonly Contact[] = [];
 /** What listens to messages changing, by the contact's id (`onMessagesChanged`). */

@@ -165,7 +165,7 @@ export function MailSettings({ status, newSenderDays, onNewSenderDays, onMark, o
         </div>
       </FieldGroup>
       <FieldGroup label="New senders">
-        <TextField label="Under All Contacts, list who wrote in the last days" value={days} onChange={typeDays} error={daysError} />
+        <TextField label="Under Other Contacts, list who wrote in the last days" value={days} onChange={typeDays} error={daysError} />
       </FieldGroup>
       <DialogError message={error} />
     </FieldColumn>

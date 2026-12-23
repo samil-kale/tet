@@ -832,7 +832,7 @@ button.status-bar-item:hover,
 }
 
 /* A row's label with what follows it on its line: the whole row, or a two-line row's first line (a
-   contact's name and, in All Contacts, its projects). */
+   contact's name and, in Other Contacts, its projects). */
 .list-main,
 .contact-name-line {
   display: flex;
@@ -1861,7 +1861,7 @@ button.change-request-check:hover {
 }
 
 /* The buttons a row shows on hover alone, keeping their place: a session's in a side column, a
-   contact's address's or field's, All Contacts' merge. */
+   contact's address's or field's, Other Contacts' merge. */
 .tracked-session > .icon-button,
 .tracked-side-row > .icon-button,
 .contact-row .contact-merge {
@@ -2147,7 +2147,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   border-radius: var(--border-radius);
 }
 
-/* A contact's row in All Contacts, which only assigns and merges: it opens nothing. */
+/* A contact's row in Other Contacts, which only assigns and merges: it opens nothing. */
 .contact-row.assigns {
   cursor: default;
 }

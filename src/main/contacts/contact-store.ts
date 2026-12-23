@@ -310,6 +310,11 @@ function shown(addressId: number, message: StoredMessage): ContactMessage {
   return copy;
 }
 
+/** What a contact waits on the user for, most pressing first: a message unread, then a note not done. */
+function listRank(contact: Contact): number {
+  return contact.unread ? 0 : contact.openNotes ? 1 : 2;
+}
+
 /**
  * The contacts and their messages, under `~/.tet/contacts/`: `contacts.json`, and a file of messages
  * per address (`messages/<address id>.json`, oldest first, the newest `MAX_MESSAGES` or `MAX_MAILS` kept), so moving
@@ -513,11 +518,11 @@ export class ContactStore {
     };
   }
 
-  /** Every contact, newest message first. */
+  /** Every contact: the unread first, then those with a note not done, then the rest, each newest message first. */
   contacts(): Contact[] {
     return Object.entries(this.file.contacts)
       .map(([id, record]) => this.contactOf(Number(id), record))
-      .sort((a, b) => (b.last?.at ?? 0) - (a.last?.at ?? 0) || a.id - b.id);
+      .sort((a, b) => listRank(a) - listRank(b) || (b.last?.at ?? 0) - (a.last?.at ?? 0) || a.id - b.id);
   }
 
   contact(id: number): Contact {

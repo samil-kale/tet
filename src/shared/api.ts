@@ -522,7 +522,7 @@ export interface TETApi {
   /** The contacts and their messages over every channel (the Contacts lane, a contact's tab). TET sends
    *  a contact what the user writes (`send`) and reacts with (`react`), and nothing else here does. */
   contacts: {
-    /** Every contact, newest message first. */
+    /** Every contact: the unread first, then those with a note not done, each newest message first. */
     list: () => Promise<Contact[]>;
     /** The contacts as they now are, and those whose messages changed. */
     onChanged: (listener: (change: { contacts: Contact[]; messages: number[] }) => void) => Unsubscribe;
