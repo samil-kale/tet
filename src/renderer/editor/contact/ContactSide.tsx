@@ -41,8 +41,6 @@ export async function askContactEdits(contact: Contact): Promise<void> {
     at === refusedAt ? { ref: fields.field, error: fields.error } : {};
   await prompt<ContactEdit>({
     title: "Edit Contact",
-    detail:
-      "An email address or number typed over one with messages joins the contact beside it, so its messages stay. Detach in the contact's tab splits an address off.",
     confirmLabel: "Save",
     value: { name: contact.name, company: contact.company, notes: contact.notes, addresses: shown },
     ready: () => true,

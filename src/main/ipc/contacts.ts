@@ -65,7 +65,7 @@ export function registerContactsIpc({
   handle("contacts:react", (_event, contactId: number, messageId: string, emoji: string) =>
     attempt(() => contacts.react(contactId, messageId, emoji)),
   );
-  handle("contacts:send-to-agent", (_event, ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) =>
+  handle("contacts:send-to-agent", (_event, ref: ProjectRef, contactId: number, messageId: string | undefined, agentId: AgentId) =>
     sendContactToAgent(deps, ref, contactId, messageId, agentId),
   );
   handle("contacts:send-to-session", (_event, projectId: string, contactId: number, messageId: string) =>

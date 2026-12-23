@@ -189,9 +189,14 @@ export async function sendTrackedToAgent(ref: ProjectRef, tracked: TrackedRef, a
   showOpened(ref, await window.tet.tracked.sendToAgent(ref, tracked, agentId));
 }
 
-/** A new tab of the agent in the repository or worktree, shown, the contact's message its first prompt;
- *  a notice when it cannot be made. */
-export async function sendContactToAgent(ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId): Promise<void> {
+/** A new tab of the agent in the repository or worktree, shown, the contact's message its first prompt,
+ *  or without one the contact alone; a notice when it cannot be made. */
+export async function sendContactToAgent(
+  ref: ProjectRef,
+  contactId: number,
+  messageId: string | undefined,
+  agentId: AgentId,
+): Promise<void> {
   showOpened(ref, await window.tet.contacts.sendToAgent(ref, contactId, messageId, agentId));
 }
 

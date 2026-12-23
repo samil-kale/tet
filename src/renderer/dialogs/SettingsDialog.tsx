@@ -62,6 +62,7 @@ const PROMPT_LABELS: Record<PromptId, string> = {
   issue: "Send issue to agent",
   changeRequest: "Pull/merge request",
   changeRequestTab: "Send pull/merge request to agent",
+  contact: "Send contact to agent",
   contactMessage: "Send contact message to agent",
   contactIssue: "Create issue from contact message",
 };

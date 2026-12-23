@@ -189,7 +189,6 @@ export const ContactList = memo(function ContactList({
       field === refusedAt ? { ref: fields.field, error: fields.error } : {};
     await prompt<NewContact>({
       title: "New Contact",
-      detail: `TET reads the mails from and to the address and the WhatsApp chat of the number, and shows them in the contact's tab.${inProject ? " The contact joins this project." : ""}`,
       confirmLabel: "Create",
       value: { name: "", email: "", phone: "", projects: inProject ? [projectId] : [] },
       ready: (value) => filled(value.email) || filled(value.phone),
@@ -267,14 +266,14 @@ export const ContactList = memo(function ContactList({
         busy={loading}
         actions={
           <>
+            <IconButton title={other === "all" ? "All Contacts" : "Contacts"} onClick={() => setView(other)}>
+              {other === "all" ? <AllContactsIcon /> : <ProjectsIcon />}
+            </IconButton>
             <IconButton
               title={shownBy === "name" ? "Show Companies" : "Show Names"}
               onClick={() => setShownBy(shownBy === "name" ? "company" : "name")}
             >
               {shownBy === "name" ? <CompanyIcon /> : <UserIcon />}
-            </IconButton>
-            <IconButton title={other === "all" ? "All Contacts" : "Contacts"} onClick={() => setView(other)}>
-              {other === "all" ? <AllContactsIcon /> : <ProjectsIcon />}
             </IconButton>
             <IconButton title="New Contact..." onClick={() => void askNewContact()}>
               <PlusIcon />

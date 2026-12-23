@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ProjectRef } from "../../../shared/types/project";
-import { AgentIcon } from "../../ui/agent-icons";
 import { useContextMenu } from "../../ui/ContextMenu";
 import { IconButton } from "../../ui/IconButton";
 import { PencilIcon } from "../../ui/icons";
 import { useAgents } from "../../ui/use-agents";
 import { useSelectionContextMenu } from "../../ui/use-selection-context-menu";
-import { openLinkedSession } from "../editor-tab";
+import { sendContactToAgent } from "../editor-tab";
+import { useSessionButton } from "../tracked/TrackedBar";
 import { useLinkedSessions } from "../tracked/use-linked-sessions";
 import { channelRefusals, shownName, withDays } from "./contact-words";
 import { askContactEdits, ContactSide } from "./ContactSide";
@@ -26,7 +26,8 @@ const OLDER_AT = 80;
 const FOLLOW_WITHIN = 40;
 
 /**
- * A contact in its tab: a bar with its name, the messages of every channel
+ * A contact in its tab: a bar with its name, sending the contact to an agent or opening its session
+ * as an issue's does (`useSessionButton`), the messages of every channel
  * oldest first, the user's notes among them (`NoteCard`), each day named, and beside them what TET keeps
  * of the contact (`ContactSide`). It opens at the newest message and reads older ones as it is
  * scrolled up. While on screen, the contact counts as read. A message of the contact goes to an agent
@@ -43,6 +44,7 @@ export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef
   const session = useLinkedSessions("contact", at.projectId)[contactId];
   const agents = useAgents();
   const hasTracker = useHasIssueTracker(at.projectId, onScreen);
+  const sessionButton = useSessionButton(session, agents, (agentId) => void sendContactToAgent(at, contactId, undefined, agentId));
   const mediaMenu = useContextMenu<MediaRef>();
   const selectionMenu = useSelectionContextMenu();
   const whatsapp = useWhatsAppStatus();
@@ -93,19 +95,16 @@ export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef
     <>
       <div className="editor-bar contact-bar">
         <div className="toolbar editor-bar-actions">
-          {session && (
-            <IconButton title="Open Session" onClick={() => void openLinkedSession(session)}>
-              <AgentIcon agentId={session.agentId} className="line-icon" />
-            </IconButton>
-          )}
           <IconButton title="Edit Contact..." onClick={() => void askContactEdits(contact)}>
             <PencilIcon />
           </IconButton>
+          {sessionButton.button}
         </div>
         <span className="editor-bar-title" title={name}>
           {name}
         </span>
       </div>
+      {sessionButton.menu}
       {/* An issue's tab's layout (`TrackedView`): one scroller, the side column under the messages in a
           narrow pane. */}
       <div className="tracked-view" ref={scroller} onScroll={onScroll} onContextMenu={selectionMenu.onContextMenu}>

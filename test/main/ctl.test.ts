@@ -1006,6 +1006,7 @@ describe("tet-ctl against the control server", () => {
           issue: "",
           changeRequest: "",
           changeRequestTab: "",
+          contact: "",
           contactMessage: "",
           contactIssue: "",
         },

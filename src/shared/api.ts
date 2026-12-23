@@ -561,10 +561,10 @@ export interface TETApi {
      *  refused where WhatsApp did not take it. */
     react: (contactId: number, messageId: string, emoji: string) => Promise<ActionResult>;
     /** A new tab of the agent in the repository or worktree, the message, what it is read with and the
-     *  contact its first prompt, its media or attachments handed along; the tab's session is linked to
-     *  the contact once it has one. Refused for a contact not in the project or with a session there
+     *  contact its first prompt, its media or attachments handed along, or without a message the
+     *  contact alone; the tab's session is linked to the contact once it has one. Refused for a contact not in the project or with a session there
      *  already. */
-    sendToAgent: (ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) => Promise<HandoverResult>;
+    sendToAgent: (ref: ProjectRef, contactId: number, messageId: string | undefined, agentId: AgentId) => Promise<HandoverResult>;
     /** The message typed into the contact's session in the project without Enter, handed as `sendToAgent`
      *  hands it: an archived session reopened first, one not running typed into once it runs. Refused
      *  for a contact not in the project or without a session there, or a session waiting for an answer. */

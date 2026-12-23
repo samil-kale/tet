@@ -65,6 +65,30 @@ export function trackedSessionEntry(
     : { label: "Send to Agent", entries: trackedAgentEntries(agents, send) };
 }
 
+/** A bar's button for the session of what its tab shows: opening it, by its agent's icon, where there is
+ *  one, else sending to an agent picked from the list below. `menu` is drawn beside the bar, whose
+ *  stacking it slides out from behind. */
+export function useSessionButton(
+  session: LinkedSession | undefined,
+  agents: readonly AgentInfo[],
+  send: (agentId: AgentId) => void,
+): { button: React.ReactNode; menu: React.ReactNode } {
+  // As a pane's new-tab menu: a button's padding off it.
+  const agentMenu = useAnchoredMenu((rect) => ({ x: rect.left - 6, y: rect.bottom + BAR_MENU_DROP, edgeGap: BAR_MENU_EDGE }), true);
+  return {
+    button: session ? (
+      <IconButton title="Open Session" onClick={() => void openLinkedSession(session)}>
+        <AgentIcon agentId={session.agentId} className="line-icon" />
+      </IconButton>
+    ) : (
+      <button type="button" className="icon-button" title="Send to Agent" onMouseDown={agentMenu.open}>
+        <SendIcon />
+      </button>
+    ),
+    menu: agentMenu.render(() => agentMenuEntries(agents, send), "new-tab-menu"),
+  };
+}
+
 /** The tab's bar, as a file's: what can be done to the issue, its state, then what names it. An issue
  *  with a session offers to open it, by its agent's icon, in place of sending it to an agent. */
 export function TrackedBar({
@@ -78,10 +102,7 @@ export function TrackedBar({
 }) {
   const agents = useAgents();
   const request = changeRequestOf(issue);
-  // As a pane's new-tab menu: a button's padding off it, and beside the bar, whose stacking it slides
-  // out from behind.
-  const agentMenu = useAnchoredMenu((rect) => ({ x: rect.left - 6, y: rect.bottom + BAR_MENU_DROP, edgeGap: BAR_MENU_EDGE }), true);
-  const agentEntries = (): ContextMenuEntry[] => agentMenuEntries(agents, actions.sendToAgent);
+  const sessionButton = useSessionButton(session, agents, actions.sendToAgent);
   return (
     <>
       <div className="editor-bar tracked-bar">
@@ -90,15 +111,7 @@ export function TrackedBar({
             <RemoteIcon />
           </IconButton>
           <CopyLinkButton url={issue.url} />
-          {session ? (
-            <IconButton title="Open Session" onClick={() => void openLinkedSession(session)}>
-              <AgentIcon agentId={session.agentId} className="line-icon" />
-            </IconButton>
-          ) : (
-            <button type="button" className="icon-button" title="Send to Agent" onMouseDown={agentMenu.open}>
-              <SendIcon />
-            </button>
-          )}
+          {sessionButton.button}
           <IconButton title={`Rename ${trackedNoun(issue)}...`} onClick={() => void askTrackedTitle(issue.title, actions.rename, issue)}>
             <PencilIcon />
           </IconButton>
@@ -118,7 +131,7 @@ export function TrackedBar({
           {issue.title}
         </span>
       </div>
-      {agentMenu.render(agentEntries, "new-tab-menu")}
+      {sessionButton.menu}
     </>
   );
 }

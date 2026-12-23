@@ -2,6 +2,7 @@ import * as assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   addMailAddress,
+  contactMarkdown,
   contactMessageMarkdown,
   createContact,
   createContactIssue,
@@ -261,6 +262,40 @@ describe("sendContactToAgent", () => {
     const result = await sendContactToAgent(deps, REF, 7, "1:c", "claude");
     assert.deepEqual(result, { ok: false, error: "The contact has a session already" });
     assert.equal(made.length, 0);
+  });
+});
+
+describe("sendContactToAgent without a message", () => {
+  it("opens a tab on what is known of the contact, without an address, and links the contact", async () => {
+    const { deps, made, links, fetches } = depsWith(CHAT);
+    assert.equal((await sendContactToAgent(deps, REF, 7, undefined, "claude")).ok, true);
+    assert.equal(made[0].file.name, "contact-7.md");
+    assert.equal(
+      made[0].file.content,
+      "# Contact: Mira\n\nCompany: Acme\n\n## Metadata\n\n- userId: u-4711\n\n## Notes\n\nPrefers short answers.",
+    );
+    assert.match(made[0].file.prompt, /`tet-ctl contacts-read 7`\.\n\nThe file:$/);
+    assert.deepEqual(fetches, []);
+    assert.deepEqual(links, [{ kind: "contact", number: 7 }]);
+  });
+
+  it("says the name alone of a contact nothing else is known of", () => {
+    assert.equal(contactMarkdown({ ...CONTACT, company: "", notes: "", fields: [] }), "# Contact: Mira");
+  });
+
+  it("refuses a contact not in the project, or with a session there", async () => {
+    const outside = depsWith(CHAT, [], [{ ...CONTACT, projects: ["p2"] }]);
+    assert.deepEqual(await sendContactToAgent(outside.deps, REF, 7, undefined, "claude"), {
+      ok: false,
+      error: "The contact is not in this project",
+    });
+    const linked: TabDescriptor = { tabId: "t1", agentId: "claude", title: "", status: "running", linked: { contact: 7 } };
+    const taken = depsWith(CHAT, [linked]);
+    assert.deepEqual(await sendContactToAgent(taken.deps, REF, 7, undefined, "claude"), {
+      ok: false,
+      error: "The contact has a session already",
+    });
+    assert.deepEqual([outside.made, taken.made], [[], []]);
   });
 });
 

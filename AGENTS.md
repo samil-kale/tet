@@ -287,7 +287,7 @@ per-line decision is for an agent.
   new kind of row in one, comes with an *offer* to add its drag — the user decides. An Issues,
   change requests or Archive row opens instead: the pane or snap zone it drops on takes its tab.
 - An issue or change request reaches an agent through "Send to Agent" (its row's menu, its tab's
-  menu and bar), a contact's message or mail from its row in the contact's tab: a new tab of the agent picked, with it as the
+  menu and bar), a contact from its tab's bar, a contact's message or mail from its row in the tab: a new tab of the agent picked, with it as the
   first prompt. Each has one session per project, and a session one of each kind: once linked, those
   places offer "Open Session" — but a contact's message, whose button then sends it into the
   session ("Send to Session"), typed into its prompt without Enter once it runs — and the session's

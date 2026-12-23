@@ -33,7 +33,7 @@ import type { InitialFile } from "./terminals/tab-state";
 import { linkedSessions, sendFileToAgent } from "./tracked";
 
 /**
- * What the contacts do beyond reading them: a contact's message sent to an agent, as an issue is
+ * What the contacts do beyond reading them: a contact or a message of theirs sent to an agent, as an issue is
  * (`sendFileToAgent`), into the contact's session, or to make an issue of, and the changes that move
  * its session — taken off a project, or merged into another contact, whose session it becomes where
  * that one has none.
@@ -129,23 +129,34 @@ function agentName(contact: Contact): string {
   return contact.name || contact.addresses.find((address) => address.label)?.label || "The customer";
 }
 
+/** Who the contact is to the user, as a file's opening parts: the name, the company, the `channel` a
+ *  message came over, the fields and the notes. No number and no address: the agent needs nothing of
+ *  them. */
+function contactHead(contact: Contact, channel?: TimelineKind): string[] {
+  const fields = contact.fields.map(({ key, value }) => `- ${key}: ${value}`);
+  return [
+    `# Contact: ${agentName(contact)}`,
+    ...(contact.company ? [`Company: ${contact.company}`] : []),
+    ...(channel ? [`Channel: ${CHANNEL_WORDS[channel]}`] : []),
+    ...(fields.length > 0 ? ["## Metadata", fields.join("\n")] : []),
+    ...(contact.notes ? ["## Notes", contact.notes] : []),
+  ];
+}
+
+/** The file a tab opened on a contact without a message reads. */
+export function contactMarkdown(contact: Contact): string {
+  return contactHead(contact).join("\n\n");
+}
+
 /**
- * The file a tab opened on a contact's message reads: who the contact is to the user (the name, the
- * company, the fields and the notes), then the message — a WhatsApp message after that day's before
- * it, a mail after the mails of its thread, a note alone — marked, and whether its files are `attached`. No number
- * and no address: the agent needs nothing of them.
+ * The file a tab opened on a contact's message reads: who the contact is (`contactHead`), then the message — a WhatsApp message after that day's before
+ * it, a mail after the mails of its thread, a note alone — marked, and whether its files are `attached`.
  */
 export function contactMessageMarkdown(agent: AgentMessage, attached: boolean): string {
   const { contact } = agent;
   const name = agentName(contact);
   const selected = agent.messages[agent.messages.length - 1];
-  const fields = contact.fields.map(({ key, value }) => `- ${key}: ${value}`);
-  const head = [
-    `# Contact: ${name}`,
-    [...(contact.company ? [`Company: ${contact.company}`] : []), `Channel: ${CHANNEL_WORDS[agent.channel]}`].join("\n\n"),
-    ...(fields.length > 0 ? ["## Metadata", fields.join("\n")] : []),
-    ...(contact.notes ? ["## Notes", contact.notes] : []),
-  ];
+  const head = contactHead(contact, agent.channel);
   if (agent.channel === "whatsapp") {
     return [
       ...head,
@@ -183,6 +194,26 @@ function contactIssuePrompt(text: string, contactId: number, messageId: string):
 /** The first prompt of a tab on a contact's message, by the setting whose text it starts with. */
 const CONTACT_PROMPTS = { contactMessage: contactPrompt, contactIssue: contactIssuePrompt };
 
+/** Refuses a contact not in the project. */
+function assertInProject(contact: Contact | undefined, projectId: string): asserts contact is Contact {
+  if (!contact?.projects.includes(projectId)) {
+    throw new Error("The contact is not in this project");
+  }
+}
+
+/** The file a tab opened on the contact alone reads (`contactMarkdown`), its first prompt saying how
+ *  their messages are read. Refused for a contact not in the project. */
+async function contactFile(deps: ContactDeps, ref: ProjectRef, contactId: number): Promise<InitialFile> {
+  const contact = await deps.contacts.contact(contactId);
+  assertInProject(contact, ref.projectId);
+  const text = effectivePrompt(deps.settings.get().prompts.texts, "contact");
+  return {
+    name: contactFileName(contactId),
+    content: contactMarkdown(contact),
+    prompt: `${text}\n\nTheir messages are read with \`tet-ctl contacts-read ${contactId}\`.\n\nThe file:`,
+  };
+}
+
 /** The file a tab opened on the contact's message reads (`contactMessageMarkdown`), its first prompt
  *  the setting `promptId`'s (`CONTACT_PROMPTS`), its media or attachments handed along: fetched only as
  *  the tab writes the file, so the tab is there at once. Refused for a contact not in the project. */
@@ -194,9 +225,7 @@ async function contactMessageFile(
   promptId: keyof typeof CONTACT_PROMPTS,
 ): Promise<InitialFile> {
   const agent = await deps.contacts.agentMessage(contactId, messageId);
-  if (!agent.contact.projects.includes(ref.projectId)) {
-    throw new Error("The contact is not in this project");
-  }
+  assertInProject(agent.contact, ref.projectId);
   const text = effectivePrompt(deps.settings.get().prompts.texts, promptId);
   return {
     name: contactFileName(contactId),
@@ -210,7 +239,8 @@ async function contactMessageFile(
 
 /**
  * A new tab of the agent in the repository or worktree, the contact's message with what it is read
- * with and what TET keeps of the contact its first prompt (`contactMessageFile`); the tab's session is
+ * with and what TET keeps of the contact its first prompt (`contactMessageFile`), or without a
+ * `messageId` the contact alone (`contactFile`); the tab's session is
  * linked to the contact once it has one. Refused for a contact not in the project, or with a session
  * there already. A notice of the refusal names no contact. `sandboxOnly` as `sendFileToAgent` takes it.
  */
@@ -218,11 +248,12 @@ export function sendContactToAgent(
   deps: ContactDeps,
   ref: ProjectRef,
   contactId: number,
-  messageId: string,
+  messageId: string | undefined,
   agentId: AgentId,
   sandboxOnly = false,
 ): Promise<HandoverResult> {
-  const read = () => contactMessageFile(deps, ref, contactId, messageId, "contactMessage");
+  const read = () =>
+    messageId === undefined ? contactFile(deps, ref, contactId) : contactMessageFile(deps, ref, contactId, messageId, "contactMessage");
   return sendFileToAgent(deps, ref, { link: { kind: "contact", number: contactId }, name: "the contact" }, read, agentId, sandboxOnly);
 }
 

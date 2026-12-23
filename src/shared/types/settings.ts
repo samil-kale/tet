@@ -99,6 +99,7 @@ export const PROMPT_IDS = [
   "issue",
   "changeRequest",
   "changeRequestTab",
+  "contact",
   "contactMessage",
   "contactIssue",
 ] as const;
