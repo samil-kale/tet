@@ -9,8 +9,7 @@ import {
   notifying,
   removable,
   removeStaleNotices,
-  syncWorkingNotices,
-  toggleCenter,
+  setCenterShown,
 } from "../../src/renderer/ui/Notices";
 import { projectRef, refKeyOf } from "../../src/shared/types/project";
 import type { NoticeMark } from "../../src/shared/types/app";
@@ -75,24 +74,25 @@ describe("a turn's notice", () => {
     assert.deepEqual(messages(), []);
   });
 
-  it("leaves on its own, the last one taking the whole notification center along", () => {
+  it("leaves on its own, the others staying", () => {
     turnNotice("first", "a", "finished");
     turnNotice("second", "b", "finished");
     removeStaleNotices({ [refKey]: [tab("a"), tab("b", { finishedAt: 1 })] });
-    assert.equal(listNotices()[0].leaving, "item");
+    assert.equal(listNotices()[0].leaving, true);
     assert.equal(listNotices()[1].leaving, undefined);
     removeStaleNotices({ [refKey]: [tab("a"), tab("b")] });
-    assert.equal(listNotices()[1].leaving, "center");
+    assert.equal(listNotices()[1].leaving, true);
   });
 });
 
 describe("a notice with a mark", () => {
-  it("cannot be removed, and clearing the notices leaves it with its tab's mark", () => {
+  it("cannot be removed, and clearing the notices leaves it with its tab's mark", async () => {
     turnNotice("done", "a", "finished");
     turnNotice("question", "b", "waiting");
     notify("info", "plain", { toast: false });
     assert.deepEqual(listNotices().map(removable), [false, false, true]);
     clearNotices();
+    await later();
     assert.deepEqual(messages(), ["done", "question"]);
     assert.deepEqual(seen, []);
   });
@@ -100,11 +100,10 @@ describe("a notice with a mark", () => {
   it("is listed above the others, in the order of the marks above the bell", () => {
     turnNotice("done", "a", "finished");
     notify("info", "plain", { toast: false });
-    turnNotice("working", "b", "working");
     turnNotice("question", "c", "waiting");
     assert.deepEqual(
       centerOrder(listNotices()).map((notice) => notice.message),
-      ["working", "question", "done", "plain"],
+      ["question", "done", "plain"],
     );
   });
 });
@@ -116,53 +115,35 @@ describe("a toast and the notification center", () => {
     notify("info", "standing");
     assert.deepEqual(toasts(), ["standing"]);
 
-    toggleCenter();
+    setCenterShown(true);
     assert.deepEqual(toasts(), []);
     assert.deepEqual(messages(), ["standing"], "the center lists it");
 
-    toggleCenter();
+    setCenterShown(false);
     await later();
     assert.deepEqual(toasts(), []);
   });
 
   it("is not raised by a notice arriving while the center is open", async () => {
-    toggleCenter();
+    setCenterShown(true);
     notify("info", "while open");
     await later();
     assert.deepEqual(messages(), ["while open"]);
     assert.deepEqual(toasts(), []);
     assert.equal(listNotices()[0].read, true);
 
-    toggleCenter();
+    setCenterShown(false);
     await later();
     assert.deepEqual(toasts(), []);
   });
 
-  it("is raised by a notice arriving while the center fades out", async () => {
-    toggleCenter();
-    toggleCenter();
-    notify("info", "while closing");
+  it("is raised by a notice arriving once the center is closed", async () => {
+    setCenterShown(true);
+    setCenterShown(false);
+    notify("info", "after closing");
     await later();
-    assert.deepEqual(toasts(), ["while closing"]);
-    assert.equal(listNotices()[0].read, false, "the center closing did not show it");
-  });
-});
-
-describe("the working sessions' notices", () => {
-  it("are listed once each, renamed in place, and end with their tab's spinner", async () => {
-    const working = (tabId: string, message: string) => ({ target: { ref, tabId }, agentId: "claude", message });
-    syncWorkingNotices([working("a", "one"), working("b", "two")]);
-    syncWorkingNotices([working("a", "one renamed"), working("b", "two")]);
-    assert.deepEqual(messages(), ["one renamed", "two"]);
-    assert.equal(listNotices()[0].toast, false);
-
-    removeStaleNotices({ [refKey]: [tab("a", { inTurn: true }), tab("b")] });
-    await later();
-    assert.deepEqual(messages(), ["one renamed"], "b's turn ended");
-
-    removeStaleNotices({ [refKey]: [tab("a", { inTurn: true, waitingAt: 1 })] });
-    await later();
-    assert.deepEqual(messages(), [], "a stopped on a question: it does not work");
+    assert.deepEqual(toasts(), ["after closing"]);
+    assert.equal(listNotices()[0].read, false);
   });
 });
 

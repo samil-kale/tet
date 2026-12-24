@@ -8,7 +8,7 @@ import { agentInfo } from "../ui/use-agents";
 import { TerminalHost } from "./TerminalHost";
 import { focusTerminal } from "./terminal-views";
 import { kindOf, paneTabKind, terminalLabel, type PaneTab } from "./pane-tab";
-import { setTabDrag, tabFace, TabIcon } from "./tab-face";
+import { setTabDrag, tabFace, TabIcon, TabStatus } from "./tab-face";
 import { EditorHost } from "../editor/EditorHost";
 import { focusEditor } from "../editor/editor-views";
 
@@ -157,6 +157,7 @@ export const Pane = memo(function Pane({
         <div className="editor-bar" draggable onClick={() => focusTerminal(at, terminal.tabId)} title={face.tooltip}>
           <TabIcon face={face} />
           <span className="editor-bar-title">{terminalLabel(terminal, agents)}</span>
+          <TabStatus face={face} />
         </div>
       )}
       <div className="pane-body">

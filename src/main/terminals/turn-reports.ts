@@ -2,7 +2,6 @@ import { getAgent } from "../agents";
 import type { AgentDefinition } from "../agents/agent";
 import type { HookEvent } from "../../shared/ctl";
 import type { AgentId } from "../../shared/types/agents";
-import { noticePlace } from "../../shared/types/app";
 import type { NoticeMark } from "../../shared/types/app";
 import type { NotificationSettings } from "../../shared/types/settings";
 import { endLeavesQuestion, endTurnQuietly, setTurn, type TabState } from "./tab-state";
@@ -140,6 +139,12 @@ const NOTIFICATIONS: Record<NotificationKind, { title: string; mark: NoticeMark;
   question: { title: "Question", mark: "waiting", setting: "waiting" },
   idle: { title: "Idle", mark: "finished", setting: "idleReminder" },
 };
+
+/** Where a turn's notice says its tab is: the repository or worktree, then the tab's title, which
+ *  tells two tabs of one agent apart. */
+function noticePlace(placeName: string, tabTitle: string): string {
+  return tabTitle ? `${placeName} - ${tabTitle}` : placeName;
+}
 
 /** The settings read at the event, so a switch applies to the next turn of every open project. */
 export function notificationFor(

@@ -151,7 +151,8 @@ export function editorOptions(fontFamily: string): Record<string, unknown> {
     hideCursorInOverviewRuler: true,
     renderLineHighlight: "line",
     scrollBeyondLastLine: false,
-    scrollbar: { verticalScrollbarSize: 11, horizontalScrollbarSize: 11 },
+    // The app's `--scrollbar-width`.
+    scrollbar: { verticalScrollbarSize: 7, horizontalScrollbarSize: 7 },
     quickSuggestions: false,
     wordBasedSuggestions: "off",
   };

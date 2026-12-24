@@ -1,12 +1,12 @@
 import { memo } from "react";
 import { shortcutLabel } from "../shortcuts";
 import { BellIcon } from "./icons";
-import { MARK_ORDER, removable, toggleCenter, useNoticeList } from "./Notices";
+import { MARK_ORDER, removable, useNoticeList } from "./Notices";
 import { TabMark } from "./TabMark";
 
-/** The button of the notification center, at the Navigation Bar's foot: the bell, above it the marks of
+/** The Notifications lane's toggle, at the Navigation Bar's foot: the bell, above it the marks of
  *  the agents' notices. */
-export const NoticesButton = memo(function NoticesButton() {
+export const NoticesButton = memo(function NoticesButton({ active, onToggle }: { active: boolean; onToggle: () => void }) {
   const notices = useNoticeList();
   // An agent's notice stands in the center until its tab's state ends, read or not.
   const highlighted = notices.some((notice) => !notice.read || !removable(notice));
@@ -14,9 +14,9 @@ export const NoticesButton = memo(function NoticesButton() {
   return (
     <button
       type="button"
-      className={`notices-button${highlighted ? " highlighted" : ""}`}
+      className={`notices-button${highlighted ? " highlighted" : ""}${active ? " active" : ""}`}
       title={`Notifications (${shortcutLabel("toggleNotices")})`}
-      onClick={toggleCenter}
+      onClick={onToggle}
     >
       {marks.map((mark) => (
         <TabMark key={mark} kind={mark} className="line-icon" />

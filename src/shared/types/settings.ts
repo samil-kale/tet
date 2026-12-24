@@ -5,10 +5,15 @@ export const COLOR_SCHEMES = ["system", "light", "dark"] as const;
 
 export type ColorScheme = (typeof COLOR_SCHEMES)[number];
 
-/** The lanes left of the tab area, in their fixed order. */
-export const LANES = ["projects", "files", "git", "issues", "change-requests", "contacts", "commands", "archive"] as const;
+/** The lanes left and right of the tab area, each side in its fixed order. */
+export const LANES = {
+  left: ["projects"],
+  right: ["git", "files", "issues", "change-requests", "contacts", "commands", "archive", "notifications"],
+} as const;
 
-export type Lane = (typeof LANES)[number];
+export type LaneSide = keyof typeof LANES;
+
+export type Lane = (typeof LANES)[LaneSide][number];
 
 /** The General tab: how TET looks, and what it asks of the OS. */
 export interface GeneralSettings {

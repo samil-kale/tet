@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLatest } from "./ui/use-latest";
 import type { AgentId } from "../shared/types/agents";
 import { EMPTY_REPOSITORY_STATE } from "../shared/types/git";
@@ -21,21 +21,20 @@ import { ContactList } from "./lanes/contacts/ContactList";
 import { useMailStatus, useWhatsAppStatus } from "./editor/contact/use-channel-status";
 import { isLinked } from "../shared/types/contacts";
 import { ChangeRequestList } from "./lanes/change-requests/ChangeRequestList";
-import { Notices, notify, showProgress, toggleCenter } from "./ui/Notices";
-import { NoticesCenter } from "./ui/NoticesCenter";
+import { Notices, notify, showProgress } from "./ui/Notices";
+import { NoticeList } from "./lanes/notifications/NoticeList";
 import { ProjectList } from "./lanes/projects/ProjectList";
 import { useEnvProfiles } from "./lanes/projects/use-env-profiles";
 import { activeAfterChange, activeAtStart, rememberActive } from "./lanes/projects/active-ref";
 import { SettingsDialog, type SettingsTab } from "./dialogs/SettingsDialog";
 import { useStoredSize } from "./ui/layout-storage";
 import { useLanes } from "./lanes/use-lanes";
-import { LANES, type Lane } from "../shared/types/settings";
-import { MIN_CONTENT_WIDTH, MIN_AREA_HEIGHT, MIN_AREA_WIDTH, Sash } from "./ui/Sash";
+import { LANES, type Lane, type LaneSide } from "../shared/types/settings";
+import { LANES_CHROME_WIDTH, MIN_CONTENT_WIDTH, MIN_AREA_HEIGHT, MIN_AREA_WIDTH, Sash } from "./ui/Sash";
 import { TabList } from "./tabs/TabList";
 import { TabArea } from "./tabs/TabArea";
 import { NO_IDS } from "./tabs/tab-marks";
 import { useTabMarks } from "./tabs/use-tab-marks";
-import { useWorkingNotices } from "./tabs/use-working-notices";
 import { PlusIcon } from "./ui/icons";
 import { NavigationBar } from "./lanes/NavigationBar";
 import { useWindowCovered } from "./ui/window-covered";
@@ -208,7 +207,6 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     onScreenTabIds,
     showTab,
   );
-  useWorkingNotices(tabs, resolvedRefs);
 
   useEffect(() => onRefClosed((ref) => setEditorTabs((current) => forget(current, refKeyOf(ref)))), []);
 
@@ -345,25 +343,18 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   const channelSetUp = (whatsapp !== undefined && isLinked(whatsapp)) || mail?.state === "signedIn";
   const offered = useOfferedKinds(activeResolved?.ref.projectId, activeResolved ? heads[activeResolved.refKey]?.remoteUrl : undefined);
   const hasProject = activeResolved !== null;
-  /** What the active project has nothing for; every lane but projects needs one. */
+  /** What the active project has nothing for; every lane on the right but Notifications needs one. */
   const hiddenLanes = useMemo<readonly Lane[]>(() => {
     const has: Partial<Record<Lane, boolean>> = {
       issues: offered.issue,
       "change-requests": offered["change-request"],
       contacts: channelSetUp,
     };
-    return LANES.filter((lane) => lane !== "projects" && (!hasProject || has[lane] === false));
+    return LANES.right.filter((lane) => lane !== "notifications" && (!hasProject || has[lane] === false));
   }, [hasProject, offered, channelSetUp]);
-  /** The one lane shown, its width and slide (use-lanes.ts). */
-  const {
-    shownLane,
-    width: laneWidth,
-    setWidth: setLaneWidth,
-    slidingLanes,
-    stopSliding,
-    toggleLane,
-    showChanges,
-  } = useLanes(hiddenLanes, activeRefKeyRef, setActiveRefKey);
+  /** The lane each side shows, its width and slide (use-lanes.ts). */
+  const lanes = useLanes(hiddenLanes, activeRefKeyRef, setActiveRefKey);
+  const { toggleLane, showChanges } = lanes;
 
   useWindowShortcuts({
     settings: () => setSettingsOpen({}),
@@ -373,7 +364,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     toggleIssues: () => toggleLane("issues"),
     toggleChangeRequests: () => toggleLane("change-requests"),
     toggleArchive: () => toggleLane("archive"),
-    toggleNotices: toggleCenter,
+    toggleNotices: () => toggleLane("notifications"),
     jumpToWaiting,
     nextTab: () => cycleTab(1),
     previousTab: () => cycleTab(-1),
@@ -384,8 +375,8 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   const activeState = (activeRefKey ? states[activeRefKey] : undefined) ?? EMPTY_REPOSITORY_STATE;
   // The lanes reading the state keep the one they last showed while hidden: every push would
   // re-render their trees and lists for nobody.
-  const gitLaneState = useHeldWhileHidden(activeState, shownLane === "git", activeRefKey);
-  const changeRequestsState = useHeldWhileHidden(activeState, shownLane === "change-requests", activeRefKey);
+  const gitLaneState = useHeldWhileHidden(activeState, lanes.right.shownLane === "git", activeRefKey);
+  const changeRequestsState = useHeldWhileHidden(activeState, lanes.right.shownLane === "change-requests", activeRefKey);
 
   // Stable handles, so memoized views re-render only for what they show.
   const openAdd = useCallback(() => setAddOpen(true), []);
@@ -419,6 +410,165 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     };
   }, []);
   const closeEnvRequest = useCallback(() => setEnvRequest(null), []);
+  /** A side's lanes, in a fixed order, each in the DOM at width 0 while not shown (so a slide has a
+   *  box to transition) and mounted throughout, so hiding one keeps selection, filter, open folders
+   *  and a running action's bar. */
+  const renderLanes = (side: LaneSide): ReactNode => {
+    const { shownLane, width, setWidth, slidingLanes, stopSliding } = lanes[side];
+    const other = lanes[side === "left" ? "right" : "left"];
+    return LANES[side].map((lane) => {
+      const shown = lane === shownLane;
+      const sash = shown && (
+        <Sash
+          orientation="vertical"
+          size={width}
+          min={MIN_AREA_WIDTH}
+          minOther={MIN_CONTENT_WIDTH + LANES_CHROME_WIDTH + (other.shownLane ? other.width : 0)}
+          reverse={side === "right"}
+          onResize={setWidth}
+        />
+      );
+      return (
+        <Fragment key={lane}>
+          {side === "right" && sash}
+          <div
+            className={["lane", shown && "shown", slidingLanes.has(lane) && "sliding"].filter(Boolean).join(" ")}
+            style={{ width: shown ? width : 0 }}
+            // Its own width's alone: a child's transition (a sash's hover) bubbles here too.
+            onTransitionEnd={(event) => {
+              if (event.target === event.currentTarget && event.propertyName === "width") {
+                stopSliding(lane);
+              }
+            }}
+          >
+            {lane === "projects" && (
+              <div className={`lane-content${shown ? "" : " hidden"}`}>
+                <ProjectList
+                  projects={projects}
+                  resolvedRefs={resolvedRefs}
+                  activeRefKey={activeRefKey}
+                  onActivateRef={activateRef}
+                  onRemove={removeProject}
+                  onReorder={reorderProjects}
+                  onAdd={openAdd}
+                  heads={heads}
+                  marks={marks}
+                  onShowChanges={showChanges}
+                  onShowWorking={showWorking}
+                  onShowFinished={showFinished}
+                  onShowWaiting={showWaiting}
+                  onSbxSettings={openSbxSettings}
+                  envProfiles={envProfiles}
+                  onSetEnvProfile={setEnvProfile}
+                  runIn={runIn}
+                  busy={projectListBusy}
+                  worktreesSupported={worktreesSupported}
+                  height={activeResolved ? projectsHeight : undefined}
+                />
+                {activeResolved && (
+                  <>
+                    <Sash
+                      orientation="horizontal"
+                      size={projectsHeight}
+                      min={MIN_AREA_HEIGHT}
+                      minOther={MIN_AREA_HEIGHT}
+                      onResize={setProjectsHeight}
+                    />
+                    <TabList
+                      key={activeResolved.refKey}
+                      resolved={activeResolved}
+                      tabs={activePaneTabs ?? NO_TABS}
+                      layout={activeLayout}
+                      agents={agents}
+                      busy={starting[activeResolved.refKey] ?? false}
+                      finishedTabIds={marks[activeResolved.refKey]?.finished ?? NO_IDS}
+                      waitingTabIds={marks[activeResolved.refKey]?.waiting ?? NO_IDS}
+                      onActivateTab={activateTab}
+                      onReorderTabs={reorderTabs}
+                      onCloseEditors={closeEditors}
+                      onNewTab={newTab}
+                      onOpenEditor={openEditor}
+                    />
+                  </>
+                )}
+              </div>
+            )}
+            {lane === "commands" && (
+              <div className={`lane-content${shown ? "" : " hidden"}`}>
+                <CommandList resolved={activeResolved} onOpenTab={showTab} />
+              </div>
+            )}
+            {lane === "files" && activeResolved && (
+              <FilesLane
+                resolved={activeResolved}
+                shown={shown}
+                openPath={workingTreePathOf(editorTabs[activeResolved.refKey], activeTabId)}
+                onOpenFile={openEditor}
+                searchHeight={fileSearchHeight}
+                onSearchHeight={setFileSearchHeight}
+              />
+            )}
+            {lane === "issues" && activeResolved && (
+              // Keyed by project: the repository and its worktrees read one tracker.
+              <IssueList
+                key={activeResolved.ref.projectId}
+                resolved={activeResolved}
+                shown={shown}
+                openIssue={trackedNumberOf("issue", editorTabs[activeResolved.refKey], activeTabId)}
+                activeTabId={activeTabId}
+                onOpenFile={openEditor}
+                onOpenAccounts={openAccounts}
+              />
+            )}
+            {lane === "change-requests" && activeResolved && (
+              // Keyed by project: the repository and its worktrees read one remote.
+              <ChangeRequestList
+                key={activeResolved.ref.projectId}
+                resolved={activeResolved}
+                state={changeRequestsState}
+                shown={shown}
+                branch={activeBranch}
+                openChangeRequest={trackedNumberOf("change-request", editorTabs[activeResolved.refKey], activeTabId)}
+                onOpenFile={openEditor}
+                onOpenAccounts={openAccounts}
+              />
+            )}
+            {lane === "contacts" && activeResolved && channelSetUp && (
+              <ContactList
+                resolved={activeResolved}
+                shown={shown}
+                projects={projects}
+                loading={whatsapp?.state === "syncing"}
+                whatsappOnline={whatsapp?.state === "syncing" || (whatsapp?.state === "linked" && whatsapp.connected)}
+                openContact={contactOfTab(editorTabs[activeResolved.refKey], activeTabId)}
+                activeTabId={activeTabId}
+                onOpenFile={openEditor}
+              />
+            )}
+            {lane === "archive" && activeResolved && (
+              // Keyed by repository or worktree: each has its own archived tabs.
+              <ArchiveList key={activeResolved.refKey} resolved={activeResolved} shown={shown} onOpenTab={showTab} />
+            )}
+            {lane === "notifications" && <NoticeList shown={shown} onShowTab={showNoticeTab} onOpenTracked={openNoticeTracked} />}
+            {lane === "git" && activeResolved && (
+              <GitLane
+                resolved={activeResolved}
+                state={gitLaneState}
+                shown={shown}
+                branch={activeBranch}
+                treeHeight={branchTreeHeight}
+                onTreeHeight={setBranchTreeHeight}
+                onOpenDiff={openActiveDiff}
+                onActivateRef={activateRef}
+              />
+            )}
+          </div>
+          {side === "left" && sash}
+        </Fragment>
+      );
+    });
+  };
+
   return (
     <div className="app">
       {/* The drag region and the window controls' space. */}
@@ -444,151 +594,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
       </div>
 
       <div className="body">
-        <NavigationBar shownLane={shownLane} hiddenLanes={hiddenLanes} onToggleLane={toggleLane} onOpenSettings={openSettings} />
-        {/* Every lane, in a fixed order, each in the DOM at width 0 while not shown (so a slide
-            has a box to transition) and mounted throughout, so hiding one keeps selection, filter,
-            open folders and a running action's bar. */}
-        {LANES.map((lane) => {
-          const shown = lane === shownLane;
-          return (
-            <Fragment key={lane}>
-              <div
-                className={["lane", slidingLanes.has(lane) && "sliding"].filter(Boolean).join(" ")}
-                style={{ width: shown ? laneWidth : 0 }}
-                // Its own width's alone: a child's transition (a sash's hover) bubbles here too.
-                onTransitionEnd={(event) => {
-                  if (event.target === event.currentTarget && event.propertyName === "width") {
-                    stopSliding(lane);
-                  }
-                }}
-              >
-                {lane === "projects" && (
-                  <div className={`lane-content${shown ? "" : " hidden"}`}>
-                    <ProjectList
-                      projects={projects}
-                      resolvedRefs={resolvedRefs}
-                      activeRefKey={activeRefKey}
-                      onActivateRef={activateRef}
-                      onRemove={removeProject}
-                      onReorder={reorderProjects}
-                      onAdd={openAdd}
-                      heads={heads}
-                      marks={marks}
-                      onShowChanges={showChanges}
-                      onShowWorking={showWorking}
-                      onShowFinished={showFinished}
-                      onShowWaiting={showWaiting}
-                      onSbxSettings={openSbxSettings}
-                      envProfiles={envProfiles}
-                      onSetEnvProfile={setEnvProfile}
-                      runIn={runIn}
-                      busy={projectListBusy}
-                      worktreesSupported={worktreesSupported}
-                      height={activeResolved ? projectsHeight : undefined}
-                    />
-                    {activeResolved && (
-                      <>
-                        <Sash
-                          orientation="horizontal"
-                          size={projectsHeight}
-                          min={MIN_AREA_HEIGHT}
-                          minOther={MIN_AREA_HEIGHT}
-                          onResize={setProjectsHeight}
-                        />
-                        <TabList
-                          key={activeResolved.refKey}
-                          resolved={activeResolved}
-                          tabs={activePaneTabs ?? NO_TABS}
-                          layout={activeLayout}
-                          agents={agents}
-                          busy={starting[activeResolved.refKey] ?? false}
-                          finishedTabIds={marks[activeResolved.refKey]?.finished ?? NO_IDS}
-                          waitingTabIds={marks[activeResolved.refKey]?.waiting ?? NO_IDS}
-                          onActivateTab={activateTab}
-                          onReorderTabs={reorderTabs}
-                          onCloseEditors={closeEditors}
-                          onNewTab={newTab}
-                          onOpenEditor={openEditor}
-                        />
-                      </>
-                    )}
-                  </div>
-                )}
-                {lane === "commands" && (
-                  <div className={`lane-content${shown ? "" : " hidden"}`}>
-                    <CommandList resolved={activeResolved} onOpenTab={showTab} />
-                  </div>
-                )}
-                {lane === "files" && activeResolved && (
-                  <FilesLane
-                    resolved={activeResolved}
-                    shown={shown}
-                    openPath={workingTreePathOf(editorTabs[activeResolved.refKey], activeTabId)}
-                    onOpenFile={openEditor}
-                    searchHeight={fileSearchHeight}
-                    onSearchHeight={setFileSearchHeight}
-                  />
-                )}
-                {lane === "issues" && activeResolved && (
-                  // Keyed by project: the repository and its worktrees read one tracker.
-                  <IssueList
-                    key={activeResolved.ref.projectId}
-                    resolved={activeResolved}
-                    shown={shown}
-                    openIssue={trackedNumberOf("issue", editorTabs[activeResolved.refKey], activeTabId)}
-                    activeTabId={activeTabId}
-                    onOpenFile={openEditor}
-                    onOpenAccounts={openAccounts}
-                  />
-                )}
-                {lane === "change-requests" && activeResolved && (
-                  // Keyed by project: the repository and its worktrees read one remote.
-                  <ChangeRequestList
-                    key={activeResolved.ref.projectId}
-                    resolved={activeResolved}
-                    state={changeRequestsState}
-                    shown={shown}
-                    branch={activeBranch}
-                    openChangeRequest={trackedNumberOf("change-request", editorTabs[activeResolved.refKey], activeTabId)}
-                    onOpenFile={openEditor}
-                    onOpenAccounts={openAccounts}
-                  />
-                )}
-                {lane === "contacts" && activeResolved && channelSetUp && (
-                  <ContactList
-                    resolved={activeResolved}
-                    shown={shown}
-                    projects={projects}
-                    loading={whatsapp?.state === "syncing"}
-                    whatsappOnline={whatsapp?.state === "syncing" || (whatsapp?.state === "linked" && whatsapp.connected)}
-                    openContact={contactOfTab(editorTabs[activeResolved.refKey], activeTabId)}
-                    activeTabId={activeTabId}
-                    onOpenFile={openEditor}
-                  />
-                )}
-                {lane === "archive" && activeResolved && (
-                  // Keyed by repository or worktree: each has its own archived tabs.
-                  <ArchiveList key={activeResolved.refKey} resolved={activeResolved} shown={shown} onOpenTab={showTab} />
-                )}
-                {lane === "git" && activeResolved && (
-                  <GitLane
-                    resolved={activeResolved}
-                    state={gitLaneState}
-                    shown={shown}
-                    branch={activeBranch}
-                    treeHeight={branchTreeHeight}
-                    onTreeHeight={setBranchTreeHeight}
-                    onOpenDiff={openActiveDiff}
-                    onActivateRef={activateRef}
-                  />
-                )}
-              </div>
-              {shown && (
-                <Sash orientation="vertical" size={laneWidth} min={MIN_AREA_WIDTH} minOther={MIN_CONTENT_WIDTH} onResize={setLaneWidth} />
-              )}
-            </Fragment>
-          );
-        })}
+        {renderLanes("left")}
 
         <main className="content">
           {/* Every repository's and worktree's terminals stay mounted, so switching keeps buffers
@@ -619,6 +625,13 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
             </div>
           )}
         </main>
+        {renderLanes("right")}
+        <NavigationBar
+          shownLane={lanes.right.shownLane}
+          hiddenLanes={hiddenLanes}
+          onToggleLane={toggleLane}
+          onOpenSettings={openSettings}
+        />
       </div>
 
       {addOpen && <AddRepositoryDialog onClose={closeAdd} />}
@@ -628,7 +641,6 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
       {envRequest && <EnvDialog key={envRequest.id} request={envRequest} onClose={closeEnvRequest} />}
 
       <Notices onShowTab={showNoticeTab} onOpenTracked={openNoticeTracked} />
-      <NoticesCenter onShowTab={showNoticeTab} onOpenTracked={openNoticeTracked} />
       <Dialogs />
     </div>
   );

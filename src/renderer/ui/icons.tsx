@@ -298,10 +298,9 @@ export function SeverityIcon({ severity, ...props }: IconProps & { severity: Not
   return <Lucide {...props} icon={SEVERITY_ICONS[severity]} />;
 }
 
-/** Lucide's `bell` — the notification center's button, drawn a little larger as `ProjectsIcon`
- *  is, and stroked a little heavier. */
+/** Lucide's `bell` — the notifications lane. */
 export function BellIcon(props: IconProps) {
-  return <Lucide {...props} icon={Bell} extent={17.5} stroke={2.6} />;
+  return <Lucide {...props} icon={Bell} />;
 }
 
 /** Lucide's `git-branch`. */

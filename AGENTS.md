@@ -87,7 +87,7 @@ project's tabs.
      login every one of them asks alike.
   5. `lanes/` and `dialogs/`, apart from each other. Each lane is a folder of `lanes/` (one per
      `LANES` entry; `files/` also holds Seti's file icons) and imports no other lane; beside them,
-     their state (`use-lanes.ts`) and the Navigation Bar that toggles them (`NavigationBar.tsx`).
+     their state (`use-lanes.ts`) and the Navigation Bar that toggles the right ones (`NavigationBar.tsx`).
   6. The shell, flat: `App`, `Startup`, `main.tsx`, `styles.css`, and what feeds `App` from main
      (`use-ref-feeds.ts`). `assets/` holds the app icon, for the window and the packages, and the
      fonts the app ships with their licenses (`fonts/`).
@@ -263,18 +263,18 @@ per-line decision is for an agent.
 
 ## UI rules
 
-- **Layout**: the Navigation Bar at the window's left edge (`NavigationBar.tsx`), full height,
-  settings right after the lane toggles, at its foot the notifications' bell, their marks above it;
-  beside it the lanes (`LANES`, in that fixed order), none of them a tab: the projects (with their
-  worktrees) and below them the Tabs section, files, git, the project's issues (read from its tracker, written from an issue's tab and the
+- **Layout**: lanes left and right of the tab area (`LANES`, by side, in that fixed order), none of them
+  a tab. Left: the projects (with their worktrees) and below them the Tabs section, toggled by shortcut
+  alone. Right, toggled by the Navigation Bar at the window's right edge (`NavigationBar.tsx`, full
+  height, at its foot settings and below it the bell of the notifications' lane, their marks above the
+  bell): git, files, the project's issues (read from its tracker, written from an issue's tab and the
   section's new issue, rename and delete), its repository's pull or merge requests (read from its own
   remote, written from their tab and opened from the section's new one, as from Branches), the contacts
   (their WhatsApp chats and mails, written to from their tab, one who has not written yet made from the
-  section's new one), the commands and the archived tabs (taken out of the Tabs section, their sessions kept). A
+  section's new one), the commands and the archived tabs (taken out of the Tabs section, their sessions kept), and the notifications. A
   lane the active project has nothing for is left out (`App`'s `hiddenLanes`): issues and change
   requests by what its host has switched on (`tracked.offered`), contacts until WhatsApp is linked or
-  email signed in, in Settings. Only one is ever shown; the toggles swap it, each closing it on its own
-  click (`use-lanes.ts`). No pinning, no reordering. Which lane is shown and its width are the
+  email signed in, in Settings. Each side shows one at most; a toggle swaps it in, or closes it where it is shown (`use-lanes.ts`). No pinning, no reordering. Which lane a side shows and its width are the
   window's layout storage. The Tabs section lists the agent, shell and editor tabs of the active
   repository or worktree, in one order — VS Code's preview rule, one preview tab each
   (`editor-tab.ts`); no pane has a tab strip, but every tab a bar naming it (`.editor-bar`).
@@ -282,7 +282,7 @@ per-line decision is for an agent.
   `CommandList`, Branches `BranchTree` (its header's button swaps it for Graph `CommitGraph`),
   Local Changes `ChangesList`, Search `FileSearch`, Explorer `Explorer`, Issues `IssueList`, Pull Requests or
   Merge Requests (the host's word) `ChangeRequestList`, Contacts `ContactList` (its header's button
-  swaps it for Other Contacts, those not in the project, to assign them), Archive `ArchiveList`. Each title heads a
+  swaps it for Other Contacts, those not in the project, to assign them), Archive `ArchiveList`, Notifications `NoticeList`. Each title heads a
   `Section`, drawn by the list itself or, for the git and files lanes, by `GitLane` and `FilesLane`
   around them — never a "pane".
 - **A section's rows drag onto a terminal**, which types what was dropped: a file's or folder's
@@ -379,7 +379,7 @@ per-line decision is for an agent.
 ## Turns and tab marks
 
 A tab and its project row show *working* (spinner), *waiting for an answer* (question mark) or
-*finished out of sight* (speech bubble); on a tab they replace the agent icon, ranked error/missing
+*finished out of sight* (speech bubble); at the row's right edge, on a tab one alone, ranked error/missing
 > waiting > working > finished.
 
 - **Nothing is read off the terminal or a file.** Every agent reports its turn over the control

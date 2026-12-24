@@ -9,6 +9,9 @@ export const MIN_AREA_WIDTH = 230;
 export const MIN_AREA_HEIGHT = 120;
 /** The floor for the tab area, the one area no sash sizes directly (`--content-min-width`). */
 export const MIN_CONTENT_WIDTH = 320;
+/** What the window's width holds beside the lanes and the tab area: the Navigation Bar
+ *  (`--navigation-bar-width`), a gap (`--island-gap`) at each lane and one off the left edge. */
+export const LANES_CHROME_WIDTH = 44 + 3 * 6;
 
 interface SashProps {
   /** A vertical sash is dragged left and right, a horizontal one up and down. */

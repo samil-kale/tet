@@ -337,7 +337,7 @@ export const ProjectList = memo(function ProjectList({
           {extra && <span className="list-extra">{extra}</span>}
         </span>
         {/* All three session states can hold at once, each a button to a session. No ranking as
-            on a tab: a row has no single icon to replace. */}
+            on a tab, which is one session. */}
         {marks[refKey]?.working && rowButton("Open the tab that is working", () => onShowWorking(refKey), <TabMark kind="working" />)}
         {(marks[refKey]?.waiting.length ?? 0) > 0 &&
           rowButton("Open the tab waiting for an answer", () => onShowWaiting(refKey), <TabMark kind="waiting" />)}

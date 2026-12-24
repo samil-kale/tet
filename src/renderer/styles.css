@@ -310,8 +310,7 @@ textarea:focus,
 /* Scrollbars: no arrows, no track, a translucent pill standing in from the bar's edges, as IntelliJ
    Islands' on every platform. The inset is a transparent border the thumb's colour stops at
    (`--scrollbar-inset`), so its grip keeps the bar's whole width: the 7px bar shows a 3px pill,
-   IntelliJ's thin one, a tab's 11px bar (`.pane-body`) a 7px one, its regular one at rest. A view
-   wanting none hides them itself. */
+   IntelliJ's thin one. A view wanting none hides them itself. */
 ::-webkit-scrollbar {
   width: var(--scrollbar-width);
   height: var(--scrollbar-width);
@@ -385,9 +384,10 @@ textarea:focus,
   --border-radius: 6px;
   /* A checkbox's, IntelliJ's: its 16px box would read round at the other controls' radius. */
   --checkbox-radius: 3px;
-  /* How far a scrollbar's pill stands in from the bar's edges, a thin bar's and a thick one's alike. */
+  /* How far a scrollbar's pill stands in from the bar's edges. */
   --scrollbar-inset: 2px;
-  /* The app's scrollbar, and the room `scrollbar-gutter: stable` keeps for it. */
+  /* The app's scrollbar, monaco's too (`editor.ts`), and the room `scrollbar-gutter: stable` keeps
+     for it. */
   --scrollbar-width: 7px;
   /* How far a menu's rows, a dropdown's among them, stand in from the box's
      edge, before their own inset (`.context-menu-item`). */
@@ -559,17 +559,17 @@ textarea:focus,
 
 /* Body ----------------------------------------------------------------------------------- */
 
-/* The ground the islands stand on, a gap off the window's right and bottom edge; the Navigation
-   Bar keeps them off its left. */
+/* The ground the islands stand on, a gap off the window's left and bottom edge; the
+   Navigation Bar keeps them off its right. */
 .body {
   display: flex;
   flex: 1;
   min-height: 0;
-  padding: 0 var(--island-gap) var(--island-gap) 0;
+  padding: 0 0 var(--island-gap) var(--island-gap);
 }
 
-/* The lane toggles and settings, at its foot the notification center's button, full height at the
-   window's left edge on the ground (VS Code's Activity Bar), its own fixed width, its icons 1.2x the rest of the app's (`--icon-size`) in
+/* The right lanes' toggles, at its foot settings and the notification center's button, full height at
+   the window's right edge on the ground (VS Code's Activity Bar), its own fixed width, its icons 1.2x the rest of the app's (`--icon-size`) in
    IntelliJ's tool window stripe's boxes (`--action-size`). */
 .navigation-bar {
   display: flex;
@@ -585,9 +585,15 @@ textarea:focus,
 
 /* The shown lane's toggle, as IntelliJ's stripe marks it: a filled box, the icon at full strength.
    Not the accent, which the editor bar's and the filters' toggles keep. */
-.navigation-bar .icon-button.active {
+.navigation-bar .icon-button.active,
+.notices-button.active {
   color: var(--tet-foreground);
   background: var(--tet-toolbar-hoverBackground);
+}
+
+/* Settings and the bell below it stand at the bar's foot. */
+.navigation-bar-settings {
+  margin-top: auto;
 }
 
 /* The bell under its marks, as wide as the toggles above; in the finished mark's colour while
@@ -600,7 +606,7 @@ textarea:focus,
   gap: 10px;
   width: var(--action-size);
   /* Further off the window's bottom edge than the islands. */
-  margin: auto 0 var(--island-gap);
+  margin-bottom: var(--island-gap);
   padding: calc((var(--action-size) - var(--icon-size)) / 2) 0;
   border-radius: var(--border-radius);
 }
@@ -968,7 +974,6 @@ textarea:focus,
 .project-list,
 .command-list,
 .tree,
-.popup-items,
 .change-request-checks,
 .tracked-view {
   animation: rows-overflow linear both;
@@ -1037,7 +1042,7 @@ textarea:focus,
 /* The Explorer's rows inside the folder a dragged row would be moved into. */
 .tree-row.drop-target,
 .repository-row:hover,
-.notices-center .notice.clickable:hover {
+.notice-list .notice.clickable:hover {
   background-color: var(--tet-list-hoverBackground);
 }
 
@@ -1375,9 +1380,9 @@ textarea:focus,
   min-height: 0;
   overflow-y: auto;
   /* The scrollbar's room is kept, so the cards' width holds when a text box opens and the view starts
-     to scroll; the right padding is the left's less the scrollbar a tab's content has. */
+     to scroll; the right padding is the left's less the scrollbar. */
   scrollbar-gutter: stable;
-  padding: 20px 9px 20px 20px;
+  padding: 20px calc(20px - var(--scrollbar-width)) 20px 20px;
   background: var(--tet-editor-background);
   color: var(--tet-editor-foreground);
   user-select: text;
@@ -2314,7 +2319,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   color: var(--tet-errorForeground);
 }
 
-/* Holds the tab's icon or mark and, on a sandboxed tab, the badge over its lower right. */
+/* Holds the tab's icon and, on a sandboxed tab, the badge over its lower right. */
 .tab-icon-box {
   position: relative;
   display: flex;
@@ -2355,9 +2360,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   stroke: var(--tet-list-activeSelectionBackground);
 }
 
-/* What floats over the window reads alike: the menus, the notification center, the toasts, the annotate mode's island and popup, and a contact's large picture. */
+/* What floats over the window reads alike: the menus, the toasts, the annotate mode's island and popup, and a contact's large picture. */
 .context-menu,
-.notices-center,
 .notice,
 .annotate-island,
 .annotate-popup,
@@ -2370,7 +2374,6 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 
 /* The toasts stack as one box, so `.notices` casts their shadow: each one's would fall on the next. */
 .context-menu,
-.notices-center,
 .notices,
 .annotate-island,
 .annotate-popup,
@@ -2394,11 +2397,10 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   font-weight: normal;
 }
 
-/* A menu's entry, the line of an empty list and a notice in the
-   notification center read alike because this box is declared once, shared by the selectors. */
+/* A menu's entry and a notice in the notification center read alike because this box is declared
+   once, shared by the selectors. */
 .context-menu-item,
-.popup-empty,
-.notices-center .notice {
+.notice-list .notice {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2549,14 +2551,6 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   flex: 1;
   min-height: 0;
   background: var(--tet-editor-background);
-}
-
-/* A tab's own content (the editor, its Markdown preview) keeps the wider scrollbar; the
-   rest of the app uses the narrower one above. A menu opened in a tab is drawn inside it, but is
-   the app's, so it keeps the narrower one. */
-.pane-body :not(.context-menu)::-webkit-scrollbar {
-  width: 11px;
-  height: 11px;
 }
 
 /* Where one xterm mounts. `-host`, never `terminal`: xterm's own element has class "terminal",
@@ -2757,15 +2751,21 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 
 /* Lanes ---------------------------------------------------------------------------------- */
 
-/* A lane, left of the tab area, its sections islands on the ground; its width comes from its sash
+/* A lane, left or right of the tab area, its sections islands on the ground; its width comes from its sash
    (default and limits in use-lanes.ts). */
 .lane {
   display: flex;
-  flex: none;
+  /* Gives way in a window too narrow for both lanes and the tab area, whose floor would else push the
+     right Navigation Bar out. */
+  flex: 0 1 auto;
   /* No floor: the slide animates this box to zero, while the content's own minimum keeps it
      laid out under the clip. */
   min-width: 0;
   overflow: hidden;
+}
+
+.lane.shown:not(.sliding) {
+  min-width: var(--area-min-width);
 }
 
 /* Only while sliding: left on, it would animate sash drags too. */
@@ -4049,17 +4049,17 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 
 /* Notices -------------------------------------------------------------------------------- */
 
-/* Over the bottom left corner beside the bell, so a notice never resizes the panes. Only the notices
+/* Over the bottom right corner beside the bell, so a notice never resizes the panes. Only the notices
    take the pointer. */
 .notices {
   position: absolute;
-  left: var(--navigation-bar-width);
+  right: var(--navigation-bar-width);
   bottom: var(--island-gap);
   /* Above the views and the context menus. Over a dialog they are drawn inside it (Notices). */
   z-index: 28;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: flex-end;
   max-width: calc(100% - var(--navigation-bar-width));
   border-radius: var(--border-radius);
   pointer-events: none;
@@ -4206,53 +4206,19 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   transition: width 0.2s linear;
 }
 
-/* The notification center: beside the bell, over the window's bottom left corner. Its notices are
-   `.notice`s, laid flat in a list. */
-.notices-center {
-  position: absolute;
-  left: var(--navigation-bar-width);
-  bottom: var(--island-gap);
-  z-index: 25;
-  display: flex;
-  flex-direction: column;
-  width: var(--popup-width);
-  max-height: 60%;
-  /* Opens and closes as a notice enters and leaves (`.notice-item`), but quicker: `CLOSE_MS`. */
-  animation: rise-in var(--popup-fade) ease-out;
-  transition:
-    opacity var(--popup-fade) ease-out,
-    transform var(--popup-fade) ease-out;
-}
-
-.notices-center.closing {
-  opacity: 0;
-  transform: translateY(16px);
-  pointer-events: none;
-}
-
-/* Its title and buttons stand as far in as the rows' icons and buttons below, as a section's do:
-   `.popup-items`' margin, then a row's margin and padding. */
-.notices-center > .section-header {
-  padding: 0 calc(var(--menu-padding-inline) + 4px + 8px);
-  border-bottom: 1px solid var(--tet-app-border);
-}
-
-/* Inside the box's rounded corners, or a hovered or active last row would cover them. */
-.popup-items {
-  overflow-y: auto;
-  margin: var(--menu-padding-block) var(--menu-padding-inline);
-  border-radius: 0 0 calc(var(--border-radius) - 1px) calc(var(--border-radius) - 1px);
-}
-
-.notices-center .notice {
+/* The notification center, a lane: its notices are `.notice`s, laid flat on the section. */
+.notice-list .notice {
   width: auto;
+  margin: 0;
   border: none;
+  color: inherit;
+  background: none;
 }
 
 /* A notice of several lines grows with them, its icon and buttons level with the first, where a
    one-line row centres them. `:where` keeps the specificity below `.notice-item.leaving > .notice`,
    whose padding must win while it leaves. */
-.notices-center .notice:where(:not(.session)) {
+.notice-list .notice:where(:not(.session)) {
   height: auto;
   align-items: flex-start;
   padding-top: 4px;
@@ -4260,7 +4226,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 }
 
 /* What was listed when the center opened comes with the center itself. */
-.notices-center .notice-item:not(.entering) {
+.notice-list .notice-item:not(.entering) {
   animation: none;
 }
 

@@ -13,7 +13,7 @@ import { notify } from "../ui/Notices";
 import { Section } from "../ui/Section";
 import { clearTerminalOutput, hasTerminal, isTabAnnotating, resetMouseModes, setAnnotating } from "./terminal-views";
 import { editorLabel, keepMoved, kindOf, paneTabKind, terminalLabel, type PaneTab, type PaneTabKind } from "./pane-tab";
-import { LINK_FACES, setTabDrag, tabFace, TabIcon } from "./tab-face";
+import { LINK_FACES, setTabDrag, tabFace, TabIcon, TabStatus } from "./tab-face";
 import { useEditorBusy } from "../editor/EditorHost";
 import { openContactTab, openTrackedTab, type OpenEditor } from "../editor/editor-tab";
 import { getEditorSnapshot, keepEditor } from "../editor/editor-views";
@@ -453,6 +453,8 @@ export const TabList = memo(function TabList({
                   <IconButton title={face.closeTitle} isolated onClick={() => void closeTabs([tab.tabId])}>
                     <CloseIcon />
                   </IconButton>
+                  {/* Last, so it stays in place as the hover brings the close button. */}
+                  <TabStatus face={face} />
                 </div>
               );
             })}

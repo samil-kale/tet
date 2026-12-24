@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useCallback } from "react";
 import { LANES, type Lane } from "../../shared/types/settings";
 import { shortcutLabel, type ShortcutId } from "../shortcuts";
 import { IconButton } from "../ui/IconButton";
@@ -11,14 +11,18 @@ import {
   GearIcon,
   GitIcon,
   IssuesIcon,
-  ProjectsIcon,
   SquareTerminalIcon,
   type IconProps,
 } from "../ui/icons";
 
-/** The lane toggles' icons and labels, drawn in `LANES`' fixed order. */
-const LANE_TOGGLES: Record<Lane, { title: string; shortcut?: ShortcutId; Icon: (props: IconProps) => React.ReactNode }> = {
-  projects: { title: "Projects", shortcut: "toggleProjects", Icon: ProjectsIcon },
+/** The lanes with a toggle at the bar's top, in `LANES`' fixed order; Notifications has the bell. */
+const TOGGLED_LANES = LANES.right.filter((lane) => lane !== "notifications");
+
+/** Their toggles' icons and labels. */
+const LANE_TOGGLES: Record<
+  (typeof TOGGLED_LANES)[number],
+  { title: string; shortcut?: ShortcutId; Icon: (props: IconProps) => React.ReactNode }
+> = {
   git: { title: "Git", shortcut: "toggleGit", Icon: GitIcon },
   files: { title: "Files", shortcut: "toggleFiles", Icon: FilesIcon },
   issues: { title: "Issues", shortcut: "toggleIssues", Icon: IssuesIcon },
@@ -28,8 +32,8 @@ const LANE_TOGGLES: Record<Lane, { title: string; shortcut?: ShortcutId; Icon: (
   archive: { title: "Archive", shortcut: "toggleArchive", Icon: ArchiveIcon },
 };
 
-/** The lane toggles and settings, full height at the window's left edge (VS Code's Activity Bar);
- *  settings sits right after the lane toggles. A lane the active project has nothing for is left out. */
+/** The right lanes' toggles, full height at the window's right edge (VS Code's Activity Bar), at its
+ *  foot settings and below it the bell. A lane the active project has nothing for is left out. */
 export const NavigationBar = memo(function NavigationBar({
   shownLane,
   hiddenLanes,
@@ -42,9 +46,10 @@ export const NavigationBar = memo(function NavigationBar({
   onToggleLane: (lane: Lane) => void;
   onOpenSettings: () => void;
 }) {
+  const toggleNotifications = useCallback(() => onToggleLane("notifications"), [onToggleLane]);
   return (
     <div className="navigation-bar">
-      {LANES.filter((lane) => !hiddenLanes.includes(lane)).map((lane) => {
+      {TOGGLED_LANES.filter((lane) => !hiddenLanes.includes(lane)).map((lane) => {
         const { title, shortcut, Icon } = LANE_TOGGLES[lane];
         return (
           <IconButton
@@ -57,10 +62,10 @@ export const NavigationBar = memo(function NavigationBar({
           </IconButton>
         );
       })}
-      <IconButton title={`Settings (${shortcutLabel("settings")})`} onClick={onOpenSettings}>
+      <IconButton className="navigation-bar-settings" title={`Settings (${shortcutLabel("settings")})`} onClick={onOpenSettings}>
         <GearIcon />
       </IconButton>
-      <NoticesButton />
+      <NoticesButton active={shownLane === "notifications"} onToggle={toggleNotifications} />
     </div>
   );
 });

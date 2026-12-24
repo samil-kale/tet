@@ -1,11 +1,9 @@
 import { LinkifyIt } from "linkify-it";
 import { Fragment, memo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { AgentId } from "../../shared/types/agents";
 import type { Notice, NoticeMark, NoticeProgress, NoticeSeverity } from "../../shared/types/app";
 import { refKeyOf, type ProjectRef } from "../../shared/types/project";
 import type { TrackedRef } from "../../shared/types/providers";
-import { isWorking } from "../../shared/types/terminals";
 import type { TabDescriptor, TabRef } from "../../shared/types/terminals";
 import { AgentIcon } from "./agent-icons";
 import { CopyLinkButton } from "./CopyLinkButton";
@@ -13,7 +11,6 @@ import { CloseIcon, SeverityIcon } from "./icons";
 import { TabMark } from "./TabMark";
 import { ProgressBar } from "./ProgressBar";
 import { createStore, useStore } from "./store";
-import { CLOSE_MS } from "./use-closing";
 import { useTopDialog } from "./window-covered";
 
 /** VS Code's durations. */
@@ -34,9 +31,8 @@ export interface ShownNotice extends Omit<Notice, "toast"> {
   toast: boolean;
   /** Seen in the notification center. */
   read: boolean;
-  /** Fading out of the notification center, removed once it has. `center`: the last one, which takes
-   *  the whole center along. */
-  leaving?: "item" | "center";
+  /** Fading out of the notification center, removed once it has. */
+  leaving?: true;
   /** Its toast fading out; the entry stays in the notification center. */
   dismissing?: true;
   /** A progress notice's (`showProgress`). */
@@ -48,14 +44,12 @@ export interface ShownNotice extends Omit<Notice, "toast"> {
  * other view keeps a message of its own. A plain function, not a hook or prop, so anything anywhere
  * can report without a threaded callback, modelled on VS Code's `window.showErrorMessage`. The main
  * process says things through `app:notice`. Every notice stays listed in the notification center
- * (`NoticesCenter`) until removed there; the toast is only its first showing.
+ * (the Notifications lane, `NoticeList`) until removed there; the toast is only its first showing.
  */
 const shown = createStore<ShownNotice[]>([]);
-const centerOpen = createStore(false);
-/** Fading out, closed once it has. */
-const centerClosing = createStore(false);
-/** What waits for the notification center to have closed (`closeCenter`). */
-const afterClose: (() => void)[] = [];
+/** Whether the notification center is on screen: a notice arriving then is seen there, read and
+ *  without a toast. */
+let centerShown = false;
 let nextId = 0;
 /** The newest notice when the notification center last opened: a later one enters it with its transition. */
 let newestAtOpen = 0;
@@ -86,66 +80,25 @@ export function listNotices(): ShownNotice[] {
   return shown.get();
 }
 
-export function useCenterClosing(): boolean {
-  return useStore(centerClosing);
-}
-
 /** Listed after the notification center opened, so it enters with its own transition. */
 export function enteredOpenCenter(notice: ShownNotice): boolean {
   return notice.id > newestAtOpen;
 }
 
-export function useCenterOpen(): boolean {
-  return useStore(centerOpen);
-}
-
-/** A notice arriving now is seen in the open notification center: read, with no toast to come with
- *  its closing. One arriving while the center fades out would be missed: unread, with its toast. */
-function seenInCenter(): boolean {
-  return centerOpen.get() && !centerClosing.get();
-}
-
-/** Opening the center reads everything in it and ends the toasts, which it lists from now on. */
-export function toggleCenter(): void {
-  if (centerOpen.get()) {
-    closeCenter();
+/** Showing the center reads everything in it and ends the toasts, which it lists from now on. */
+export function setCenterShown(next: boolean): void {
+  if (next === centerShown) {
+    return;
+  }
+  centerShown = next;
+  if (!next) {
     return;
   }
   newestAtOpen = nextId;
-  centerOpen.set(true);
   hovered = undefined;
   shown.set(
     shown.get().map((notice) => (notice.read && !notice.toast ? notice : { ...notice, read: true, toast: false, dismissing: undefined })),
   );
-}
-
-/**
- * Every way of closing the notification center fades it out whole, in `CLOSE_MS`; `then` runs once
- * it is closed (at once, if it is not open).
- */
-export function closeCenter(then?: () => void): void {
-  if (then) {
-    afterClose.push(then);
-  }
-  if (!centerOpen.get()) {
-    runAfterClose();
-    return;
-  }
-  if (centerClosing.get()) {
-    return;
-  }
-  centerClosing.set(true);
-  setTimeout(() => {
-    centerClosing.set(false);
-    centerOpen.set(false);
-    runAfterClose();
-  }, CLOSE_MS);
-}
-
-function runAfterClose(): void {
-  for (const run of afterClose.splice(0)) {
-    run();
-  }
 }
 
 /** What a notice may carry beside its words. */
@@ -181,8 +134,8 @@ function add(severity: NoticeSeverity, message: string, options: NoticeOptions):
     severity,
     title,
     message,
-    toast: toast !== false && !seenInCenter(),
-    read: seenInCenter(),
+    toast: toast !== false && !centerShown,
+    read: centerShown,
     target,
     mark,
     agentId,
@@ -230,7 +183,7 @@ export function showProgress({ key, message, fraction, done }: NoticeProgress): 
         notify("info", message);
       }
     } else if (done) {
-      const ended: ShownNotice = { id: standing.id, severity: "info", message, toast: !seenInCenter(), read: seenInCenter() };
+      const ended: ShownNotice = { id: standing.id, severity: "info", message, toast: !centerShown, read: centerShown };
       shown.set(shown.get().map((notice) => (notice === standing ? ended : notice)));
       scheduleDismiss(standing.id, "info");
       report("info", message);
@@ -247,8 +200,8 @@ export function showProgress({ key, message, fraction, done }: NoticeProgress): 
     id: ++nextId,
     severity: "info",
     message,
-    toast: !seenInCenter(),
-    read: seenInCenter(),
+    toast: !centerShown,
+    read: centerShown,
     progress: { key, fraction },
   };
   shown.set([...shown.get(), entry].slice(-CENTER_MAX));
@@ -298,13 +251,9 @@ export function removeNotice(id: number): void {
   shown.set(shown.get().filter((notice) => notice.id !== id));
 }
 
-/** Removes a notice with its leaving transition; the last one closes the notification center instead. */
+/** Removes a notice with its leaving transition. */
 export function leaveNotice(id: number): void {
-  const last = shown.get().every((notice) => notice.id === id || notice.leaving);
-  shown.set(shown.get().map((notice) => (notice.id === id ? { ...notice, leaving: last ? "center" : "item" } : notice)));
-  if (last) {
-    closeCenter();
-  }
+  shown.set(shown.get().map((notice) => (notice.id === id ? { ...notice, leaving: true } : notice)));
   setTimeout(() => removeNotice(id), LEAVE_MS);
 }
 
@@ -315,14 +264,12 @@ function markStands(mark: NoticeMark, tab: TabDescriptor | undefined): boolean {
       return tab?.finishedAt !== undefined;
     case "waiting":
       return tab?.waitingAt !== undefined;
-    case "working":
-      return tab !== undefined && isWorking(tab);
   }
 }
 
 /**
  * A notice with a `mark` lives as long as its tab's mark: gone once the tab is closed, its question
- * answered, its turn ended or its finished turn seen (a tab on screen is, `useTabMarks`).
+ * answered or its finished turn seen (a tab on screen is, `useTabMarks`).
  */
 export function removeStaleNotices(tabs: Record<string, TabDescriptor[]>): void {
   for (const notice of shown.get()) {
@@ -341,50 +288,14 @@ export function removeStaleNotices(tabs: Record<string, TabDescriptor[]>): void 
   }
 }
 
-/**
- * The working sessions' entries in the notification center, one per tab with the spinner: no toast
- * and not reported (`report`), as a status is not a notice. Listed here, renamed with the tab and
- * ended by `removeStaleNotices` with the spinner.
- */
-export function syncWorkingNotices(working: { target: TabRef; agentId: AgentId; message: string }[]): void {
-  const wanted = new Map(working.map((entry) => [targetKey(entry.target), entry]));
-  const listed = new Set<string>();
-  for (const notice of shown.get()) {
-    if (notice.mark !== "working" || notice.leaving) {
-      continue;
-    }
-    const key = targetKey(notice.target);
-    const entry = wanted.get(key);
-    if (entry && notice.message !== entry.message) {
-      shown.set(shown.get().map((current) => (current === notice ? { ...notice, message: entry.message } : current)));
-    }
-    listed.add(key);
-  }
-  const added = [...wanted]
-    .filter(([key]) => !listed.has(key))
-    .map(([, { target, agentId, message }]): ShownNotice => ({
-      id: ++nextId,
-      severity: "info",
-      message,
-      agentId,
-      toast: false,
-      read: seenInCenter(),
-      target,
-      mark: "working",
-    }));
-  if (added.length > 0) {
-    shown.set([...shown.get(), ...added].slice(-CENTER_MAX));
-  }
-}
-
 /** Whether the user can remove a notice from the notification center: not one that follows its tab's
- *  state (`mark`: a finished turn, a question, a working session). */
+ *  state (`mark`: a finished turn, a question). */
 export function removable(notice: ShownNotice): boolean {
   return !notice.mark;
 }
 
 /** The marks top to bottom, above the Navigation Bar's bell and in the notification center. */
-export const MARK_ORDER: readonly NoticeMark[] = ["working", "waiting", "finished"];
+export const MARK_ORDER: readonly NoticeMark[] = ["waiting", "finished"];
 
 /**
  * The notification center's order: the notices that follow their tab's state first, in
@@ -396,15 +307,9 @@ export function centerOrder(notices: readonly ShownNotice[]): ShownNotice[] {
 }
 
 export function clearNotices(): void {
-  hovered = undefined;
-  // The center fades out whole, the notices in it; one arriving meanwhile stays.
-  const cleared = new Set(
-    shown
-      .get()
-      .filter(removable)
-      .map((notice) => notice.id),
-  );
-  closeCenter(() => shown.set(shown.get().filter((notice) => !cleared.has(notice.id))));
+  for (const notice of shown.get().filter(removable)) {
+    leaveNotice(notice.id);
+  }
 }
 
 /** What a click on a notice opens, in a toast and in the notification center alike. */
@@ -501,13 +406,12 @@ function LinkedMessage({ message }: { message: string }) {
  * Stacked in the bottom right corner, newest at the bottom, removed by their X. A click on one opens
  * what it is about as in the notification center (`noticeOpen`) and takes its toast down, the entry
  * staying in the center. Inside the dialog on top while one is up (`useTopDialog`): outside it they
- * would lie under its dim, inert. None while the notification center is open, which lists them.
+ * would lie under its dim, inert.
  */
 export const Notices = memo(function Notices(openers: NoticeOpeners) {
   const notices = useStore(shown).filter((notice) => notice.toast);
-  const open = useStore(centerOpen);
   const dialog = useTopDialog();
-  if (notices.length === 0 || open) {
+  if (notices.length === 0) {
     return null;
   }
   const stack = (

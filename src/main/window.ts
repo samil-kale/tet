@@ -401,9 +401,9 @@ export class AppWindow {
       windowStatePersistence: true,
       width: 1400,
       height: 900,
-      // The areas' floors summed (--area-min-width twice, --content-min-width, the stacked sections,
-      // title and branch bars); below this something clips.
-      minWidth: 800,
+      // The areas' floors summed (--area-min-width twice, --content-min-width, the Navigation
+      // Bar and the gaps, the stacked sections, title and branch bars); below this something clips.
+      minWidth: 850,
       minHeight: 340,
       // Painted before the first frame in the title bar's color, since the window controls overlay
       // shows at once. Equals --tet-app-background.

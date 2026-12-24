@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLatest } from "./use-latest";
 
-/** How long the notification center or a bar's menu takes to close; the stylesheet's transitions
- *  of their `.closing`. */
+/** How long a bar's menu takes to close; the stylesheet's transition of its `.closing`. */
 export const CLOSE_MS = 100;
 
 /** A view fading out before it goes: `closing` from `close` on, `onClosed` once `CLOSE_MS` have passed,

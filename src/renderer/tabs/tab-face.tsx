@@ -8,7 +8,7 @@ import { editorLabel, kindOf, terminalLabel, type PaneTab } from "./pane-tab";
 import { useEditorPreview, useTrackedLabel } from "../editor/EditorHost";
 import { ChangeRequestIcon, ContactsIcon, FilesIcon, IssuesIcon, ShieldIcon, type IconProps } from "../ui/icons";
 import { contactLabel, useContacts, useShownBy } from "../editor/contact/use-contacts";
-import { TabMark } from "../ui/TabMark";
+import { TabMark, type TabMarkKind } from "../ui/TabMark";
 import { tabMarkOf } from "./tab-marks";
 
 /** Local ISO 8601 date/time to the second, space instead of "T". */
@@ -34,6 +34,8 @@ interface TabFace {
   label: React.ReactNode;
   tooltip: string;
   icon: React.ReactNode;
+  /** A terminal's, at the right edge (`TabStatus`). */
+  mark?: TabMarkKind;
   /** Runs in an sbx sandbox: the shield badge. */
   sandboxed: boolean;
   /** A stopped terminal, drawn dimmed. */
@@ -58,9 +60,9 @@ const ContactTabLabel = memo(function ContactTabLabel({ tabId, contactId }: { ta
 });
 
 /**
- * What a row of the Tabs section and a terminal's bar draw of a tab, by its kind. A terminal's icon
- * gives way to its mark, ranked error/missing > waiting > working > finished ("Turns and tab marks"
- * in AGENTS.md); the sandbox's badge goes over the mark too, as where a tab runs outlasts its turn.
+ * What a row of the Tabs section and a terminal's bar draw of a tab, by its kind. A terminal keeps its
+ * agent's icon and has one mark beside it, ranked error/missing > waiting > working > finished ("Turns
+ * and tab marks" in AGENTS.md).
  */
 export function tabFace(tab: PaneTab, agents: AgentInfo[], waitingTabIds: string[], finishedTabIds: string[]): TabFace {
   const kinded = kindOf(tab);
@@ -85,7 +87,6 @@ export function tabFace(tab: PaneTab, agents: AgentInfo[], waitingTabIds: string
     }
     case "terminal": {
       const terminal = kinded.tab;
-      const mark = tabMarkOf(terminal, waitingTabIds, finishedTabIds);
       const name = agentName(agents, terminal.agentId);
       const tooltip =
         terminal.status === "missing"
@@ -101,7 +102,8 @@ export function tabFace(tab: PaneTab, agents: AgentInfo[], waitingTabIds: string
         // The session title; a session-less agent's name.
         label: <span className="list-label">{terminalLabel(terminal, agents)}</span>,
         tooltip: tooltip.join("\n"),
-        icon: mark ? <TabMark kind={mark} className="line-icon" /> : <AgentIcon agentId={terminal.agentId} className="line-icon" />,
+        icon: <AgentIcon agentId={terminal.agentId} className="line-icon" />,
+        mark: tabMarkOf(terminal, waitingTabIds, finishedTabIds),
         sandboxed: terminal.sandboxed === true,
         inactive: terminal.status === "stopped",
         closeTitle: "Close tab",
@@ -110,7 +112,7 @@ export function tabFace(tab: PaneTab, agents: AgentInfo[], waitingTabIds: string
   }
 }
 
-/** A tab's icon or mark, with the sandbox's badge over it. */
+/** A tab's icon, with the sandbox's badge over it. */
 export function TabIcon({ face }: { face: TabFace }) {
   return (
     <span className="tab-icon-box">
@@ -122,6 +124,17 @@ export function TabIcon({ face }: { face: TabFace }) {
         </>
       )}
     </span>
+  );
+}
+
+/** A tab's mark, at the right edge of its row or bar as on a project's row; nothing without one. */
+export function TabStatus({ face }: { face: TabFace }) {
+  return (
+    face.mark && (
+      <span className="status-icon">
+        <TabMark kind={face.mark} />
+      </span>
+    )
   );
 }
 
