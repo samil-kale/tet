@@ -298,7 +298,7 @@ export function SeverityIcon({ severity, ...props }: IconProps & { severity: Not
   return <Lucide {...props} icon={SEVERITY_ICONS[severity]} />;
 }
 
-/** Lucide's `bell` — the status bar's notification center, drawn a little larger as `ProjectsIcon`
+/** Lucide's `bell` — the notification center's button, drawn a little larger as `ProjectsIcon`
  *  is, and stroked a little heavier. */
 export function BellIcon(props: IconProps) {
   return <Lucide {...props} icon={Bell} extent={17.5} stroke={2.6} />;
@@ -620,7 +620,7 @@ export function SquareSplitHorizontalIcon(props: IconProps) {
   return <Lucide {...props} icon={SquareSplitHorizontal} />;
 }
 
-/** Lucide's `square-terminal` — the status bar's tabs while none is open. */
+/** Lucide's `square-terminal` — the Commands lane. */
 export function SquareTerminalIcon(props: IconProps) {
   return <Lucide {...props} icon={SquareTerminal} />;
 }

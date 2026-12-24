@@ -30,7 +30,6 @@
   --tet-app-background: #161b22;
   --tet-app-border: #30363d;
 
-  --tet-tab-activeBackground: #0d1117;
   /* TET outlines the active tab in the theme's own mark colour, its tab.activeBorderTop. */
   --tet-tab-activeBorder: #f78166;
   --tet-tab-activeForeground: #e6edf3;

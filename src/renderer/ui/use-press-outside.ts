@@ -1,8 +1,8 @@
 import { useEffect, type RefObject } from "react";
 
 /**
- * A press outside `box` closes what it holds, while `enabled`; a press on the status bar's button of
- * class `trigger` does not, as that button toggles it itself.
+ * A press outside `box` closes what it holds, while `enabled`; a press on the button of class
+ * `trigger` does not, as that button toggles it itself.
  */
 export function usePressOutside(box: RefObject<HTMLElement | null>, trigger: string, onClose: () => void, enabled = true): void {
   useEffect(() => {

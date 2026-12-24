@@ -4,24 +4,22 @@ import type { TabMarkKind } from "../ui/TabMark";
 import { sameList } from "../identity";
 
 /** A repository's or worktree's marked sessions by tab id, oldest first: finished out of sight,
- *  waiting on an answer, and starting (so the pane a new agent opens in shows the bar,
- *  `TabArea`'s `startingHere`). `working` excludes a session stopped on a question. Decided in
+ *  and waiting on an answer. `working` excludes a session stopped on a question. Decided in
  *  `useTabMarks`, against what is on screen. */
 export interface RefMarks {
   finished: string[];
   waiting: string[];
-  starting: string[];
   working: boolean;
 }
 
-/** Shared instance, so a pane's props stay identical for a repository or worktree with none. */
+/** Shared instance, so a view's props stay identical for a repository or worktree with none. */
 export const NO_IDS: string[] = [];
 
 /** The two marks main holds per tab, as the time it was set. */
 export type MarkField = "finishedAt" | "waitingAt";
 
 /**
- * Finished or waiting sessions, oldest first — the tab strip's marks and what the project row
+ * Finished or waiting sessions, oldest first — the Tabs section's marks and what the project row
  * steps through. A finished one on screen is left out: nothing there was out of sight. A waiting one
  * stays until it is answered, on screen or not. Decided here, once: main holds the mark but cannot
  * see the screen, and two views must not each decide.
@@ -69,13 +67,6 @@ export function refMarks(tabs: readonly TabDescriptor[], onScreen: readonly stri
     waiting: sameList(
       previous?.waiting,
       markedTabs(tabs, "waitingAt", onScreen).map((tab) => tab.tabId),
-      NO_IDS,
-    ),
-    // The tabs the progress bar is about — runtime being prepared, CLI before its first frame.
-    // Tabs on screen included: the bar is about the pane's own tabs.
-    starting: sameList(
-      previous?.starting,
-      tabs.filter((tab) => tab.starting === true).map((tab) => tab.tabId),
       NO_IDS,
     ),
     working: tabs.some(isWorking),

@@ -9,7 +9,18 @@ import {
   fetchOk,
   ApiError,
 } from "../provider";
-import { headers, isDotcom, issueNodeId, mutate, readIssueNode, readsWithToken, repositoryIds, repositoryOf, sender } from "./api";
+import {
+  headers,
+  isDotcom,
+  issueNodeId,
+  mutate,
+  readIssueNode,
+  readsWithToken,
+  repositoryIds,
+  repositoryHas,
+  repositoryOf,
+  sender,
+} from "./api";
 import { fieldHandlerOf, readExtras, readTarget, updateIssueWrite } from "./fields";
 import {
   assigneesOf,
@@ -93,6 +104,8 @@ export function issuesVariables(path: string, filter: IssueFilter): Record<strin
 }
 
 export const githubIssues: GitProviderIssues = {
+  enabled: ({ host, token, path }) => repositoryHas(sender(host, token), path, "hasIssuesEnabled"),
+
   async list({ host, token, path }, filter, limit, after) {
     const { items, ...rest } = filter.text
       ? await firstNodes<GitHubIssue>(

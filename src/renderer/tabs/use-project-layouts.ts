@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLatest } from "../ui/use-latest";
-import { dropOnStrip as dropOnStripLayout, dropStoredLayout, placeCommandTab, snapTab as snapTabLayout } from "./pane-layout";
+import {
+  appendTab as appendTabLayout,
+  dropStoredLayout,
+  placeCommandTab,
+  reorderTabs as reorderTabsLayout,
+  snapTab as snapTabLayout,
+} from "./pane-layout";
 import type { LayoutTab, PaneId, ProjectLayout, SnapTransition } from "./pane-layout";
 import {
   activateIn,
@@ -21,7 +27,8 @@ interface ProjectLayouts {
   layouts: Record<string, ProjectLayout>;
   activateTab: (refKey: string, tabId: string, paneId?: PaneId) => void;
   snapTab: (refKey: string, tabId: string, transition: SnapTransition) => void;
-  dropOnStrip: (refKey: string, tabId: string, paneId: PaneId, before: string | undefined) => void;
+  appendTab: (refKey: string, tabId: string, paneId: PaneId) => void;
+  reorderTabs: (refKey: string, tabIds: string[]) => void;
   focusPane: (refKey: string, paneId: PaneId) => void;
   placeTab: (refKey: string, tabId: string, command?: string) => void;
 }
@@ -101,16 +108,21 @@ export function useProjectLayouts(tabs: Record<string, LayoutTab[]>, starting: R
     [tabsRef],
   );
 
-  /** A tab dropped on a pane's strip — see `dropOnStrip`. */
-  const dropOnStrip = useCallback(
-    (refKey: string, tabId: string, paneId: PaneId, before: string | undefined) => {
+  /** A new tab, last in the Tabs section — see `appendTab`. */
+  const appendTab = useCallback(
+    (refKey: string, tabId: string, paneId: PaneId) => {
       setLayouts((current) => ({
         ...current,
-        [refKey]: dropOnStripLayout(layoutOf(current, refKey), tabId, paneId, before, tabsRef.current[refKey] ?? []),
+        [refKey]: appendTabLayout(layoutOf(current, refKey), tabId, paneId, tabsRef.current[refKey] ?? []),
       }));
     },
     [tabsRef],
   );
+
+  /** A drag in the Tabs section — see `reorderTabs`. */
+  const reorderTabs = useCallback((refKey: string, tabIds: string[]) => {
+    setLayouts((current) => ({ ...current, [refKey]: reorderTabsLayout(layoutOf(current, refKey), tabIds) }));
+  }, []);
 
   /** A pane taking focus without its active tab changing — a click on its terminal. */
   const focusPane = useCallback((refKey: string, paneId: PaneId) => {
@@ -153,5 +165,5 @@ export function useProjectLayouts(tabs: Record<string, LayoutTab[]>, starting: R
     [],
   );
 
-  return { layouts, activateTab, snapTab, dropOnStrip, focusPane, placeTab };
+  return { layouts, activateTab, snapTab, appendTab, reorderTabs, focusPane, placeTab };
 }

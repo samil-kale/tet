@@ -10,8 +10,8 @@ export interface SwitchTab<T extends string> {
 }
 
 /**
- * The tabs that switch what a view shows (`.switch-tab`), drawn as the tab strip's: the caller's
- * header or bar holds them, since they carry no background of their own beside the active one's.
+ * The tabs that switch what a view shows (`.switch-tab`): the caller's header or bar holds
+ * them, since they carry no background of their own beside the active one's.
  * `locked` holds them all, as a disabled one is.
  */
 export function SwitchTabs<T extends string>({

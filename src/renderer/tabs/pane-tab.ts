@@ -7,7 +7,7 @@ import { keepEditor } from "../editor/editor-views";
 import { baseName } from "../paths";
 import { agentInfo, agentName } from "../ui/use-agents";
 
-/** What a tab strip holds: a repository's or worktree's terminals, then its editor tabs. Told apart
+/** What the Tabs section lists: a repository's or worktree's terminals and its editor tabs. Told apart
  *  by their ids (paneTabKind). */
 export type PaneTab = TabDescriptor | EditorTab;
 

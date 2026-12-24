@@ -3,6 +3,7 @@ import { beforeEach, describe, it } from "node:test";
 import {
   SNAP_TRANSITIONS,
   activateTab,
+  appendTab,
   activeEditorTab,
   collapseClosed,
   collapseEmptied,
@@ -14,12 +15,12 @@ import {
   moveTab,
   normalizeLayout,
   placeCommandTab,
-  dropOnStrip,
   serializeLayout,
   snapTab,
   snapZoneAt,
   tabsOnScreen,
   visibleTabIds,
+  reorderTabs,
 } from "../../src/renderer/tabs/pane-layout";
 import type { ProjectLayout } from "../../src/renderer/tabs/pane-layout";
 import type { TabDescriptor } from "../../src/shared/types/terminals";
@@ -153,7 +154,7 @@ describe("the most recent tab", () => {
   });
 });
 
-describe("the strip's order", () => {
+describe("the order of the tabs", () => {
   const settled = (): ProjectLayout => layoutOf("single", "a", {}, [tab("t1"), tab("t2"), tab("t3")], { a: "t2" });
 
   it("puts a new tab right of its pane's active one, several in the order they came", () => {
@@ -182,33 +183,22 @@ describe("the strip's order", () => {
     assert.equal(normalizeLayout(moved, [...tabs, tab("e1")], tabs, false).order, moved.order);
   });
 
-  it("shows a tab dropped on a strip before another, or behind its pane's last", () => {
+  it("follows a drag, which shows and moves no tab, one not named keeping its place behind", () => {
     const tabs = [tab("t1"), tab("t2"), tab("t3"), tab("t4")];
-    const layout = layoutOf("cols2", "a", { t1: "a", t2: "a", t3: "b", t4: "b" }, tabs);
-    assert.deepEqual(dropOnStrip(layout, "t2", "a", "t1", tabs).order, ["t2", "t1", "t3", "t4"]);
-    assert.deepEqual(dropOnStrip(layout, "t1", "b", "t4", tabs).order, ["t2", "t3", "t1", "t4"], "from another pane");
-    assert.deepEqual(dropOnStrip(layout, "t1", "a", undefined, tabs).order, ["t2", "t1", "t3", "t4"]);
-    assert.deepEqual(dropOnStrip(layout, "t1", "b", undefined, tabs).order, ["t2", "t3", "t4", "t1"]);
-    const shown = dropOnStrip(layout, "t1", "b", "t4", tabs);
-    assert.deepEqual([shown.tabPane.t1, shown.activeTab.b], ["b", "t1"]);
+    const layout = layoutOf("cols2", "a", { t1: "a", t2: "a", t3: "b", t4: "b" }, tabs, { a: "t1", b: "t3" });
+    const dragged = reorderTabs(layout, ["t3", "t1", "t2"]);
+    assert.deepEqual(dragged.order, ["t3", "t1", "t2", "t4"]);
+    assert.deepEqual({ ...dragged, order: layout.order }, layout);
   });
 
-  it("puts a tab new to the strip behind the pane's last, whether its push came first or not", () => {
+  it("puts a tab opened from the plus last, whether its push came first or not", () => {
     const tabs = [tab("t1"), tab("t2"), tab("t3")];
     const withNew = [...tabs, tab("n1")];
-    const ahead = dropOnStrip(settled(), "n1", "a", undefined, tabs);
-    assert.deepEqual(ahead.order, ["t1", "t2", "t3", "n1"]);
+    const ahead = appendTab(settled(), "n1", "a", tabs);
+    assert.deepEqual([ahead.order, ahead.activeTab.a], [["t1", "t2", "t3", "n1"], "n1"]);
     assert.equal(normalizeLayout(ahead, withNew, tabs, false).order, ahead.order);
     const pushed = normalizeLayout(settled(), withNew, tabs, false);
-    assert.deepEqual(dropOnStrip(pushed, "n1", "a", undefined, withNew).order, ["t1", "t2", "t3", "n1"]);
-  });
-
-  it("finds a dropped tab's place before the pane it leaves collapses", () => {
-    const tabs = [tab("t1"), tab("t2"), tab("t3")];
-    const layout = layoutOf("cols2", "a", { t1: "a", t2: "b", t3: "b" }, tabs);
-    const dropped = dropOnStrip(layout, "t1", "b", undefined, tabs);
-    assert.equal(dropped.preset, "single");
-    assert.deepEqual(dropped.order, ["t2", "t3", "t1"]);
+    assert.deepEqual(appendTab(pushed, "n1", "a", withNew).order, ["t1", "t2", "t3", "n1"]);
   });
 
   it("puts a tab moved to another pane right of that pane's active one", () => {

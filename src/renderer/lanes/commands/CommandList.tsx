@@ -138,8 +138,6 @@ function describe(command: ProjectCommand): string {
 interface CommandListProps {
   /** The active repository or worktree; null when no project is open. */
   resolved: ResolvedRef | null;
-  /** Set by the sash above the list. */
-  height: number;
   /** Brings a started command's tab to front in the pane the command last ran in, hence the command
    *  line. By `refKey`. */
   onOpenTab: (refKey: string, tabId: string, command?: string) => void;
@@ -148,7 +146,7 @@ interface CommandListProps {
 /** A project's saved commands, from tet.json in the repository root, so they travel with the
  *  project. Running one opens a terminal tab in the active repository or worktree. One list
  *  serves every project: the active one's. */
-export const CommandList = memo(function CommandList({ resolved, height, onOpenTab }: CommandListProps) {
+export const CommandList = memo(function CommandList({ resolved, onOpenTab }: CommandListProps) {
   const projectId = resolved?.ref.projectId ?? null;
   /** A worktree runs its project's commands but never changes them (tet-json.ts's configRoot). */
   const editable = resolved?.ref.worktree === undefined;
@@ -313,7 +311,6 @@ export const CommandList = memo(function CommandList({ resolved, height, onOpenT
     <Section
       title="Commands"
       count={commands.length}
-      height={height}
       actions={
         editable && (
           <IconButton title="New command" disabled={!projectId} onClick={() => void askAdd()}>

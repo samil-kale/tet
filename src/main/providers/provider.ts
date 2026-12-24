@@ -71,6 +71,8 @@ export interface GitProviderRepository {
 
 /** The repository's issues. */
 export interface GitProviderIssues {
+  /** Whether the repository has issues at all: each can be switched off on its host. */
+  enabled(tracker: Tracker): Promise<boolean>;
   /** At least the first `limit` issues the filter leaves, newest first, from `after` where given (a
    *  page's `after`); every one without a `limit`. */
   list(tracker: Tracker, filter: IssueFilter, limit?: number, after?: string): Promise<ListPage<Issue>>;
@@ -108,6 +110,8 @@ export interface GitProviderIssues {
 export interface GitProviderChangeRequests {
   /** What the host calls a request to merge a branch, and how it writes one's number. */
   readonly kind: ChangeRequestKind;
+  /** As `GitProviderIssues.enabled`. */
+  enabled(tracker: Tracker): Promise<boolean>;
   /** The open one from `head`, a branch of the repository itself, not of a fork; undefined where
    *  there is none. */
   find(tracker: Tracker, head: string): Promise<ChangeRequest | undefined>;

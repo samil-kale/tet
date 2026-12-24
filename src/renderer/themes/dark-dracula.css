@@ -31,7 +31,6 @@
      input's border here. */
   --tet-app-border: #44475a;
 
-  --tet-tab-activeBackground: #282a36;
   /* TET outlines the active tab in the theme's own mark colour, its tab.activeBorderTop. */
   --tet-tab-activeBorder: #ff79c680;
   --tet-tab-activeForeground: #f8f8f2;

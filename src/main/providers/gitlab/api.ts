@@ -36,6 +36,13 @@ export function mutate<T>(send: GraphqlSend, write: Write, selection = ""): Prom
   return sendMutation<T>(send, write, `${selection} errors`);
 }
 
+/** Whether the project has what `field` says is switched on; null where the token may not tell. */
+export async function projectHas(send: GraphqlSend, path: string, field: "issuesEnabled" | "mergeRequestsEnabled"): Promise<boolean> {
+  const query = `query($path: ID!) { project(fullPath: $path) { ${field} } }`;
+  const { project } = (await send(query, { path })) as { project: Record<string, boolean | null> | null };
+  return reached(project, path)[field] !== false;
+}
+
 /** Every node of one of a project's connections, up to the cap; `args` beyond the paging. */
 export function projectNodes<T>(send: GraphqlSend, path: string, connection: string, selection: string, args: string): Promise<T[]> {
   const query = `query($path: ID!, $cursor: String) {

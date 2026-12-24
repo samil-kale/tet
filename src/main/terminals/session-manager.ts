@@ -61,7 +61,7 @@ export interface SessionManagerCallbacks extends RunCallbacks {
   onTabs: (ref: ProjectRef, tabs: TabDescriptor[]) => void;
   /** The archived tabs of this repository or worktree, whole, on every change. */
   onArchived: (ref: ProjectRef, tabs: TabDescriptor[]) => void;
-  /** Whether anything in this repository or worktree is still starting — drives the tab strip's
+  /** Whether anything in this repository or worktree is still starting — drives the Tabs section's
    *  bar. */
   onStartupProgress: (ref: ProjectRef, show: boolean) => void;
 }
@@ -85,7 +85,7 @@ export class TabSessionManager {
   private readonly archived: ArchivedTabs;
   private readonly places: PlaceResolver;
   private readonly runtimes = new Map<AgentId, AgentRuntime>();
-  /** The sessions being deleted, of the strip and the archive: reconcile must not claim them again. */
+  /** The sessions being deleted, of open and archived tabs: reconcile must not claim them again. */
   private readonly removals = new SessionRemovals();
   /** Tabs gone from the UI whose persisted session must still be claimed for deletion. */
   private readonly detachedTabs: TabState[] = [];
@@ -136,7 +136,7 @@ export class TabSessionManager {
       placeOf: (tab) => this.placeOf(tab),
       descriptorsOf: (tabs) => this.descriptorsOf(tabs),
       removals: this.removals,
-      takeOffStrip: (tab) => this.takeOffStrip(tab),
+      takeOut: (tab) => this.takeOut(tab),
       reopened: (tab) => {
         this.tabs.push(tab);
         this.postTabs();
@@ -155,7 +155,7 @@ export class TabSessionManager {
       callbacks,
       {
         tabOf: (tabId) => this.tabOf(tabId),
-        onStrip: (tab) => this.tabs.includes(tab),
+        isOpen: (tab) => this.tabs.includes(tab),
         runtimeFor: (agentId) => this.runtimeFor(agentId),
         canStart: (runtime) => this.canStart(runtime),
         placeOf: (tab) => this.placeOf(tab),
@@ -507,18 +507,18 @@ export class TabSessionManager {
     const elsewhere = ({ agentId, place }: TabState): boolean =>
       agentId === agent.id && place !== undefined && place.sandbox === undefined && place !== host;
     const left = new Set([...this.tabs, ...this.archived.all()].filter(elsewhere));
-    const onStrip = this.tabs.filter((tab) => left.has(tab));
-    for (const { tabId, sessionId } of onStrip) {
+    const isOpen = this.tabs.filter((tab) => left.has(tab));
+    for (const { tabId, sessionId } of isOpen) {
       this.record({ tabId, kind: "closed", sessionId });
     }
     this.tabs = this.tabs.filter((tab) => !left.has(tab));
     this.archived.drop(left);
-    if (onStrip.length > 0) {
+    if (isOpen.length > 0) {
       this.postTabs();
     }
     const outlived = (): void =>
       this.callbacks.onNotice("error", `A closed ${agent.displayName} session is still running, in the folder it was started in.`);
-    await Promise.all(onStrip.flatMap((tab) => this.runs.end(tab, outlived) ?? []));
+    await Promise.all(isOpen.flatMap((tab) => this.runs.end(tab, outlived) ?? []));
     if (!this.disposed && runtime.startable) {
       await this.bringUp(runtime);
     }
@@ -606,7 +606,7 @@ export class TabSessionManager {
     }
   }
 
-  /** Takes the session of the tab, on the strip or archived, off the issue, change request or contact,
+  /** Takes the session of the tab, open or archived, off the issue, change request or contact,
    *  and the link it waits to make. Answers what refused it. */
   unlink(tabId: string, link: LinkRef): ActionResult {
     const tab = this.tabOf(tabId) ?? this.archived.all().find((candidate) => candidate.tabId === tabId);
@@ -826,8 +826,8 @@ export class TabSessionManager {
       : this.archived.keep(tab, tab.sessionId);
   }
 
-  /** ArchiveTarget.takeOffStrip: the tab leaves the strip as closed, its process stopping. */
-  private takeOffStrip(tab: TabState): Promise<void> | undefined {
+  /** ArchiveTarget.takeOut: the tab leaves the open ones as closed, its process stopping. */
+  private takeOut(tab: TabState): Promise<void> | undefined {
     this.record({ tabId: tab.tabId, kind: "closed", sessionId: tab.sessionId });
     this.tabs = this.tabs.filter((candidate) => candidate !== tab);
     this.postTabs();
@@ -859,7 +859,7 @@ export class TabSessionManager {
     this.runs.write(tabId, data);
   }
 
-  /** TabRuns.typeFile, for a tab on the strip waiting for no answer, which typing would give. Answers
+  /** TabRuns.typeFile, for an open tab waiting for no answer, which typing would give. Answers
    *  what refused it, as renameTab does. */
   typeFile(tabId: string, file: InitialFile): ActionResult {
     const tab = this.tabOf(tabId);

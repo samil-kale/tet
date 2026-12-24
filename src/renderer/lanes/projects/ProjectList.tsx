@@ -89,6 +89,8 @@ interface ProjectListProps {
   busy: boolean;
   /** git creates worktrees (Requirements.worktrees); else "Add worktree" says why not. */
   worktreesSupported: boolean;
+  /** Set by the sash below the list; left out, it takes the whole lane. */
+  height?: number;
 }
 
 /** A remote's web page, or null. Takes both git spellings: "git@host:owner/repo.git" and a url
@@ -137,6 +139,7 @@ export const ProjectList = memo(function ProjectList({
   runIn,
   busy,
   worktreesSupported,
+  height,
 }: ProjectListProps) {
   const menu = useContextMenu<ResolvedRef>();
   const [filter, setFilter] = useState("");
@@ -378,6 +381,7 @@ export const ProjectList = memo(function ProjectList({
       title="Projects"
       count={projects.length}
       busy={busy}
+      height={height}
       actions={
         <IconButton title="Add repository" onClick={onAdd}>
           <PlusIcon />

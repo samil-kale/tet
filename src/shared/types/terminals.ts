@@ -65,8 +65,8 @@ export interface TabDescriptor {
   /** Working a turn — reported by the agent at both ends, never read off the TUI. False once the
    *  process has ended. */
   inTurn?: boolean;
-  /** This tab's pane shows the progress bar: runtime being prepared, or CLI before its first frame.
-   *  Read off the session manager's per-tab indicator count at each snapshot. */
+  /** The Tabs section shows the progress bar for it: runtime being prepared, or CLI before its first
+   *  frame. Read off the session manager's per-tab indicator count at each snapshot. */
   starting?: boolean;
   /** Stopped mid-turn on an unanswered question, ms since epoch. Cleared like `finishedAt` and by
    *  either end of a turn. Not a shade of `inTurn`: such a session is *not* working. */
@@ -87,7 +87,7 @@ export interface TabDescriptor {
 }
 
 /** The session linked to one (`LinkRef`), as its tab shows it: its tab in the repository or a
- *  worktree, on the strip or archived. */
+ *  worktree, open or archived. */
 export interface LinkedSession {
   ref: ProjectRef;
   /** The worktree's name; absent for the repository. */

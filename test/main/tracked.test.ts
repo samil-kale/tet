@@ -36,7 +36,7 @@ interface Made {
   sandboxOnly: boolean;
 }
 
-/** A tab manager per ref: its tabs on the strip and archived. */
+/** A tab manager per ref: its tabs open and archived. */
 function depsWith(managers: { ref: ProjectRef; tabs?: TabDescriptor[]; archived?: TabDescriptor[] }[]): {
   deps: Deps;
   made: Made[];
@@ -81,7 +81,7 @@ function opsWith(refusal?: string): Record<TrackedKind, TrackedOps> {
 }
 
 describe("the sessions of a project's issues and change requests", () => {
-  it("are read off the linked tabs of the repository and its worktrees, on the strip or archived", () => {
+  it("are read off the linked tabs of the repository and its worktrees, open or archived", () => {
     const { deps } = depsWith([
       { ref: projectRef("p1"), tabs: [tab("a", { issue: 3 }), tab("b")], archived: [tab("c", { issue: 4, "change-request": 7 })] },
       { ref: projectRef("p1", "k1"), tabs: [tab("d", { "change-request": 8 })] },

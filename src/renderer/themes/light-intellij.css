@@ -29,7 +29,6 @@
   --tet-app-background: #e9eaee;
   --tet-app-border: #dddfe4;
 
-  --tet-tab-activeBackground: #e3ebfe;
   /* TET outlines the active tab in the accent, not in the theme's tab.selected.border.active. */
   --tet-tab-activeBorder: #3871e1;
   --tet-tab-activeForeground: #000000;

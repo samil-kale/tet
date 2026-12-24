@@ -19,10 +19,10 @@ export interface ArchiveTarget {
   descriptorsOf(tabs: readonly TabState[]): TabDescriptor[];
   /** The sessions being deleted, which reconcile must not claim again (the session manager's). */
   removals: SessionRemovals;
-  /** The tab leaves the strip, its process asked to stop: what that stop resolves on, if it has
+  /** The tab leaves the open ones, its process asked to stop: what that stop resolves on, if it has
    *  one. */
-  takeOffStrip(tab: TabState): Promise<void> | undefined;
-  /** The tab goes back at the end of the strip. */
+  takeOut(tab: TabState): Promise<void> | undefined;
+  /** The tab goes back at the end of the open ones. */
   reopened(tab: TabState): void;
   /** The archived tabs, whole, on every change (SessionManagerCallbacks.onArchived). */
   onChanged(tabs: TabDescriptor[]): void;
@@ -83,7 +83,7 @@ export class ArchivedTabs {
   }
 
   /**
-   * Takes a tab off the strip and stops its process, keeping its session (`sessionId`, its own).
+   * Takes a tab out of the open ones and stops its process, keeping its session (`sessionId`, its own).
    * Written down before anything changes, so a refused write leaves the tab as it is. Answers what
    * refused it.
    */
@@ -97,7 +97,7 @@ export class ArchivedTabs {
     } catch (error) {
       return { ok: false, error: `Could not keep the ${this.target.agentOf(tab).displayName} session: ${errorMessage(error)}` };
     }
-    const stopped = this.target.takeOffStrip(tab);
+    const stopped = this.target.takeOut(tab);
     Object.assign(tab, { finishedAt: undefined, openedInTerminal: undefined });
     settleWithoutProcess(tab);
     this.tabs.push(tab);
@@ -114,7 +114,7 @@ export class ArchivedTabs {
     return { ok: true };
   }
 
-  /** Brings an archived tab back at the end of the strip; its session resumes at its first resize,
+  /** Brings an archived tab back at the end of the open ones; its session resumes at its first resize,
    *  as a restored tab's does. Checked first: a session deleted outside TET is dropped instead,
    *  answered rather than left to fail at that resize. */
   async reopen(tabId: string): Promise<ActionResult> {

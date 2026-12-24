@@ -157,7 +157,7 @@ describe("what a transcript's fields are held to", () => {
     assert.throws(() => requireTitle("   "), /non-empty/);
   });
 
-  it("keeps a title to what the tab strip has room for, in one line", () => {
+  it("keeps a title to what a tab's row has room for, in one line", () => {
     assert.equal(truncateTitle("  fix\n\tthe   bug "), "fix the bug");
     const long = truncateTitle("x".repeat(100));
     assert.equal(long.length, 60);

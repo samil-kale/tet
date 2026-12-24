@@ -451,11 +451,11 @@ export interface ControlTerminals {
   closeTabs(tabIds: string[]): Promise<void>;
   /** Why the tab cannot be archived, as far as it shows before trying. */
   archiveRefusal(tabId: string): string | undefined;
-  /** Takes the tab off the strip, keeping its session; answers what refused it. */
+  /** Takes the tab out of the open ones, keeping its session; answers what refused it. */
   archiveTab(tabId: string): ActionResult;
   /** In the archive's own order. */
   archivedSnapshot(): TabDescriptor[];
-  /** Back at the end of the strip; answers what refused it. */
+  /** Back at the end of the open tabs; answers what refused it. */
   reopenArchived(tabId: string): Promise<ActionResult>;
   /** Host paths where the tab sees them, mounted into its sandbox where it would not; unquoted. */
   seenPaths(tabId: string, hostPaths: string[]): Promise<string[]>;

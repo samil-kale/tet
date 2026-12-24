@@ -75,7 +75,7 @@ const whole = (snapshot: EditorSnapshot): EditorSnapshot => snapshot;
 const busy = (snapshot: EditorSnapshot): boolean => snapshot.loading || snapshot.building || snapshot.saving;
 const preview = (snapshot: EditorSnapshot): boolean => snapshot.preview;
 
-/** Whether the tab is the preview tab — the tab strip's italics. */
+/** Whether the tab is the preview tab — its row's italics. */
 export function useEditorPreview(tabId: string): boolean {
   return useEditorStore(tabId, preview);
 }
@@ -92,8 +92,8 @@ export function useTrackedLabel(tabId: string): string | undefined {
 }
 
 /**
- * Any editor tab among `tabs` reading, building or saving — shown by the progress bar of the pane
- * holding them. One subscription for the repository or worktree: a pane's tabs come and go, and
+ * Any editor tab among `tabs` reading, building or saving — shown by the progress bar of the
+ * Tabs section. One subscription for the repository or worktree: its tabs come and go, and
  * hooks can't follow them.
  */
 export function useEditorBusy(ref: ProjectRef, tabs: readonly { tabId: string }[]): boolean {
@@ -113,9 +113,9 @@ interface EditorHostProps {
 }
 
 /**
- * The editor tab: a bar naming the file, then the editor, diff or plain — a Markdown file's preview
- * beside it — the image view or a placeholder, all drawn off the editor's snapshot. The editor and
- * the preview live outside React in `editor-views.ts`, each attached to a childless frame; on a pane
+ * The editor tab: a bar naming the file, which the tab is dragged by (`Pane`), then the editor, diff
+ * or plain — a Markdown file's preview beside it — the image view or a placeholder, all drawn off the
+ * editor's snapshot. The editor and the preview live outside React in `editor-views.ts`, each attached to a childless frame; on a pane
  * move React removes a frame with it inside, and the next host's attach takes it out again.
  */
 export const EditorHost = memo(function EditorHost({ at, tabId, active, visible, focused }: EditorHostProps) {
@@ -234,7 +234,7 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
 
   return (
     <div className={`editor-tab${active ? "" : " hidden"}`} onKeyDown={onKeyDown}>
-      <div className="editor-bar">
+      <div className="editor-bar" draggable>
         {/* Always there, so the path doesn't shift for a read-only file. */}
         <div className="toolbar editor-bar-actions">
           <IconButton

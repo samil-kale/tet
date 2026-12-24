@@ -8,7 +8,7 @@ import {
   allNodes,
   ownTotal,
 } from "../provider";
-import { sender, repositoryOf, repositoryIds, mutate, readPullRequestNode, pullRequestName } from "./api";
+import { sender, repositoryHas, repositoryOf, repositoryIds, mutate, readPullRequestNode, pullRequestName } from "./api";
 import { pullRequestFields, updatePullRequestWrite } from "./fields";
 import {
   type GitHubPullRequest,
@@ -46,6 +46,8 @@ import {
 
 export const githubChangeRequests: GitProviderChangeRequests = {
   kind: { noun: "pull request", prefix: "#", checks: "checks", selfApproval: false, deletesSourceBranch: false },
+
+  enabled: ({ host, token, path }) => repositoryHas(sender(host, token), path, "hasPullRequestsEnabled"),
 
   async find({ host, token, path }, head) {
     // `headRefName` matches a fork's branch of that name too, so its repository is read alongside.

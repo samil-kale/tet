@@ -127,7 +127,7 @@ export function endTurnQuietly(tab: TabState): void {
 }
 
 /**
- * A tab going back on the strip or into the archive with no process: in no turn, and waiting for its
+ * A tab reopened or going into the archive with no process: in no turn, and waiting for its
  * first fit. Unless it is open in a terminal, as no fit starts it then (`handleResize`): the Restart
  * that `stopped` offers takes the session back.
  */

@@ -13,7 +13,7 @@ a TET theme. A rule that fits one value is a comment at that value, not an entry
   imports every stylesheet and sets `data-theme` from the id, at start and on `app:theme`.
 - `dark-modern.css` is also the bare `:root`, so an unknown id still gets a whole theme.
 - Two surfaces carry the window: `app.background` is its ground (title bar row, Navigation Bar,
-  status bar, the gaps), `editor.background` the islands on it (a lane's sections, the panes). The
+  the gaps), `editor.background` the islands on it (a lane's sections, the panes). The
   ground is a step lighter than the islands in a dark theme and a step darker in a light one, as
   IntelliJ's Islands; a theme whose `sideBar.background` is not deviates (step 5) to a neutral of its
   own palette, and its title bar follows. No line draws an island: its fill alone sets it off.
@@ -26,8 +26,8 @@ a TET theme. A rule that fits one value is a comment at that value, not an entry
 
 ## Names
 
-A variable is `--tet-` and a color name, its dots made dashes (`tab.activeBackground` is
-`--tet-tab-activeBackground`). The name is VS Code's color id, so the id is what to look up in a VS
+A variable is `--tet-` and a color name, its dots made dashes (`tab.activeBorder` is
+`--tet-tab-activeBorder`). The name is VS Code's color id, so the id is what to look up in a VS
 Code theme file or its color registry — except where TET calls a part of the window by its own
 name:
 

@@ -49,8 +49,8 @@ interface Lifecycle {
   heldTab: () => Promise<{ tabId: string; open: () => void }>;
   /** Holds every listing of sessions until `open`. */
   holdLists: () => { open: () => void };
-  /** The tabs on the strip and those archived, by id. */
-  ids: () => { strip: string[]; archived: string[] };
+  /** The open tabs and those archived, by id. */
+  ids: () => { open: string[]; archived: string[] };
   /** Waits for the `count`th process. */
   spawned: (count: number, ms?: number) => Promise<void>;
   tab: (tabId: string) => TabDescriptor | undefined;
@@ -143,7 +143,7 @@ async function withLifecycle(use: (lifecycle: Lifecycle) => Promise<void>): Prom
               return { open: gate.resolve };
             },
             ids: () => ({
-              strip: manager.snapshot().map(({ tabId }) => tabId),
+              open: manager.snapshot().map(({ tabId }) => tabId),
               archived: manager.archivedSnapshot().map(({ tabId }) => tabId),
             }),
             spawned: (count, ms) => eventually(`process ${count}`, () => processes.length === count, ms),
@@ -276,12 +276,12 @@ describe("a tab acted on while a restart's process quits", () => {
 });
 
 describe("a running tab archived", () => {
-  it("by tet-ctl leaves the strip with its session kept, as the window's close does", async () => {
+  it("by tet-ctl leaves the open tabs with its session kept, as the window's close does", async () => {
     await withLifecycle(async ({ manager, runningTab, ids, live }) => {
       const tabId = await runningTab();
       assert.equal(manager.archiveRefusal(tabId), undefined);
       assert.deepEqual(manager.archiveTab(tabId), { ok: true });
-      assert.deepEqual(ids(), { strip: [], archived: [TAB] });
+      assert.deepEqual(ids(), { open: [], archived: [TAB] });
       await eventually("the process quits", () => live() === 0);
     });
   });
@@ -583,12 +583,12 @@ describe("the project's environment profile changed", () => {
       manager.handleResize(shell, 80, 24);
       await spawned(2);
       await moveTo(manager, WORK);
-      assert.deepEqual(ids().strip.sort(), [shell, WORK_TAB].sort());
+      assert.deepEqual(ids().open.sort(), [shell, WORK_TAB].sort());
       assert.equal(processes[0]?.exited, true);
       await spawned(3);
       assert.equal(tab(shell)?.status, "running", "restarted for the variables");
       await moveTo(manager, {});
-      assert.deepEqual(ids().strip.sort(), [shell, TAB].sort());
+      assert.deepEqual(ids().open.sort(), [shell, TAB].sort());
       assert.deepEqual(log, []);
     });
   });
@@ -596,12 +596,12 @@ describe("the project's environment profile changed", () => {
   it("keeps the old home's sessions archived, out of the list until it is the project's again", async () => {
     await withLifecycle(async ({ manager, runningTab, ids }) => {
       await manager.closeKeepingSessions([await runningTab()]);
-      assert.deepEqual(ids(), { strip: [], archived: [TAB] });
+      assert.deepEqual(ids(), { open: [], archived: [TAB] });
       await moveTo(manager, WORK);
-      assert.deepEqual(ids(), { strip: [WORK_TAB], archived: [] });
+      assert.deepEqual(ids(), { open: [WORK_TAB], archived: [] });
       await moveTo(manager, {});
       assert.deepEqual(ids().archived, [TAB]);
-      assert.ok(!ids().strip.includes(WORK_TAB));
+      assert.ok(!ids().open.includes(WORK_TAB));
     });
   });
 
@@ -632,7 +632,7 @@ describe("the project's environment profile changed", () => {
           processes.map((process) => process.exited),
           [false],
         );
-        assert.deepEqual(ids().strip.sort(), [tabId, WORK_TAB].sort());
+        assert.deepEqual(ids().open.sort(), [tabId, WORK_TAB].sort());
         assert.equal(tab(tabId)?.status, "running");
       });
     } finally {
@@ -646,7 +646,7 @@ describe("the project's environment profile changed", () => {
       setAgentHomes("p", { CODEX_HOME: "work" });
       await manager.profileChanged(["codex"]);
       await spawned(2);
-      assert.deepEqual(ids().strip, [TAB]);
+      assert.deepEqual(ids().open, [TAB]);
     });
   });
 
@@ -654,8 +654,8 @@ describe("the project's environment profile changed", () => {
     await withLifecycle(async ({ manager, runningTab, ids }) => {
       await runningTab();
       await moveTo(manager, EMPTY);
-      assert.equal(ids().strip.length, 1);
-      assert.notEqual(ids().strip[0], TAB);
+      assert.equal(ids().open.length, 1);
+      assert.notEqual(ids().open[0], TAB);
     });
   });
 
@@ -679,7 +679,7 @@ describe("the project's environment profile changed", () => {
       open();
       await sleep(SETTLE_MS);
       assert.equal(processes.length, 0);
-      assert.deepEqual(ids().strip, [WORK_TAB]);
+      assert.deepEqual(ids().open, [WORK_TAB]);
     });
   });
 
@@ -696,7 +696,7 @@ describe("the project's environment profile changed", () => {
       open();
       await moved;
       await spawned(2);
-      assert.deepEqual(ids().strip.sort(), [tabId, WORK_TAB].sort());
+      assert.deepEqual(ids().open.sort(), [tabId, WORK_TAB].sort());
     });
   });
 
@@ -709,7 +709,7 @@ describe("the project's environment profile changed", () => {
       assert.equal(tab(TAB)?.openedInTerminal, true);
       assert.equal(processes.length, 0);
       await moveTo(manager, WORK);
-      assert.deepEqual(ids().strip, [WORK_TAB]);
+      assert.deepEqual(ids().open, [WORK_TAB]);
     });
   });
 
@@ -719,10 +719,10 @@ describe("the project's environment profile changed", () => {
       await runningTab();
       await manager.profileChanged([]);
       assert.match(notices.join(), /still running/);
-      assert.deepEqual(ids().strip, [TAB]);
+      assert.deepEqual(ids().open, [TAB]);
       assert.equal(processes.length, 1);
       await moveTo(manager, WORK);
-      assert.deepEqual(ids().strip, [WORK_TAB]);
+      assert.deepEqual(ids().open, [WORK_TAB]);
       assert.equal(notices.length, 2);
     });
   });

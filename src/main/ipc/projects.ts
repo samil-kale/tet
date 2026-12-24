@@ -175,7 +175,7 @@ export function registerProjectsIpc({
 
   handle("providers:cached-repos", (_event, accountId: string): RemoteRepository[] | undefined => repoCache.get(accountId));
 
-  // The projects lane's order, kept for the next start: not kept, only the order is lost.
+  // The project list's order, kept for the next start: not kept, only the order is lost.
   handle("projects:reorder", (_event, projectIds: string[]): void =>
     logFailure("keep the projects' order", () => store.reorder(projectIds)),
   );

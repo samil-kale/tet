@@ -1,7 +1,6 @@
 /**
- * How many things are still starting in a repository or worktree, in all and per tab: the tab
- * strip's bar stays up while any is. With a tab id that tab's pane shows the bar; without
- * (bootstrap) it falls to pane "a". Every acquire needs one release with the same tab id.
+ * How many things are still starting in a repository or worktree, in all and per tab: the Tabs
+ * section's bar stays up while any is. Without a tab id it is the bootstrap's. Every acquire needs one release with the same tab id.
  */
 export class StartIndicators {
   private total = 0;

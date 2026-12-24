@@ -2,6 +2,7 @@ import { memo } from "react";
 import { LANES, type Lane } from "../../shared/types/settings";
 import { shortcutLabel, type ShortcutId } from "../shortcuts";
 import { IconButton } from "../ui/IconButton";
+import { NoticesButton } from "../ui/NoticesButton";
 import {
   ArchiveIcon,
   ChangeRequestIcon,
@@ -11,6 +12,7 @@ import {
   GitIcon,
   IssuesIcon,
   ProjectsIcon,
+  SquareTerminalIcon,
   type IconProps,
 } from "../ui/icons";
 
@@ -22,11 +24,12 @@ const LANE_TOGGLES: Record<Lane, { title: string; shortcut?: ShortcutId; Icon: (
   issues: { title: "Issues", shortcut: "toggleIssues", Icon: IssuesIcon },
   "change-requests": { title: "Pull and Merge Requests", shortcut: "toggleChangeRequests", Icon: ChangeRequestIcon },
   contacts: { title: "Contacts", Icon: ContactsIcon },
+  commands: { title: "Commands", Icon: SquareTerminalIcon },
   archive: { title: "Archive", shortcut: "toggleArchive", Icon: ArchiveIcon },
 };
 
 /** The lane toggles and settings, full height at the window's left edge (VS Code's Activity Bar);
- *  settings sits right after the lane toggles. A lane with nothing to show yet is left out. */
+ *  settings sits right after the lane toggles. A lane the active project has nothing for is left out. */
 export const NavigationBar = memo(function NavigationBar({
   shownLane,
   hiddenLanes,
@@ -34,7 +37,7 @@ export const NavigationBar = memo(function NavigationBar({
   onOpenSettings,
 }: {
   shownLane: Lane | null;
-  /** The lanes that have nothing to show yet. */
+  /** The lanes the active project has nothing for. */
   hiddenLanes: readonly Lane[];
   onToggleLane: (lane: Lane) => void;
   onOpenSettings: () => void;
@@ -57,6 +60,7 @@ export const NavigationBar = memo(function NavigationBar({
       <IconButton title={`Settings (${shortcutLabel("settings")})`} onClick={onOpenSettings}>
         <GearIcon />
       </IconButton>
+      <NoticesButton />
     </div>
   );
 });

@@ -86,8 +86,8 @@ export interface ProjectLayout {
   /** Each pane's own active tab. */
   activeTab: Partial<Record<PaneId, string | null>>;
   /**
-   * Every tab's place in its strip, by tab id, all panes in one list (`inOrder`): moved by a drag
-   * (`dropOnStrip`), a new tab placed beside its pane's active one as VS Code does (`normalizeLayout`).
+   * Every tab's place in the Tabs section, by tab id, all panes in one list (`inOrder`): moved by a
+   * drag (`reorderTabs`), a new tab placed beside its pane's active one as VS Code does (`normalizeLayout`).
    */
   order: string[];
   /**
@@ -117,7 +117,7 @@ export function defaultLayout(): ProjectLayout {
   return { preset: "single", focusedPane: "a", tabPane: {}, activeTab: {}, order: NO_IDS, recent: NO_IDS, commandPane: {} };
 }
 
-/** `tabs` as the strip shows them, by `order`; one it does not hold yet keeps its place behind. */
+/** `tabs` as the Tabs section lists them, by `order`; one it does not hold yet keeps its place behind. */
 export function inOrder<T extends { tabId: string }>(order: readonly string[], tabs: T[]): T[] {
   const rank = new Map(order.map((tabId, index) => [tabId, index]));
   const rankOf = (tab: T): number => rank.get(tab.tabId) ?? order.length;
@@ -178,7 +178,7 @@ export function activeEditorTab(layout: ProjectLayout, editorTabIds: string[], p
 
 /**
  * The tab a pane keeps active once `wanted` (its previous active tab) is gone from `list`, the
- * pane's tabs in the strip's order; `recent` is the layout's.
+ * pane's tabs in `inOrder`'s order; `recent` is the layout's.
  */
 function pickActive(list: LayoutTab[], previousList: LayoutTab[], wanted: string | null | undefined, recent: string[]): string | null {
   if (wanted && list.some((tab) => tab.tabId === wanted)) {
@@ -260,7 +260,7 @@ export function normalizeLayout(layout: ProjectLayout, tabs: LayoutTab[], previo
     }
     placed.add(tab.tabId);
   }
-  // Each list in the strip's order, the previous one by the previous order and assignment: a closed
+  // Each list in `inOrder`'s order, the previous one by the previous order and assignment: a closed
   // tab's is dropped above.
   const listOf = (source: LayoutTab[], assignment: Record<string, PaneId>, sequence: string[], paneId: PaneId): LayoutTab[] =>
     inOrder(
@@ -363,7 +363,7 @@ function retarget(layout: ProjectLayout, preset: SplitPreset, remap: PaneRemap, 
  * arrived in `tabs` (`normalizeLayout` leaves a pending one alone), and its most recent. Focus
  * follows. The source pane falls back as on a close (`pickActive`). A tab new to `order`, or moved
  * to another pane, goes right of `target`'s active one, as VS Code opens one (`normalizeLayout`
- * places one arriving first); a drop on a strip puts it where it fell (`dropOnStrip`).
+ * places one arriving first).
  */
 export function moveTab(layout: ProjectLayout, tabId: string, target: PaneId, tabs: LayoutTab[]): ProjectLayout {
   const source = paneOf(layout, tabId);
@@ -396,25 +396,18 @@ export function moveTab(layout: ProjectLayout, tabId: string, target: PaneId, ta
   };
 }
 
-/**
- * A tab dropped on `paneId`'s strip: shown there as `activateTab` shows it, and put right before
- * `before`, or behind the pane's last tab without one. The last is found first, as the drop's pane
- * may change its letter when the source pane collapses.
- */
-export function dropOnStrip(
-  layout: ProjectLayout,
-  tabId: string,
-  paneId: PaneId,
-  before: string | undefined,
-  tabs: LayoutTab[],
-): ProjectLayout {
-  const last = inOrder(
-    layout.order,
-    tabs.filter((tab) => tab.tabId !== tabId && paneOf(layout, tab.tabId) === paneId),
-  ).at(-1)?.tabId;
+/** A tab opened from the Tabs section's plus: shown in `paneId` as `activateTab` shows it, and last
+ *  in the order. */
+export function appendTab(layout: ProjectLayout, tabId: string, paneId: PaneId, tabs: LayoutTab[]): ProjectLayout {
   const shown = activateTab(layout, tabId, paneId, tabs);
-  const order = before !== undefined ? insertBefore(shown.order, tabId, before) : insertAfter(shown.order, tabId, last);
-  return { ...shown, order: sameIds(shown.order, order) };
+  return { ...shown, order: sameIds(shown.order, insertBefore(shown.order, tabId, undefined)) };
+}
+
+/** The tabs put in the order of `tabIds` by a drag in the Tabs section, which shows none of them
+ *  for it; one `tabIds` does not name yet keeps its place behind. */
+export function reorderTabs(layout: ProjectLayout, tabIds: readonly string[]): ProjectLayout {
+  const named = new Set(tabIds);
+  return { ...layout, order: sameIds(layout.order, [...tabIds, ...layout.order.filter((tabId) => !named.has(tabId))]) };
 }
 
 /** The panes holding at least one of `tabs`, in reading order. */
@@ -679,7 +672,7 @@ const SNAP_STICKY = 0.03;
 
 /**
  * The snap zone under `point` (grid fractions), `active` keeping its margin — only zones the
- * preset has an entry for. Not asked over a tab strip.
+ * preset has an entry for. Not asked over what a terminal takes.
  */
 export function snapZoneAt(
   preset: SplitPreset,
@@ -714,7 +707,7 @@ export function layoutStorageKey(refKey: string, suffix: string): string {
 
 /**
  * What survives a restart, the one record of a repository or worktree, as VS Code keeps its
- * editors': preset, focused pane, and every tab that comes back (`PersistedTab`) in the strip's
+ * editors': preset, focused pane, and every tab that comes back (`PersistedTab`) in the layout's
  * order. An agent's tab is keyed by its *session id* — a new one returns, if at all, under it — an
  * editor tab and a plain shell by their own ids, which they keep (`use-tab-restore.ts`); what cannot
  * return (a saved command, an agent's tab with no session yet) is left out. A shell's output is kept

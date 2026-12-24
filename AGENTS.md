@@ -81,8 +81,8 @@ project's tabs.
   2. `editor/`: the editor tab — monaco + shiki, the tab's model and opening a file in one; in
      `tracked/` an issue's or change request's tab, and what the Issues and change requests sections
      share of them; in `contact/` a contact's tab, and what the Contacts lane shares of it.
-  3. `tabs/`: the tab area — panes, split view, the terminals (xterm, link providers), hosting
-     editor tabs beside them (`pane-tab.ts` tells terminals and editors apart).
+  3. `tabs/`: the Tabs section and the tab area — panes, split view, the terminals (xterm, link
+     providers), hosting editor tabs beside them (`pane-tab.ts` tells terminals and editors apart).
   4. `git/`: running a git action from the views above it (`run-action.ts`), and the questions and
      login every one of them asks alike.
   5. `lanes/` and `dialogs/`, apart from each other. Each lane is a folder of `lanes/` (one per
@@ -264,17 +264,21 @@ per-line decision is for an agent.
 ## UI rules
 
 - **Layout**: the Navigation Bar at the window's left edge (`NavigationBar.tsx`), full height,
-  settings right after the lane toggles; beside it the lanes (`LANES`, in that fixed order), none of
-  them a tab: the projects (with their worktrees, and the Commands), files, git, the project's
-  issues (read from its tracker, written from an issue's tab and the section's new issue, rename and
-  delete), its repository's pull or merge requests (read from its own remote, written from their
-  tab and opened from the section's new one, as from Branches), the contacts (their WhatsApp chats and mails,
-  written to from their tab, one who has not written yet made from the section's new one, left out until WhatsApp is linked or email signed in, in Settings) and the archived tabs (taken off the strip, their
-  sessions kept). Only one is ever shown; the toggles swap it, each closing it on its
-  own click (`use-lanes.ts`). No pinning, no reordering. Which lane is shown and its width are the
-  window's layout storage. The tab strip is the agent, shell and editor tabs of the repository or a
-  worktree — VS Code's preview rule, one preview tab each (`editor-tab.ts`).
-- **Section titles are the screen's, code names the code's**: Projects `ProjectList`, Commands
+  settings right after the lane toggles, at its foot the notifications' bell, their marks above it;
+  beside it the lanes (`LANES`, in that fixed order), none of them a tab: the projects (with their
+  worktrees) and below them the Tabs section, files, git, the project's issues (read from its tracker, written from an issue's tab and the
+  section's new issue, rename and delete), its repository's pull or merge requests (read from its own
+  remote, written from their tab and opened from the section's new one, as from Branches), the contacts
+  (their WhatsApp chats and mails, written to from their tab, one who has not written yet made from the
+  section's new one), the commands and the archived tabs (taken out of the Tabs section, their sessions kept). A
+  lane the active project has nothing for is left out (`App`'s `hiddenLanes`): issues and change
+  requests by what its host has switched on (`tracked.offered`), contacts until WhatsApp is linked or
+  email signed in, in Settings. Only one is ever shown; the toggles swap it, each closing it on its own
+  click (`use-lanes.ts`). No pinning, no reordering. Which lane is shown and its width are the
+  window's layout storage. The Tabs section lists the agent, shell and editor tabs of the active
+  repository or worktree, in one order — VS Code's preview rule, one preview tab each
+  (`editor-tab.ts`); no pane has a tab strip, but every tab a bar naming it (`.editor-bar`).
+- **Section titles are the screen's, code names the code's**: Projects `ProjectList`, Tabs `TabList`, Commands
   `CommandList`, Branches `BranchTree` (its header's button swaps it for Graph `CommitGraph`),
   Local Changes `ChangesList`, Search `FileSearch`, Explorer `Explorer`, Issues `IssueList`, Pull Requests or
   Merge Requests (the host's word) `ChangeRequestList`, Contacts `ContactList` (its header's button
@@ -298,8 +302,8 @@ per-line decision is for an agent.
   folder is opened read-only, so no mail turns seen; a sent mail's copy is all it writes there.
   The box's Note tab sends nothing: a note stands among the messages, never counts as the contact's newest one, goes to an agent as
   a message does, and marks the contact's row until it is done.
-- **Split view**: up to four panes in fixed presets, reached only by dragging a tab onto a snap
-  zone. Every rule is in `src/renderer/tabs/pane-layout.ts`, the state in
+- **Split view**: up to four panes in fixed presets, reached only by dragging a tab's row or its
+  bar onto a snap zone. Every rule is in `src/renderer/tabs/pane-layout.ts`, the state in
   `use-project-layouts.ts`, called from `App`.
 - **Everything the user is told is a notice** — `notify()` (`src/renderer/ui/Notices.tsx`; main
   sends `app:notice`) — **unless a dialog on screen says it** (below). No other view keeps a message
@@ -338,7 +342,7 @@ per-line decision is for an agent.
   rules and exceptions, and how a VS Code theme becomes a TET theme: `src/renderer/themes/THEMES.md`.
 - **Islands on a ground**, IntelliJ's: each section of a lane and each pane is an island
   (`--tet-editor-background`, `--island-radius`), standing `--island-gap` apart on the window's
-  ground (`--tet-app-background`), which the title bar row, the Navigation Bar and the status bar
+  ground (`--tet-app-background`), which the title bar row and the Navigation Bar
   sit on. No line draws an island or parts two: its fill sets it off the ground, the gap parts
   them, and a sash is that gap.
 - **A Markdown text lives in a shadow root** (`markdown-preview.css`), which no rule of `styles.css` reaches: what it shares with the app's look — the pill of a name or label, the task checkbox — is stated there a second time, by design, and a change to one is made to the other.

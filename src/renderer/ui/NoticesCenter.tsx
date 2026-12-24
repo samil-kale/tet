@@ -19,7 +19,7 @@ import {
 import { usePressOutside } from "./use-press-outside";
 
 /**
- * VS Code's notification center, opened by the status bar's button: every notice since it was last
+ * VS Code's notification center, opened by the Navigation Bar's bell: every notice since it was last
  * cleared, toasts and desktop notifications alike, those that follow their tab's state first
  * (`centerOrder`), else newest first. A click on one with a tab shows the tab, on one about an issue
  * or change request opens its tab (`noticeOpen`); the X removes it,
@@ -32,7 +32,7 @@ export const NoticesCenter = memo(function NoticesCenter(openers: NoticeOpeners)
   const notices = useNoticeList();
   const center = useRef<HTMLDivElement>(null);
 
-  usePressOutside(center, "status-bar-notices", closeCenter, open);
+  usePressOutside(center, "notices-button", closeCenter, open);
 
   if (!open) {
     return null;

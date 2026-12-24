@@ -21,7 +21,7 @@ interface BranchTreeProps {
   resolved: ResolvedRef;
   state: RepositoryState;
   branch: BranchActions;
-  /** Makes a repository or worktree of the project active, by its `refKey` — as a projects lane
+  /** Makes a repository or worktree of the project active, by its `refKey` — as a project
    *  row does. */
   onActivateRef: (refKey: string) => void;
   /** The section's pull or merge request (`askChangeRequest`), offered on the checked-out branch's

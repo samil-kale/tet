@@ -9,7 +9,7 @@ const CHOICES: readonly (Lane | "none")[] = [...LANES, "none"];
 
 /** The one lane shown, in a fixed order, and the ways it opens, closes and swaps. */
 interface Lanes {
-  /** The lane shown, or none. */
+  /** The lane shown, or none; projects in place of a hidden one. */
   shownLane: Lane | null;
   width: number;
   setWidth: (size: number) => void;
@@ -18,7 +18,7 @@ interface Lanes {
   slidingLanes: ReadonlySet<Lane>;
   stopSliding: (lane: Lane) => void;
   /** Opens that lane from closed, closes it back if it is already shown, or swaps it in for the
-   *  one shown — without either's slide. */
+   *  one shown — without either's slide. Nothing for a hidden one. */
   toggleLane: (lane: Lane) => void;
   showChanges: (refKey: string) => void;
 }
@@ -26,13 +26,18 @@ interface Lanes {
 /**
  * Which lane is shown and its width are the window's layout storage, as `activeRefKeyRef` is the
  * active repository or worktree, `setActiveRefKey` how a row's git mark makes its own active.
+ * `hiddenLanes` are those the active project has nothing for.
  */
-export function useLanes(activeRefKeyRef: RefObject<string | null>, setActiveRefKey: (refKey: string) => void): Lanes {
+export function useLanes(
+  hiddenLanes: readonly Lane[],
+  activeRefKeyRef: RefObject<string | null>,
+  setActiveRefKey: (refKey: string) => void,
+): Lanes {
   const [choice, setChoice] = useStoredChoice("lanes-shown", CHOICES, "projects");
-  const shownLane = choice === "none" ? null : choice;
+  const shownLane = choice === "none" ? null : hiddenLanes.includes(choice) ? "projects" : choice;
   const [width, setWidth] = useStoredSize("lane-width", 300, MIN_AREA_WIDTH);
   /** Read on a click, so the callbacks stay the same across one. */
-  const live = useLatest({ shownLane });
+  const live = useLatest({ shownLane, hiddenLanes });
 
   const [slidingLanes, setSlidingLanes] = useState<ReadonlySet<Lane>>(() => new Set());
   const stopSliding = useCallback(
@@ -50,7 +55,10 @@ export function useLanes(activeRefKeyRef: RefObject<string | null>, setActiveRef
 
   const toggleLane = useCallback(
     (lane: Lane) => {
-      const { shownLane: shown } = live.current;
+      const { shownLane: shown, hiddenLanes: hidden } = live.current;
+      if (hidden.includes(lane)) {
+        return;
+      }
       setChoice(shown === lane ? "none" : lane);
       // Opening from closed, or closing the one shown: slide. Swapping to a different lane: no
       // transition.

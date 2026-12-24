@@ -13,7 +13,7 @@ import type {
 } from "../../shared/types/providers";
 import type { LinkKind, LinkedSessionsResult } from "../../shared/types/terminals";
 import { markAllSeen, setSeen } from "../store/tracked-seen";
-import { linkedSessions, sendTrackedToAgent } from "../tracked";
+import { linkedSessions, offeredKinds, sendTrackedToAgent } from "../tracked";
 import { logFailure } from "../util/json-file";
 import type { IpcDeps } from "./deps";
 
@@ -21,6 +21,8 @@ import type { IpcDeps } from "./deps";
  *  answering its failure for the caller to notify. */
 export function registerTrackedIpc({ trackedDeps, tracked: ops }: Pick<IpcDeps, "trackedDeps" | "tracked">): void {
   const { dataRoot } = trackedDeps;
+
+  handle("tracked:offered", (_event, projectId: string) => offeredKinds(trackedDeps, projectId));
 
   handle("tracked:read", async (_event, projectId: string, { kind, number }: TrackedRef): Promise<TrackedReadResult> => {
     try {

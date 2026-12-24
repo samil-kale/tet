@@ -34,7 +34,6 @@
      editor group border. */
   --tet-app-border: #30363d;
 
-  --tet-tab-activeBackground: #1b1f27;
   /* TET outlines the active tab in the accent, not in the theme's tab.activeBorder. */
   --tet-tab-activeBorder: #58a6f0;
   --tet-tab-activeForeground: #dde2e9;

@@ -63,6 +63,11 @@ export async function issueTrackerOf(deps: Pick<TrackedDeps, "accounts" | "repos
   return readIssueTracker(deps.accounts, trackerRepository(deps, projectId));
 }
 
+/** Whether the project's tracker has issues switched on. */
+export function issuesEnabled(deps: Pick<TrackedDeps, "accounts" | "repositories">, projectId: string): Promise<boolean> {
+  return onTracker(deps.accounts, trackerRepository(deps, projectId), (provider, tracker) => provider.issues.enabled(tracker));
+}
+
 /** The `issues` of the project's tet.json, where it names one. */
 export function issueSource(deps: Pick<TrackedDeps, "repositories">, projectId: string): Promise<string | undefined> {
   return readIssueSource(trackerRepository(deps, projectId).at.path);

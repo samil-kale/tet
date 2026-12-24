@@ -171,7 +171,6 @@ textarea:focus,
    text overflows (the scroll timeline of its own inline axis). A dropdown's trigger wraps its text
    (`.dropdown-label`), so the fade leaves its border and chevron alone. */
 .titlebar-name,
-.status-bar-tab,
 .list-label,
 .list-extra,
 .list-detail,
@@ -187,7 +186,6 @@ textarea:focus,
 .dropdown-label,
 .dropdown-menu .context-menu-item > span,
 .context-menu.truncating .context-menu-item > span:not(.line-icon),
-.status-list-label,
 .text-box-tools,
 .message-box-file-words,
 .change-request-segment-head > .tracked-none,
@@ -345,14 +343,15 @@ textarea:focus,
   flex-direction: column;
   height: 100%;
   /* Shared measurements, checked against the neighbouring view before inventing one: a bar along
-     an edge is --bar-height (tab strip, title bar, `.section-header`, the editor tab's bar); a line
-     inside an island is a card's 1px --tet-app-border or the tab strip's and the editor tab's bar's
+     an edge is --bar-height (title bar, `.section-header`, the editor tab's bar); a line
+     inside an island is a card's 1px --tet-app-border or the editor tab's bar's
      2px in the ground's colour, and none draws an island; anything that marks or points at something is 1px
      --tet-focusBorder. */
   --bar-height: 40px;
   /* The islands — a lane's sections, the panes — stand this far apart on the window's ground (a
      sash is the gap between two), and their rows and fields this far in from their edges. */
   --island-gap: 6px;
+  --navigation-bar-width: 44px;
   --island-radius: 10px;
   /* How far a terminal stands in from its pane's sides, and so the annotate island's track. The right
      is narrower than the left: no scrollbar sits there to leave room for. */
@@ -390,7 +389,7 @@ textarea:focus,
   --scrollbar-inset: 2px;
   /* The app's scrollbar, and the room `scrollbar-gutter: stable` keeps for it. */
   --scrollbar-width: 7px;
-  /* How far a menu's rows, a dropdown's among them, and a status bar list's stand in from the box's
+  /* How far a menu's rows, a dropdown's among them, stand in from the box's
      edge, before their own inset (`.context-menu-item`). */
   --menu-padding-block: 6px;
   --menu-padding-inline: 2px;
@@ -409,8 +408,7 @@ textarea:focus,
      between two side by side, as IntelliJ's toolbar buttons with their 2px on either side. */
   --action-size: 22px;
   --action-gap: 4px;
-  /* A vertical separator's length: between a text box's formats (`.text-box-separator`), and a
-     tab's drop line (`.tab::before`). */
+  /* A vertical separator's length: between a text box's formats (`.text-box-separator`). */
   --separator-height: 16px;
   /* Secondary text beside the UI font: a header's, a link's, a detail's; the badges smaller. */
   --small-font-size: 12px;
@@ -538,10 +536,10 @@ textarea:focus,
 }
 
 /* Never the list hover colour: invisible on a hovered row, a patch on a selected one. The same for
-   what a toolbar holds besides its icon buttons: the status bar's entries, the Issues filters. An
+   what a toolbar holds besides its icon buttons: the notification center's, the Issues filters. An
    entry that only shows has none. */
 .icon-button:hover:not(:disabled),
-button.status-bar-item:hover,
+.notices-button:hover,
 .filter-chip:hover,
 .filter-chip:has(.filter-chip-trigger.open) {
   background: var(--tet-toolbar-hoverBackground);
@@ -561,24 +559,24 @@ button.status-bar-item:hover,
 
 /* Body ----------------------------------------------------------------------------------- */
 
-/* The ground the islands stand on, a gap off the window's right edge; the Navigation Bar keeps them
-   off its left. */
+/* The ground the islands stand on, a gap off the window's right and bottom edge; the Navigation
+   Bar keeps them off its left. */
 .body {
   display: flex;
   flex: 1;
   min-height: 0;
-  padding-right: var(--island-gap);
+  padding: 0 var(--island-gap) var(--island-gap) 0;
 }
 
-/* The lane toggles and settings, full height at the window's left edge on the ground (VS Code's
-   Activity Bar), its own fixed width, its icons 1.2x the rest of the app's (`--icon-size`) in
+/* The lane toggles and settings, at its foot the notification center's button, full height at the
+   window's left edge on the ground (VS Code's Activity Bar), its own fixed width, its icons 1.2x the rest of the app's (`--icon-size`) in
    IntelliJ's tool window stripe's boxes (`--action-size`). */
 .navigation-bar {
   display: flex;
   flex-direction: column;
   align-items: center;
   flex: none;
-  width: 44px;
+  width: var(--navigation-bar-width);
   padding-top: 2px;
   gap: 6px;
   --icon-size: 17px;
@@ -592,53 +590,30 @@ button.status-bar-item:hover,
   background: var(--tet-toolbar-hoverBackground);
 }
 
+/* The bell under its marks, as wide as the toggles above; in the finished mark's colour while
+   something is unread or an agent's notice stands. */
+.notices-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  gap: 10px;
+  width: var(--action-size);
+  /* Further off the window's bottom edge than the islands. */
+  margin: auto 0 var(--island-gap);
+  padding: calc((var(--action-size) - var(--icon-size)) / 2) 0;
+  border-radius: var(--border-radius);
+}
+
+.notices-button.highlighted {
+  color: var(--tet-tabMark-foreground, var(--tet-focusBorder));
+}
+
 .content {
   position: relative;
   display: flex;
   flex: 1;
   min-width: var(--content-min-width);
-}
-
-/* The window's bottom edge (VS Code's status bar), after `.body`: the active repository or worktree,
-   and its branch. Its icons read smaller than the rest of the app's. Painted in the ground's colour:
-   its lists rise from behind it. */
-.status-bar {
-  /* Above its lists and the notification center, which rise from behind it; below the menus, which
-     may reach over it. */
-  position: relative;
-  z-index: 26;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  flex: none;
-  padding: 3px 8px 3px;
-  font-size: var(--small-font-size);
-  --icon-size: 13px;
-}
-
-.status-bar-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 100%;
-  padding: 0 6px;
-  border-radius: var(--border-radius);
-}
-
-.status-bar-tab {
-  max-width: 240px;
-}
-
-/* The notification center's button, at the right edge; its marks and icon set wider apart than a
-   field's, and in the finished mark's colour while something is unread or an agent's notice stands. */
-.status-bar-notices {
-  margin-left: auto;
-  gap: 10px;
-}
-
-.status-bar-notices.highlighted {
-  color: var(--tet-tabMark-foreground, var(--tet-focusBorder));
 }
 
 /* Project list --------------------------------------------------------------------------- */
@@ -730,7 +705,7 @@ button.status-bar-item:hover,
   color: var(--tet-sectionHeader-foreground);
 }
 
-/* The tab strip's height, so titles and tabs line up. Its title and buttons stand as far in as the
+/* The editor bar's height, so titles and bars line up. Its title and buttons stand as far in as the
    rows' labels and buttons below, which the section's scroller insets. */
 .section-header {
   /* Anchors its `.progress-bar` to the bottom edge. */
@@ -775,14 +750,15 @@ button.status-bar-item:hover,
 
 .project-row,
 .worktree-row,
+.tab-row,
 .archive-row,
 .tracked-row,
 .master-row {
   cursor: pointer;
 }
 
-/* An archived tab's agent icon stands further from its label than the 4px gap of the other rows. */
-.archive-row > .line-icon {
+/* A tab's icon stands further from its label than the 4px gap of the other rows, archived or not. */
+:is(.archive-row > .line-icon, .tab-row > .tab-icon-box) {
   margin-right: 4px;
 }
 
@@ -792,7 +768,7 @@ button.status-bar-item:hover,
 }
 
 /* Being dragged; it stays in place until the drop. A project moves with its worktrees. */
-:is(.project-group, .tab, .list-row, .edit-row).dragging {
+:is(.project-group, .list-row, .edit-row).dragging {
   opacity: 0.5;
 }
 
@@ -1047,14 +1023,13 @@ button.status-bar-item:hover,
 .tree-header,
 .tree-row,
 .repository-row,
-.status-list-item,
 .change-request-check {
   border-block: calc(var(--row-gap) / 2) solid transparent;
   background-clip: padding-box;
 }
 
-/* Every list's rows, one hover and one selection: the lanes', a status bar list's and the
-   notification center's. */
+/* Every list's rows, one hover and one selection: the lanes' and the notification
+   center's. */
 /* `:where` keeps the specificity of the selection rule below, which must win while hovered. */
 .list-row:where(:not(.made-elsewhere, .disabled)):hover,
 .tree-header:hover,
@@ -1062,7 +1037,6 @@ button.status-bar-item:hover,
 /* The Explorer's rows inside the folder a dragged row would be moved into. */
 .tree-row.drop-target,
 .repository-row:hover,
-.status-list-item:hover,
 .notices-center .notice.clickable:hover {
   background-color: var(--tet-list-hoverBackground);
 }
@@ -1071,8 +1045,7 @@ button.status-bar-item:hover,
    background, not a recolored label, which keeps a track badge legible. */
 .list-row.active,
 .tree-row.current,
-.tree-row.selected,
-.status-list-item.active {
+.tree-row.selected {
   background-color: var(--tet-list-activeSelectionBackground);
   color: var(--tet-list-activeSelectionForeground);
 }
@@ -1162,7 +1135,7 @@ button.status-bar-item:hover,
   background: var(--tet-editor-findMatchHighlightBackground);
 }
 
-/* An icon beside text — a tree's, a list's, a tab's, a menu entry's, the status bar's — the size of
+/* An icon beside text — a tree's, a list's, a tab's, a menu entry's — the size of
    every other, as IntelliJ's. */
 .line-icon {
   flex: none;
@@ -2198,7 +2171,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   min-height: 0;
 }
 
-/* One pane, an island: tab strip and body. Relative for `.drag-over`'s overlay; its corners clip what
+/* One pane, an island. Relative for `.drag-over`'s overlay; its corners clip what
    it holds. */
 .pane {
   position: relative;
@@ -2215,7 +2188,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
    row is held over, the pane it would add (at even shares, `PANE_BOXES`), the Archive lane a tab
    is held over and the Issues row it would be linked to.
    Overlays all: a border would shrink the box its children measure, an inset box-shadow's top edge
-   paints behind the opaque tab strip, and panes keep their sizes until the drop, or every pty under
+   paints behind the opaque editor bar, and panes keep their sizes until the drop, or every pty under
    them refits mid-drag. Above the layers beneath them, which xterm's decorations reach 7 of. The
    veil is VS Code's drop-target wash. */
 :is(.pane, .lane-content).drag-over::after,
@@ -2237,58 +2210,6 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 
 .tracked-row.drop-target::after {
   border-radius: var(--border-radius);
-}
-
-/* 1 while tabs lie past the strip's end, down to 0 over the last of its scroll the fade takes up; 0
-   while nothing overflows, its scroll timeline being inactive then. `--tabs-scroll` is the
-   animated value, `--tabs-overflow` follows it through a transition, so a wheel step that lands at
-   the end fades out rather than popping. */
-@property --tabs-scroll {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-
-@property --tabs-overflow {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-
-@keyframes tabs-scroll {
-  from {
-    --tabs-scroll: 1;
-  }
-  to {
-    --tabs-scroll: 0;
-  }
-}
-
-/* Painted in its island's colour: a pane's new-tab menu slides down from behind it. Its line off the
-   tab's content is the ground's colour, as if the island parted there. */
-.tab-strip {
-  /* While more tabs lie past the strip's end they fade out over `--tabs-fade`, gone
-     `--tabs-fade-clear` before their scroller's end, clear of the +. */
-  --tabs-fade: 24px;
-  --tabs-fade-clear: 11px;
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--action-gap);
-  height: var(--bar-height);
-  flex: none;
-  padding: 0 var(--island-gap);
-  background: var(--tet-editor-background);
-  border-bottom: 1px solid var(--tet-app-border);
-  /* `--tabs-scroll` follows the tabs' scroll (`.tabs`). */
-  timeline-scope: --tabs;
-  --tabs-overflow: var(--tabs-scroll);
-  transition: --tabs-overflow 0.15s ease-out;
-  animation: tabs-scroll linear both;
-  animation-timeline: --tabs;
-  /* Ends 2px before the scroller's end: a fractional scroll position never reaches it, and the fade
-     would then still eat the last pixels of the last tab's border. */
-  animation-range: calc(100% - var(--tabs-fade-clear) - var(--tabs-fade) - 2px) calc(100% - 2px);
 }
 
 /* Indeterminate: nothing here reports real progress. `ProgressBar` sets the bit's width, offset,
@@ -2321,39 +2242,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   }
 }
 
-/* Only the tabs scroll: an overflow container would clip the new-tab menu below it. */
-.tabs {
-  display: flex;
-  align-items: center;
-  gap: var(--action-gap);
-  /* Only as wide as its tabs, so the + button sits right behind the last one. */
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  scroll-timeline: --tabs inline;
-  /* Fades out before the +, and keeps a tab scrolled into view clear of the fade. */
-  mask-image: linear-gradient(
-    to left,
-    transparent calc(var(--tabs-overflow) * var(--tabs-fade-clear)),
-    var(--tet-foreground) calc(var(--tabs-overflow) * (var(--tabs-fade-clear) + var(--tabs-fade)))
-  );
-  scroll-padding-inline-end: calc(var(--tabs-fade-clear) + var(--tabs-fade));
-  /* A pixel of scroll past the last tab, taken back from the gap before the +: Chromium rounds the
-     scroll range at a fractional size or scale up to a pixel short of the content's end, which
-     would clip the last tab's border. */
-  padding-inline-end: 1px;
-  margin-inline-end: -1px;
-}
-
-/* Needed too: the ::-webkit-scrollbar rule above outweighs scrollbar-width. */
-.tabs::-webkit-scrollbar {
-  display: none;
-}
-
-/* A tab of the strip, and a switching one (`.switch-tab`, `ui/SwitchTabs.tsx`): a pill on its
-   island, the active one outlined. */
-.tab,
+/* A switching tab (`ui/SwitchTabs.tsx`): a pill on its island, the active one outlined. */
 .switch-tab {
   display: flex;
   align-items: center;
@@ -2364,57 +2253,14 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   border-radius: var(--border-radius);
 }
 
-.tab {
-  /* For its drop lines (`.tab::before`, `.tab::after`). */
-  position: relative;
-  gap: 8px;
-  /* Less on the right: the close button carries room of its own around the glyph. */
-  padding: 0 3px 0 10px;
-  max-width: 300px;
-  cursor: pointer;
-}
-
-/* The active tab, in the strip and a switching one (`.switch-tab`) alike. */
-:is(.tab, .switch-tab).active {
+.switch-tab.active {
   color: var(--tet-tab-activeForeground);
   background: transparent;
   border-color: var(--tet-tab-activeBorder);
 }
 
-:is(.tab, .switch-tab):not(.active):hover {
+.switch-tab:not(.active):hover {
   background: var(--tet-list-hoverBackground);
-}
-
-/* A pane the keyboard is not in outlines its active tab without the accent. */
-.pane:not(.focused) .tab.active {
-  border-color: var(--tet-app-border);
-}
-
-/* No separator parts the tabs: the gap does, and the outline or the hover fill around one. Only
-   where a drag would drop, a line in the accent, in the gap. */
-.tab::before,
-.tab::after {
-  position: absolute;
-  pointer-events: none;
-  top: 50%;
-  width: 1px;
-  height: var(--separator-height);
-  transform: translateY(-50%);
-}
-
-.tab::before {
-  left: -3px;
-}
-
-.tab::after {
-  right: -3px;
-}
-
-.tab.drop-before::before,
-.tab.drop-after::after {
-  content: "";
-  z-index: 1;
-  background: var(--tet-focusBorder);
 }
 
 /* The editor tab's bar boxes its actions (a `.toolbar`) at its start, at the bar's full height, set
@@ -2425,29 +2271,19 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   padding: 0 8px;
 }
 
-.tab-label {
-  overflow: hidden;
-  white-space: nowrap;
-  /* The label's scroll timeline runs only when its text overflows. */
-  animation: tab-label-fade linear both;
-  animation-timeline: scroll(self inline);
-}
-
-@keyframes tab-label-fade {
-  from,
-  to {
-    mask-image: linear-gradient(to left, transparent, var(--tet-foreground) var(--tabs-fade));
-  }
-}
-
-.tab.inactive .tab-label {
+.tab-row.inactive .list-label {
   opacity: 0.6;
   text-decoration: line-through;
 }
 
 /* VS Code's preview editor: the tab the next file replaces. */
-.tab-label.preview {
+.tab-row .list-label.preview {
   font-style: italic;
+}
+
+/* Shown in a pane the keyboard is not in. */
+.tab-row.on-screen:not(:hover) {
+  background-color: color-mix(in srgb, var(--tet-list-activeSelectionBackground) 40%, transparent);
 }
 
 /* Spinner while a turn runs, question mark while it waits, speech bubble once it finished out of
@@ -2511,26 +2347,17 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   stroke-opacity: 0.6;
 }
 
-.tab.active :is(.tab-badge, .tab-badge-ring) {
-  fill: var(--tet-tab-activeBackground);
+.tab-row.active :is(.tab-badge, .tab-badge-ring) {
+  fill: var(--tet-list-activeSelectionBackground);
 }
 
-.tab.active .tab-badge-ring {
-  stroke: var(--tet-tab-activeBackground);
+.tab-row.active .tab-badge-ring {
+  stroke: var(--tet-list-activeSelectionBackground);
 }
 
-.new-tab {
-  display: flex;
-  align-items: center;
-  flex: none;
-  padding-left: 5px;
-}
-
-/* What floats over the window reads alike: the menus, the status bar's lists, the notification
-   center, the toasts, the annotate mode's island and popup, and a contact's large picture. */
+/* What floats over the window reads alike: the menus, the notification center, the toasts, the annotate mode's island and popup, and a contact's large picture. */
 .context-menu,
 .notices-center,
-.status-list,
 .notice,
 .annotate-island,
 .annotate-popup,
@@ -2544,7 +2371,6 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 /* The toasts stack as one box, so `.notices` casts their shadow: each one's would fall on the next. */
 .context-menu,
 .notices-center,
-.status-list,
 .notices,
 .annotate-island,
 .annotate-popup,
@@ -2568,10 +2394,9 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   font-weight: normal;
 }
 
-/* A menu's entry, a status bar list's row, the line of an empty list and a notice in the
+/* A menu's entry, the line of an empty list and a notice in the
    notification center read alike because this box is declared once, shared by the selectors. */
 .context-menu-item,
-.status-list-item,
 .popup-empty,
 .notices-center .notice {
   display: flex;
@@ -2584,12 +2409,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   border-radius: var(--border-radius);
 }
 
-.context-menu-item,
-.status-list-item {
-  cursor: pointer;
-}
-
 .context-menu-item {
+  cursor: pointer;
   white-space: nowrap;
 }
 
@@ -2635,27 +2456,22 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   font-size: 16px;
 }
 
-/* A pane's slides down from behind its tab strip, an issue tab's from behind its bar, and back up,
-   in `CLOSE_MS`. */
-:is(.pane, .editor-tab) > .new-tab-menu {
+/* An issue tab's slides down from behind its bar, and back up, in `CLOSE_MS`. */
+.editor-tab > .new-tab-menu {
   animation: drop-in var(--popup-fade) ease-out;
   transition:
     opacity var(--popup-fade) ease-out,
     transform var(--popup-fade) ease-out;
 }
 
-:is(.pane, .editor-tab) > .new-tab-menu.closing {
+.editor-tab > .new-tab-menu.closing {
   opacity: 0;
   transform: translateY(-16px);
   pointer-events: none;
 }
 
-.pane:has(> .new-tab-menu) > .tab-strip,
 .editor-tab:has(> .new-tab-menu) > .editor-bar {
   z-index: 28;
-}
-
-.editor-tab:has(> .new-tab-menu) > .editor-bar {
   position: relative;
 }
 
@@ -3115,9 +2931,9 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   opacity: 1;
 }
 
-/* No progress bar of its own: that shows in the pane's tab strip, like a starting agent's. Painted
+/* No progress bar of its own: that shows in the Tabs section, like a starting agent's. Painted
    in its island's colour: an issue tab's new-tab menu slides down from behind it. Its line off the
-   editor is the ground's colour, as the tab strip's above it (`.tab-strip`). */
+   editor is the ground's colour, as if the island parted there. */
 .editor-bar {
   display: flex;
   align-items: center;
@@ -3126,6 +2942,13 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   padding: 0 6px;
   background: var(--tet-editor-background);
   border-bottom: 1px solid var(--tet-app-border);
+  /* The tab is dragged by it. */
+  cursor: grab;
+}
+
+/* A terminal's icon, as far from the edge as its title is from it. */
+.editor-bar > .tab-icon-box {
+  margin-left: 10px;
 }
 
 .editor-bar-title {
@@ -3417,7 +3240,6 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   border-bottom: 1px solid var(--tet-app-border);
 }
 
-/* Its tabs stand as a pane's in its strip (`.tab-strip`). */
 .dialog-tabs {
   align-items: center;
   gap: var(--action-gap);
@@ -4227,18 +4049,18 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 
 /* Notices -------------------------------------------------------------------------------- */
 
-/* Over the bottom right corner, so a notice never resizes the panes. Only the notices take the
-   pointer. */
+/* Over the bottom left corner beside the bell, so a notice never resizes the panes. Only the notices
+   take the pointer. */
 .notices {
   position: absolute;
-  right: 10px;
-  bottom: 36px;
+  left: var(--navigation-bar-width);
+  bottom: var(--island-gap);
   /* Above the views and the context menus. Over a dialog they are drawn inside it (Notices). */
   z-index: 28;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  max-width: 100%;
+  align-items: flex-start;
+  max-width: calc(100% - var(--navigation-bar-width));
   border-radius: var(--border-radius);
   pointer-events: none;
 }
@@ -4384,14 +4206,12 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   transition: width 0.2s linear;
 }
 
-/* The notification center: over the right edge, above the status bar (`.status-bar`'s height).
-   Its notices are `.notice`s, laid flat in a list. The status bar's lists have their box,
-   over their button, as wide as their entries, up to `--popup-width`. */
-.notices-center,
-.status-list {
+/* The notification center: beside the bell, over the window's bottom left corner. Its notices are
+   `.notice`s, laid flat in a list. */
+.notices-center {
   position: absolute;
-  right: 10px;
-  bottom: 36px;
+  left: var(--navigation-bar-width);
+  bottom: var(--island-gap);
   z-index: 25;
   display: flex;
   flex-direction: column;
@@ -4404,23 +4224,15 @@ video.message-media::-webkit-media-controls-time-remaining-display {
     transform var(--popup-fade) ease-out;
 }
 
-:is(.notices-center, .status-list).closing {
+.notices-center.closing {
   opacity: 0;
   transform: translateY(16px);
   pointer-events: none;
 }
 
-.status-list {
-  right: auto;
-  left: 6px;
-  width: fit-content;
-  min-width: min(360px, 100vw);
-  max-width: var(--popup-width);
-}
-
 /* Its title and buttons stand as far in as the rows' icons and buttons below, as a section's do:
    `.popup-items`' margin, then a row's margin and padding. */
-:is(.status-list, .notices-center) > .section-header {
+.notices-center > .section-header {
   padding: 0 calc(var(--menu-padding-inline) + 4px + 8px);
   border-bottom: 1px solid var(--tet-app-border);
 }
@@ -4430,12 +4242,6 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   overflow-y: auto;
   margin: var(--menu-padding-block) var(--menu-padding-inline);
   border-radius: 0 0 calc(var(--border-radius) - 1px) calc(var(--border-radius) - 1px);
-}
-
-/* An entry: its icon, then its label. */
-.status-list-item {
-  font-size: var(--tet-font-size);
-  line-height: 22px;
 }
 
 .notices-center .notice {

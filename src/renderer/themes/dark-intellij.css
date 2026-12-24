@@ -29,11 +29,10 @@
 
   --tet-app-background: #2b2d30;
   /* Not the theme's #1e1f22, which is also the tabs' and the terminal's ground, so the line under
-     the tab strip vanishes: its editorGroupHeader.tabsBorder and editorGroup.border, what VS Code
+     the tabs vanishes: its editorGroupHeader.tabsBorder and editorGroup.border, what VS Code
      draws under tabs and between split editors. */
   --tet-app-border: #393b40;
 
-  --tet-tab-activeBackground: #1e1f22;
   /* TET outlines the active tab in the accent, not in the theme's tab.activeBorder. */
   --tet-tab-activeBorder: #3574f0;
   --tet-tab-activeForeground: #dfe1e5;

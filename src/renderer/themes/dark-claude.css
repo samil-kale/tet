@@ -38,7 +38,6 @@
   /* Not the theme's #3e3e38: claude.ai's border, white at 0.1 alpha — as every border below. */
   --tet-app-border: #ffffff1a;
 
-  --tet-tab-activeBackground: #151515;
   --tet-tab-activeBorder: #d87757;
   --tet-tab-activeForeground: #c3c1ba;
   /* Not the theme's #51504a, unreadable on the darker sidebar surface: claude.ai's dimmed text. */

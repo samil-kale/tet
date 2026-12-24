@@ -21,7 +21,7 @@ export class TrackedLinks {
 
   constructor(
     private readonly dataRoot: string,
-    /** Whether the tab is on the strip of its repository or worktree: a closed one waits no more. */
+    /** Whether the tab is open in its repository or worktree: a closed one waits no more. */
     private readonly isOpen: (at: TabRef) => boolean,
     private readonly changed: (projectId: string) => void,
   ) {}

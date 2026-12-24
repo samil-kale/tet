@@ -97,7 +97,7 @@ describe("a notice with a mark", () => {
     assert.deepEqual(seen, []);
   });
 
-  it("is listed above the others, in the order of the status bar's marks", () => {
+  it("is listed above the others, in the order of the marks above the bell", () => {
     turnNotice("done", "a", "finished");
     notify("info", "plain", { toast: false });
     turnNotice("working", "b", "working");

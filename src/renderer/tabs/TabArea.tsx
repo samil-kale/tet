@@ -3,12 +3,11 @@ import { useLatest } from "../ui/use-latest";
 import type { AgentInfo } from "../../shared/types/agents";
 import type { ProjectRef } from "../../shared/types/project";
 import type { TrackedRef } from "../../shared/types/providers";
-import type { LinkRef } from "../../shared/types/terminals";
-import { openContactTab, openTrackedTab, type OpenEditor } from "../editor/editor-tab";
+import { openTrackedTab, type OpenEditor } from "../editor/editor-tab";
 import type { ResolvedRef } from "../resolved-ref";
 import { sameList } from "../identity";
 import { disposeTerminal } from "./terminal-views";
-import { PANE_IDS, inOrder, layoutStorageKey, paneBox, snapZoneAt } from "./pane-layout";
+import { PANE_IDS, inOrder, layoutStorageKey, paneBox, paneOf, snapZoneAt } from "./pane-layout";
 import type { FractionBox, PaneId, ProjectLayout, SnapTransition, SnapZone } from "./pane-layout";
 import { usePersistedShare } from "../ui/layout-storage";
 import { useElementSize } from "../ui/use-element-size";
@@ -59,28 +58,20 @@ function percentStyle(box: FractionBox): { left: string; top: string; width: str
 
 interface TabAreaProps {
   resolved: ResolvedRef;
-  /** This repository's or worktree's tabs, its editor tabs last; drawn in the layout's order.
-   *  Held by App, since the project list needs all. */
+  /** This repository's or worktree's tabs, its editor tabs last. Held by App, since the project list
+   *  needs all. */
   tabs: PaneTab[];
   visible: boolean;
   agents: AgentInfo[];
-  /** Bootstrap's session listing: strip-wide, with no tab to show on, so it falls to pane "a". */
-  externalBusy: boolean;
-  /** By `refKey`, as the layout callbacks below. */
-  onCloseEditors: (refKey: string, tabIds: string[]) => void;
+  finishedTabIds: string[];
+  waitingTabIds: string[];
   /** Opens a file or issue in an editor tab, answering the tab. */
   onOpenEditor: (ref: ProjectRef, path: string, how?: OpenEditor) => string;
   layout: ProjectLayout;
+  /** By `refKey`, as the layout callbacks below. */
   onActivateTab: (refKey: string, tabId: string, paneId?: PaneId) => void;
   onSnapTab: (refKey: string, tabId: string, transition: SnapTransition) => void;
-  onDropOnStrip: (refKey: string, tabId: string, paneId: PaneId, before: string | undefined) => void;
   onFocusPane: (refKey: string, paneId: PaneId) => void;
-  /** Tabs whose finished turn is not yet seen — App decides, this draws. */
-  finishedTabIds: string[];
-  /** Tabs stopped on an unanswered question — App decides, this draws. */
-  waitingTabIds: string[];
-  /** Tabs the progress bar is about, shown on each one's pane. */
-  startingTabIds: string[];
 }
 
 /** One repository's or worktree's tab area: how many panes, how big, which tabs each holds. */
@@ -89,28 +80,21 @@ export const TabArea = memo(function TabArea({
   tabs,
   visible,
   agents,
-  externalBusy,
-  onCloseEditors,
+  finishedTabIds,
+  waitingTabIds,
   onOpenEditor,
   layout,
   onActivateTab,
   onSnapTab,
-  onDropOnStrip,
   onFocusPane,
-  finishedTabIds,
-  waitingTabIds,
-  startingTabIds,
 }: TabAreaProps) {
   /**
    * Mirrored in a ref for the drop handler, which reads it synchronously without becoming a new
-   * callback on each change. The source pane is a ref alone: set on `dragstart`, before any render.
+   * callback on each change.
    */
   const [dragTarget, setDragTargetState] = useState<DragTarget | null>(null);
   const dragTargetRef = useRef<DragTarget | null>(null);
-  const dragSource = useRef<PaneId | null>(null);
   const knownTabs = useRef<PaneTab[]>([]);
-
-  const onCloseEditorsHere = useCallback((tabIds: string[]) => onCloseEditors(resolved.refKey, tabIds), [onCloseEditors, resolved.refKey]);
 
   // Disposed only for a tab gone for good, not one moved to another pane.
   useEffect(() => {
@@ -164,12 +148,9 @@ export const TabArea = memo(function TabArea({
     setDragTargetState(next);
   }, []);
 
-  /** A ref so the drag callbacks stay stable. */
+  /** Refs so the drag callbacks stay stable. */
   const presetRef = useLatest(layout.preset);
-
-  const onDragStart = useCallback((paneId: PaneId) => {
-    dragSource.current = paneId;
-  }, []);
+  const layoutRef = useLatest(layout);
 
   /**
    * Every `dragover`; state changes only with the pane or zone. The pointer becomes grid fractions
@@ -186,8 +167,6 @@ export const TabArea = memo(function TabArea({
         return;
       }
       const grid = gridRef.current?.getBoundingClientRect();
-      // Over a tab strip, a plain move whatever zone lies under it: in cols2 the zones cover all of
-      // b, leaving the strip to drop into b.
       const hit =
         position.noZone || !grid || grid.width === 0 || grid.height === 0
           ? null
@@ -209,11 +188,10 @@ export const TabArea = memo(function TabArea({
   // an Escape.
   const onDragEnd = useCallback(() => {
     setDragTarget(null);
-    dragSource.current = null;
   }, [setDragTarget]);
 
   // A cancelled drag fires neither `drop` nor `dragleave` on the previewed pane, only `dragend` at
-  // its source: a tab, or an archived tab's row beyond the panes.
+  // its source, a row beyond the panes or a tab's bar.
   useEffect(() => {
     window.addEventListener("dragend", onDragEnd);
     return () => window.removeEventListener("dragend", onDragEnd);
@@ -231,28 +209,18 @@ export const TabArea = memo(function TabArea({
     [onSnapTab, resolved.refKey, onActivate],
   );
 
-  /**
-   * The one way a tab is moved — dropped, its menu's "Move to", or new from the plus, which names
-   * no place on the strip. `dragover` never sees the tab id, so a drop joins it with the zone. On a
-   * strip the tab goes where it fell (`dropOnStrip`);
-   * anywhere else a move to another pane places it as a new tab there (`moveTab`). A tab that
-   * changes its place or pane is kept (`keepMoved`); outside a drag it always changes its pane.
-   */
-  const onMoveTab = useCallback(
-    (paneId: PaneId, tabId: string, strip?: { before: string | undefined }) => {
-      const target = dragTargetRef.current;
-      const moved = strip !== undefined || target?.transition != null || dragSource.current !== paneId;
+  /** A tab's row or bar dropped on a pane: `dragover` never sees the tab id, so the drop joins it with
+   *  the zone. A tab that changes its pane is kept (`keepMoved`). */
+  const onDropTab = useCallback(
+    (paneId: PaneId, tabId: string) => {
+      const transition = dragTargetRef.current?.transition ?? null;
       onDragEnd();
-      if (moved) {
+      if (transition !== null || paneOf(layoutRef.current, tabId) !== paneId) {
         keepMoved(tabId);
       }
-      if (strip) {
-        onDropOnStrip(resolved.refKey, tabId, paneId, strip.before);
-      } else {
-        showIn(paneId, tabId, target?.transition ?? null);
-      }
+      showIn(paneId, tabId, transition);
     },
-    [onDragEnd, onDropOnStrip, resolved.refKey, showIn],
+    [onDragEnd, layoutRef, showIn],
   );
 
   /**
@@ -285,20 +253,7 @@ export const TabArea = memo(function TabArea({
     [onDragEnd, onOpenEditor, resolved.ref, showIn],
   );
 
-  /** A tab's "Open Issue", "Open Pull/Merge Request" or "Open Contact": what its session is linked to,
-   *  in the preview tab. */
-  const onOpenLinked = useCallback(
-    ({ kind, number }: LinkRef) => {
-      if (kind === "contact") {
-        openContactTab(onOpenEditor, resolved.ref, number);
-      } else {
-        openTrackedTab(onOpenEditor, resolved.ref, { kind, number });
-      }
-    },
-    [onOpenEditor, resolved.ref],
-  );
-
-  // Each pane's tabs in the strip's order, identity kept when unchanged. Keyed on the fields
+  // Each pane's tabs in the layout's order, identity kept when unchanged. Keyed on the fields
   // `paneOf` and `inOrder` read, not the layout: a selection change must not hand every pane a
   // fresh list.
   const { tabPane, focusedPane, order } = layout;
@@ -317,19 +272,9 @@ export const TabArea = memo(function TabArea({
     return next;
   }, [tabs, tabPane, focusedPane, order]);
 
-  // Whether a pane's *own* tab is starting, apart from pane "a"'s strip-wide reason (`first`).
-  const startingHere = useMemo(() => {
-    const ids = new Set(startingTabIds);
-    const next: Partial<Record<PaneId, boolean>> = {};
-    for (const paneId of PANE_IDS) {
-      next[paneId] = (paneTabs[paneId] ?? NO_TABS).some((tab) => ids.has(tab.tabId));
-    }
-    return next;
-  }, [paneTabs, startingTabIds]);
-
   // Where the drop would land: the pane under the pointer, or a zone's pane the preset already
-  // has. Not the source pane, nor while a zone would switch the preset.
-  const framedPane =
+  // has. Not while a zone would switch the preset.
+  const dragOverPane =
     dragTarget === null
       ? null
       : dragTarget.transition === null
@@ -337,36 +282,27 @@ export const TabArea = memo(function TabArea({
         : dragTarget.transition.preset === layout.preset
           ? dragTarget.transition.target
           : null;
-  const dragOverPane = framedPane !== null && framedPane !== dragSource.current ? framedPane : null;
 
-  const renderPane = (paneId: PaneId, size: { width?: number; height?: number }, first: boolean) => (
+  const renderPane = (paneId: PaneId, size: { width?: number; height?: number }) => (
     <Pane
       key={paneId}
       at={resolved.ref}
-      folder={resolved.path}
       paneId={paneId}
-      preset={layout.preset}
       tabs={paneTabs[paneId] ?? NO_TABS}
       activeTabId={layout.activeTab[paneId] ?? null}
       agents={agents}
+      finishedTabIds={finishedTabIds}
+      waitingTabIds={waitingTabIds}
       visible={visible}
       focused={layout.focusedPane === paneId}
       width={size.width}
       height={size.height}
-      onActivate={onActivate}
       onFocus={onFocus}
-      onCloseEditors={onCloseEditorsHere}
-      finishedTabIds={finishedTabIds}
-      waitingTabIds={waitingTabIds}
-      // Pane "a" also carries the strip-wide reason.
-      busy={(first && externalBusy) || (startingHere[paneId] ?? false)}
       dragOver={dragOverPane === paneId}
-      onDragStart={onDragStart}
       onDragOverChange={onDragOverChange}
-      onMoveTab={onMoveTab}
+      onDropTab={onDropTab}
       onDropArchived={onDropArchived}
       onDropTracked={onDropTracked}
-      onOpenLinked={onOpenLinked}
     />
   );
 
@@ -417,24 +353,24 @@ export const TabArea = memo(function TabArea({
   const renderGrid = () => {
     switch (layout.preset) {
       case "single":
-        return renderPane("a", {}, true);
+        return renderPane("a", {});
       case "cols2":
         return (
           <>
-            {renderPane("a", { width: colPixels }, true)}
+            {renderPane("a", { width: colPixels })}
             {colSash}
-            {renderPane("b", {}, false)}
+            {renderPane("b", {})}
           </>
         );
       case "split-right":
         return (
           <>
-            {renderPane("a", { width: colPixels }, true)}
+            {renderPane("a", { width: colPixels })}
             {colSash}
             <div className="panes-column fill">
-              {renderPane("b", { height: rightRowPixels }, false)}
+              {renderPane("b", { height: rightRowPixels })}
               {rightRowSash}
-              {renderPane("c", {}, false)}
+              {renderPane("c", {})}
             </div>
           </>
         );
@@ -442,15 +378,15 @@ export const TabArea = memo(function TabArea({
         return (
           <>
             <div className="panes-column" style={{ width: colPixels }}>
-              {renderPane("a", { height: leftRowPixels }, true)}
+              {renderPane("a", { height: leftRowPixels })}
               {leftRowSash}
-              {renderPane("c", {}, false)}
+              {renderPane("c", {})}
             </div>
             {colSash}
             <div className="panes-column fill">
-              {renderPane("b", { height: rightRowPixels }, false)}
+              {renderPane("b", { height: rightRowPixels })}
               {rightRowSash}
-              {renderPane("d", {}, false)}
+              {renderPane("d", {})}
             </div>
           </>
         );

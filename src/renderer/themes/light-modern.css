@@ -29,7 +29,6 @@
   /* Not the theme's #f0f1f2 (panel.border): its input.border, #d8d8d866, made opaque. */
   --tet-app-border: #d8d8d8;
 
-  --tet-tab-activeBackground: #ffffff;
   /* TET outlines the active tab in the accent, not in the theme's tab.activeBorder. */
   --tet-tab-activeBorder: #0069cc;
   --tet-tab-activeForeground: #202020;

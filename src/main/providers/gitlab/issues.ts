@@ -10,7 +10,7 @@ import {
   sendDelete,
   fetchOk,
 } from "../provider";
-import { sender, reachedIssue, projectUrl, headers, uploadOf, mutate } from "./api";
+import { sender, projectHas, reachedIssue, projectUrl, headers, uploadOf, mutate } from "./api";
 import { fieldHandlerOf, readExtraWidgets, readTarget } from "./fields";
 import {
   type GitLabIssue,
@@ -28,6 +28,8 @@ import {
 import { ISSUES_QUERY, issuesVariables, LATEST_QUERY, ISSUE_QUERY, NOTES_QUERY } from "./queries";
 
 export const gitlabIssues: GitProviderIssues = {
+  enabled: ({ host, token, path }) => projectHas(sender(host, token), path, "issuesEnabled"),
+
   async list({ host, token, path }, filter, limit, after) {
     const { items, ...rest } = await firstNodes<GitLabIssue>(
       sender(host, token),

@@ -98,7 +98,7 @@ interface Made {
   file: { name: string; content: () => Promise<FetchedContent>; prompt: string };
 }
 
-/** One repository with `tabs` on its strip and `archived` in its archive; the contacts answer `agent`
+/** One repository with `tabs` open and `archived` in its archive; the contacts answer `agent`
  *  and keep `contacts`. */
 function depsWith(
   agent: AgentMessage,

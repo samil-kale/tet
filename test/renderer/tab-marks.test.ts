@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { jumpTarget, markedTabs, nextWorking, NO_IDS, refMarks } from "../../src/renderer/tabs/tab-marks";
 import type { TabDescriptor } from "../../src/shared/types/terminals";
 
-/** tabs/tab-marks.ts: which tabs a project row and the tab strip mark, decided against the screen. */
+/** tabs/tab-marks.ts: which tabs a project row and the Tabs section mark, decided against the screen. */
 
 function tab(tabId: string, fields: Partial<TabDescriptor> = {}): TabDescriptor {
   return { tabId, agentId: "claude", title: "", status: "running", ...fields };
@@ -43,11 +43,6 @@ describe("a repository's marks", () => {
     assert.equal(refMarks([tab("a")], NO_IDS, undefined).working, false);
   });
 
-  it("lists the starting tabs, on screen or not", () => {
-    const marks = refMarks([tab("a", { starting: true }), tab("b"), tab("c", { starting: true })], ["a"], undefined);
-    assert.deepEqual(marks.starting, ["a", "c"]);
-  });
-
   it("keeps a question while its tab is on screen: it stands until answered", () => {
     const tabs = [tab("a", { waitingAt: 5 })];
     assert.deepEqual(refMarks(tabs, ["a"], undefined).waiting, ["a"]);
@@ -58,11 +53,10 @@ describe("a repository's marks", () => {
     const marks = refMarks([tab("a")], NO_IDS, undefined);
     assert.equal(marks.finished, NO_IDS);
     assert.equal(marks.waiting, NO_IDS);
-    assert.equal(marks.starting, NO_IDS);
   });
 
   it("keeps the previous lists where nothing changed, so a pane's props stay identical", () => {
-    const tabs = [tab("a", { finishedAt: 10 }), tab("b", { waitingAt: 20 }), tab("c", { starting: true })];
+    const tabs = [tab("a", { finishedAt: 10 }), tab("b", { waitingAt: 20 })];
     const first = refMarks(tabs, NO_IDS, undefined);
     const again = refMarks(
       tabs.map((entry) => ({ ...entry })),
@@ -71,7 +65,6 @@ describe("a repository's marks", () => {
     );
     assert.equal(again.finished, first.finished);
     assert.equal(again.waiting, first.waiting);
-    assert.equal(again.starting, first.starting);
     const changed = refMarks([...tabs, tab("d", { finishedAt: 30 })], NO_IDS, first);
     assert.notEqual(changed.finished, first.finished);
     assert.equal(changed.waiting, first.waiting);

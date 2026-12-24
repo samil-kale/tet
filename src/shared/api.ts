@@ -263,6 +263,9 @@ export interface TETApi {
    *  each answering its failure for the caller to notify (`issues` and `changeRequests` hold what one
    *  does alone). */
   tracked: {
+    /** Whether the project has issues and change requests: neither without a remote on a host, else
+     *  what its host has switched on. True where that cannot be read. */
+    offered: (projectId: string) => Promise<Record<TrackedKind, boolean>>;
     /** It with its comments, for its tab and as the file a terminal it is dropped on reads. */
     read: (projectId: string, tracked: TrackedRef) => Promise<TrackedReadResult>;
     /** An image of its text that takes the account's token, as a data URL; null for any other. */
@@ -470,7 +473,7 @@ export interface TETApi {
      *  as `tet-ctl issues-link-session` does, taking it off any other of its kind; answers what that
      *  changed, or what refused it. */
     link: (ref: ProjectRef, tabId: string, link: LinkRef) => Promise<LinkResult>;
-    /** Takes the session of the tab, on the strip or archived, off the project's issue, change request
+    /** Takes the session of the tab, open or archived, off the project's issue, change request
      *  or contact; answers what refused it. */
     unlink: (ref: ProjectRef, tabId: string, link: LinkRef) => Promise<ActionResult>;
     /** A tab of `agentId` taking over this tab's session; this tab stays. */
@@ -508,7 +511,7 @@ export interface TETApi {
   archive: {
     /** The archived tabs, newest archived or dragged first. */
     list: (ref: ProjectRef) => Promise<TabDescriptor[]>;
-    /** Brings the archived tab back to the strip, resuming its session. */
+    /** Brings the archived tab back to the open ones, resuming its session. */
     reopen: (ref: ProjectRef, tabId: string) => Promise<ActionResult>;
     /** Renames the session behind an archived tab. */
     rename: (ref: ProjectRef, tabId: string, title: string) => Promise<ActionResult>;

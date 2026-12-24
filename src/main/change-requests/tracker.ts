@@ -45,6 +45,11 @@ export async function changeRequestKind(deps: TrackerDeps, projectId: string): P
   return hostProvider(deps.accounts, remote.host)?.changeRequests.kind;
 }
 
+/** Whether the project's repository has change requests switched on. */
+export function changeRequestsEnabled(deps: TrackerDeps, projectId: string): Promise<boolean> {
+  return onRemote(deps, projectId, (provider, tracker) => provider.changeRequests.enabled(tracker));
+}
+
 /** At least the first `limit` change requests the filter narrows to, from `after` where given; read
  *  from the start, with what the host said of the list just before, so a change made while the list
  *  comes differs from it at the next read. */

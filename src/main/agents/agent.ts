@@ -153,8 +153,8 @@ export interface AgentTerminal {
    */
   initialPromptArgs(prompt: string): string[];
   /**
-   * Factory for a fresh per-session "CLI ready yet" check fed each output chunk; once true, the tab
-   * strip's progress bar hides. Output reaches the terminal throughout. No CLI signals readiness, so
+   * Factory for a fresh per-session "CLI ready yet" check fed each output chunk; once true, the
+   * Tabs section's progress bar hides. Output reaches the terminal throughout. No CLI signals readiness, so
    * this is a per-agent guess at "the first real frame is drawn".
    */
   createIsCliReady(): (chunk: string) => boolean;

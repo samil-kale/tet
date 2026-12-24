@@ -25,7 +25,7 @@ export interface Project {
   envProfile: string;
 }
 
-/** A linked worktree of a project, as the projects lane lists it. */
+/** A linked worktree of a project, as the project list shows it. */
 export type ProjectWorktree = Pick<WorktreeInfo, "path" | "branch" | "key">;
 
 /**

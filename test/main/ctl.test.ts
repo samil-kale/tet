@@ -714,7 +714,7 @@ function deps(): ControlDeps {
       calls.issueAgents.push([refKeyOf(ref), number, agentId, sandboxOnly]);
       return number === 404 ? { ok: false, error: "404 Not Found" } : { ok: true, tab: tab("tab-issue") };
     },
-    // Issue 7 has a session in the repository on the strip, issue 8 an archived one in the worktree;
+    // Issue 7 has a open session in the repository, issue 8 an archived one in the worktree;
     // Mira one in the repository.
     linkedSession: (projectId, { kind, number }) =>
       kind === "contact" && projectId === PROJECT.id && number === 1

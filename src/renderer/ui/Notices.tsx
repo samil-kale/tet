@@ -383,7 +383,7 @@ export function removable(notice: ShownNotice): boolean {
   return !notice.mark;
 }
 
-/** The marks left to right in the status bar's button and top to bottom in the notification center. */
+/** The marks top to bottom, above the Navigation Bar's bell and in the notification center. */
 export const MARK_ORDER: readonly NoticeMark[] = ["working", "waiting", "finished"];
 
 /**

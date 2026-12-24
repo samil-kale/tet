@@ -93,7 +93,7 @@ export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef
   const card = { at, contactId, session, agents, hasTracker, onMediaMenu: mediaMenu.open };
   return (
     <>
-      <div className="editor-bar contact-bar">
+      <div className="editor-bar contact-bar" draggable>
         <div className="toolbar editor-bar-actions">
           <IconButton title="Edit Contact..." onClick={() => void askContactEdits(contact)}>
             <PencilIcon />

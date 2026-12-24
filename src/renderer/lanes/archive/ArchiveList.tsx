@@ -12,7 +12,7 @@ import { agentName, useAgents } from "../../ui/use-agents";
 import { reorder, useDragReorder } from "../../ui/drag-reorder";
 import { useDropTarget } from "../../ui/use-drop-target";
 import type { ResolvedRef } from "../../resolved-ref";
-import { MAX_TITLE_LENGTH } from "../../tabs/Pane";
+import { MAX_TITLE_LENGTH } from "../../tabs/TabList";
 import { ARCHIVED_TAB_DRAG_TYPE, SESSION_TAB_DRAG_TYPE } from "../../tabs/pane-layout";
 import { useArchive } from "./use-archive";
 
@@ -37,9 +37,9 @@ function lastActive({ updatedAt, createdAt }: TabDescriptor) {
 }
 
 /**
- * The tabs taken off the strip with their sessions kept (`tabs.archive`). A row reopens its tab at
- * the end of the strip, or deletes its session for good. A row drags to reorder the list, newest
- * archived on top otherwise; disabled while filtering. A row dragged onto a pane reopens its tab
+ * The tabs taken out of the Tabs section with their sessions kept (`tabs.archive`). A row
+ * reopens its tab at the end of it, or deletes its session for good. A row drags to reorder the list,
+ * newest archived on top otherwise; disabled while filtering. A row dragged onto a pane reopens its tab
  * there, and a tab dropped on the lane is archived. Keyed by repository or worktree by the app.
  */
 export const ArchiveList = memo(function ArchiveList({ resolved, shown, onOpenTab }: ArchiveListProps) {

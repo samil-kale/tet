@@ -63,6 +63,17 @@ export async function repositoryIds(send: GraphqlSend, path: string): Promise<{ 
   return ((await send(query, repositoryOf(path))) as { repository: { id: string; databaseId: number } }).repository;
 }
 
+/** Whether the repository has what `field` says is switched on. */
+export async function repositoryHas(
+  send: GraphqlSend,
+  path: string,
+  field: "hasIssuesEnabled" | "hasPullRequestsEnabled",
+): Promise<boolean> {
+  const query = `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${field} } }`;
+  const { repository } = (await send(query, repositoryOf(path))) as { repository: Record<string, boolean> | null };
+  return reached(repository, path)[field];
+}
+
 /** Every node of one of a repository's connections, up to the cap; `args` beyond the paging. */
 export function repositoryNodes<T>(send: GraphqlSend, path: string, connection: string, selection: string, args = ""): Promise<T[]> {
   const query = `query($owner: String!, $name: String!, $cursor: String) {

@@ -63,8 +63,8 @@ export interface RunCallbacks {
 /** What a tab's process runs on, handed in by the session manager. */
 export interface RunsTarget {
   tabOf(tabId: string): TabState | undefined;
-  /** Whether the tab is on the strip: closed or archived, its process is only ending. */
-  onStrip(tab: TabState): boolean;
+  /** Whether the tab is open: closed or archived, its process is only ending. */
+  isOpen(tab: TabState): boolean;
   runtimeFor(agentId: TabState["agentId"]): AgentRuntime;
   canStart(runtime: AgentRuntime): boolean;
   /** Where the tab runs (TabSessionManager.placeOf). */
@@ -116,7 +116,7 @@ export function removeHandoverCopy(dir: string): void {
  * of their processes.
  */
 export class TabRuns {
-  /** By tab id, of the tabs on the strip, archived, or closing. */
+  /** By tab id, of the tabs open, archived, or closing. */
   private readonly runs = new Map<string, TabRun>();
   /** How often the environment profile changed: a start that began before one read the old one's
    *  variables and home, and is begun again (startTab). */
@@ -238,7 +238,7 @@ export class TabRuns {
         const [stored, account] = await Promise.all([this.storedOf(place.side), this.accountOf(place.side)]);
         const dims = this.runs.get(tabId)?.size;
         // Closed (or opened in a terminal) while the setup ran.
-        const gone = !dims || !this.target.onStrip(tab) || this.sessionOf(tabId) !== undefined || tab.openedInTerminal === true;
+        const gone = !dims || !this.target.isOpen(tab) || this.sessionOf(tabId) !== undefined || tab.openedInTerminal === true;
         outdated = !gone && profileChanges !== this.profileChanges;
         if (gone || outdated) {
           // Nothing reads a copy it made.
@@ -331,7 +331,7 @@ export class TabRuns {
   /** A start that spawned nothing leaves its tab in `error`, unless it was closed or started anew
    *  meanwhile. */
   private failStart(tab: TabState): void {
-    if (this.target.onStrip(tab) && !this.sessionOf(tab.tabId)) {
+    if (this.target.isOpen(tab) && !this.sessionOf(tab.tabId)) {
       this.setTabStatus(tab, "error");
     }
   }
@@ -369,7 +369,7 @@ export class TabRuns {
    * that output reaches nobody.
    */
   private reportOutput(tab: TabState, data: string): void {
-    if (this.target.onStrip(tab)) {
+    if (this.target.isOpen(tab)) {
       this.callbacks.onOutput(this.at.ref, tab.tabId, data);
     }
   }
@@ -463,9 +463,9 @@ export class TabRuns {
         },
         onStatusChange: (status) => {
           // A process whose exit came after `stop()` gave up waiting may have been replaced, its tab
-          // archived and reopened: its status is no longer the tab's. Nor is a tab's off the strip,
+          // archived and reopened: its status is no longer the tab's. Nor is that of one not open,
           // settled by what took it (settleWithoutProcess). The indicator and reconcile are still its.
-          const current = this.target.onStrip(tab) && this.sessionOf(tabId) === session;
+          const current = this.target.isOpen(tab) && this.sessionOf(tabId) === session;
           if (current) {
             this.setTabStatus(tab, status);
           }
@@ -579,7 +579,7 @@ export class TabRuns {
       return this.quit(tab).then((gone) => {
         this.endRun(tabId, "restarting");
         // Closed meanwhile, or started anew by something else: nothing left to start.
-        if (!this.target.onStrip(tab) || this.sessionOf(tabId) !== session) {
+        if (!this.target.isOpen(tab) || this.sessionOf(tabId) !== session) {
           return;
         }
         if (gone === false) {
@@ -635,7 +635,7 @@ export class TabRuns {
     const [gone, stored, account] = await Promise.all([session?.stop(), this.storedOf(side), this.accountOf(side)]);
     const variables = storedEnvOf(side, stored, account);
     // Closed or archived meanwhile: the session is being deleted or kept, nothing resumes it here.
-    if (!this.target.onStrip(tab)) {
+    if (!this.target.isOpen(tab)) {
       tab.openedInTerminal = undefined;
       return;
     }
@@ -672,7 +672,7 @@ export class TabRuns {
   }
 
   /**
-   * A tab leaving the strip, closed or archived: its fit is over, and its process is let go once it
+   * A tab leaving the open ones, closed or archived: its fit is over, and its process is let go once it
    * quit or was given up on (`outlived`). Still listed until then, so a dispose meanwhile stops it. What
    * that resolves on, none where it has no process.
    */

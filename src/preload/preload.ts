@@ -101,6 +101,7 @@ const api: TETApi = {
     merge: (projectId, number, whenChecksPass) => invoke("change-requests:merge", projectId, number, whenChecksPass),
   },
   tracked: {
+    offered: (projectId) => invoke("tracked:offered", projectId),
     read: (projectId, tracked) => invoke("tracked:read", projectId, tracked),
     image: (projectId, kind, source) => invoke("tracked:image", projectId, kind, source),
     comment: (projectId, tracked, body, internal) => invoke("tracked:comment", projectId, tracked, body, internal),

@@ -180,7 +180,7 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
     await close(second);
     // Four at once: the window renders once for several of their shows, so one behind the last may
     // never have been drawn — still "ready", as a process starts on its tab's first fit. The server
-    // takes them in any order; its list is the strip's.
+    // takes them in any order; its list is the Tabs section's.
     const burst = new Set(await Promise.all([run(), run(), run(), run()]));
     const listed = async (): Promise<TabDescriptor[]> => (await tabsOf(project.id)).filter((entry) => burst.has(entry.tabId));
     const activeTab = (await listed()).at(-1)!.tabId;

@@ -7,7 +7,7 @@ import type { HandoverResult, LinkRef, LinkResult, TabDescriptor } from "../../s
 import { notOpenMessage } from "../store/resolved-ref";
 import type { IpcDeps } from "./deps";
 
-/** The tab strip: the terminals themselves, plus what only the renderer knows about its editor
+/** The tabs: the terminals themselves, plus what only the renderer knows about its editor
  *  tabs and shown notices. */
 export function registerTerminalsIpc({ store, tabManagers, records }: Pick<IpcDeps, "store" | "tabManagers" | "records">): void {
   handle("tabs:list", (_event, ref: ProjectRef): TabDescriptor[] => {

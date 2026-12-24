@@ -17,8 +17,8 @@ interface SectionProps {
 }
 
 /**
- * A titled section of a lane — the projects lane's, the git lane's, the files lane's: a header
- * with its title, count and actions, then what it holds, a filter field included where it has one.
+ * A titled section of a lane: a header with its title, count and actions, then what it holds, a
+ * filter field included where it has one.
  */
 export function Section({ title, count, countError, busy, height, actions, children }: SectionProps) {
   return (

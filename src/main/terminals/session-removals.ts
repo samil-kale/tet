@@ -1,7 +1,7 @@
 import { SESSION_REMOVE_DELAY_MS } from "./terminal-session";
 
 /**
- * The sessions of a repository's or worktree's tabs being deleted, of a tab on the strip or archived:
+ * The sessions of a repository's or worktree's tabs being deleted, of an open or an archived one:
  * the session manager's listing (bringUp, reconcile) must not claim one again meanwhile. Owned by the
  * session manager, which hands it to its archived tabs; each deletes its own tabs' sessions through
  * `during`.

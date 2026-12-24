@@ -71,6 +71,7 @@ export interface InvokeChannels {
   "change-requests:filter-options": TETApi["changeRequests"]["filterOptions"];
   "change-requests:approve": TETApi["changeRequests"]["approve"];
   "change-requests:merge": TETApi["changeRequests"]["merge"];
+  "tracked:offered": TETApi["tracked"]["offered"];
   "tracked:read": TETApi["tracked"]["read"];
   "tracked:image": TETApi["tracked"]["image"];
   "tracked:comment": TETApi["tracked"]["comment"];

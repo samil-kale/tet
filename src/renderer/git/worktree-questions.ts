@@ -7,7 +7,7 @@ import { askName, confirm, confirmedFollowUp } from "../ui/Dialog";
 import { named } from "../ui/named";
 
 /**
- * The worktree questions, asked alike from a projects lane row and from the branch tree's
+ * The worktree questions, asked alike from a project row and from the branch tree's
  * Worktrees: each view hands in how it runs a command (`GitRun`: its progress bar, and the failure
  * either notified or handed back to the field it was typed in).
  *

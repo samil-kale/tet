@@ -10,7 +10,7 @@ import {
   ownTotal,
   reached,
 } from "../provider";
-import { sender, mutate, projectUrl, headers } from "./api";
+import { sender, mutate, projectHas, projectUrl, headers } from "./api";
 import { mergeRequestFields } from "./fields";
 import {
   type GitLabMergeRequest,
@@ -49,6 +49,8 @@ export async function readMergeRequest<T>(send: GraphqlSend, path: string, numbe
 
 export const gitlabChangeRequests: GitProviderChangeRequests = {
   kind: { noun: "merge request", prefix: "!", checks: "pipeline", selfApproval: true, deletesSourceBranch: true },
+
+  enabled: ({ host, token, path }) => projectHas(sender(host, token), path, "mergeRequestsEnabled"),
 
   async find({ host, token, path }, head) {
     // A project's merge requests are those into it; one from a fork names its own source project. Paged

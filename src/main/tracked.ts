@@ -5,6 +5,7 @@ import { worktreeName, worktreeOf, type ProjectRef } from "../shared/types/proje
 import { capitalized, trackedFileName, type TrackedKind, type TrackedRef } from "../shared/types/providers";
 import type { HandoverResult, LinkKind, LinkRef, TabDescriptor, LinkedSession } from "../shared/types/terminals";
 import {
+  changeRequestsEnabled,
   changeRequestFieldOptions,
   changeRequestImage,
   changeRequestMarkdown,
@@ -25,15 +26,36 @@ import {
   issueFieldOptions,
   issueImage,
   issuePrompt,
+  issuesEnabled,
   markIssuesSeen,
   readIssue,
   setIssueField,
   updateIssue,
   type TrackedDeps,
 } from "./issues";
-import { issueMarkdown } from "./providers/tracker";
+import { issueMarkdown, NoRemoteError } from "./providers/tracker";
 import { notOpenMessage, PROJECT_NOT_FOUND } from "./store/resolved-ref";
 import type { InitialFile } from "./terminals/tab-state";
+
+/**
+ * Which of the two the project offers, by kind: none without a remote on a host, else what its host
+ * has switched on. What cannot be read counts as offered, as its section tells what keeps it from
+ * being read, a missing account among it.
+ */
+export async function offeredKinds(
+  deps: Pick<TrackedDeps, "accounts" | "repositories">,
+  projectId: string,
+): Promise<Record<TrackedKind, boolean>> {
+  const offered = async (enabled: typeof issuesEnabled): Promise<boolean> => {
+    try {
+      return await enabled(deps, projectId);
+    } catch (error) {
+      return !(error instanceof NoRemoteError);
+    }
+  };
+  const [issue, changeRequest] = await Promise.all([offered(issuesEnabled), offered(changeRequestsEnabled)]);
+  return { issue, "change-request": changeRequest };
+}
 
 /**
  * What an issue and a change request do alike, by kind: the tab of either, the session linked to it
@@ -89,7 +111,7 @@ export function trackedOps(deps: TrackedDeps): Record<TrackedKind, TrackedOps> {
 
 /**
  * The session linked to each of the project's issues, change requests or contacts, as its repository
- * or worktrees show it, on the strip or archived: read off its tab's descriptor (`TabDescriptor.linked`),
+ * or worktrees show it, open or archived: read off its tab's descriptor (`TabDescriptor.linked`),
  * so a rename or archive shows at once, and a tab waiting to link its session stands in for it
  * (tracked-links.ts). One no tab shows (a worktree closed, a session gone) is left out.
  */

@@ -105,7 +105,7 @@ export function TrackedBar({
   const sessionButton = useSessionButton(session, agents, actions.sendToAgent);
   return (
     <>
-      <div className="editor-bar tracked-bar">
+      <div className="editor-bar tracked-bar" draggable>
         <div className="toolbar editor-bar-actions">
           <IconButton title="Open in Browser" onClick={() => void window.tet.shell.openUrl(issue.url)}>
             <RemoteIcon />

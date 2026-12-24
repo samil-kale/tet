@@ -240,7 +240,7 @@ export async function scanTranscriptHead<T>(
   return head;
 }
 
-/** What the tab strip has room for. */
+/** What a tab's row has room for. */
 const TITLE_MAX_LENGTH = 60;
 
 export function truncateTitle(text: string): string {

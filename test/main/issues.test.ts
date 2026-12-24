@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { describe, it } from "node:test";
 import { changeIssueSource, commentIssue, createIssue, trackerRepository, unreadIssues, type TrackedDeps } from "../../src/main/issues";
 import { PROVIDERS } from "../../src/main/providers";
+import { offeredKinds } from "../../src/main/tracked";
 import type { TrackerRepository } from "../../src/main/providers/tracker";
 import type { Tracker } from "../../src/main/providers/provider";
 import { seenFile } from "../../src/main/store/project-dirs";
@@ -113,5 +114,32 @@ describe("the issues of a project", () => {
 
     assert.equal(await changeIssueSource(deps, "p1", ""), undefined);
     assert.equal(fs.existsSync(seenFile(dataRoot, "p1", "issue")), false, "back to the repository's own");
+  });
+});
+
+describe("what a project offers", () => {
+  const depsWithRemote = (url: string | undefined, accounts?: ProviderAccount[]): Deps => {
+    const deps = depsAt(tempDir("tet-issues-data-"), tempDir("tet-issues-"), accounts);
+    const repository = deps.repositories.get({ projectId: "p1" })!;
+    const remotes = url === undefined ? [] : [{ name: "origin", branches: [], mergedBranches: [], url }];
+    return { ...deps, repositories: { get: () => ({ ...repository, getState: () => ({ remotes, worktrees: [] }) }) } };
+  };
+  const REMOTE = "git@github.com:o/r.git";
+
+  it("is what its host has switched on", async (t) => {
+    t.mock.method(PROVIDERS.github.issues, "enabled", async () => false);
+    t.mock.method(PROVIDERS.github.changeRequests, "enabled", async () => true);
+    assert.deepEqual(await offeredKinds(depsWithRemote(REMOTE), "p1"), { issue: false, "change-request": true });
+  });
+
+  it("is nothing without a remote on a host", async () => {
+    assert.deepEqual(await offeredKinds(depsWithRemote(undefined), "p1"), { issue: false, "change-request": false });
+  });
+
+  it("is everything while it cannot be read, so its sections tell why", async (t) => {
+    assert.deepEqual(await offeredKinds(depsWithRemote(REMOTE, []), "p1"), { issue: true, "change-request": true });
+    t.mock.method(PROVIDERS.github.issues, "enabled", () => Promise.reject(new Error("offline")));
+    t.mock.method(PROVIDERS.github.changeRequests, "enabled", () => Promise.reject(new Error("offline")));
+    assert.deepEqual(await offeredKinds(depsWithRemote(REMOTE), "p1"), { issue: true, "change-request": true });
   });
 });

@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useLatest } from "./ui/use-latest";
 import type { AgentId } from "../shared/types/agents";
 import { EMPTY_REPOSITORY_STATE } from "../shared/types/git";
-import { projectRef, refKeyOf, projectRefsOf, worktreeName } from "../shared/types/project";
+import { refKeyOf, projectRefsOf, worktreeName } from "../shared/types/project";
 import type { EnvRequest } from "../shared/types/environment";
 import type { Project, ProjectRef } from "../shared/types/project";
 import type { TrackedRef } from "../shared/types/providers";
@@ -10,8 +10,7 @@ import { resolvedByRefKey, type ResolvedRef } from "./resolved-ref";
 import { AddRepositoryDialog } from "./dialogs/AddRepositoryDialog";
 import { EnvDialog } from "./dialogs/EnvDialog";
 import { ArchiveList } from "./lanes/archive/ArchiveList";
-import { CommandList } from "./lanes/projects/CommandList";
-import { checkout } from "./git/checkout";
+import { CommandList } from "./lanes/commands/CommandList";
 import { useBranchActions } from "./git/run-action";
 import { Dialogs } from "./ui/Dialog";
 import { SbxSettingsDialog } from "./dialogs/SbxSettingsDialog";
@@ -32,15 +31,13 @@ import { useStoredSize } from "./ui/layout-storage";
 import { useLanes } from "./lanes/use-lanes";
 import { LANES, type Lane } from "../shared/types/settings";
 import { MIN_CONTENT_WIDTH, MIN_AREA_HEIGHT, MIN_AREA_WIDTH, Sash } from "./ui/Sash";
+import { TabList } from "./tabs/TabList";
 import { TabArea } from "./tabs/TabArea";
 import { NO_IDS } from "./tabs/tab-marks";
 import { useTabMarks } from "./tabs/use-tab-marks";
 import { useWorkingNotices } from "./tabs/use-working-notices";
-import { BranchIcon, FilesIcon, PlusIcon, ProjectsIcon } from "./ui/icons";
-import { AgentIcon } from "./ui/agent-icons";
+import { PlusIcon } from "./ui/icons";
 import { NavigationBar } from "./lanes/NavigationBar";
-import { StatusBar } from "./ui/StatusBar";
-import type { StatusListItem } from "./ui/StatusList";
 import { useWindowCovered } from "./ui/window-covered";
 import { useHeldWhileHidden } from "./ui/use-held-while-hidden";
 import { agentInfo, useAgents } from "./ui/use-agents";
@@ -52,13 +49,14 @@ import { DEFAULT_LAYOUT, inOrder, paneOf, tabsOnScreen } from "./tabs/pane-layou
 import { NO_TABS } from "./tabs/layout-state";
 import { useProjectLayouts } from "./tabs/use-project-layouts";
 import { contactOfTab, openTrackedTab, trackedNumberOf, workingTreePathOf, type EditorTab } from "./editor/editor-tab";
-import { editorLabel, kindOf, terminalLabel, type PaneTab } from "./tabs/pane-tab";
+import { kindOf, type PaneTab } from "./tabs/pane-tab";
 import { commentOnSelection } from "./editor/annotate-views";
 import { canDiscardRefEdits } from "./editor/editor-views";
 import { useAnnotateTargets } from "./tabs/use-annotate-targets";
 import { useEditorOpening } from "./tabs/use-editor-opening";
 import { useTabRestore } from "./tabs/use-tab-restore";
 import { useEditorSync } from "./tabs/use-editor-sync";
+import { useOfferedKinds } from "./lanes/projects/use-offered-kinds";
 import { useRefHeads } from "./lanes/projects/use-ref-heads";
 import { useWindowDrawn } from "./ui/use-window-drawn";
 import { useWindowFocused } from "./ui/use-window-focused";
@@ -90,18 +88,18 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   useWindowDrawn(loaded);
   /**
    * Renderer-only, see `editor-tab.ts`; a repository or worktree with none has no entry. Untouched
-   * tabs keep their instance across updates: `stripTabs` compares items.
+   * tabs keep their instance across updates: `paneTabs` compares items.
    */
   const [editorTabs, setEditorTabs] = useState<Record<string, EditorTab[]>>({});
   const editorTabsRef = useLatest(editorTabs);
-  /** The tab strip lists terminals and editors; unchanged items retain their identity for panes. */
-  const stripTabsRef = useRef<Record<string, PaneTab[]>>({});
-  const stripTabs = useMemo(() => {
+  /** The Tabs section lists terminals and editors; unchanged items retain their identity for panes. */
+  const paneTabsRef = useRef<Record<string, PaneTab[]>>({});
+  const paneTabs = useMemo(() => {
     const next: Record<string, PaneTab[]> = { ...tabs };
     for (const [refKey, editors] of Object.entries(editorTabs)) {
-      next[refKey] = sameList(stripTabsRef.current[refKey], [...(tabs[refKey] ?? []), ...editors], NO_TABS);
+      next[refKey] = sameList(paneTabsRef.current[refKey], [...(tabs[refKey] ?? []), ...editors], NO_TABS);
     }
-    stripTabsRef.current = next;
+    paneTabsRef.current = next;
     return next;
   }, [tabs, editorTabs]);
   /** The editor tabs and plain shells a restart brings back (use-tab-restore.ts). */
@@ -111,7 +109,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
    * across every pane — one tab per pane (`visibleTabIds`). A pane asks for a selection change
    * through `onActivateTab`. See "Split view" in AGENTS.md.
    */
-  const { layouts, activateTab, snapTab, dropOnStrip, focusPane, placeTab } = useProjectLayouts(stripTabs, starting);
+  const { layouts, activateTab, snapTab, appendTab, reorderTabs, focusPane, placeTab } = useProjectLayouts(paneTabs, starting);
   /** The editors kept in step with the tabs, the layout and the states (use-editor-sync.ts). */
   useEditorSync(editorTabs, layouts, states);
   /** The branch commands' gate, and the git lane's and project list's ways in (run-action.ts). */
@@ -119,18 +117,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   // Section defaults and limits.
   const [branchTreeHeight, setBranchTreeHeight] = useStoredSize("branch-tree", 260, MIN_AREA_HEIGHT);
   const [fileSearchHeight, setFileSearchHeight] = useStoredSize("file-search", 260, MIN_AREA_HEIGHT);
-  // A share of the window it first opens in.
-  const [commandsHeight, setCommandsHeight] = useStoredSize("commands", Math.round(window.innerHeight * 0.4), MIN_AREA_HEIGHT);
-  /** The one lane shown, its width and slide (use-lanes.ts). */
-  const {
-    shownLane,
-    width: laneWidth,
-    setWidth: setLaneWidth,
-    slidingLanes,
-    stopSliding,
-    toggleLane,
-    showChanges,
-  } = useLanes(activeRefKeyRef, setActiveRefKey);
+  const [projectsHeight, setProjectsHeight] = useStoredSize("projects-height", 260, MIN_AREA_HEIGHT);
   const [addOpen, setAddOpen] = useState(false);
   /** Window-wide, not per project. `tab`: where a view sent the user to. */
   const [settingsOpen, setSettingsOpen] = useState<{ tab?: SettingsTab } | null>(null);
@@ -254,66 +241,28 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   /** The project rows' HEAD, remote and dirty flag (use-ref-heads.ts). */
   const heads = useRefHeads(states);
 
-  /** The status bar's and the title bar's project and branch, and the status bar's change count: the
-   *  active repository's or worktree's. */
+  /** The title bar's project and branch: the active repository's or worktree's. */
   const activeProject = activeResolved ? projects.find((project) => project.id === activeResolved.ref.projectId) : undefined;
   const activeBranchName = activeResolved
     ? activeResolved.worktree
       ? worktreeName(activeResolved.worktree)
       : heads[activeResolved.refKey]?.head
     : undefined;
-  const activeChangesCount = activeResolved ? (states[activeResolved.refKey]?.changes.length ?? 0) : 0;
 
-  /** The status bar's tabs: the active repository's or worktree's tabs in the strip's order, and the
-   *  focused pane's active one. */
   const agents = useAgents();
   const activeLayout = activeRefKey ? (layouts[activeRefKey] ?? DEFAULT_LAYOUT) : DEFAULT_LAYOUT;
-  const activeStripTabs = activeRefKey ? stripTabs[activeRefKey] : undefined;
-  const statusTabs = useMemo(
-    () =>
-      inOrder(activeLayout.order, activeStripTabs ?? NO_TABS).map((tab): StatusListItem => {
-        const kinded = kindOf(tab);
-        if (kinded.kind === "editor") {
-          return { id: tab.tabId, label: editorLabel(kinded.tab), icon: <FilesIcon className="line-icon" /> };
-        }
-        const terminal = kinded.tab;
-        return {
-          id: terminal.tabId,
-          label: terminalLabel(terminal, agents),
-          icon: <AgentIcon agentId={terminal.agentId} className="line-icon" />,
-          // An agent's tab still without a session was just opened, the newest; a shell never has one.
-          lastActive: terminal.updatedAt ?? terminal.createdAt ?? (terminal.agentId === "shell" ? undefined : Number.MAX_SAFE_INTEGER),
-        };
-      }),
-    [activeLayout.order, activeStripTabs, agents],
-  );
+  const activePaneTabs = activeRefKey ? paneTabs[activeRefKey] : undefined;
   const activeTabId = activeLayout.activeTab[activeLayout.focusedPane] ?? undefined;
-  const selectTab = useCallback(
-    (tabId: string) => {
-      if (activeRefKeyRef.current) {
-        activateTab(activeRefKeyRef.current, tabId);
-      }
-    },
-    [activeRefKeyRef, activateTab],
-  );
-  /** The status bar's plus: behind the focused pane's last tab, where a pane's own plus places one. */
+  /** The Tabs section's plus: a tab in the focused pane. */
   const newTab = useCallback(
     (agentId: AgentId) => {
       if (activeResolved) {
         const { ref, refKey } = activeResolved;
-        void window.tet.tabs.create(ref, agentId).then((tab) => dropOnStrip(refKey, tab.tabId, activeLayout.focusedPane, undefined));
+        void window.tet.tabs.create(ref, agentId).then((tab) => appendTab(refKey, tab.tabId, activeLayout.focusedPane));
       }
     },
-    [activeResolved, activeLayout.focusedPane, dropOnStrip],
+    [activeResolved, activeLayout.focusedPane, appendTab],
   );
-
-  /** The status bar's project list. */
-  const projectItems = useMemo(
-    () => projects.map((entry): StatusListItem => ({ id: entry.id, label: entry.name, icon: <ProjectsIcon className="line-icon" /> })),
-    [projects],
-  );
-  /** The status bar's project list: a project opens as its repository. */
-  const selectProject = useCallback((projectId: string) => activateRef(refKeyOf(projectRef(projectId))), [activateRef]);
 
   /** A shell tab in that repository or worktree. */
   const openShellTab = useCallback(
@@ -332,7 +281,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
       const layout = layouts[activeRefKey] ?? DEFAULT_LAYOUT;
       const list = inOrder(
         layout.order,
-        (stripTabs[activeRefKey] ?? []).filter((tab) => paneOf(layout, tab.tabId) === layout.focusedPane),
+        (paneTabs[activeRefKey] ?? []).filter((tab) => paneOf(layout, tab.tabId) === layout.focusedPane),
       );
       if (list.length === 0) {
         return;
@@ -341,7 +290,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
       const next = list[(at + direction + list.length) % list.length];
       activateTab(activeRefKey, next.tabId, layout.focusedPane);
     },
-    [activeRefKey, stripTabs, layouts, activateTab],
+    [activeRefKey, paneTabs, layouts, activateTab],
   );
 
   /** The `newShellTab` shortcut. */
@@ -354,7 +303,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   /** The `annotate` shortcut: the focused pane's active tab, where it is a terminal of an agent with
    *  a prompt and shown; an editor's has its selection commented on, no mode to put it in. */
   const annotate = useCallback(() => {
-    const tab = activeResolved && activeTabId ? activeStripTabs?.find((candidate) => candidate.tabId === activeTabId) : undefined;
+    const tab = activeResolved && activeTabId ? activePaneTabs?.find((candidate) => candidate.tabId === activeTabId) : undefined;
     const kinded = tab && kindOf(tab);
     if (!activeResolved || !kinded) {
       return;
@@ -372,7 +321,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
       setAnnotating(activeResolved.ref, tabId, true);
       focusTerminal(activeResolved.ref, tabId);
     }
-  }, [activeResolved, activeTabId, activeStripTabs, agents]);
+  }, [activeResolved, activeTabId, activePaneTabs, agents]);
 
   /**
    * Refresh on window focus, for changes the watcher missed. Only the repository or worktree on
@@ -388,6 +337,33 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [activeRef]);
+
+  /** The Contacts lane is there only once a channel is set up, WhatsApp linked or the mail account
+   *  signed in, with or without a contact yet. */
+  const whatsapp = useWhatsAppStatus();
+  const mail = useMailStatus();
+  const channelSetUp = (whatsapp !== undefined && isLinked(whatsapp)) || mail?.state === "signedIn";
+  const offered = useOfferedKinds(activeResolved?.ref.projectId, activeResolved ? heads[activeResolved.refKey]?.remoteUrl : undefined);
+  const hasProject = activeResolved !== null;
+  /** What the active project has nothing for; every lane but projects needs one. */
+  const hiddenLanes = useMemo<readonly Lane[]>(() => {
+    const has: Partial<Record<Lane, boolean>> = {
+      issues: offered.issue,
+      "change-requests": offered["change-request"],
+      contacts: channelSetUp,
+    };
+    return LANES.filter((lane) => lane !== "projects" && (!hasProject || has[lane] === false));
+  }, [hasProject, offered, channelSetUp]);
+  /** The one lane shown, its width and slide (use-lanes.ts). */
+  const {
+    shownLane,
+    width: laneWidth,
+    setWidth: setLaneWidth,
+    slidingLanes,
+    stopSliding,
+    toggleLane,
+    showChanges,
+  } = useLanes(hiddenLanes, activeRefKeyRef, setActiveRefKey);
 
   useWindowShortcuts({
     settings: () => setSettingsOpen({}),
@@ -406,34 +382,10 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   });
 
   const activeState = (activeRefKey ? states[activeRefKey] : undefined) ?? EMPTY_REPOSITORY_STATE;
-  /** The Contacts lane is there only once a channel is set up, WhatsApp linked or the mail account
-   *  signed in, with or without a contact yet; its toggle is left out until then. */
-  const whatsapp = useWhatsAppStatus();
-  const mail = useMailStatus();
-  const channelSetUp = (whatsapp !== undefined && isLinked(whatsapp)) || mail?.state === "signedIn";
-  const hiddenLanes = useMemo<readonly Lane[]>(() => (channelSetUp ? [] : ["contacts"]), [channelSetUp]);
-  /** Git, files and archive need an active repository or worktree; without one, projects stands
-   *  in for whichever lane was shown. Contacts shows nothing while it is left out. */
-  const effectiveLane = shownLane === "contacts" && !channelSetUp ? null : activeResolved ? shownLane : shownLane ? "projects" : null;
   // The lanes reading the state keep the one they last showed while hidden: every push would
   // re-render their trees and lists for nobody.
-  const gitLaneState = useHeldWhileHidden(activeState, effectiveLane === "git", activeRefKey);
-  const changeRequestsState = useHeldWhileHidden(activeState, effectiveLane === "change-requests", activeRefKey);
-
-  /** The status bar's branch list: the local branches, a click switching to one as the branch tree's
-   *  double-click does. */
-  const branchItems = useMemo(
-    () => activeState.localBranches.map((name): StatusListItem => ({ id: name, label: name, icon: <BranchIcon className="line-icon" /> })),
-    [activeState.localBranches],
-  );
-  const checkoutBranch = useCallback(
-    (name: string): void => {
-      if (activeResolved) {
-        checkout(activeResolved, activeState, activeBranch, { name }, activateRef);
-      }
-    },
-    [activeResolved, activeState, activeBranch, activateRef],
-  );
+  const gitLaneState = useHeldWhileHidden(activeState, shownLane === "git", activeRefKey);
+  const changeRequestsState = useHeldWhileHidden(activeState, shownLane === "change-requests", activeRefKey);
 
   // Stable handles, so memoized views re-render only for what they show.
   const openAdd = useCallback(() => setAddOpen(true), []);
@@ -497,7 +449,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
             has a box to transition) and mounted throughout, so hiding one keeps selection, filter,
             open folders and a running action's bar. */}
         {LANES.map((lane) => {
-          const shown = lane === effectiveLane;
+          const shown = lane === shownLane;
           return (
             <Fragment key={lane}>
               <div
@@ -532,16 +484,39 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
                       runIn={runIn}
                       busy={projectListBusy}
                       worktreesSupported={worktreesSupported}
+                      height={activeResolved ? projectsHeight : undefined}
                     />
-                    <Sash
-                      orientation="horizontal"
-                      size={commandsHeight}
-                      min={MIN_AREA_HEIGHT}
-                      minOther={MIN_AREA_HEIGHT}
-                      reverse
-                      onResize={setCommandsHeight}
-                    />
-                    <CommandList resolved={activeResolved} height={commandsHeight} onOpenTab={showTab} />
+                    {activeResolved && (
+                      <>
+                        <Sash
+                          orientation="horizontal"
+                          size={projectsHeight}
+                          min={MIN_AREA_HEIGHT}
+                          minOther={MIN_AREA_HEIGHT}
+                          onResize={setProjectsHeight}
+                        />
+                        <TabList
+                          key={activeResolved.refKey}
+                          resolved={activeResolved}
+                          tabs={activePaneTabs ?? NO_TABS}
+                          layout={activeLayout}
+                          agents={agents}
+                          busy={starting[activeResolved.refKey] ?? false}
+                          finishedTabIds={marks[activeResolved.refKey]?.finished ?? NO_IDS}
+                          waitingTabIds={marks[activeResolved.refKey]?.waiting ?? NO_IDS}
+                          onActivateTab={activateTab}
+                          onReorderTabs={reorderTabs}
+                          onCloseEditors={closeEditors}
+                          onNewTab={newTab}
+                          onOpenEditor={openEditor}
+                        />
+                      </>
+                    )}
+                  </div>
+                )}
+                {lane === "commands" && (
+                  <div className={`lane-content${shown ? "" : " hidden"}`}>
+                    <CommandList resolved={activeResolved} onOpenTab={showTab} />
                   </div>
                 )}
                 {lane === "files" && activeResolved && (
@@ -622,21 +597,16 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
             <TabArea
               key={resolved.refKey}
               resolved={resolved}
-              tabs={stripTabs[resolved.refKey] ?? NO_TABS}
+              tabs={paneTabs[resolved.refKey] ?? NO_TABS}
               visible={resolved.refKey === activeRefKey}
               agents={agents}
-              // Only the bootstrap listing, which has no tab; a starting tab shows via `startingTabIds`.
-              externalBusy={(starting[resolved.refKey] ?? false) && (marks[resolved.refKey]?.starting ?? NO_IDS).length === 0}
-              onCloseEditors={closeEditors}
+              finishedTabIds={marks[resolved.refKey]?.finished ?? NO_IDS}
+              waitingTabIds={marks[resolved.refKey]?.waiting ?? NO_IDS}
               onOpenEditor={openEditor}
               layout={layouts[resolved.refKey] ?? DEFAULT_LAYOUT}
               onActivateTab={activateTab}
               onSnapTab={snapTab}
-              onDropOnStrip={dropOnStrip}
               onFocusPane={focusPane}
-              finishedTabIds={marks[resolved.refKey]?.finished ?? NO_IDS}
-              waitingTabIds={marks[resolved.refKey]?.waiting ?? NO_IDS}
-              startingTabIds={marks[resolved.refKey]?.starting ?? NO_IDS}
             />
           ))}
           {!activeResolved && (
@@ -650,22 +620,6 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
           )}
         </main>
       </div>
-
-      <StatusBar
-        project={activeProject}
-        projects={projectItems}
-        onSelectProject={selectProject}
-        onAddRepository={openAdd}
-        tabs={statusTabs}
-        activeTabId={activeTabId}
-        onSelectTab={selectTab}
-        agents={agents}
-        onNewTab={newTab}
-        branch={activeBranchName}
-        changesCount={activeChangesCount}
-        branches={branchItems}
-        onSelectBranch={checkoutBranch}
-      />
 
       {addOpen && <AddRepositoryDialog onClose={closeAdd} />}
 
