@@ -296,7 +296,7 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
 
   it("reflects a branch switched in a worktree TET made, whose git directory lies outside it", async () => {
     const [main] = await projects();
-    const added = await ctl("worktree-add", "in-worktree", "--project", main.id);
+    const added = await ctl("worktrees-add", "in-worktree", "--project", main.id);
     assert.equal(added.status, 0, added.stderr);
     const { worktree, path: files } = added.result as { worktree: string; path: string };
     // By its key: the branch that names it is what changes.
@@ -315,7 +315,7 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
         10_000,
       );
     } finally {
-      const deleted = await ctl("worktree-delete", worktree, "--project", main.id, "--force");
+      const deleted = await ctl("worktrees-delete", worktree, "--project", main.id, "--force");
       assert.equal(deleted.status, 0, deleted.stderr);
       spawnSync("git", ["branch", "-D", "in-worktree"], { cwd: repo });
     }
@@ -345,7 +345,7 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
 
   it("creates a worktree under its project's folder in the profile, and deletes it with its branch", async () => {
     const [main] = await projects();
-    const added = await ctl("worktree-add", "from/ctl", "--project", main.id);
+    const added = await ctl("worktrees-add", "from/ctl", "--project", main.id);
     assert.equal(added.status, 0, added.stderr);
     const worktree = added.result as { projectId: string; worktree: string; branch: string; path: string };
     // Named by its key, which never changes; the branch names only the row.
@@ -357,7 +357,7 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
         ((await ctl("repository-get", "--project", main.id, "--worktree", "from/ctl")).result as RepositoryState).head === "from/ctl",
       STARTUP_MS,
     );
-    const deleted = await ctl("worktree-delete", "from/ctl", "--project", main.id);
+    const deleted = await ctl("worktrees-delete", "from/ctl", "--project", main.id);
     assert.equal(deleted.status, 0, deleted.stderr);
     assert.ok(!fs.existsSync(worktree.path));
     const listed = (await projects()).find((project) => project.id === main.id);
@@ -368,7 +368,7 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
 
   it("changes a kind's theme without a restart", async () => {
     // The window starts in "system", so dark may not be on screen; either way no restart is needed.
-    const set = await ctl("settings-set-theme", "dark-slate");
+    const set = await ctl("settings-set", "general.darkTheme", "dark-slate");
     assert.deepEqual(set.result, { saved: true, restartRequired: false });
     assert.equal(((await ctl("settings-get")).result as AppSettings).general.darkTheme, "dark-slate");
     const settings = JSON.parse(fs.readFileSync(path.join(userData, "settings.json"), "utf8")) as { general: { darkTheme: string } };

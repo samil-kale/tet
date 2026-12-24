@@ -449,7 +449,7 @@ export function addWorktree(deps: ProjectDeps, projectId: string, typed: string)
     if (!base) {
       return { ok: false, error: "There is no branch to start a worktree at" };
     }
-    // Asked here too, not only in the menus: `tet-ctl worktree-add` has none.
+    // Asked here too, not only in the menus: `tet-ctl worktrees-add` has none.
     if (!worktreesSupported(await git.version())) {
       return { ok: false, error: `Adding a worktree ${WORKTREES_NEED_GIT}` };
     }
@@ -529,7 +529,7 @@ async function deleteNow(
       // An open terminal holds the folder on Windows, and git would delete it half.
       await closeProjectRef(deps, ref);
       await removeRefSandboxes([ref]);
-      // Held by other sandboxes: a worktree handed to a merging tab (worktree-agent-merge), or a path in
+      // Held by other sandboxes: a worktree handed to a merging tab (worktrees-agent-merge), or a path in
       // it dropped into one.
       await releaseDropped(worktree.path);
       // Asked again with its terminals gone: one may have written meanwhile, and git would refuse

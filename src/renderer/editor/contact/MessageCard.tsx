@@ -2,6 +2,7 @@ import type { AgentInfo } from "../../../shared/types/agents";
 import type { ContactMessage, MailAttachment } from "../../../shared/types/contacts";
 import type { ProjectRef } from "../../../shared/types/project";
 import type { LinkedSession } from "../../../shared/types/terminals";
+import { AgentIcon } from "../../ui/agent-icons";
 import { IconButton } from "../../ui/IconButton";
 import { ChannelIcon, DoneIcon, DownloadIcon, IssuesIcon, ReactIcon, SendIcon } from "../../ui/icons";
 import { MenuButton } from "../../ui/MenuButton";
@@ -128,9 +129,10 @@ export interface CardProps<Message extends ContactMessage> {
  * A message's card, drawn as an issue's comment is (`.tracked-card`): headed by its channel and time,
  * the contact's on the left, the user's own on the right. A message of the contact offers in its head
  * to go to an agent of `agents`, picked from a list below the button, as an issue's bar offers it
- * (`TrackedBar`), or by the same button into the contact's session where it has one, and, where the
- * project has an issue tracker (`hasTracker`), to an agent making an issue of it, picked alike. Every
- * message but a deleted one, the user's own too, is marked done there, and one of WhatsApp reacted to.
+ * (`TrackedBar`), or by the same button, with its agent's icon, into the contact's session where it has
+ * one, and, where the project has an issue tracker (`hasTracker`), to an agent making an issue of it,
+ * picked alike. Every message but a deleted one, the user's own too, is marked done there, and one of
+ * WhatsApp reacted to.
  * A note goes to an agent as the contact's messages do, with `actions` of its own.
  */
 export function MessageCard({
@@ -173,7 +175,7 @@ export function MessageCard({
           <>
             {session ? (
               <IconButton title="Send to Session" onClick={() => void sendContactToSession(session, contactId, message.id)}>
-                <SendIcon />
+                <AgentIcon agentId={session.agentId} className="line-icon" />
               </IconButton>
             ) : (
               <MenuButton

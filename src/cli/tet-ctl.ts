@@ -34,8 +34,8 @@ function whenToUse(side: ControlSide): string[] {
     "  <tab-id> reads what it did.",
     "  Answer an agent's question: tabs-output <tab-id> shows it, tabs-keys answers it, or",
     "  tabs-text then tabs-keys <tab-id> enter.",
-    "  Work in parallel: worktree-add <branch>, tabs-create --worktree <key> there, and",
-    "  worktree-agent-merge <branch> from the repository when it is done.",
+    "  Work in parallel: worktrees-add <branch>, tabs-create --worktree <key> there, and",
+    "  worktrees-agent-merge <branch> from the repository when it is done.",
     // Mentioned only where the env verbs answer (ControlSide.admits).
     ...(admitsVerb(side, "env-request")
       ? [
@@ -68,26 +68,66 @@ function ownSide(): ControlSide {
   return process.env[CONTROL_ENV.host] ? SANDBOX_SIDE : HOST_SIDE;
 }
 
-/** Each verb's summary on its own indented line, not padded to the longest usage. */
-function usage(): string {
+/** The verbs a side is told of: one it refuses is left out (ControlSide.admits). */
+function listed(side: ControlSide): ControlVerb[] {
+  return CONTROL_VERBS.filter((entry) => !entry.unlisted && side.admits(entry));
+}
+
+/** The width a group's verbs are wrapped to. */
+const HELP_WIDTH = 100;
+
+/** The names, comma-separated, on indented lines of `HELP_WIDTH`. */
+function wrapped(names: string[]): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const name of names) {
+    if (line !== "" && line.length + name.length + 3 > HELP_WIDTH) {
+      lines.push(`  ${line},`);
+      line = name;
+    } else {
+      line = line === "" ? name : `${line}, ${name}`;
+    }
+  }
+  return [...lines, `  ${line}`];
+}
+
+/** `help` alone: when to use what, and every verb by its name. What each takes is `help <topic>`'s:
+ *  all of it at once is longer than an agent's shell shows of an output. */
+function overview(): string {
   const side = ownSide();
-  // A verb the side refuses is left out (ControlSide.admits).
-  const listed = (entry: ControlVerb): boolean => !entry.unlisted && side.admits(entry);
-  const groups = CONTROL_GROUPS.map((heading) => ({
-    heading,
-    lines: CONTROL_VERBS.filter((entry) => entry.group === heading && listed(entry)).flatMap((entry) => [
-      `  ${entry.usage}`,
-      `      ${entry.summary}`,
-    ]),
-  })).filter((group) => group.lines.length > 0);
+  const verbs = listed(side);
+  const groups = CONTROL_GROUPS.map((group) => ({
+    group,
+    names: verbs.filter((entry) => entry.group === group).map((entry) => entry.verb),
+  })).filter(({ names }) => names.length > 0);
   return [
     "tet-ctl — control the TET app this terminal runs in",
     "",
     ...whenToUse(side),
-    ...groups.flatMap((group) => ["", group.heading, ...group.lines]),
+    "",
+    "The verbs, by group. Before using one, read what it takes and answers:",
+    "tet-ctl help <group or verb>..., e.g. tet-ctl help tabs worktrees-add",
+    ...groups.flatMap(({ group, names }) => ["", group, ...wrapped(names)]),
     "",
     ...side.limits,
   ].join("\n");
+}
+
+/** `help <topic>...`: the usage and summary of each verb named, or of every verb of a group named. */
+function details(topics: string[]): string {
+  const side = ownSide();
+  const verbs = listed(side);
+  const entries = topics.flatMap((topic) => {
+    const found = verbs.filter((entry) => entry.verb === topic || entry.group === topic);
+    if (found.length === 0) {
+      const refused = CONTROL_VERBS.some((entry) => !entry.unlisted && (entry.verb === topic || entry.group === topic));
+      fail(refused ? `${topic} ${side.refusal}` : `no group or verb: ${topic} (see tet-ctl help)`, EXIT_CODES.usage);
+    }
+    return found;
+  });
+  return [...new Set(entries)]
+    .flatMap((entry) => [entry.usage, `    ${entry.summary}`, ...(entry.details ?? []).map((line) => `      ${line}`)])
+    .join("\n");
 }
 
 function fail(message: string, code: number): never {
@@ -95,16 +135,16 @@ function fail(message: string, code: number): never {
   process.exit(code);
 }
 
-/** `verb [positionals...] [--<flag> [value]...]` — see CONTROL_FLAGS. After a bare `--` every
+/** `verb [positionals...] [--<flag> [value]...]`, the flags those the verb takes (`ControlVerb.flags`). After a bare `--` every
  *  argument is a positional, one starting with `--` too. */
 function parse(argv: string[]): { verb: string; args: Record<string, unknown>; entry?: ControlVerb } {
   const [verb, ...rest] = argv;
   if (!verb || verb === HELP_VERB || verb === "--help" || verb === "-h") {
-    return { verb: HELP_VERB, args: {} };
+    return { verb: HELP_VERB, args: { topics: rest } };
   }
   const entry = CONTROL_VERBS.find((candidate) => candidate.verb === verb);
   if (!entry) {
-    fail(`unknown verb: ${verb}\n\n${usage()}`, EXIT_CODES.usage);
+    fail(`unknown verb: ${verb} (see tet-ctl help)`, EXIT_CODES.usage);
   }
   const args: Record<string, unknown> = {};
   const positionals: string[] = [];
@@ -114,7 +154,10 @@ function parse(argv: string[]): { verb: string; args: Record<string, unknown>; e
       positionals.push(...rest.slice(i + 1));
       break;
     }
-    const flag = arg.startsWith("--") ? ownValue(CONTROL_FLAGS, arg.slice(2)) : undefined;
+    const flag = arg.startsWith("--") ? ownValue<"switch" | "value">(CONTROL_FLAGS, arg.slice(2)) : undefined;
+    if (flag !== undefined && !entry.flags?.some((name) => name === arg.slice(2))) {
+      fail(`${verb} takes no ${arg}\n\n  ${entry.usage}`, EXIT_CODES.usage);
+    }
     if (flag === "switch") {
       args[arg.slice(2)] = true;
     } else if (flag === "value") {
@@ -227,7 +270,8 @@ async function readStdin(): Promise<string> {
 async function main(): Promise<void> {
   const { verb, args, entry } = parse(process.argv.slice(2));
   if (verb === HELP_VERB) {
-    process.stdout.write(usage() + "\n");
+    const topics = args.topics as string[];
+    process.stdout.write((topics.length === 0 ? overview() : details(topics)) + "\n");
     return;
   }
   // A hook never fails and prints nothing of its own: Claude Code appends UserPromptSubmit's stdout

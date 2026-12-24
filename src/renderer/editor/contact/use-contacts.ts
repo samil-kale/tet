@@ -2,14 +2,20 @@ import { useEffect } from "react";
 import type { Contact } from "../../../shared/types/contacts";
 import { layoutChoice } from "../../ui/layout-storage";
 import { createStore, useStore } from "../../ui/store";
+import { keepOrder } from "./contact-order";
 import { SHOWN_BY, shownName, type ContactShownBy } from "./contact-words";
 
-/** Every contact, in the order main last listed them; undefined until main first answered. */
+/** Every contact, in main's order but for those read since (`keepOrder`); undefined until main first answered. */
 const contacts = createStore<readonly Contact[] | undefined>(undefined);
 const NO_CONTACTS: readonly Contact[] = [];
 /** What listens to messages changing, by the contact's id (`onMessagesChanged`). */
 const messageListeners = new Set<(contactIds: readonly number[]) => void>();
 let watching = false;
+
+/** Takes main's newest list. */
+function take(next: readonly Contact[]): void {
+  contacts.set(keepOrder(contacts.get(), next));
+}
 
 /** Follows main's contacts from the first view asking on, for the window's lifetime. */
 function watch(): void {
@@ -19,12 +25,12 @@ function watch(): void {
   watching = true;
   // Subscribed first: a list read after a change holds that change already.
   window.tet.contacts.onChanged((change) => {
-    contacts.set(change.contacts);
+    take(change.contacts);
     if (change.messages.length > 0) {
       messageListeners.forEach((listener) => listener(change.messages));
     }
   });
-  void window.tet.contacts.list().then(contacts.set);
+  void window.tet.contacts.list().then(take);
 }
 
 /** Every contact, for every view alike. */

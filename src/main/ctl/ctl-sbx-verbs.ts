@@ -123,7 +123,7 @@ export function sbxVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"sbx-"
 
   return {
     // The machine's, not a project's: one sbx ls says whether it is signed in (readSbxSignedIn).
-    "sbx-accounts": async () => {
+    "sbx-accounts-list": async () => {
       const signedIn = await deps.sbx.signedIn();
       const account = signedIn ? await deps.sbx.signedInUser() : undefined;
       return {

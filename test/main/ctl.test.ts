@@ -19,7 +19,7 @@ import type { Contact, ContactMessage } from "../../src/shared/types/contacts";
 import type { EnvProfile, EnvProfileEdit } from "../../src/shared/types/environment";
 import { START_PROFILE } from "../../src/main/store/environment";
 import { tabControlToken } from "../../src/main/terminals/ctl-token";
-import { CONTROL_ENV, CONTROL_VERBS, EXIT_CODES } from "../../src/shared/ctl";
+import { CONTROL_ENV, CONTROL_GROUPS, CONTROL_VERBS, EXIT_CODES } from "../../src/shared/ctl";
 import { EMPTY_REPOSITORY_STATE, refName, type FileChange, type GitActionResult, type WorktreeInfo } from "../../src/shared/types/git";
 import type { ChangeRequestInput, ChangeRequestTargetResult, IssueDetail } from "../../src/shared/types/providers";
 import { type Project, type ProjectCommand, type ProjectRef, refKeyOf } from "../../src/shared/types/project";
@@ -120,7 +120,7 @@ interface Calls {
   envChanges: EnvProfileEdit[][];
   /** Per change request opened. */
   changeRequestsCreated: ChangeRequestInput[];
-  /** `[projectId, branch]` per worktree-add, `[refKey, force]` per worktree-delete. */
+  /** `[projectId, branch]` per worktrees-add, `[refKey, force]` per worktrees-delete. */
   worktreesAdded: [string, string][];
   worktreesDeleted: [string, boolean][];
   /** `[refKey, ref, fastForwardOnto]` per merge. */
@@ -160,7 +160,7 @@ const EDITOR_LISTING = [
 /** What `editor-list` answers for PROJECT; a.txt holds unsaved changes. */
 let editorListing = EDITOR_LISTING;
 
-/** What the faked git does for worktree-agent-merge: the branch the repository has checked out, the
+/** What the faked git does for worktrees-agent-merge: the branch the repository has checked out, the
  *  worktree's state, whether its merge conflicts or fails, the markers left, a fast-forward's and a
  *  delete's refusal. A conflicting merge leaves the worktree mid-merge, as git does. */
 interface Merging {
@@ -919,7 +919,7 @@ function assertUsage(run: Run, stderr: RegExp, what?: string): void {
 
 /** How often `help` lists `usage` as a line of its own. */
 function helpLines(stdout: string, usage: string): number {
-  return stdout.split("\n").filter((line) => line === `  ${usage}`).length;
+  return stdout.split("\n").filter((line) => line === usage).length;
 }
 
 describe("tet-ctl against the control server", () => {
@@ -1052,28 +1052,71 @@ describe("tet-ctl against the control server", () => {
     sbxNotKept = undefined;
   });
 
-  it("answers help by itself, with every verb", async () => {
-    const run = await tetCtl(["help"], { [CONTROL_ENV.port]: undefined, [CONTROL_ENV.host]: undefined });
+  /** What `tet-ctl help` prints outside every tab, or in a sandbox. */
+  const help = (topics: string[], host?: string) =>
+    tetCtl(["help", ...topics], { [CONTROL_ENV.port]: undefined, [CONTROL_ENV.host]: host });
+
+  /** The verbs the overview lists. */
+  const verbsListed = (stdout: string): string[] => {
+    const lines = stdout.split("\n");
+    return lines
+      .slice(lines.findIndex((line) => line.startsWith("The verbs, by group.")))
+      .filter((line) => line.startsWith("  "))
+      .flatMap((line) => line.trim().replace(/,$/, "").split(", "));
+  };
+
+  it("answers help by itself, with every verb by its name", async () => {
+    const run = await help([]);
     assert.equal(run.status, EXIT_CODES.ok);
-    assert.match(run.stdout, /settings-set-theme <theme-id>/);
-    assert.match(run.stdout, /app-restart --confirm/);
     // An agent's shell gives up on a command after its own timeout, which takes the dialog down
     // before the user has seen it.
     assert.match(run.stdout, /env-request waits[^.]*timeout/);
-    // Printed under each verb's own group (ControlVerb.group), which an unlisted one has not.
-    for (const entry of CONTROL_VERBS) {
-      assert.equal(helpLines(run.stdout, entry.usage), entry.unlisted ? 0 : 1, entry.verb);
+    assert.deepEqual(
+      verbsListed(run.stdout).sort(),
+      CONTROL_VERBS.filter((entry) => !entry.unlisted)
+        .map((entry) => entry.verb)
+        .sort(),
+    );
+    // Past that, an agent's shell cuts an output off.
+    assert.ok(run.stdout.length < 10_000, String(run.stdout.length));
+  });
+
+  it("answers what the verbs of a group take, or those named", async () => {
+    for (const group of CONTROL_GROUPS) {
+      const run = await help([group]);
+      for (const entry of CONTROL_VERBS) {
+        assert.equal(helpLines(run.stdout, entry.usage), entry.group === group ? 1 : 0, `${entry.verb} in ${group}`);
+      }
+      assert.ok(run.stdout.length < 20_000, group);
     }
+    const run = await help(["app-restart", "app", "settings-set"]);
+    assert.equal(helpLines(run.stdout, "app-restart --confirm"), 1, "once, though named twice");
+    assert.match(run.stdout, /general\.keepAwake <on\|off>/);
+    assertUsage(await help(["tabs-explode"]), /no group or verb: tabs-explode/);
   });
 
   it("leaves the verbs a sandbox is refused out of help, and says what is missing", async () => {
     // TET_CONTROL_HOST is an sbx session's alone (sbx.ts), so the CLI needs nothing else to know.
-    const run = await tetCtl(["help"], { [CONTROL_ENV.port]: undefined, [CONTROL_ENV.host]: "host.docker.internal" });
+    const run = await help([], "host.docker.internal");
     assert.equal(run.status, EXIT_CODES.ok);
-    for (const entry of CONTROL_VERBS) {
-      assert.equal(helpLines(run.stdout, entry.usage), entry.sandbox !== undefined && !entry.unlisted ? 1 : 0, entry.verb);
-    }
+    const admitted = CONTROL_VERBS.filter((entry) => entry.sandbox !== undefined && !entry.unlisted).map((entry) => entry.verb);
+    assert.deepEqual(verbsListed(run.stdout).sort(), admitted.sort());
     assert.match(run.stdout, /runs in an sbx sandbox/);
+    assertUsage(await help(["settings-set"], "host.docker.internal"), /settings-set does not answer from inside a sandbox/);
+  });
+
+  it("names in each verb's usage the flags it takes, and no other", () => {
+    for (const entry of CONTROL_VERBS) {
+      const named = [...entry.usage.matchAll(/--([a-z-]+)/g)].map((match) => match[1]);
+      const target = entry.usage.includes("[TARGET]") ? ["project", "worktree"] : [];
+      assert.deepEqual([...(entry.flags ?? [])].sort(), [...new Set([...named, ...target])].sort(), entry.verb);
+    }
+  });
+
+  it("refuses a flag the verb does not take instead of ignoring it", async () => {
+    assertUsage(await tetCtl(["issues-list", "--reviewer", "mira"]), /issues-list takes no --reviewer\n\n {2}issues-list \[--state/);
+    assertUsage(await tetCtl(["projects-remove", "--project", OTHER.id, "--worktree", "four", "--confirm"]), /takes no --worktree/);
+    assert.deepEqual(calls.removed, []);
   });
 
   it("says where it is when not inside a TET terminal", async () => {
@@ -1183,12 +1226,12 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("sets a known theme for its own kind and relays whether a restart is needed, without restarting", async () => {
-    const dark = await tetCtl(["settings-set-theme", "dark-slate"]);
+    const dark = await tetCtl(["settings-set", "general.darkTheme", "dark-slate"]);
     assert.deepEqual(dark.result, { saved: true, restartRequired: false });
     assert.equal(settings.general.darkTheme, "dark-slate");
     assert.equal(settings.general.lightTheme, "light-modern");
     themeWaits = true;
-    const light = await tetCtl(["settings-set-theme", "light-modern"]);
+    const light = await tetCtl(["settings-set", "general.lightTheme", "light-modern"]);
     assert.deepEqual(light.result, { saved: true, restartRequired: true });
     assert.equal(settings.general.lightTheme, "light-modern");
     assert.equal(settings.general.colorScheme, "system", "the kind is not the theme's to change");
@@ -1196,54 +1239,67 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("refuses an unknown theme rather than storing it", async () => {
-    assertUsage(await tetCtl(["settings-set-theme", "solarized"]), /unknown theme: solarized/);
+    assertUsage(await tetCtl(["settings-set", "general.darkTheme", "solarized"]), /unknown theme: solarized/);
+    assertUsage(await tetCtl(["settings-set", "general.darkTheme", "light-ayu"]), /light-ayu is a light theme: set general\.lightTheme/);
     assert.equal(settings.general.darkTheme, "dark-modern");
+  });
+
+  it("refuses a setting no agent may change, and more values than a setting takes", async () => {
+    assertUsage(await tetCtl(["settings-set", "environment.encryptValues", "off"]), /no setting to set: environment\.encryptValues/);
+    assertUsage(await tetCtl(["settings-set", "general.keepAwake", "off", "on"]), /general\.keepAwake takes one value/);
+    assertUsage(await tetCtl(["settings-set", "general.keepAwake"]), /missing value/);
+    assert.equal(settings.general.keepAwake, true);
+  });
+
+  it("asks for no restart a setting does not need, while a theme waits for one", async () => {
+    themeWaits = true;
+    assert.deepEqual((await tetCtl(["settings-set", "git.pushOnCommit", "on"])).result, { saved: true, restartRequired: false });
   });
 
   it("sets the color scheme, relays whether a restart is needed, and refuses an unknown one", async () => {
     themeWaits = true;
-    const set = await tetCtl(["settings-set-color-scheme", "light"]);
+    const set = await tetCtl(["settings-set", "general.colorScheme", "light"]);
     assert.deepEqual(set.result, { saved: true, restartRequired: true });
     assert.equal(settings.general.colorScheme, "light");
-    assertUsage(await tetCtl(["settings-set-color-scheme", "sepia"]), /unknown color scheme: sepia/);
+    assertUsage(await tetCtl(["settings-set", "general.colorScheme", "sepia"]), /unknown color scheme: sepia/);
     assert.equal(settings.general.colorScheme, "light");
     assert.deepEqual(calls.shutdown, []);
   });
 
   it("switches the background gradient and refuses anything but on and off", async () => {
-    const off = await tetCtl(["settings-set-background-gradient", "off"]);
+    const off = await tetCtl(["settings-set", "general.backgroundGradient", "off"]);
     assert.deepEqual(off.result, { saved: true, restartRequired: false });
     assert.equal(settings.general.backgroundGradient, false);
-    assertUsage(await tetCtl(["settings-set-background-gradient", "yes"]), /unknown value: yes/);
+    assertUsage(await tetCtl(["settings-set", "general.backgroundGradient", "yes"]), /unknown value: yes/);
     assert.equal(settings.general.backgroundGradient, false);
   });
 
   it("switches keeping the computer awake and refuses anything but on and off", async () => {
-    const off = await tetCtl(["settings-set-keep-awake", "off"]);
+    const off = await tetCtl(["settings-set", "general.keepAwake", "off"]);
     assert.deepEqual(off.result, { saved: true, restartRequired: false });
     assert.equal(settings.general.keepAwake, false);
-    assertUsage(await tetCtl(["settings-set-keep-awake", "yes"]), /unknown value: yes/);
+    assertUsage(await tetCtl(["settings-set", "general.keepAwake", "yes"]), /unknown value: yes/);
     assert.equal(settings.general.keepAwake, false);
   });
 
   it("sets how many days back a new sender's mail makes a contact, within its range", async () => {
-    assert.deepEqual((await tetCtl(["settings-set-contacts", "newSenderDays", "60"])).result, { saved: true, restartRequired: false });
+    assert.deepEqual((await tetCtl(["settings-set", "contacts.newSenderDays", "60"])).result, { saved: true, restartRequired: false });
     assert.equal(settings.contacts.newSenderDays, 60);
     for (const days of ["0", "366", "x"]) {
-      assertUsage(await tetCtl(["settings-set-contacts", "newSenderDays", days]), /whole days from 1 to 365/, days);
+      assertUsage(await tetCtl(["settings-set", "contacts.newSenderDays", days]), /whole days from 1 to 365/, days);
     }
-    assertUsage(await tetCtl(["settings-set-contacts", "oldSenderDays", "60"]), /unknown contacts setting: oldSenderDays/);
+    assertUsage(await tetCtl(["settings-set", "contacts.oldSenderDays", "60"]), /no setting to set: contacts\.oldSenderDays/);
     assert.equal(settings.contacts.newSenderDays, 60);
   });
 
   it("sets a prompt's text, puts TET's own back without one, and refuses an unknown id", async () => {
-    const set = await tetCtl(["settings-set-prompt", "commitMessage", "write a subject"]);
+    const set = await tetCtl(["settings-set", "prompts.texts.commitMessage", "write a subject"]);
     assert.deepEqual(set.result, { saved: true, restartRequired: false });
     assert.equal(settings.prompts.texts.commitMessage, "write a subject");
-    const reset = await tetCtl(["settings-set-prompt", "commitMessage"]);
+    const reset = await tetCtl(["settings-set", "prompts.texts.commitMessage"]);
     assert.equal(reset.status, EXIT_CODES.ok);
     assert.equal(settings.prompts.texts.commitMessage, "");
-    assertUsage(await tetCtl(["settings-set-prompt", "commands", "x"]), /unknown prompt: commands/);
+    assertUsage(await tetCtl(["settings-set", "prompts.texts.commands", "x"]), /no setting to set: prompts\.texts\.commands/);
   });
 
   it("lists the keybinding presets", async () => {
@@ -1253,17 +1309,17 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("sets a known keybinding preset and refuses an unknown one rather than storing it", async () => {
-    const set = await tetCtl(["settings-set-keybindings", "jetbrains"]);
+    const set = await tetCtl(["settings-set", "files.editorKeybindingPreset", "jetbrains"]);
     assert.deepEqual(set.result, { saved: true, restartRequired: true });
     assert.equal(settings.files.editorKeybindingPreset, "jetbrains");
-    assertUsage(await tetCtl(["settings-set-keybindings", "emacs"]), /unknown keybinding preset: emacs/);
+    assertUsage(await tetCtl(["settings-set", "files.editorKeybindingPreset", "emacs"]), /unknown keybinding preset: emacs/);
     assert.equal(settings.files.editorKeybindingPreset, "jetbrains");
   });
 
   it("switches one notification, leaves the others alone, and refuses an unknown one", async () => {
-    const on = await tetCtl(["settings-set-notification", "idleReminder", "on"]);
+    const on = await tetCtl(["settings-set", "notifications.idleReminder", "on"]);
     assert.deepEqual(on.result, { saved: true, restartRequired: true });
-    const off = await tetCtl(["settings-set-notification", "finished", "off"]);
+    const off = await tetCtl(["settings-set", "notifications.finished", "off"]);
     assert.equal(off.status, EXIT_CODES.ok);
     assert.deepEqual(settings.notifications, {
       finished: false,
@@ -1272,27 +1328,27 @@ describe("tet-ctl against the control server", () => {
       changeRequestOpened: true,
       changeRequestFailed: true,
     });
-    assertUsage(await tetCtl(["settings-set-notification", "errors", "on"]), /unknown notification: errors/);
-    const badValue = await tetCtl(["settings-set-notification", "waiting", "yes"]);
+    assertUsage(await tetCtl(["settings-set", "notifications.errors", "on"]), /no setting to set: notifications\.errors/);
+    const badValue = await tetCtl(["settings-set", "notifications.waiting", "yes"]);
     assert.equal(badValue.status, EXIT_CODES.usage);
     assert.equal(settings.notifications.waiting, true);
   });
 
   it("sets one Git setting, leaves the others alone, and refuses an unknown one or a bad value", async () => {
     const previous = { ...settings.git };
-    const set = await tetCtl(["settings-set-git", "pushOnCommit", previous.pushOnCommit ? "off" : "on"]);
+    const set = await tetCtl(["settings-set", "git.pushOnCommit", previous.pushOnCommit ? "off" : "on"]);
     assert.deepEqual(set.result, { saved: true, restartRequired: false });
     assert.deepEqual(settings.git, { ...previous, pushOnCommit: !previous.pushOnCommit });
-    assertUsage(await tetCtl(["settings-set-git", "force", "on"]), /unknown git setting: force/);
-    const badValue = await tetCtl(["settings-set-git", "checkNewChanges", "yes"]);
+    assertUsage(await tetCtl(["settings-set", "git.force", "on"]), /no setting to set: git\.force/);
+    const badValue = await tetCtl(["settings-set", "git.checkNewChanges", "yes"]);
     assert.equal(badValue.status, EXIT_CODES.usage);
     assert.equal(settings.git.checkNewChanges, previous.checkNewChanges);
   });
 
   it("sets one Explorer setting, leaves the others alone, and refuses an unknown one or a bad value", async () => {
-    const hide = await tetCtl(["settings-set-explorer", "excludeGitIgnore", "on"]);
+    const hide = await tetCtl(["settings-set", "files.excludeGitIgnore", "on"]);
     assert.deepEqual(hide.result, { saved: true, restartRequired: false });
-    const sort = await tetCtl(["settings-set-explorer", "sortOrder", "modified"]);
+    const sort = await tetCtl(["settings-set", "files.sortOrder", "modified"]);
     assert.equal(sort.status, EXIT_CODES.ok);
     assert.deepEqual(settings.files, {
       editorKeybindingPreset: "tet",
@@ -1300,29 +1356,29 @@ describe("tet-ctl against the control server", () => {
       compactFolders: true,
       sortOrder: "modified",
     });
-    assertUsage(await tetCtl(["settings-set-explorer", "nesting", "on"]), /unknown explorer setting: nesting/);
-    const badOrder = await tetCtl(["settings-set-explorer", "sortOrder", "sideways"]);
+    assertUsage(await tetCtl(["settings-set", "files.nesting", "on"]), /no setting to set: files\.nesting/);
+    const badOrder = await tetCtl(["settings-set", "files.sortOrder", "sideways"]);
     assert.equal(badOrder.status, EXIT_CODES.usage);
-    const badValue = await tetCtl(["settings-set-explorer", "compactFolders", "yes"]);
+    const badValue = await tetCtl(["settings-set", "files.compactFolders", "yes"]);
     assert.equal(badValue.status, EXIT_CODES.usage);
     assert.equal(settings.files.sortOrder, "modified");
     assert.equal(settings.files.compactFolders, true);
   });
 
   it("sets who suggests a commit message and refuses an agent or model that cannot", async () => {
-    const set = await tetCtl(["settings-set-commit-suggesters", "claude=sonnet"]);
+    const set = await tetCtl(["settings-set", "prompts.commitSuggesters", "claude=sonnet"]);
     assert.deepEqual(set.result, { saved: true, restartRequired: false });
     assert.deepEqual(settings.prompts.commitSuggesters, [{ agentId: "claude", model: "sonnet", enabled: true }]);
-    const byDefault = await tetCtl(["settings-set-commit-suggesters", "claude"]);
+    const byDefault = await tetCtl(["settings-set", "prompts.commitSuggesters", "claude"]);
     assert.equal(byDefault.status, EXIT_CODES.ok);
     assert.deepEqual(settings.prompts.commitSuggesters, [{ agentId: "claude", model: "", enabled: true }]);
     assertUsage(
-      await tetCtl(["settings-set-commit-suggesters", "claude=gpt"]),
+      await tetCtl(["settings-set", "prompts.commitSuggesters", "claude=gpt"]),
       /unknown claude model: gpt \(known: fable, opus, sonnet, haiku\)/,
     );
-    assertUsage(await tetCtl(["settings-set-commit-suggesters", "shell"]), /shell cannot suggest a commit message/);
-    assertUsage(await tetCtl(["settings-set-commit-suggesters", "gemini"]), /unknown agent: gemini/);
-    assertUsage(await tetCtl(["settings-set-commit-suggesters", "claude", "claude=sonnet"]), /agent named twice: claude/);
+    assertUsage(await tetCtl(["settings-set", "prompts.commitSuggesters", "shell"]), /shell cannot suggest a commit message/);
+    assertUsage(await tetCtl(["settings-set", "prompts.commitSuggesters", "gemini"]), /unknown agent: gemini/);
+    assertUsage(await tetCtl(["settings-set", "prompts.commitSuggesters", "claude", "claude=sonnet"]), /agent named twice: claude/);
     assert.deepEqual(settings.prompts.commitSuggesters, [{ agentId: "claude", model: "", enabled: true }]);
   });
 
@@ -1707,9 +1763,9 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("marks a contact read until its newest message", async () => {
-    assert.deepEqual((await tetCtl(["contacts-mark-read", "1"])).result, { read: 1 });
+    assert.deepEqual((await tetCtl(["contacts-mark-seen", "1"])).result, { seen: 1 });
     // Ole has no message to mark.
-    assert.deepEqual((await tetCtl(["contacts-mark-read", "3"])).result, { read: 3 });
+    assert.deepEqual((await tetCtl(["contacts-mark-seen", "3"])).result, { seen: 3 });
     assert.deepEqual(calls.contactCalls, ["read:1:2000"]);
   });
 
@@ -2093,27 +2149,20 @@ describe("tet-ctl against the control server", () => {
       ["projects-add", workDir],
       ["projects-remove", "--project", OTHER.id],
       ["projects-set-env-profile", "Work", "--confirm"],
-      ["settings-set-theme", "dark-modern"],
-      ["settings-set-prompt", "commitMessage", "x"],
-      ["settings-set-keybindings", "jetbrains"],
-      ["settings-set-notification", "finished", "off"],
-      ["settings-set-explorer", "sortOrder", "type"],
-      ["settings-set-git", "pushOnCommit", "on"],
-      ["settings-set-commit-suggesters", "claude"],
-      ["settings-set-contacts", "newSenderDays", "60"],
+      ["settings-set", "general.darkTheme", "dark-modern"],
       ["contacts-merge", "1", "--into", "2"],
       ["contacts-detach", "1", "12"],
       ["contacts-add-mail-address", "1", "mira@example.org"],
       ["app-restart", "--confirm"],
       ["env-request", "GITLAB_TOKEN"],
       ["env-list"],
-      ["env-profiles"],
+      ["env-profiles-list"],
       ["env-profiles-add", "Private"],
       ["env-profiles-update", "Work", "--default"],
       ["env-profiles-remove", "Idle", "--confirm"],
       ["env-copy", "STRIPE_KEY", "--from", "Work", "--confirm"],
       ["env-remove", "GITLAB_TOKEN"],
-      ["sbx-accounts"],
+      ["sbx-accounts-list"],
       ["sbx-sign-in", "work"],
       ["sbx-set-enabled", "off"],
       ["sbx-set-hosts", "example.com"],
@@ -2136,7 +2185,7 @@ describe("tet-ctl against the control server", () => {
 
   it("signs sbx in with a kept access token only, and says who is signed in", async () => {
     sbxStatus = { ...sbxStatus, signedIn: false };
-    assert.deepEqual((await tetCtl(["sbx-accounts"])).result, { signedIn: false, accounts: ["skale", "work"] });
+    assert.deepEqual((await tetCtl(["sbx-accounts-list"])).result, { signedIn: false, accounts: ["skale", "work"] });
     assert.equal((await tetCtl(["sbx-sign-in", "stranger"])).status, EXIT_CODES.usage, "no token kept for that user");
     sbxRefusal = "auth login failed: docker access-token request failed with status 400";
     assert.match((await tetCtl(["sbx-sign-in", "work"])).stderr, /status 400/);
@@ -2144,7 +2193,7 @@ describe("tet-ctl against the control server", () => {
     sbxRefusal = undefined;
     assert.deepEqual((await tetCtl(["sbx-sign-in", "work"])).result, { signedIn: true, account: "work" });
     assert.deepEqual(calls.sbxSignedIn, ["work"]);
-    assert.deepEqual((await tetCtl(["sbx-accounts"])).result, { signedIn: true, account: "work", accounts: ["skale", "work"] });
+    assert.deepEqual((await tetCtl(["sbx-accounts-list"])).result, { signedIn: true, account: "work", accounts: ["skale", "work"] });
     sbxNotKept = "no keyring";
     assert.deepEqual((await tetCtl(["sbx-sign-in", "skale"])).result, { signedIn: true, account: "skale", notKept: "no keyring" });
   });
@@ -2281,7 +2330,11 @@ describe("tet-ctl against the control server", () => {
       ["sbx-set-enabled", "on"],
       ["sbx-set-hosts", "example.com"],
     ]) {
-      assertUsage(await tetCtl([...args, "--worktree", "four"]), /takes its SBX Settings from its project one/, args[0]);
+      assertUsage(
+        await tetCtl(args, { [CONTROL_ENV.worktree]: WORKTREE.worktree }),
+        /takes its SBX Settings from its project one/,
+        args[0],
+      );
     }
     assert.equal(calls.sbxSaved.length, 0);
   });
@@ -2318,7 +2371,7 @@ describe("tet-ctl against the control server", () => {
       ["contacts-list"],
       ["contacts-unread"],
       ["contacts-read", "1"],
-      ["contacts-mark-read", "1"],
+      ["contacts-mark-seen", "1"],
       ["contacts-set-done", "1", "11:c", "on"],
       ["contacts-update", "1", "--notes", "x"],
       ["contacts-set-field", "1", "Plan", "Pro"],
@@ -2338,7 +2391,13 @@ describe("tet-ctl against the control server", () => {
       ...changeRequestVerbs,
       ...contactVerbs,
     ]) {
-      assertRefused(await tetCtl([...args, "--project", OTHER.id], FROM_SANDBOX), /own project/, args[0]);
+      const elsewhere = await tetCtl([...args, "--project", OTHER.id], FROM_SANDBOX);
+      // A contact is no project's: some of its verbs take none.
+      if (CONTROL_VERBS.find((entry) => entry.verb === args[0])?.flags?.includes("project")) {
+        assertRefused(elsewhere, /own project/, args[0]);
+      } else {
+        assertUsage(elsewhere, /takes no --project/, args[0]);
+      }
       assert.equal((await tetCtl(args, FROM_SANDBOX)).status, EXIT_CODES.ok, `${args[0]} in its own`);
     }
     for (const args of [["repository-get"], ["explorer-list"]]) {
@@ -2413,12 +2472,12 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("creates and deletes a sandboxed tab's worktrees of its own project only", async () => {
-    assertRefused(await tetCtl(["worktree-add", "x", "--project", OTHER.id], FROM_SANDBOX), /own project/, "worktree-add");
-    assertRefused(await tetCtl(["worktree-delete", "four", "--project", OTHER.id], FROM_SANDBOX), /own project/, "worktree-delete");
-    assert.equal((await tetCtl(["worktree-add", "x"], FROM_SANDBOX)).status, EXIT_CODES.ok);
+    assertRefused(await tetCtl(["worktrees-add", "x", "--project", OTHER.id], FROM_SANDBOX), /own project/, "worktrees-add");
+    assertRefused(await tetCtl(["worktrees-delete", "four", "--project", OTHER.id], FROM_SANDBOX), /own project/, "worktrees-delete");
+    assert.equal((await tetCtl(["worktrees-add", "x"], FROM_SANDBOX)).status, EXIT_CODES.ok);
     const fromWorktreeSandbox = { ...FROM_SANDBOX, [CONTROL_ENV.worktree]: WORKTREE.worktree };
     assert.equal(
-      (await tetCtl(["worktree-add", "y", "--project", PROJECT.id], fromWorktreeSandbox)).status,
+      (await tetCtl(["worktrees-add", "y", "--project", PROJECT.id], fromWorktreeSandbox)).status,
       EXIT_CODES.ok,
       "its project's repository named",
     );
@@ -2426,7 +2485,7 @@ describe("tet-ctl against the control server", () => {
       [PROJECT.id, "x"],
       [PROJECT.id, "y"],
     ]);
-    assert.deepEqual((await tetCtl(["worktree-delete", "four", "--force"], FROM_SANDBOX)).result, { deleted: "four" });
+    assert.deepEqual((await tetCtl(["worktrees-delete", "four", "--force"], FROM_SANDBOX)).result, { deleted: "four" });
   });
 
   it("answers the latest events, as many as asked for", async () => {
@@ -2563,19 +2622,19 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("creates a worktree of the caller's project, named by its new branch", async () => {
-    const run = await tetCtl(["worktree-add", "feature/x"]);
+    const run = await tetCtl(["worktrees-add", "feature/x"]);
     assert.deepEqual(run.result, { projectId: PROJECT.id, worktree: "k5", branch: "feature/x", path: "/wt/feature/x" });
     assert.deepEqual(calls.worktreesAdded, [[PROJECT.id, "feature/x"]]);
-    assert.equal((await tetCtl(["worktree-add", "a", "b"])).status, EXIT_CODES.usage, "no start point to name");
+    assert.equal((await tetCtl(["worktrees-add", "a", "b"])).status, EXIT_CODES.usage, "no start point to name");
   });
 
   it("passes on what git said when a worktree could not be created", async () => {
-    assertUsage(await tetCtl(["worktree-add", "taken"]), /already exists/);
+    assertUsage(await tetCtl(["worktrees-add", "taken"]), /already exists/);
   });
 
   it("deletes a worktree named by its branch, forced only when asked", async () => {
-    assertUsage(await tetCtl(["worktree-delete", "four"]), /uncommitted changes/);
-    assert.deepEqual((await tetCtl(["worktree-delete", "four", "--force"])).result, { deleted: "four" });
+    assertUsage(await tetCtl(["worktrees-delete", "four"]), /uncommitted changes/);
+    assert.deepEqual((await tetCtl(["worktrees-delete", "four", "--force"])).result, { deleted: "four" });
     assert.deepEqual(calls.worktreesDeleted, [
       [refKeyOf(WORKTREE), false],
       [refKeyOf(WORKTREE), true],
@@ -2583,21 +2642,21 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("deletes only a worktree TET made of the project, and never the caller's own", async () => {
-    assert.match((await tetCtl(["worktree-delete", "main"])).stderr, /has no worktree main/);
-    assert.match((await tetCtl(["worktree-delete", "four", "--project", OTHER.id])).stderr, /has no worktree four/);
-    assert.match((await tetCtl(["worktree-delete", "five"])).stderr, /made elsewhere/);
-    const own = await tetCtl(["worktree-delete", "four"], { [CONTROL_ENV.worktree]: WORKTREE.worktree });
+    assert.match((await tetCtl(["worktrees-delete", "main"])).stderr, /has no worktree main/);
+    assert.match((await tetCtl(["worktrees-delete", "four", "--project", OTHER.id])).stderr, /has no worktree four/);
+    assert.match((await tetCtl(["worktrees-delete", "five"])).stderr, /made elsewhere/);
+    const own = await tetCtl(["worktrees-delete", "four"], { [CONTROL_ENV.worktree]: WORKTREE.worktree });
     assert.match(own.stderr, /cannot delete itself/);
     assert.deepEqual(calls.worktreesDeleted, []);
   });
 
-  describe("worktree-agent-merge", () => {
+  describe("worktrees-agent-merge", () => {
     beforeEach(() => {
       merging.deleteRefused = undefined;
     });
 
     it("merges the base into the worktree, fast-forwards the base in the repository, then deletes the worktree", async () => {
-      const run = await tetCtl(["worktree-agent-merge", "four"]);
+      const run = await tetCtl(["worktrees-agent-merge", "four"]);
       assert.equal(run.status, EXIT_CODES.ok, run.stderr);
       assert.deepEqual(run.result, { status: "merged", base: "main", branch: "four" });
       assert.deepEqual(calls.merges, [
@@ -2610,58 +2669,58 @@ describe("tet-ctl against the control server", () => {
 
     it("answers a conflict with its files and the worktree as the caller sees it, deleting nothing", async () => {
       merging.merge = "conflict";
-      const run = await tetCtl(["worktree-agent-merge", "four"], FROM_SANDBOX);
+      const run = await tetCtl(["worktrees-agent-merge", "four"], FROM_SANDBOX);
       assert.equal(run.status, EXIT_CODES.ok, run.stderr);
       const result = run.result as { status: string; path: string; files: string[]; next: string };
       assert.equal(result.status, "conflicts");
       assert.equal(result.path, "/sbx/wt/four");
       assert.deepEqual(result.files, ["a.ts"]);
-      assert.match(result.next, /git commit[^"]*"tet-ctl worktree-agent-merge four" again/);
+      assert.match(result.next, /git commit[^"]*"tet-ctl worktrees-agent-merge four" again/);
       assert.deepEqual(calls.handed, [[SANDBOX_TAB, ["/wt/four"]]]);
       assert.equal(calls.merges.length, 1, "no fast-forward");
       assert.deepEqual(calls.worktreesDeleted, []);
       // Run again while it is still mid-merge.
-      const again = await tetCtl(["worktree-agent-merge", "four"]);
+      const again = await tetCtl(["worktrees-agent-merge", "four"]);
       assert.match(again.stderr, /merge is in progress in \/wt\/four: resolve and commit it/);
     });
 
     it("refuses a caller inside the worktree it merges, saying where to run it from", async () => {
       assertUsage(
-        await tetCtl(["worktree-agent-merge", "four"], { [CONTROL_ENV.worktree]: WORKTREE.worktree }),
-        /cannot run from the worktree it merges[^.]*close this tab\. Run "tet-ctl worktree-agent-merge four" from another tab of the project/,
+        await tetCtl(["worktrees-agent-merge", "four"], { [CONTROL_ENV.worktree]: WORKTREE.worktree }),
+        /cannot run from the worktree it merges[^.]*close this tab\. Run "tet-ctl worktrees-agent-merge four" from another tab of the project/,
       );
       assert.deepEqual(calls.merges, []);
     });
 
     it("refuses what it cannot merge, each time saying what to do, and changes nothing", async () => {
-      assert.match((await tetCtl(["worktree-agent-merge", "five"])).stderr, /made elsewhere/);
-      assert.match((await tetCtl(["worktree-agent-merge", "nine"])).stderr, /has no worktree nine/);
+      assert.match((await tetCtl(["worktrees-agent-merge", "five"])).stderr, /made elsewhere/);
+      assert.match((await tetCtl(["worktrees-agent-merge", "nine"])).stderr, /has no worktree nine/);
       merging.checkedOut = "develop";
       assert.match(
-        (await tetCtl(["worktree-agent-merge", "four"])).stderr,
+        (await tetCtl(["worktrees-agent-merge", "four"])).stderr,
         /has develop checked out, not four's base main: run "git switch main" there/,
       );
       merging.checkedOut = "main";
       merging.changes = [{ path: "b.ts", status: "modified" }];
       assert.match(
-        (await tetCtl(["worktree-agent-merge", "four"])).stderr,
+        (await tetCtl(["worktrees-agent-merge", "four"])).stderr,
         /uncommitted changes, nothing was merged: have them committed or stashed/,
       );
       merging.changes = [];
       tab2Working = true;
       assert.match(
-        (await tetCtl(["worktree-agent-merge", "four"])).stderr,
+        (await tetCtl(["worktrees-agent-merge", "four"])).stderr,
         /mid-turn \(tab tab-2\), nothing was merged: wait until it is done/,
       );
       tab2Working = false;
       worktreeEditors = EDITOR_LISTING;
       assert.match(
-        (await tetCtl(["worktree-agent-merge", "four"])).stderr,
+        (await tetCtl(["worktrees-agent-merge", "four"])).stderr,
         /unsaved changes in a\.txt, nothing was merged: ask the user to save/,
       );
       worktreeEditors = [];
       merging.merge = "error";
-      assert.match((await tetCtl(["worktree-agent-merge", "four"])).stderr, /unrelated histories — four is unchanged/);
+      assert.match((await tetCtl(["worktrees-agent-merge", "four"])).stderr, /unrelated histories — four is unchanged/);
       assert.deepEqual(calls.merges, [[refKeyOf(WORKTREE), "main", undefined]], "only the failed merge ran");
       assert.deepEqual(calls.worktreesDeleted, []);
     });
@@ -2669,13 +2728,13 @@ describe("tet-ctl against the control server", () => {
     it("keeps the base as it is while conflict markers are left, or the fast-forward fails", async () => {
       merging.markers = ["a.ts"];
       assert.match(
-        (await tetCtl(["worktree-agent-merge", "four"])).stderr,
+        (await tetCtl(["worktrees-agent-merge", "four"])).stderr,
         /conflict markers are left in a\.ts of four, main is unchanged: remove them, commit/,
       );
       merging.markers = [];
       merging.forwardError = "fatal: Not possible to fast-forward, aborting.";
       assert.match(
-        (await tetCtl(["worktree-agent-merge", "four"])).stderr,
+        (await tetCtl(["worktrees-agent-merge", "four"])).stderr,
         /fast-forward, aborting\. — the merge is committed in four, main is unchanged[^]*run this again/,
       );
       assert.deepEqual(calls.worktreesDeleted, []);
@@ -2683,20 +2742,20 @@ describe("tet-ctl against the control server", () => {
 
     it("says how to finish when the merged worktree could not be deleted", async () => {
       merging.deleteRefused = { ok: false, needsConfirmation: "uncommitted" };
-      const run = await tetCtl(["worktree-agent-merge", "four"]);
+      const run = await tetCtl(["worktrees-agent-merge", "four"]);
       assert.match(
         run.stderr,
-        /four is merged into main, but its worktree could not be deleted — it has uncommitted changes since[^]*"tet-ctl worktree-delete four" \(--force/,
+        /four is merged into main, but its worktree could not be deleted — it has uncommitted changes since[^]*"tet-ctl worktrees-delete four" \(--force/,
       );
     });
 
     it("reaches only the worktrees of a sandboxed caller's own project", async () => {
       assertRefused(
-        await tetCtl(["worktree-agent-merge", "four", "--project", OTHER.id], FROM_SANDBOX),
+        await tetCtl(["worktrees-agent-merge", "four", "--project", OTHER.id], FROM_SANDBOX),
         /own project/,
-        "worktree-agent-merge",
+        "worktrees-agent-merge",
       );
-      assert.equal((await tetCtl(["worktree-agent-merge", "four"], FROM_SANDBOX)).status, EXIT_CODES.ok);
+      assert.equal((await tetCtl(["worktrees-agent-merge", "four"], FROM_SANDBOX)).status, EXIT_CODES.ok);
     });
   });
 
@@ -2800,8 +2859,9 @@ describe("tet-ctl against the control server", () => {
       { name: "GITLAB_TOKEN", overridesMachine: false },
       { name: "PATH", overridesMachine: true },
     ]);
-    assert.deepEqual((await tetCtl(["env-remove", "GITLAB_TOKEN"])).result, { removed: "GITLAB_TOKEN" });
-    assert.equal((await tetCtl(["env-remove", "GITLAB_TOKEN"])).status, EXIT_CODES.usage, "gone already");
+    assertUsage(await tetCtl(["env-remove", "GITLAB_TOKEN"]), /deletes its value in Standard for good. Ask the user, then pass --confirm/);
+    assert.deepEqual((await tetCtl(["env-remove", "GITLAB_TOKEN", "--confirm"])).result, { removed: "GITLAB_TOKEN" });
+    assert.equal((await tetCtl(["env-remove", "GITLAB_TOKEN", "--confirm"])).status, EXIT_CODES.usage, "gone already");
   });
 
   it("asks for several variables at once with the caller's tab, and answers what the dialog did", async () => {
@@ -2850,7 +2910,7 @@ describe("tet-ctl against the control server", () => {
     assert.deepEqual((await tetCtl(["env-list"], outside)).result, [own], "the default without a project");
     assertUsage(await tetCtl(["env-list", "--profile", "Private"]), /unknown environment profile: Private \(one of Standard, Work, Idle\)/);
 
-    assert.deepEqual((await tetCtl(["env-profiles"], inWork)).result, [
+    assert.deepEqual((await tetCtl(["env-profiles-list"], inWork)).result, [
       { id: START_PROFILE, name: "Standard", variables: ["GITLAB_TOKEN"], projects: ["one"], default: true, applied: false },
       { id: "work", name: "Work", color: "red", variables: ["STRIPE_KEY"], projects: ["two"], default: false, applied: true },
       { id: "idle", name: "Idle", variables: [], projects: [], default: false, applied: false },
@@ -2863,15 +2923,17 @@ describe("tet-ctl against the control server", () => {
       calls.envAsks.map((ask) => ask.profileId),
       ["work", "work", START_PROFILE],
     );
-    assert.equal((await tetCtl(["env-remove", "GITLAB_TOKEN"], inWork)).status, EXIT_CODES.usage, "not in its profile");
+    assert.equal((await tetCtl(["env-remove", "GITLAB_TOKEN", "--confirm"], inWork)).status, EXIT_CODES.usage, "not in its profile");
     OTHER.sandboxed = true;
     assertUsage(await tetCtl(["env-list"], inWork), /no environment profile while SBX is enabled/);
     assert.deepEqual((await tetCtl(["env-list", "--profile", "Work"], inWork)).result, [works]);
     assert.deepEqual(
-      ((await tetCtl(["env-profiles"], inWork)).result as { applied: boolean }[]).map(({ applied }) => applied),
+      ((await tetCtl(["env-profiles-list"], inWork)).result as { applied: boolean }[]).map(({ applied }) => applied),
       [false, false, false],
     );
-    assert.deepEqual((await tetCtl(["env-remove", "GITLAB_TOKEN", "--profile", "Standard"], inWork)).result, { removed: "GITLAB_TOKEN" });
+    assert.deepEqual((await tetCtl(["env-remove", "GITLAB_TOKEN", "--profile", "Standard", "--confirm"], inWork)).result, {
+      removed: "GITLAB_TOKEN",
+    });
   });
 
   it("adds, changes and removes environment profiles", async () => {
@@ -2926,7 +2988,7 @@ describe("tet-ctl against the control server", () => {
   it("comments on a change request, and never for everyone what was asked to be internal", async () => {
     assertUsage(await tetCtl(["change-requests-comment", "7", "Members only", "--internal"]), /no internal comments/);
     assert.deepEqual(calls.issueCalls, []);
-    assert.deepEqual((await tetCtl(["change-requests-comment", "7", "A comment"])).result, { commented: 7 });
+    assert.deepEqual((await tetCtl(["change-requests-comment", "7", "A comment"])).result, { commented: 7, internal: false });
     assert.deepEqual(calls.issueCalls, ["change-request-comment:7:A comment"]);
   });
 
@@ -2962,7 +3024,7 @@ describe("tet-ctl against the control server", () => {
 
     calls.changeRequestsCreated.length = 0;
     const ready = ["change-requests-create", "T", "--draft", "off"];
-    assertUsage(await tetCtl(ready), /not taken back. Ask the user, then pass --confirm, or --auto-merge off/);
+    assertUsage(await tetCtl(ready), /not taken back \(--auto-merge off leaves that out\)\. Ask the user, then pass --confirm/);
     assert.deepEqual(calls.changeRequestsCreated, []);
     await tetCtl([...ready, "--squash", "on", "--confirm"]);
     await tetCtl([...ready, "--squash", "on", "--auto-merge", "off"]);
@@ -3018,8 +3080,10 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("reports for the caller's own project, whatever --project names", async () => {
-    const run = await tetCtl(["hook", "stop", "--project", OTHER.id], {}, "{}");
-    assert.equal(run.status, EXIT_CODES.ok);
+    const caller = { projectId: PROJECT.id, tabId: OWN_TAB };
+    const token = tabControlToken(TOKEN, { projectId: PROJECT.id }, OWN_TAB, HOST_SIDE);
+    const body = await post(JSON.stringify({ token, verb: "hook", args: { event: "stop", payload: "{}", project: OTHER.id }, caller }));
+    assert.equal((JSON.parse(body) as { ok: boolean }).ok, true);
     assert.deepEqual(
       calls.desktopNotifications,
       [["Finished [Claude]", "Finished in one", { ref: { projectId: PROJECT.id }, tabId: OWN_TAB }]],

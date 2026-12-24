@@ -12,9 +12,11 @@ import {
   list,
   numberArg,
   oneOf,
+  labelsArg,
   openableAgent,
   optionalText,
   refusable,
+  requireConfirm,
   text,
   withoutAvatars,
   type ControlDeps,
@@ -139,6 +141,63 @@ export function linkVerbs(
   };
 }
 
+/** What a section's filter narrows an issue and a change request by alike, as `*-list` words it: the open
+ *  ones, until `--state` says more. */
+export function trackedFilter<State extends string>(
+  args: Record<string, unknown>,
+  states: readonly State[],
+): { state?: Exclude<State, "all">; author?: string; assignee?: string; labels: string[] } {
+  const state = args.state === undefined ? "open" : oneOf(args, "state", "state", states);
+  const author = optionalText(args, "author");
+  const assignee = optionalText(args, "assignee");
+  return {
+    ...(state === "all" ? {} : { state: state as Exclude<State, "all"> }),
+    ...(author === undefined ? {} : { author }),
+    ...(assignee === undefined ? {} : { assignee }),
+    labels: labelsArg(args),
+  };
+}
+
+/**
+ * The verbs reading a section's list, as `issues-*` and `change-requests-*` name them: `filterOf` reads
+ * its filter, `unreadOf` picks what `*-unread` answers of a row.
+ */
+export function listVerbs<Filter, Row extends object, Latest, Options, Unread>(
+  ops: {
+    list(projectId: string, filter: Filter): Promise<Row[]>;
+    latest(projectId: string, filter: Filter): Promise<Latest>;
+    filterOptions(projectId: string): Promise<Options>;
+    unread(projectId: string): Promise<Row[]>;
+  },
+  filterOf: (args: Record<string, unknown>) => Filter,
+  unreadOf: (row: Row) => Unread,
+  refFrom: RefFrom,
+) {
+  return {
+    list: ((args, caller) => {
+      const { project } = refFrom(args, caller);
+      const filter = filterOf(args);
+      return refusable(async () => ({ result: (await ops.list(project.id, filter)).map(withoutAvatars) }));
+    }) satisfies Handler,
+
+    latest: ((args, caller) => {
+      const { project } = refFrom(args, caller);
+      const filter = filterOf(args);
+      return refusable(async () => ({ result: await ops.latest(project.id, filter) }));
+    }) satisfies Handler,
+
+    "filter-options": ((args, caller) => {
+      const { project } = refFrom(args, caller);
+      return refusable(async () => ({ result: await ops.filterOptions(project.id) }));
+    }) satisfies Handler,
+
+    unread: ((args, caller) => {
+      const { project } = refFrom(args, caller);
+      return refusable(async () => ({ result: (await ops.unread(project.id)).map(unreadOf) }));
+    }) satisfies Handler,
+  };
+}
+
 /**
  * The verbs issues and change requests share, as `issues-*` and `change-requests-*` name them: the host
  * is the project's, so the verbs asking it act on the project of the repository or worktree `refFrom`
@@ -207,6 +266,17 @@ export function trackedVerbs(kind: TrackedKind, deps: ControlDeps, refFrom: RefF
       });
     }) satisfies Handler,
 
+    comment: ((args, caller) => {
+      const { project } = refFrom(args, caller);
+      const number = numberOf(args);
+      const body = text(args, "body", "comment text");
+      const internal = args.internal === true;
+      return refusable(async () => {
+        await ops.comment(project.id, number, body, internal);
+        return { result: { commented: number, internal } };
+      });
+    }) satisfies Handler,
+
     "edit-comment": ((args, caller) => {
       const { project } = refFrom(args, caller);
       const id = text(args, "commentId", "comment id");
@@ -220,9 +290,7 @@ export function trackedVerbs(kind: TrackedKind, deps: ControlDeps, refFrom: RefF
     "delete-comment": ((args, caller) => {
       const { project } = refFrom(args, caller);
       const id = text(args, "commentId", "comment id");
-      if (args.confirm !== true) {
-        throw new ControlError("bad_args", `deleting a comment removes it from the ${host} for good. Ask the user, then pass --confirm.`);
-      }
+      requireConfirm(args, `deleting a comment removes it from the ${host} for good.`);
       return refusable(async () => {
         await ops.deleteComment(project.id, id);
         return { result: { deleted: id } };

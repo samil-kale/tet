@@ -152,7 +152,7 @@ change, and every agent added, fits it. The one file TET writes elsewhere is sbx
   files hold session ids and issue or change request numbers or contact ids with timestamps alone
   (a contact's addresses, name and messages stay in `contacts/`). Removing a project deletes its folder.
 - **A sandbox sees its agent folder, and nothing else of `~/.tet`** — but the worktree it runs in,
-  and a worktree or path handed to it (dropped, or by `worktree-agent-merge`), mounted as a drop.
+  and a worktree or path handed to it (dropped, or by `worktrees-agent-merge`), mounted as a drop.
   What a sandboxed tab needs from TET lies in `sandboxes/<repository|key>/<agent>/`, mounted whole;
   nothing of TET's gets a mount of its own (the one exception in the sbx section).
 - **One thing, one name, on both sides.** What host and sandboxed tabs both keep is a folder of the
@@ -392,7 +392,7 @@ A tab and its project row show *working* (spinner), *waiting for an answer* (que
 Lets an agent ask the app for what the filesystem and git can't give (theme, projects, tabs). A
 second transport onto the same singletons `ipc/` is handed (`Repository`, the session managers,
 `projects.ts`), never a second implementation; a verb may combine them where the window has no
-counterpart (`worktree-agent-merge`). Contract and verbs, each answer typed (`ControlResults`):
+counterpart (`worktrees-agent-merge`). Contract and verbs, each answer typed (`ControlResults`):
 `src/shared/ctl.ts`; server: `src/main/ctl/ctl-server.ts`; handlers: the `ctl-*verbs.ts` beside it,
 on what `ctl-verb.ts` gives them (`ControlDeps`, `ControlTerminals`, `resolveCallerRef`); CLI:
 `src/cli/tet-ctl.ts`.
@@ -414,8 +414,9 @@ on what `ctl-verb.ts` gives them (`ControlDeps`, `ControlTerminals`, `resolveCal
   cannot do itself**: where it already can and `tet-ctl` doing it changes nothing beyond that, the
   verb answers there.
 - **Direction of travel**: every setting in `settings-get` becomes settable through `tet-ctl`. A
-  new or extended setting comes with an *offer* to add its verb (`ControlVerb` entry, its answer
-  in `ControlResults`, handler, `ctl.test.ts` case) — the user decides what an agent may change.
+  new or extended setting comes with an *offer* to add its key to `settings-set` (`CONTROL_SETTINGS`
+  entry, its setter in `ctl-settings-verbs.ts`, `ctl.test.ts` case) — the user decides what an agent
+  may change. A verb says the flags it reads (`ControlVerb.flags`): the CLI refuses any other.
 
 ## sbx: agent tabs in a Docker sandbox
 

@@ -168,14 +168,14 @@ export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: Owne
       return { result: { contact, messages, ...(more && oldest && { older: cursorOf(oldest) }) } };
     },
 
-    "contacts-mark-read": async (args, caller) => {
+    "contacts-mark-seen": async (args, caller) => {
       const contact = await reached(args, caller);
       // As its tab marks it: until its newest message.
       if (contact.last) {
         const { at } = contact.last;
         await refusable(() => deps.contacts.markRead(contact.id, at));
       }
-      return { result: { read: contact.id } };
+      return { result: { seen: contact.id } };
     },
 
     "contacts-set-done": async (args, caller) => {

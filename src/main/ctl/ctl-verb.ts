@@ -122,6 +122,13 @@ export function onOff(args: Record<string, unknown>, name: string): boolean {
   return oneOf(args, name, "value", ["on", "off"]) === "on";
 }
 
+/** Refuses what only the user decides until `--confirm` says they did; `why` is what it does, a sentence. */
+export function requireConfirm(args: Record<string, unknown>, why: string): void {
+  if (args.confirm !== true) {
+    throw new ControlError("bad_args", `${why} Ask the user, then pass --confirm.`);
+  }
+}
+
 /** A text flag or positional, undefined when absent or empty. */
 export function optionalText(args: Record<string, unknown>, name: string): string | undefined {
   const value = args[name];

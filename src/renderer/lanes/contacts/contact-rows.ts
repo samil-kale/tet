@@ -38,7 +38,7 @@ function matches(contact: Contact, words: readonly string[]): boolean {
 }
 
 /**
- * The rows of the Contacts lane, in main's order (`ContactStore.contacts`): the active project's
+ * The rows of the Contacts lane, in the order of `contacts`: the active project's
  * contacts, or those not in it, of `channel` alone where one is picked; those the filter's words match. Each
  * named as `shownBy` says, its tooltip giving its name and company both.
  */

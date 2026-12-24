@@ -18,12 +18,12 @@ import {
  * The worktree verbs: add, delete, and the merge an agent runs. `refFrom` is the server's lookup of
  * the repository or worktree a verb acts on (resolveCallerRef).
  */
-export function worktreeVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"worktree-"> {
+export function worktreeVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"worktrees-"> {
   const project = (args: Record<string, unknown>, caller: ControlRequest["caller"]): Project => refFrom(args, caller).project;
   const repository = (ref: ProjectRef) => repositoryOf(deps, ref);
 
   return {
-    "worktree-add": async (args, caller) => {
+    "worktrees-add": async (args, caller) => {
       const branch = text(args, "branch", "branch");
       const added = await deps.addWorktree(project(args, caller).id, branch);
       if (!added.ok) {
@@ -36,10 +36,10 @@ export function worktreeVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"
       return { result: { projectId: added.project.id, worktree: worktree.key, branch: worktree.branch ?? branch, path: worktree.path } };
     },
 
-    // Named by its branch within the project, as worktree-add names it, so a worktree of another
+    // Named by its branch within the project, as worktrees-add names it, so a worktree of another
     // repository cannot be reached. Not the caller's own: it would end the caller's tab before the
     // folder can go.
-    "worktree-delete": async (args, caller) => {
+    "worktrees-delete": async (args, caller) => {
       const found = project(args, caller);
       const branch = text(args, "branch", "branch");
       const { ref } = tetWorktree(found, branch);
@@ -60,14 +60,14 @@ export function worktreeVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"
     // Not from the worktree merged: it goes at the end, which would end a caller inside it.
     // Every step before the fast-forward leaves nothing to undo, so each refusal says what to do
     // and that running it again picks up where it stopped.
-    "worktree-agent-merge": async (args, caller) => {
+    "worktrees-agent-merge": async (args, caller) => {
       const found = project(args, caller);
       const name = text(args, "branch", "branch");
       const { worktree, ref } = tetWorktree(found, name);
       if (sameProjectRef(ref, callerRef(caller))) {
         throw new ControlError(
           "bad_args",
-          `worktree-agent-merge cannot run from the worktree it merges: it deletes the worktree when done, which would close this tab. Run "tet-ctl worktree-agent-merge ${name}" from another tab of the project, or ask the user to.`,
+          `worktrees-agent-merge cannot run from the worktree it merges: it deletes the worktree when done, which would close this tab. Run "tet-ctl worktrees-agent-merge ${name}" from another tab of the project, or ask the user to.`,
         );
       }
       const branch = worktree.branch;
@@ -126,7 +126,7 @@ export function worktreeVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"
             status: "conflicts",
             path: at,
             files: conflicts.changes.filter((change) => change.status === "conflicted").map((change) => change.path),
-            next: `resolve the conflicts in ${at}, git add and git commit them there (or git merge --abort), then run "tet-ctl worktree-agent-merge ${branch}" again`,
+            next: `resolve the conflicts in ${at}, git add and git commit them there (or git merge --abort), then run "tet-ctl worktrees-agent-merge ${branch}" again`,
           },
         };
       }
@@ -148,8 +148,8 @@ export function worktreeVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"
       if (!deleted.ok) {
         const why =
           deleted.needsConfirmation === "uncommitted"
-            ? `it has uncommitted changes since: look at them, then run "tet-ctl worktree-delete ${branch}" (--force if they can go)`
-            : `${deleted.error ?? "unknown error"}: run "tet-ctl worktree-delete ${branch}"`;
+            ? `it has uncommitted changes since: look at them, then run "tet-ctl worktrees-delete ${branch}" (--force if they can go)`
+            : `${deleted.error ?? "unknown error"}: run "tet-ctl worktrees-delete ${branch}"`;
         throw new ControlError("bad_args", `${branch} is merged into ${base}, but its worktree could not be deleted — ${why}`);
       }
       return { result: { status: "merged", base, branch } };

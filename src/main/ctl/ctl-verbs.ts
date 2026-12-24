@@ -1,19 +1,9 @@
 import * as path from "node:path";
 import { HOOK_EVENTS, TAB_KEYS } from "../../shared/ctl";
 import { KEYBINDING_PRESETS } from "../../shared/keybinding-presets";
-import { THEMES, themeKey } from "../../shared/themes";
-import type { SuggesterEntry } from "../../shared/types/agents";
+import { THEMES } from "../../shared/themes";
 import { NOTICE_SEVERITIES } from "../../shared/types/app";
-import { EXPLORER_SETTING_IDS, EXPLORER_SORT_ORDERS } from "../../shared/types/files";
 import { projectRefsOf, sameProjectRef, type ProjectRef } from "../../shared/types/project";
-import {
-  COLOR_SCHEMES,
-  GIT_SETTING_IDS,
-  isNewSenderDays,
-  NEW_SENDER_DAYS,
-  NOTIFICATION_IDS,
-  PROMPT_IDS,
-} from "../../shared/types/settings";
 import { isWorking, TERMINAL_STATUSES } from "../../shared/types/terminals";
 import type { InspectedTab } from "../../shared/types/terminals";
 import { repositoryRelative } from "../util/path-inside";
@@ -22,21 +12,21 @@ import { contactVerbs } from "./ctl-contact-verbs";
 import { issueVerbs } from "./ctl-issue-verbs";
 import { changeRequestVerbs } from "./ctl-change-request-verbs";
 import { sbxVerbs } from "./ctl-sbx-verbs";
+import { settingsVerbs } from "./ctl-settings-verbs";
 import { worktreeVerbs } from "./ctl-worktree-verbs";
 import {
-  agentById,
   bringToFront,
   callerRef,
   ControlError,
   count,
   list,
-  onOff,
   oneOf,
   openableAgent,
   profileByName,
   projectById,
   refuseUnsaved,
   repositoryOf,
+  requireConfirm,
   resolveCallerRef,
   terminalsOf,
   text,
@@ -96,6 +86,7 @@ export function verbs(deps: ControlDeps): Handlers {
   };
 
   return {
+    ...settingsVerbs(deps, refFrom),
     ...sbxVerbs(deps, refFrom),
     ...envVerbs(deps),
     ...worktreeVerbs(deps, refFrom),
@@ -110,136 +101,6 @@ export function verbs(deps: ControlDeps): Handlers {
     "keybinding-presets-list": () => ({ result: KEYBINDING_PRESETS.map(({ id, label }) => ({ id, label })) }),
 
     "agents-list": async () => ({ result: await deps.listAgents() }),
-
-    "settings-get": () => ({ result: settings.get() }),
-
-    "settings-set-theme": (args) => {
-      const id = text(args, "theme", "theme id");
-      // The store keeps any string and silently falls back (settings.ts); refuse it here instead.
-      const theme = THEMES.find((candidate) => candidate.id === id);
-      if (!theme) {
-        throw new ControlError("bad_args", `unknown theme: ${id} (see themes-list)`);
-      }
-      // Shown at once if the window is in that kind. The flag is for the agent to relay; restarting
-      // is the user's call.
-      return { result: { saved: true, restartRequired: settings.patch({ general: { [themeKey(theme.kind)]: id } }) } };
-    },
-
-    "settings-set-color-scheme": (args) => {
-      const colorScheme = oneOf(args, "scheme", "color scheme", COLOR_SCHEMES);
-      // A kind the window is not drawn in waits for a restart (settings-access.ts's applyTheme).
-      return { result: { saved: true, restartRequired: settings.patch({ general: { colorScheme } }) } };
-    },
-
-    "settings-set-background-gradient": (args) => {
-      // Shown at once (settings-access.ts).
-      settings.patch({ general: { backgroundGradient: onOff(args, "value") } });
-      return { result: { saved: true, restartRequired: false } };
-    },
-
-    "settings-set-prompt": (args) => {
-      const id = oneOf(args, "id", "prompt", PROMPT_IDS);
-      // No text resets: "" means TET's own prompt, read by ipc/repository.ts when asking.
-      const value = args.text;
-      settings.patch({ prompts: { texts: { [id]: typeof value === "string" ? value : "" } } });
-      return { result: { saved: true, restartRequired: false } };
-    },
-
-    "settings-set-keybindings": (args) => {
-      const id = text(args, "preset", "keybinding preset id");
-      // The store keeps any string and the editor falls back (settings.ts); refuse it here instead.
-      if (!KEYBINDING_PRESETS.some((preset) => preset.id === id)) {
-        throw new ControlError("bad_args", `unknown keybinding preset: ${id} (see keybinding-presets-list)`);
-      }
-      // An editor reads its keybindings once, when it is made (editor-views.ts's editorSetup).
-      settings.patch({ files: { editorKeybindingPreset: id } });
-      return { result: { saved: true, restartRequired: true } };
-    },
-
-    "settings-set-notification": (args) => {
-      const id = oneOf(args, "id", "notification", NOTIFICATION_IDS);
-      settings.patch({ notifications: { [id]: onOff(args, "value") } });
-      // Only the idle reminder is set up with a tab (AgentPaths); the others act on the next report.
-      return { result: { saved: true, restartRequired: id === "idleReminder" } };
-    },
-
-    "settings-set-explorer": (args) => {
-      const id = oneOf(args, "id", "explorer setting", EXPLORER_SETTING_IDS);
-      // Announced to every open Explorer (settings-access.ts).
-      if (id === "sortOrder") {
-        settings.patch({ files: { sortOrder: oneOf(args, "value", "sort order", EXPLORER_SORT_ORDERS) } });
-      } else {
-        settings.patch({ files: { [id]: onOff(args, "value") } });
-      }
-      return { result: { saved: true, restartRequired: false } };
-    },
-
-    "settings-set-git": (args) => {
-      const id = oneOf(args, "id", "git setting", GIT_SETTING_IDS);
-      settings.patch({ git: { [id]: onOff(args, "value") } });
-      return { result: { saved: true, restartRequired: false } };
-    },
-
-    "settings-set-commit-suggesters": async (args, caller) => {
-      const picked = list(args, "suggesters");
-      if (picked.length === 0) {
-        throw new ControlError("bad_args", "missing suggesters");
-      }
-      const { ref } = refFrom(args, caller);
-      const cwd = repository(ref).at.path;
-      const entries: SuggesterEntry[] = [];
-      for (const pick of picked) {
-        // An agent id has no "=": the first one parts it from the model, which may hold any.
-        const at = pick.indexOf("=");
-        const agent = agentById(deps, at < 0 ? pick : pick.slice(0, at));
-        const model = at < 0 ? "" : pick.slice(at + 1);
-        if (!agent.ask) {
-          throw new ControlError("bad_args", `${agent.id} cannot suggest a commit message`);
-        }
-        if (entries.some((entry) => entry.agentId === agent.id)) {
-          throw new ControlError("bad_args", `agent named twice: ${agent.id}`);
-        }
-        // Listed where the caller's commit prompt would list them, which also says a missing agent.
-        const { models, error } = await deps.askModels(agent, cwd, ref.projectId);
-        if (error !== undefined) {
-          throw new ControlError("bad_args", error);
-        }
-        // Refused rather than stored: the settings' dialog would put the default in its place.
-        if (model !== "" && !models.some((candidate) => candidate.id === model)) {
-          const known = models.map((candidate) => candidate.id).join(", ");
-          throw new ControlError("bad_args", `unknown ${agent.displayName} model: ${model} (known: ${known})`);
-        }
-        entries.push({ agentId: agent.id, model, enabled: true });
-      }
-      // The agents left out stay after them, switched off, with the model they had.
-      const saved = settings.get().prompts.commitSuggesters;
-      const others = deps.agents
-        .filter((agent) => agent.ask && agent.install && !entries.some((entry) => entry.agentId === agent.id))
-        .map((agent) => ({ agentId: agent.id, model: saved.find((entry) => entry.agentId === agent.id)?.model ?? "", enabled: false }));
-      settings.patch({ prompts: { commitSuggesters: [...entries, ...others] } });
-      return { result: { saved: true, restartRequired: false } };
-    },
-
-    "settings-set-keep-awake": (args) => {
-      // Held or let go at once (settings-access.ts).
-      settings.patch({ general: { keepAwake: onOff(args, "value") } });
-      return { result: { saved: true, restartRequired: false } };
-    },
-
-    "settings-set-contacts": (args) => {
-      oneOf(args, "id", "contacts setting", ["newSenderDays"]);
-      const typed = text(args, "value", "days");
-      const days = Number(typed);
-      if (!isNewSenderDays(days)) {
-        throw new ControlError(
-          "bad_args",
-          `newSenderDays takes whole days from ${NEW_SENDER_DAYS.min} to ${NEW_SENDER_DAYS.max}: ${typed}`,
-        );
-      }
-      // Handed to the mail account at once (settings-access.ts).
-      settings.patch({ contacts: { newSenderDays: days } });
-      return { result: { saved: true, restartRequired: false } };
-    },
 
     "projects-list": (_args, caller) => ({ result: caller.side.projects(store.list(), caller) }),
 
@@ -260,11 +121,8 @@ export function verbs(deps: ControlDeps): Handlers {
       refuseUnsaved(deps, projectRefsOf(found), "nothing was removed");
       // What the window's question says (ProjectList's remove), here as a flag.
       const worktrees = found.worktrees.filter((worktree) => worktree.key !== undefined).length;
-      if (worktrees > 0 && args.confirm !== true) {
-        throw new ControlError(
-          "bad_args",
-          `removing ${found.name} deletes its ${worktrees} worktree${worktrees === 1 ? "" : "s"} with their branches. Ask the user, then pass --confirm.`,
-        );
+      if (worktrees > 0) {
+        requireConfirm(args, `removing ${found.name} deletes its ${worktrees} worktree${worktrees === 1 ? "" : "s"} with their branches.`);
       }
       // The caller's own project takes the caller's tab with it — answer first.
       if (caller.projectId === id) {
@@ -284,12 +142,10 @@ export function verbs(deps: ControlDeps): Handlers {
       if (project.sandboxed) {
         throw new ControlError("bad_args", `${project.name} runs in no environment profile while SBX is enabled`);
       }
-      if (args.confirm !== true) {
-        throw new ControlError(
-          "bad_args",
-          `this restarts every tab of ${project.name} running on this machine, its worktrees' too, and interrupts their agents. Ask the user, then pass --confirm.`,
-        );
-      }
+      requireConfirm(
+        args,
+        `this restarts every tab of ${project.name} running on this machine, its worktrees' too, and interrupts their agents.`,
+      );
       const apply = () => deps.setProjectEnvProfile(project.id, profile.id);
       // The caller's own tab is one of them — answer first, so what refuses it is a notice, as the window's.
       if (caller.projectId === project.id) {
@@ -571,12 +427,7 @@ export function verbs(deps: ControlDeps): Handlers {
     },
 
     "app-restart": (args) => {
-      if (args.confirm !== true) {
-        throw new ControlError(
-          "bad_args",
-          "app-restart ends every terminal in every open project, this one included. Ask the user, then pass --confirm.",
-        );
-      }
+      requireConfirm(args, "app-restart ends every terminal in every open project, this one included.");
       return { result: { restarting: true }, after: () => deps.shutdown(true) };
     },
 

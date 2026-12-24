@@ -8,37 +8,26 @@ import {
   type ChangeRequestOption,
   type ChangeRequestPeople,
 } from "../../shared/types/providers";
-import { trackedVerbs } from "./ctl-tracked-verbs";
+import { listVerbs, trackedFilter, trackedVerbs } from "./ctl-tracked-verbs";
 import {
   ControlError,
-  labelsArg,
   numberArg,
   onOff,
-  oneOf,
   optionalText,
   refusable,
+  requireConfirm,
   repositoryOf,
   text,
-  withoutAvatars,
   type ControlDeps,
   type HandlersOf,
   type OwnedTab,
   type RefFrom,
 } from "./ctl-verb";
 
-/** The section's filter as `change-requests-list` words it: the open ones, until `--state` says more. */
+/** The section's filter as `change-requests-list` words it: an issue's (trackedFilter), and the reviewer. */
 function changeRequestFilter(args: Record<string, unknown>): ChangeRequestFilter {
-  const state = args.state === undefined ? "open" : oneOf(args, "state", "state", CHANGE_REQUEST_STATE_FILTERS);
-  const author = optionalText(args, "author");
-  const assignee = optionalText(args, "assignee");
   const reviewer = optionalText(args, "reviewer");
-  return {
-    ...(state === "all" ? {} : { state }),
-    ...(author === undefined ? {} : { author }),
-    ...(assignee === undefined ? {} : { assignee }),
-    ...(reviewer === undefined ? {} : { reviewer }),
-    labels: labelsArg(args),
-  };
+  return { ...trackedFilter(args, CHANGE_REQUEST_STATE_FILTERS), ...(reviewer === undefined ? {} : { reviewer }) };
 }
 
 /**
@@ -47,6 +36,12 @@ function changeRequestFilter(args: Record<string, unknown>): ChangeRequestFilter
  */
 export function changeRequestVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: OwnedTab): HandlersOf<"change-requests-"> {
   const shared = trackedVerbs("change-request", deps, refFrom, ownedTab);
+  const lists = listVerbs(
+    deps.changeRequests,
+    changeRequestFilter,
+    ({ number, title, url, updatedAt, checks }) => ({ number, title, url, updatedAt, checks }),
+    refFrom,
+  );
   const requestNumber = (args: Record<string, unknown>): number => numberArg(args, "pull or merge request");
 
   return {
@@ -55,6 +50,7 @@ export function changeRequestVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab
     "change-requests-field-options": shared["field-options"],
     "change-requests-set-field": shared["set-field"],
     "change-requests-update": shared.update,
+    "change-requests-comment": shared.comment,
     "change-requests-edit-comment": shared["edit-comment"],
     "change-requests-delete-comment": shared["delete-comment"],
     "change-requests-open": shared.open,
@@ -62,31 +58,10 @@ export function changeRequestVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab
     "change-requests-link-session": shared["link-session"],
     "change-requests-unlink-session": shared["unlink-session"],
     "change-requests-session": shared.session,
-
-    "change-requests-list": (args, caller) => {
-      const { project } = refFrom(args, caller);
-      const filter = changeRequestFilter(args);
-      return refusable(async () => ({ result: (await deps.changeRequests.list(project.id, filter)).map(withoutAvatars) }));
-    },
-
-    "change-requests-latest": (args, caller) => {
-      const { project } = refFrom(args, caller);
-      const filter = changeRequestFilter(args);
-      return refusable(async () => ({ result: await deps.changeRequests.latest(project.id, filter) }));
-    },
-
-    "change-requests-filter-options": (args, caller) => {
-      const { project } = refFrom(args, caller);
-      return refusable(async () => ({ result: await deps.changeRequests.filterOptions(project.id) }));
-    },
-
-    "change-requests-unread": (args, caller) => {
-      const { project } = refFrom(args, caller);
-      return refusable(async () => {
-        const unread = await deps.changeRequests.unread(project.id);
-        return { result: unread.map(({ number, title, url, updatedAt, checks }) => ({ number, title, url, updatedAt, checks })) };
-      });
-    },
+    "change-requests-list": lists.list,
+    "change-requests-latest": lists.latest,
+    "change-requests-filter-options": lists["filter-options"],
+    "change-requests-unread": lists.unread,
 
     // As the dialog opens one (askChangeRequest in the renderer's git/ChangeRequest.tsx): what is left out
     // is what it starts with.
@@ -130,10 +105,10 @@ export function changeRequestVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab
         approve: option("approve", kind.selfApproval),
         deleteSourceBranch: option("deleteSourceBranch", kind.deletesSourceBranch),
       });
-      if (applied.autoMerge && args.confirm !== true) {
-        throw new ControlError(
-          "bad_args",
-          `the host merges it once its checks passed, which is not taken back. Ask the user, then pass --confirm, or --${CHANGE_REQUEST_OPTION_FLAGS.autoMerge} off.`,
+      if (applied.autoMerge) {
+        requireConfirm(
+          args,
+          `the host merges it once its checks passed, which is not taken back (--${CHANGE_REQUEST_OPTION_FLAGS.autoMerge} off leaves that out).`,
         );
       }
       const description = (optionalText(args, "body") ?? "").trim();
@@ -144,17 +119,6 @@ export function changeRequestVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab
       }
       const { number, url, assignError, reviewError, approveError, autoMergeError } = created;
       return { result: { created: number, url, ...applied, assignError, reviewError, approveError, autoMergeError } };
-    },
-
-    "change-requests-comment": (args, caller) => {
-      const { project } = refFrom(args, caller);
-      const number = requestNumber(args);
-      const body = text(args, "body", "comment text");
-      const internal = args.internal === true;
-      return refusable(async () => {
-        await deps.tracked["change-request"].comment(project.id, number, body, internal);
-        return { result: { commented: number } };
-      });
     },
 
     "change-requests-approve": (args, caller) => {
@@ -170,9 +134,7 @@ export function changeRequestVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab
       const { project } = refFrom(args, caller);
       const number = requestNumber(args);
       const auto = args.auto === true;
-      if (args.confirm !== true) {
-        throw new ControlError("bad_args", `merging ${number} is not taken back. Ask the user, then pass --confirm.`);
-      }
+      requireConfirm(args, `merging ${number} is not taken back.`);
       return refusable(async () => {
         await deps.changeRequests.merge(project.id, number, auto);
         return { result: auto ? { autoMerge: number } : { merged: number } };

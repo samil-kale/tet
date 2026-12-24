@@ -1,5 +1,6 @@
 import * as assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { keepOrder } from "../../src/renderer/editor/contact/contact-order";
 import {
   addressEdits,
   channelRefusals,
@@ -13,7 +14,7 @@ import {
 import { contactRows, withProject } from "../../src/renderer/lanes/contacts/contact-rows";
 import type { Contact, ContactAddress, ContactMessage, MailStatus, WhatsAppStatus } from "../../src/shared/types/contacts";
 
-/** editor/contact/contact-words.ts and lanes/contacts/contact-rows.ts: how a contact's tab and the
+/** editor/contact/contact-words.ts, contact-order.ts and lanes/contacts/contact-rows.ts: how a contact's tab and the
  *  Contacts lane word a contact and its messages. */
 
 const WHATSAPP: ContactAddress = { id: 10, channel: "whatsapp", phone: "4915112345678", label: "" };
@@ -144,6 +145,30 @@ describe("contact-words", () => {
     assert.equal(initialsOf("anna maria lopez"), "AL");
     assert.equal(initialsOf("Bob"), "B");
     assert.equal(initialsOf("+49 151 2345678"), "#");
+  });
+});
+
+describe("contact-order", () => {
+  const last = (at: number) => ({ channel: "mail", at, fromMe: false, text: "" }) as const;
+  const shown = [contact(1, { unread: true, last: last(1) }), contact(2, { openNotes: 1 }), contact(3, { last: last(3) })];
+  const read = contact(1, { last: last(1) });
+  const ids = (list: readonly Contact[]): number[] => list.map((each) => each.id);
+
+  it("leaves a contact in its place once read, as main last said it", () => {
+    const kept = keepOrder(shown, [shown[1], shown[2], read]);
+    assert.deepEqual(ids(kept), [1, 2, 3]);
+    assert.equal(kept[0].unread, false);
+    assert.deepEqual(ids(keepOrder(kept, [shown[1], shown[2], read])), [1, 2, 3], "through a change that orders nothing");
+  });
+
+  it("takes main's order with a new message, a note done, a contact come or gone, and at first", () => {
+    const kept = keepOrder(shown, [shown[1], shown[2], read]);
+    const written = contact(3, { unread: true, last: last(4) });
+    assert.deepEqual(ids(keepOrder(kept, [written, shown[1], read])), [3, 2, 1]);
+    assert.deepEqual(ids(keepOrder(kept, [shown[2], read, contact(2)])), [3, 1, 2]);
+    assert.deepEqual(ids(keepOrder(kept, [shown[1], shown[2], read, contact(4)])), [2, 3, 1, 4]);
+    assert.deepEqual(ids(keepOrder(kept, [shown[2], read])), [3, 1]);
+    assert.deepEqual(ids(keepOrder(undefined, [shown[1], read])), [2, 1]);
   });
 });
 

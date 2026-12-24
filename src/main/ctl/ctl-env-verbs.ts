@@ -13,6 +13,7 @@ import {
   optionalText,
   profileByName,
   refusable,
+  requireConfirm,
   text,
   type Caller,
   type ControlDeps,
@@ -95,7 +96,7 @@ export function envVerbs(deps: ControlDeps): HandlersOf<"env-"> {
 
     "env-list": (args, caller) => ({ result: profileFrom(args, caller).variables }),
 
-    "env-profiles": (_args, caller) => {
+    "env-profiles-list": (_args, caller) => {
       const applied = appliedProfile(caller);
       return {
         result: deps.environment.profiles().map(({ id, name, color, isDefault, variables, projects }) => ({
@@ -144,16 +145,14 @@ export function envVerbs(deps: ControlDeps): HandlersOf<"env-"> {
       if (stays !== undefined) {
         throw new ControlError("bad_args", stays);
       }
-      if (args.confirm !== true) {
-        throw new ControlError("bad_args", `removing ${profile.name} deletes its variables for good. Ask the user, then pass --confirm.`);
-      }
+      requireConfirm(args, `removing ${profile.name} deletes its variables for good.`);
       await refusable(() => deps.environment.change((profiles) => profiles.filter(({ id }) => id !== profile.id)));
       return { result: { removed: profile.name } };
     },
 
     "env-copy": async (args, caller) => {
       const name = text(args, "name", "variable name");
-      const source = profileByName(deps, text(args, "from", "profile: pass --from <profile> (see env-profiles)"));
+      const source = profileByName(deps, text(args, "from", "profile: pass --from <profile> (see env-profiles-list)"));
       const profile = profileFrom(args, caller);
       const stored = variableOf(source, name);
       if (!stored) {
@@ -164,12 +163,7 @@ export function envVerbs(deps: ControlDeps): HandlersOf<"env-"> {
       if (variableOf(profile, as)) {
         throw new ControlError("bad_args", `${as} is in the profile ${profile.name} already`);
       }
-      if (args.confirm !== true) {
-        throw new ControlError(
-          "bad_args",
-          `copying ${stored.name} hands its value to every project in ${profile.name}. Ask the user, then pass --confirm.`,
-        );
-      }
+      requireConfirm(args, `copying ${stored.name} hands its value to every project in ${profile.name}.`);
       const copy = { name: as, from: stored.name, fromProfile: source.id };
       await refusable(() =>
         deps.environment.change((profiles) => edited(profiles, profile.id, (edit) => ({ ...edit, variables: [...edit.variables, copy] }))),
@@ -180,6 +174,12 @@ export function envVerbs(deps: ControlDeps): HandlersOf<"env-"> {
     "env-remove": async (args, caller) => {
       const name = text(args, "name", "variable name");
       const profile = profileFrom(args, caller);
+      const stored = variableOf(profile, name);
+      if (!stored) {
+        throw unknownVariable(profile, name);
+      }
+      requireConfirm(args, `removing ${stored.name} deletes its value in ${profile.name} for good.`);
+      // Gone meanwhile.
       if (!(await deps.environment.remove(profile.id, name))) {
         throw unknownVariable(profile, name);
       }

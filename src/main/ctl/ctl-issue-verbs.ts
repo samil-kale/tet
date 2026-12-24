@@ -1,34 +1,19 @@
 import * as path from "node:path";
-import { ISSUE_STATE_FILTERS, type IssueFilter } from "../../shared/types/providers";
+import { ISSUE_STATE_FILTERS } from "../../shared/types/providers";
 import { notOpenMessage } from "../store/resolved-ref";
-import { trackedVerbs } from "./ctl-tracked-verbs";
+import { listVerbs, trackedFilter, trackedVerbs } from "./ctl-tracked-verbs";
 import {
   ControlError,
-  labelsArg,
   numberArg,
-  oneOf,
   optionalText,
   refusable,
+  requireConfirm,
   text,
-  withoutAvatars,
   type ControlDeps,
   type HandlersOf,
   type OwnedTab,
   type RefFrom,
 } from "./ctl-verb";
-
-/** The Issues section's filter as `issues-list` words it: the open issues, until `--state` says more. */
-function issueFilter(args: Record<string, unknown>): IssueFilter {
-  const state = args.state === undefined ? "open" : oneOf(args, "state", "state", ISSUE_STATE_FILTERS);
-  const author = optionalText(args, "author");
-  const assignee = optionalText(args, "assignee");
-  return {
-    ...(state === "all" ? {} : { state }),
-    ...(author === undefined ? {} : { author }),
-    ...(assignee === undefined ? {} : { assignee }),
-    labels: labelsArg(args),
-  };
-}
 
 /**
  * The issue verbs: those a change request has too (`trackedVerbs`), and the tracker's own. The tracker
@@ -37,6 +22,12 @@ function issueFilter(args: Record<string, unknown>): IssueFilter {
  */
 export function issueVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: OwnedTab): HandlersOf<"issues-"> {
   const shared = trackedVerbs("issue", deps, refFrom, ownedTab);
+  const lists = listVerbs(
+    deps.issues,
+    (args) => trackedFilter(args, ISSUE_STATE_FILTERS),
+    ({ number, title, url, updatedAt }) => ({ number, title, url, updatedAt }),
+    refFrom,
+  );
   const issueNumber = (args: Record<string, unknown>): number => numberArg(args, "issue");
 
   return {
@@ -45,6 +36,7 @@ export function issueVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: OwnedT
     "issues-field-options": shared["field-options"],
     "issues-set-field": shared["set-field"],
     "issues-update": shared.update,
+    "issues-comment": shared.comment,
     "issues-edit-comment": shared["edit-comment"],
     "issues-delete-comment": shared["delete-comment"],
     "issues-open": shared.open,
@@ -52,6 +44,10 @@ export function issueVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: OwnedT
     "issues-link-session": shared["link-session"],
     "issues-unlink-session": shared["unlink-session"],
     "issues-session": shared.session,
+    "issues-list": lists.list,
+    "issues-latest": lists.latest,
+    "issues-filter-options": lists["filter-options"],
+    "issues-unread": lists.unread,
 
     "issues-set-source": (args, caller) => {
       const { project } = refFrom(args, caller);
@@ -62,34 +58,6 @@ export function issueVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: OwnedT
     "issues-get-source": (args, caller) => {
       const { project } = refFrom(args, caller);
       return refusable(async () => ({ result: await deps.issues.tracker(project.id) }));
-    },
-
-    "issues-unread": (args, caller) => {
-      const { project } = refFrom(args, caller);
-      return refusable(async () => {
-        const unread = await deps.issues.unread(project.id);
-        return { result: unread.map(({ number, title, url, updatedAt }) => ({ number, title, url, updatedAt })) };
-      });
-    },
-
-    "issues-list": (args, caller) => {
-      const { project } = refFrom(args, caller);
-      const filter = issueFilter(args);
-      return refusable(async () => {
-        const issues = await deps.issues.list(project.id, filter);
-        return { result: issues.map(withoutAvatars) };
-      });
-    },
-
-    "issues-latest": (args, caller) => {
-      const { project } = refFrom(args, caller);
-      const filter = issueFilter(args);
-      return refusable(async () => ({ result: await deps.issues.latest(project.id, filter) }));
-    },
-
-    "issues-filter-options": (args, caller) => {
-      const { project } = refFrom(args, caller);
-      return refusable(async () => ({ result: await deps.issues.filterOptions(project.id) }));
     },
 
     "issues-image": (args, caller) => {
@@ -109,23 +77,10 @@ export function issueVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: OwnedT
     "issues-delete": (args, caller) => {
       const { project } = refFrom(args, caller);
       const number = issueNumber(args);
-      if (args.confirm !== true) {
-        throw new ControlError("bad_args", `deleting #${number} removes it from the tracker for good. Ask the user, then pass --confirm.`);
-      }
+      requireConfirm(args, `deleting #${number} removes it from the tracker for good.`);
       return refusable(async () => {
         await deps.issues.delete(project.id, number);
         return { result: { deleted: number } };
-      });
-    },
-
-    "issues-comment": (args, caller) => {
-      const { project } = refFrom(args, caller);
-      const number = issueNumber(args);
-      const body = text(args, "body", "comment text");
-      const internal = args.internal === true;
-      return refusable(async () => {
-        await deps.tracked.issue.comment(project.id, number, body, internal);
-        return { result: { commented: number, internal } };
       });
     },
 
