@@ -8,7 +8,7 @@ import { agentInfo } from "../ui/use-agents";
 import { TerminalHost } from "./TerminalHost";
 import { focusTerminal } from "./terminal-views";
 import { kindOf, paneTabKind, terminalLabel, type PaneTab } from "./pane-tab";
-import { setTabDrag, tabFace, TabIcon, TabStatus } from "./tab-face";
+import { setTabDrag, tabFace, TabIcon } from "./tab-face";
 import { EditorHost } from "../editor/EditorHost";
 import { focusEditor } from "../editor/editor-views";
 
@@ -19,9 +19,6 @@ interface PaneProps {
   tabs: PaneTab[];
   activeTabId: string | null;
   agents: AgentInfo[];
-  /** Its tabs' marks, as the Tabs section's. */
-  finishedTabIds: string[];
-  waitingTabIds: string[];
   visible: boolean;
   /** Where keyboard focus goes on showing this repository or worktree, or on changing the active
    *  tab; not drawn. */
@@ -60,8 +57,6 @@ export const Pane = memo(function Pane({
   tabs,
   activeTabId,
   agents,
-  finishedTabIds,
-  waitingTabIds,
   visible,
   focused,
   width,
@@ -77,7 +72,7 @@ export const Pane = memo(function Pane({
   const shownTab = tabs.find((tab) => tab.tabId === activeTabId);
   const shownKind = shownTab && kindOf(shownTab);
   const terminal = shownKind?.kind === "terminal" ? shownKind.tab : undefined;
-  const face = terminal && tabFace(terminal, agents, waitingTabIds, finishedTabIds);
+  const face = terminal && tabFace(terminal, agents);
   /** Whether a drag is the shown tab's, by its bar: whatever else a tab holds bubbles here too. */
   const isBarDrag = (event: DragEvent): boolean => (event.target as Element).classList.contains("editor-bar");
   return (
@@ -157,7 +152,6 @@ export const Pane = memo(function Pane({
         <div className="editor-bar" draggable onClick={() => focusTerminal(at, terminal.tabId)} title={face.tooltip}>
           <TabIcon face={face} />
           <span className="editor-bar-title">{terminalLabel(terminal, agents)}</span>
-          <TabStatus face={face} />
         </div>
       )}
       <div className="pane-body">

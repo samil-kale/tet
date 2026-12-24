@@ -53,7 +53,7 @@ export function tabMarkOf(
 
 /**
  * The above as tab ids plus `working` (`RefMarks`) for one repository or worktree, identity-stable
- * where unchanged against its `previous`: panes and the project list take them as props, and most
+ * where unchanged against its `previous`: the Tabs section and the project list take them as props, and most
  * pushes change nothing here. `working` includes the tab on screen (a spinner is about now) but not
  * one waiting on a question: that session is not working, and both marks would stand side by side.
  */

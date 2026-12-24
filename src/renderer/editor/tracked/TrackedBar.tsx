@@ -88,7 +88,7 @@ export function useSessionButton(
   };
 }
 
-/** The tab's bar, as a file's: its icon, the issue's state and what names it, then what can be done to it. An issue
+/** The tab's bar, as a file's: its icon, the issue's title, state and number, then what can be done to it. An issue
  *  with a session offers to open it, by its agent's icon, in place of sending it to an agent. */
 export function TrackedBar({
   issue,
@@ -106,11 +106,11 @@ export function TrackedBar({
     <>
       <div className="editor-bar tracked-bar" draggable>
         <span className="tab-icon-box">{request ? <ChangeRequestIcon className="line-icon" /> : <IssuesIcon className="line-icon" />}</span>
-        <span className="tracked-state">{stateOf(issue)}</span>
-        <span className="tracked-bar-number">{numberOf(issue)}</span>
         <span className="editor-bar-title" title={issue.title}>
           {issue.title}
         </span>
+        <span className="tracked-state">{stateOf(issue)}</span>
+        <span className="tracked-bar-number">{numberOf(issue)}</span>
         <div className="toolbar editor-bar-actions">
           <IconButton title="Open in Browser" onClick={() => void window.tet.shell.openUrl(issue.url)}>
             <RemoteIcon />

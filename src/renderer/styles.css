@@ -1388,11 +1388,11 @@ textarea:focus,
   user-select: text;
 }
 
-/* Room parts the state and the number from the icon and the title, no separator; a state of two
+/* Room parts the state and the number from the title and the actions, no separator; a state of two
    words stays on one line. The margin is `.editor-bar-title`'s padding. */
 .tracked-bar > :is(.tracked-state, .tracked-bar-number) {
   flex: none;
-  margin-left: 10px;
+  margin-right: 10px;
 }
 
 /* A change request's card atop the thread: its branches the title, its status the body. No line of the
@@ -2935,7 +2935,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   align-items: center;
   flex: none;
   height: var(--bar-height);
-  /* Its buttons, or a terminal's status, stand as far in as a `.section-header`'s; the top's
+  /* Its buttons stand as far in as a `.section-header`'s; the top's
      pixel evens out the line below, so both center alike. */
   padding: 1px calc(var(--island-gap) + 6px) 0 6px;
   background: var(--tet-editor-background);
@@ -2956,8 +2956,14 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   font-size: var(--tet-font-size);
 }
 
+/* As wide as its text, so the state and the number follow it; it gives way before them. */
+.tracked-bar > .editor-bar-title {
+  flex: 0 1 auto;
+}
+
 /* The bar's own padding keeps them off the edge. */
 .editor-bar > .editor-bar-actions {
+  margin-left: auto;
   padding: 0;
 }
 

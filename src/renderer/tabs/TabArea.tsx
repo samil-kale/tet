@@ -63,8 +63,6 @@ interface TabAreaProps {
   tabs: PaneTab[];
   visible: boolean;
   agents: AgentInfo[];
-  finishedTabIds: string[];
-  waitingTabIds: string[];
   /** Opens a file or issue in an editor tab, answering the tab. */
   onOpenEditor: (ref: ProjectRef, path: string, how?: OpenEditor) => string;
   layout: ProjectLayout;
@@ -80,8 +78,6 @@ export const TabArea = memo(function TabArea({
   tabs,
   visible,
   agents,
-  finishedTabIds,
-  waitingTabIds,
   onOpenEditor,
   layout,
   onActivateTab,
@@ -291,8 +287,6 @@ export const TabArea = memo(function TabArea({
       tabs={paneTabs[paneId] ?? NO_TABS}
       activeTabId={layout.activeTab[paneId] ?? null}
       agents={agents}
-      finishedTabIds={finishedTabIds}
-      waitingTabIds={waitingTabIds}
       visible={visible}
       focused={layout.focusedPane === paneId}
       width={size.width}

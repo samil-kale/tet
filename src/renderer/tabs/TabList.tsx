@@ -11,9 +11,11 @@ import { FilterField } from "../ui/FilterField";
 import { MenuButton } from "../ui/MenuButton";
 import { notify } from "../ui/Notices";
 import { Section } from "../ui/Section";
+import { TabMark } from "../ui/TabMark";
 import { clearTerminalOutput, hasTerminal, isTabAnnotating, resetMouseModes, setAnnotating } from "./terminal-views";
 import { editorLabel, keepMoved, kindOf, paneTabKind, terminalLabel, type PaneTab, type PaneTabKind } from "./pane-tab";
-import { LINK_FACES, setTabDrag, tabFace, TabIcon, TabStatus } from "./tab-face";
+import { LINK_FACES, setTabDrag, tabFace, TabIcon } from "./tab-face";
+import { tabMarkOf } from "./tab-marks";
 import { useEditorBusy } from "../editor/EditorHost";
 import { openContactTab, openTrackedTab, type OpenEditor } from "../editor/editor-tab";
 import { getEditorSnapshot, keepEditor } from "../editor/editor-views";
@@ -413,7 +415,9 @@ export const TabList = memo(function TabList({
           <FilterField placeholder="Filter tabs..." value={filter} onChange={setFilter} />
           <div className="tree" {...(reorderable ? listProps : {})}>
             {shownTabs.map(({ tab, index }) => {
-              const face = tabFace(tab, agents, waitingTabIds, finishedTabIds);
+              const face = tabFace(tab, agents);
+              const kinded = kindOf(tab);
+              const mark = kinded.kind === "terminal" ? tabMarkOf(kinded.tab, waitingTabIds, finishedTabIds) : undefined;
               const drag = reorderable ? rowProps(index) : handleProps(index);
               return (
                 <div
@@ -450,7 +454,11 @@ export const TabList = memo(function TabList({
                 >
                   <TabIcon face={face} />
                   <span className="list-main">{face.label}</span>
-                  <TabStatus face={face} />
+                  {mark && (
+                    <span className="status-icon">
+                      <TabMark kind={mark} />
+                    </span>
+                  )}
                   <IconButton title={face.closeTitle} isolated onClick={() => void closeTabs([tab.tabId])}>
                     <CloseIcon />
                   </IconButton>

@@ -606,8 +606,6 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
               tabs={paneTabs[resolved.refKey] ?? NO_TABS}
               visible={resolved.refKey === activeRefKey}
               agents={agents}
-              finishedTabIds={marks[resolved.refKey]?.finished ?? NO_IDS}
-              waitingTabIds={marks[resolved.refKey]?.waiting ?? NO_IDS}
               onOpenEditor={openEditor}
               layout={layouts[resolved.refKey] ?? DEFAULT_LAYOUT}
               onActivateTab={activateTab}

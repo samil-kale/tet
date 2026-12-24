@@ -8,8 +8,6 @@ import { editorLabel, kindOf, terminalLabel, type PaneTab } from "./pane-tab";
 import { useEditorPreview, useTrackedLabel } from "../editor/EditorHost";
 import { ChangeRequestIcon, ContactsIcon, FilesIcon, IssuesIcon, ShieldIcon, type IconProps } from "../ui/icons";
 import { contactLabel, useContacts, useShownBy } from "../editor/contact/use-contacts";
-import { TabMark, type TabMarkKind } from "../ui/TabMark";
-import { tabMarkOf } from "./tab-marks";
 
 /** Local ISO 8601 date/time to the second, space instead of "T". */
 function formatIso(ms: number): string {
@@ -34,8 +32,6 @@ interface TabFace {
   label: React.ReactNode;
   tooltip: string;
   icon: React.ReactNode;
-  /** A terminal's, at the right edge (`TabStatus`). */
-  mark?: TabMarkKind;
   /** Runs in an sbx sandbox: the shield badge. */
   sandboxed: boolean;
   /** A stopped terminal, drawn dimmed. */
@@ -60,11 +56,10 @@ const ContactTabLabel = memo(function ContactTabLabel({ tabId, contactId }: { ta
 });
 
 /**
- * What a row of the Tabs section and a terminal's bar draw of a tab, by its kind. A terminal keeps its
- * agent's icon and has one mark beside it, ranked error/missing > waiting > working > finished ("Turns
- * and tab marks" in AGENTS.md).
+ * What a row of the Tabs section and a terminal's bar draw of a tab, by its kind. Its mark is the row's
+ * alone (`tabMarkOf`).
  */
-export function tabFace(tab: PaneTab, agents: AgentInfo[], waitingTabIds: string[], finishedTabIds: string[]): TabFace {
+export function tabFace(tab: PaneTab, agents: AgentInfo[]): TabFace {
   const kinded = kindOf(tab);
   switch (kinded.kind) {
     case "editor": {
@@ -103,7 +98,6 @@ export function tabFace(tab: PaneTab, agents: AgentInfo[], waitingTabIds: string
         label: <span className="list-label">{terminalLabel(terminal, agents)}</span>,
         tooltip: tooltip.join("\n"),
         icon: <AgentIcon agentId={terminal.agentId} className="line-icon" />,
-        mark: tabMarkOf(terminal, waitingTabIds, finishedTabIds),
         sandboxed: terminal.sandboxed === true,
         inactive: terminal.status === "stopped",
         closeTitle: "Close tab",
@@ -124,17 +118,6 @@ export function TabIcon({ face }: { face: TabFace }) {
         </>
       )}
     </span>
-  );
-}
-
-/** A tab's mark, at the right of its row, before the close button, or of its bar; nothing without one. */
-export function TabStatus({ face }: { face: TabFace }) {
-  return (
-    face.mark && (
-      <span className="status-icon">
-        <TabMark kind={face.mark} />
-      </span>
-    )
   );
 }
 
