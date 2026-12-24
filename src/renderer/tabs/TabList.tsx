@@ -450,11 +450,10 @@ export const TabList = memo(function TabList({
                 >
                   <TabIcon face={face} />
                   <span className="list-main">{face.label}</span>
+                  <TabStatus face={face} />
                   <IconButton title={face.closeTitle} isolated onClick={() => void closeTabs([tab.tabId])}>
                     <CloseIcon />
                   </IconButton>
-                  {/* Last, so it stays in place as the hover brings the close button. */}
-                  <TabStatus face={face} />
                 </div>
               );
             })}

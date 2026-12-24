@@ -127,7 +127,7 @@ export function TabIcon({ face }: { face: TabFace }) {
   );
 }
 
-/** A tab's mark, at the right edge of its row or bar as on a project's row; nothing without one. */
+/** A tab's mark, at the right of its row, before the close button, or of its bar; nothing without one. */
 export function TabStatus({ face }: { face: TabFace }) {
   return (
     face.mark && (

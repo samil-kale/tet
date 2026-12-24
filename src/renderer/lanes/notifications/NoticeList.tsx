@@ -1,5 +1,6 @@
-import { memo, useLayoutEffect } from "react";
+import { memo, useLayoutEffect, useState } from "react";
 import { CopyLinkButton } from "../../ui/CopyLinkButton";
+import { FilterField } from "../../ui/FilterField";
 import { IconButton } from "../../ui/IconButton";
 import { ClearIcon, CloseIcon } from "../../ui/icons";
 import {
@@ -14,12 +15,18 @@ import {
   setCenterShown,
   useNoticeList,
   type NoticeOpeners,
+  type ShownNotice,
 } from "../../ui/Notices";
 import { Section } from "../../ui/Section";
 
 interface NoticeListProps extends NoticeOpeners {
   /** False while another lane stands in its place. */
   shown: boolean;
+}
+
+/** The words a notice shows (`NoticeBody`), which the filter searches. */
+function wordsOf({ title, message, agentId }: ShownNotice): string {
+  return title && !agentId ? `${title}\n${message}` : message;
 }
 
 /**
@@ -31,6 +38,9 @@ interface NoticeListProps extends NoticeOpeners {
  */
 export const NoticeList = memo(function NoticeList({ shown, ...openers }: NoticeListProps) {
   const notices = useNoticeList();
+  const [filter, setFilter] = useState("");
+  const query = filter.trim().toLowerCase();
+  const shownNotices = centerOrder(notices).filter((notice) => wordsOf(notice).toLowerCase().includes(query));
   // Before the paint, so what is already listed does not enter with a transition.
   useLayoutEffect(() => setCenterShown(shown), [shown]);
 
@@ -45,28 +55,30 @@ export const NoticeList = memo(function NoticeList({ shown, ...openers }: Notice
           </IconButton>
         }
       >
-        <div className="tree notice-list">
-          {notices.length === 0 && <div className="placeholder">No new notifications</div>}
-          {centerOrder(notices).map((notice) => {
-            const open = noticeOpen(notice, openers);
-            return (
-              <div
-                key={notice.id}
-                className={`notice-item${notice.leaving ? " leaving" : ""}${enteredOpenCenter(notice) ? " entering" : ""}`}
-              >
-                <div className={`${noticeClass(notice)}${open ? " clickable" : ""}`} onClick={open}>
-                  <NoticeBody notice={notice}>
-                    {notice.link && <CopyLinkButton url={notice.link} />}
-                    {removable(notice) && (
-                      <IconButton title="Remove" isolated onClick={() => leaveNotice(notice.id)}>
-                        <CloseIcon />
-                      </IconButton>
-                    )}
-                  </NoticeBody>
+        <div className="filter-list">
+          <FilterField placeholder="Filter notifications..." value={filter} onChange={setFilter} />
+          <div className="tree notice-list">
+            {shownNotices.map((notice) => {
+              const open = noticeOpen(notice, openers);
+              return (
+                <div
+                  key={notice.id}
+                  className={`notice-item${notice.leaving ? " leaving" : ""}${enteredOpenCenter(notice) ? " entering" : ""}`}
+                >
+                  <div className={`${noticeClass(notice)}${open ? " clickable" : ""}`} onClick={open}>
+                    <NoticeBody notice={notice}>
+                      {notice.link && <CopyLinkButton url={notice.link} />}
+                      {removable(notice) && (
+                        <IconButton title="Remove" isolated onClick={() => leaveNotice(notice.id)}>
+                          <CloseIcon />
+                        </IconButton>
+                      )}
+                    </NoticeBody>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </Section>
     </div>
