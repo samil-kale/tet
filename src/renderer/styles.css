@@ -1388,14 +1388,10 @@ textarea:focus,
   user-select: text;
 }
 
-/* Room parts the state and the number from the actions and the title, no separator; a state of two
-   words stays on one line. */
+/* Room parts the state and the number from the icon and the title, no separator; a state of two
+   words stays on one line. The margin is `.editor-bar-title`'s padding. */
 .tracked-bar > :is(.tracked-state, .tracked-bar-number) {
   flex: none;
-}
-
-/* As far from the state as the title is from it (`.editor-bar-title`'s padding). */
-.tracked-bar > .tracked-bar-number {
   margin-left: 10px;
 }
 
@@ -2268,8 +2264,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   background: var(--tet-list-hoverBackground);
 }
 
-/* The editor tab's bar boxes its actions (a `.toolbar`) at its start, at the bar's full height, set
-   off from what follows by its padding alone. */
+/* An editor tab's bar boxes its actions (a `.toolbar`) at its end, at the bar's full height, as does
+   the annotate mode's island. */
 .editor-bar-actions {
   align-self: stretch;
   flex: none;
@@ -2939,14 +2935,16 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   align-items: center;
   flex: none;
   height: var(--bar-height);
-  padding: 0 6px;
+  /* Its buttons, or a terminal's status, stand as far in as a `.section-header`'s; the top's
+     pixel evens out the line below, so both center alike. */
+  padding: 1px calc(var(--island-gap) + 6px) 0 6px;
   background: var(--tet-editor-background);
   border-bottom: 1px solid var(--tet-app-border);
   /* The tab is dragged by it. */
   cursor: grab;
 }
 
-/* A terminal's icon, as far from the edge as its title is from it. */
+/* The tab's icon, as far from the edge as its title is from it. */
 .editor-bar > .tab-icon-box {
   margin-left: 10px;
 }
@@ -2958,10 +2956,13 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   font-size: var(--tet-font-size);
 }
 
-/* Right after the actions, the path stands as far from the last icon as a change request's state
-   does in `.tracked-bar`: the actions' own padding. */
-.editor-bar-actions + .editor-bar-title {
-  padding-left: 0;
+/* The bar's own padding keeps them off the edge. */
+.editor-bar > .editor-bar-actions {
+  padding: 0;
+}
+
+.editor-bar > .editor-dirty {
+  margin-left: 10px;
 }
 
 .editor-dirty + .editor-bar-title {

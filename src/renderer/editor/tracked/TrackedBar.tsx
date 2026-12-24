@@ -2,11 +2,11 @@ import type { AgentInfo, AgentId } from "../../../shared/types/agents";
 import type { TrackedDetail } from "../../../shared/types/providers";
 import type { LinkedSession } from "../../../shared/types/terminals";
 import { agentEntry, AgentIcon } from "../../ui/agent-icons";
-import { BAR_MENU_DROP, BAR_MENU_EDGE, useAnchoredMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
+import { barMenuPlace, useAnchoredMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { CopyLinkButton } from "../../ui/CopyLinkButton";
 import { askName, confirmed } from "../../ui/Dialog";
 import { IconButton } from "../../ui/IconButton";
-import { RemoteIcon, SendIcon, PencilIcon, TrashIcon } from "../../ui/icons";
+import { ChangeRequestIcon, IssuesIcon, RemoteIcon, SendIcon, PencilIcon, TrashIcon } from "../../ui/icons";
 import { useAgents } from "../../ui/use-agents";
 import { openLinkedSession } from "../editor-tab";
 import type { TrackedActions } from "./tracked-actions";
@@ -73,8 +73,7 @@ export function useSessionButton(
   agents: readonly AgentInfo[],
   send: (agentId: AgentId) => void,
 ): { button: React.ReactNode; menu: React.ReactNode } {
-  // As a pane's new-tab menu: a button's padding off it.
-  const agentMenu = useAnchoredMenu((rect) => ({ x: rect.left - 6, y: rect.bottom + BAR_MENU_DROP, edgeGap: BAR_MENU_EDGE }), true);
+  const agentMenu = useAnchoredMenu(barMenuPlace, true);
   return {
     button: session ? (
       <IconButton title="Open Session" onClick={() => void openLinkedSession(session)}>
@@ -89,7 +88,7 @@ export function useSessionButton(
   };
 }
 
-/** The tab's bar, as a file's: what can be done to the issue, its state, then what names it. An issue
+/** The tab's bar, as a file's: its icon, the issue's state and what names it, then what can be done to it. An issue
  *  with a session offers to open it, by its agent's icon, in place of sending it to an agent. */
 export function TrackedBar({
   issue,
@@ -106,6 +105,12 @@ export function TrackedBar({
   return (
     <>
       <div className="editor-bar tracked-bar" draggable>
+        <span className="tab-icon-box">{request ? <ChangeRequestIcon className="line-icon" /> : <IssuesIcon className="line-icon" />}</span>
+        <span className="tracked-state">{stateOf(issue)}</span>
+        <span className="tracked-bar-number">{numberOf(issue)}</span>
+        <span className="editor-bar-title" title={issue.title}>
+          {issue.title}
+        </span>
         <div className="toolbar editor-bar-actions">
           <IconButton title="Open in Browser" onClick={() => void window.tet.shell.openUrl(issue.url)}>
             <RemoteIcon />
@@ -125,11 +130,6 @@ export function TrackedBar({
             </IconButton>
           )}
         </div>
-        <span className="tracked-state">{stateOf(issue)}</span>
-        <span className="tracked-bar-number">{numberOf(issue)}</span>
-        <span className="editor-bar-title" title={issue.title}>
-          {issue.title}
-        </span>
       </div>
       {sessionButton.menu}
     </>

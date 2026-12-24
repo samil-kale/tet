@@ -50,13 +50,14 @@ import { openTrackedLink } from "./tracked/tracked-views";
 import { loadTrackedImage } from "./tracked/tracked-views";
 import { isEditorTabId } from "./editor-tab";
 import { useLinkedSessions } from "./tracked/use-linked-sessions";
-import { BAR_MENU_DROP, BAR_MENU_EDGE, useAnchoredMenu } from "../ui/ContextMenu";
+import { barMenuPlace, useAnchoredMenu } from "../ui/ContextMenu";
 import { IconButton } from "../ui/IconButton";
 import {
   BookOpenIcon,
   CollapseAllIcon,
   CompareIcon,
   ExpandAllIcon,
+  FilesIcon,
   SaveIcon,
   SideBySideIcon,
   SquareSplitHorizontalIcon,
@@ -213,7 +214,7 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
   );
 
   // As an issue's bar opens its own (`TrackedBar`).
-  const sendMenu = useAnchoredMenu((rect) => ({ x: rect.left - 6, y: rect.bottom + BAR_MENU_DROP, edgeGap: BAR_MENU_EDGE }), true);
+  const sendMenu = useAnchoredMenu(barMenuPlace, true);
 
   if (contact !== undefined) {
     return (
@@ -235,7 +236,11 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
   return (
     <div className={`editor-tab${active ? "" : " hidden"}`} onKeyDown={onKeyDown}>
       <div className="editor-bar" draggable>
-        {/* Always there, so the path doesn't shift for a read-only file. */}
+        <span className="tab-icon-box">
+          <FilesIcon className="line-icon" />
+        </span>
+        {dirty && <span className="editor-dirty">●</span>}
+        <span className="editor-bar-title">{path}</span>
         <div className="toolbar editor-bar-actions">
           <IconButton
             title={`Save (${PLATFORM.modifierLabel}+S)`}
@@ -254,7 +259,7 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
           >
             <CompareIcon />
           </IconButton>
-          {/* The diff's layout: disabled, not hidden, without one, so the path doesn't shift. An image
+          {/* The diff's layout: disabled, not hidden, without one, so the other buttons don't shift. An image
               has one when both versions exist: next to each other, or the current one alone. */}
           <IconButton
             active={layoutAvailable && sideBySide}
@@ -295,8 +300,6 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
           )}
           <SendAnnotationsButton at={at} onOpen={sendMenu.open} />
         </div>
-        {dirty && <span className="editor-dirty">●</span>}
-        <span className="editor-bar-title">{path}</span>
       </div>
       <div className="editor-body">
         {/* Why is the notice's (editor-views.ts); the tab says only what it is, like the rest. */}

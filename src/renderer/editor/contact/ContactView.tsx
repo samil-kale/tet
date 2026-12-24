@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ProjectRef } from "../../../shared/types/project";
 import { useContextMenu } from "../../ui/ContextMenu";
 import { IconButton } from "../../ui/IconButton";
-import { PencilIcon } from "../../ui/icons";
+import { ContactsIcon, PencilIcon } from "../../ui/icons";
 import { useAgents } from "../../ui/use-agents";
 import { useSelectionContextMenu } from "../../ui/use-selection-context-menu";
 import { sendContactToAgent } from "../editor-tab";
@@ -94,15 +94,18 @@ export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef
   return (
     <>
       <div className="editor-bar contact-bar" draggable>
+        <span className="tab-icon-box">
+          <ContactsIcon className="line-icon" />
+        </span>
+        <span className="editor-bar-title" title={name}>
+          {name}
+        </span>
         <div className="toolbar editor-bar-actions">
           <IconButton title="Edit Contact..." onClick={() => void askContactEdits(contact)}>
             <PencilIcon />
           </IconButton>
           {sessionButton.button}
         </div>
-        <span className="editor-bar-title" title={name}>
-          {name}
-        </span>
       </div>
       {sessionButton.menu}
       {/* An issue's tab's layout (`TrackedView`): one scroller, the side column under the messages in a

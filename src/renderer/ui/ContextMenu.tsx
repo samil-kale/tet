@@ -49,8 +49,8 @@ interface ContextMenuProps {
   /** Where it ends when the window has no room right of `x`: a submenu's parent entry's left edge, a
    *  list's button's right edge. */
   flipX?: number;
-  /** Room kept between the window's right edge and the menu where it is clamped into the window. */
-  edgeGap?: number;
+  /** `x` is where the menu ends, not where it starts. */
+  endsAtX?: boolean;
   /** The button a menu was opened from: a press on it is no press outside, its own handler closes
    *  the menu. */
   anchor?: HTMLElement;
@@ -78,13 +78,14 @@ export function useContextMenu<T>() {
 }
 
 /** How far below its button a bar's menu starts: clear of the bar it slides out from behind. */
-export const BAR_MENU_DROP = 12;
-
-/** How far from the window's right edge a bar's menu stays. */
-export const BAR_MENU_EDGE = 4;
+const BAR_MENU_DROP = 12;
 
 /** Where a menu opened from a button goes, worked out from the button's box. */
-type AnchoredPlace = Pick<ContextMenuProps, "x" | "y" | "width" | "maxWidth" | "maxHeight" | "flipX" | "edgeGap">;
+type AnchoredPlace = Pick<ContextMenuProps, "x" | "y" | "width" | "maxWidth" | "maxHeight" | "flipX" | "endsAtX">;
+
+/** Where a bar's menu goes: its buttons stand at the bar's right end, so it ends at its button's right edge,
+ *  within the pane. */
+export const barMenuPlace = (anchor: DOMRect): AnchoredPlace => ({ x: anchor.right, y: anchor.bottom + BAR_MENU_DROP, endsAtX: true });
 
 /**
  * A menu opened from a button: `open` as the button's `onMouseDown`, `place` saying where from its
@@ -122,7 +123,7 @@ export function ContextMenu({
   maxWidth,
   maxHeight,
   flipX,
-  edgeGap,
+  endsAtX,
   anchor,
   header,
   nested,
@@ -147,8 +148,9 @@ export function ContextMenu({
     if (header) {
       element.style.minWidth = `${menuWidth}px`;
     }
-    const left = flipX !== undefined && x + menuWidth > window.innerWidth ? flipX - menuWidth : x;
-    element.style.left = `${Math.max(0, Math.min(left, window.innerWidth - menuWidth - (edgeGap ?? 0)))}px`;
+    const start = endsAtX ? x - menuWidth : x;
+    const left = flipX !== undefined && start + menuWidth > window.innerWidth ? flipX - menuWidth : start;
+    element.style.left = `${Math.max(0, Math.min(left, window.innerWidth - menuWidth))}px`;
     element.style.top = `${Math.max(0, Math.min(y, window.innerHeight - height))}px`;
   });
 
