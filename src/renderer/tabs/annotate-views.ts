@@ -612,7 +612,7 @@ export function markSelection(key: string, kind: AnnotationKind): void {
 export async function commentOnSelection(key: string): Promise<void> {
   const session = sessions.get(key);
   const selected = session && selectionOf(session.term);
-  const comment = selected ? await askComment(selected.text) : null;
+  const comment = selected ? await askComment() : null;
   if (selected && comment !== null && isLive(session)) {
     addAnnotation(session, "comment", selected, comment);
   }
@@ -626,8 +626,8 @@ function addAnnotation(session: Session, kind: AnnotationKind, selected: Selecte
   session.term.focus();
 }
 
-async function editComment(session: Session, { id, text, comment: current }: Annotation): Promise<void> {
-  const comment = await askComment(text, current ?? "");
+async function editComment(session: Session, { id, comment: current }: Annotation): Promise<void> {
+  const comment = await askComment(current ?? "");
   if (comment !== null && isLive(session)) {
     change(session, { annotations: session.snapshot.annotations.map((a) => (a.id === id ? { ...a, comment } : a)) });
     session.term.focus();

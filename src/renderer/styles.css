@@ -2473,21 +2473,21 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   font-size: 16px;
 }
 
-/* An issue tab's slides down from behind its bar, and back up, in `CLOSE_MS`. */
-.editor-tab > .new-tab-menu {
+/* A tab's slides down from behind its bar, and back up, in `CLOSE_MS`. */
+:is(.editor-tab, .pane) > .new-tab-menu {
   animation: drop-in var(--popup-fade) ease-out;
   transition:
     opacity var(--popup-fade) ease-out,
     transform var(--popup-fade) ease-out;
 }
 
-.editor-tab > .new-tab-menu.closing {
+:is(.editor-tab, .pane) > .new-tab-menu.closing {
   opacity: 0;
   transform: translateY(-16px);
   pointer-events: none;
 }
 
-.editor-tab:has(> .new-tab-menu) > .editor-bar {
+:is(.editor-tab, .pane):has(> .new-tab-menu) > .editor-bar {
   z-index: 28;
   position: relative;
 }

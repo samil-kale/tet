@@ -7,7 +7,7 @@ import { onRefClosed } from "../ref-lifetime";
 import { COMMENT_ACTION, onPill, PILL_ROOM, samePills, type AnnotateHover, type AnnotationPill } from "../ui/annotate/annotation";
 import { askComment } from "../ui/annotate/ask-comment";
 import { createStore } from "../ui/store";
-import { editAt, formatFeedback, plainText, quoteOf, rangeContains, settled, type FileAnnotation } from "./annotate-feedback";
+import { editAt, formatFeedback, plainText, rangeContains, settled, type FileAnnotation } from "./annotate-feedback";
 import { extendDiffMenu, linesRange, zoneLine, type DiffMenuEntry } from "./diff-menu";
 import type { Monaco } from "./editor";
 
@@ -431,7 +431,7 @@ export async function commentOnSelection(tabId: string): Promise<void> {
 
 /** Asks for the comment and marks the text with it; false when cancelled. */
 async function commentOn(session: Session, selected: SelectedText): Promise<boolean> {
-  const comment = await askIn(session, selected.text);
+  const comment = await askIn(session);
   if (comment === null) {
     return false;
   }
@@ -446,7 +446,7 @@ async function commentOn(session: Session, selected: SelectedText): Promise<bool
 export async function editComment(tabId: string, annotationId: number): Promise<void> {
   const session = sessions.get(tabId);
   const annotation = session && annotationsOf(session.ref).find(({ id }) => id === annotationId);
-  const comment = annotation ? await askIn(session, annotation.text, annotation.comment) : null;
+  const comment = annotation ? await askIn(session, annotation.comment) : null;
   if (session && comment !== null) {
     change(
       session.ref,
@@ -456,8 +456,8 @@ export async function editComment(tabId: string, annotationId: number): Promise<
 }
 
 /** Asks for the comment, and gives the focus to the editor again: a menu's entry or a pill has it. */
-async function askIn(session: Session, text: string, current?: string): Promise<string | null> {
-  const comment = await askComment(quoteOf(text), current);
+async function askIn(session: Session, current?: string): Promise<string | null> {
+  const comment = await askComment(current);
   activeEditor(session)?.focus();
   return comment;
 }

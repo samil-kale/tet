@@ -1,12 +1,11 @@
 import { filled, prompt } from "../Dialog";
 import { SuggestField } from "../Field";
 
-/** The comment on the marked text, trimmed, which the title quotes as far as it fits (`.dialog-title`
- *  fades); `current` is the one being edited. Null when cancelled. */
-export async function askComment(quote: string, current?: string): Promise<string | null> {
+/** The comment on the marked text, trimmed; `current` is the one being edited. Null when cancelled. */
+export async function askComment(current?: string): Promise<string | null> {
   const editing = current !== undefined;
   const comment = await prompt({
-    title: `${editing ? "Edit Comment" : "Comment"} on "${quote}"`,
+    title: editing ? "Edit Comment" : "Add Comment",
     confirmLabel: editing ? "Save" : "Comment",
     value: current ?? "",
     ready: filled,

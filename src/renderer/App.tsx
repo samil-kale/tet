@@ -611,6 +611,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
               onActivateTab={activateTab}
               onSnapTab={snapTab}
               onFocusPane={focusPane}
+              onCloseEditors={closeEditors}
             />
           ))}
           {!activeResolved && (

@@ -26,6 +26,7 @@ import {
   FilePlus,
   FolderGit2,
   FolderPlus,
+  Forward,
   GitBranch,
   GitGraph,
   GitCommitHorizontal,
@@ -34,6 +35,7 @@ import {
   Globe,
   GripVertical,
   Heading,
+  Highlighter,
   Info,
   Italic,
   Landmark,
@@ -63,6 +65,7 @@ import {
   PowerOff,
   RefreshCw,
   Regex,
+  RotateCw,
   Save,
   Search,
   Send,
@@ -593,8 +596,24 @@ export function SendIcon(props: IconProps) {
   return <Lucide {...props} icon={Send} />;
 }
 
-/** The annotate island's "Delete": Lucide's `eraser`, one notch above the shared size: it fills its
- *  24-unit grid edge to edge, so its crop (18 of a full 19.2) leaves it just inside the box. */
+/** A terminal's bar's "Annotate": Lucide's `highlighter`. */
+export function AnnotateIcon(props: IconProps) {
+  return <Lucide {...props} icon={Highlighter} />;
+}
+
+/** A terminal's bar's "Hand over to": Lucide's `forward`. */
+export function HandOverIcon(props: IconProps) {
+  return <Lucide {...props} icon={Forward} />;
+}
+
+/** A terminal's bar's "Restart": Lucide's `rotate-cw`. */
+export function RestartIcon(props: IconProps) {
+  return <Lucide {...props} icon={RotateCw} />;
+}
+
+/** The annotate island's "Delete", and a terminal's bar's "Clear": Lucide's `eraser`, one notch above
+ *  the shared size: it fills its 24-unit grid edge to edge, so its crop (18 of a full 19.2) leaves it
+ *  just inside the box. */
 export function EraserIcon(props: IconProps) {
   return <Lucide {...props} icon={Eraser} extent={18} />;
 }

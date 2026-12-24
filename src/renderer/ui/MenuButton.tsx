@@ -22,13 +22,15 @@ interface MenuButtonProps {
   onOpen?: () => void;
   /** The box drawn around the button, which the list lines up with instead of the button. */
   alignTo?: RefObject<HTMLElement | null>;
+  /** The list ends at the button's right edge, opening to the left. */
+  endsAtX?: boolean;
   ref?: Ref<MenuButtonHandle>;
   /** What the button shows. */
   children: ReactNode;
 }
 
 /** A button of the caller's own look and the list it opens below it, ending at the button's right
- *  edge where the window has no room to its right: every list opened from a section's icon. */
+ *  edge with `endsAtX` or where the window has no room to its right: every list opened from a section's icon. */
 export function MenuButton({
   className,
   title,
@@ -38,6 +40,7 @@ export function MenuButton({
   header,
   onOpen,
   alignTo,
+  endsAtX,
   ref,
   children,
 }: MenuButtonProps) {
@@ -45,9 +48,10 @@ export function MenuButton({
     const box = alignTo?.current?.getBoundingClientRect() ?? rect;
     return {
       maxWidth,
-      x: box.left,
+      x: endsAtX ? box.right : box.left,
       y: box.bottom,
       flipX: box.right,
+      endsAtX,
       maxHeight: listMaxHeight(box),
     };
   });

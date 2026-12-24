@@ -1,14 +1,17 @@
-import { memo, useCallback, type DragEvent } from "react";
+import { memo, useCallback, type DragEvent, type MouseEvent } from "react";
 import type { AgentInfo } from "../../shared/types/agents";
 import type { ProjectRef } from "../../shared/types/project";
 import type { TrackedRef } from "../../shared/types/providers";
+import type { TabDescriptor } from "../../shared/types/terminals";
 import { ARCHIVED_TAB_DRAG_TYPE, TAB_DRAG_TYPE, TRACKED_DRAG_TYPE } from "./pane-layout";
 import type { PaneId } from "./pane-layout";
 import { agentInfo } from "../ui/use-agents";
+import { TerminalBar } from "./TerminalBar";
 import { TerminalHost } from "./TerminalHost";
+import type { TerminalActions } from "./use-tab-menu";
 import { focusTerminal } from "./terminal-views";
-import { kindOf, paneTabKind, terminalLabel, type PaneTab } from "./pane-tab";
-import { setTabDrag, tabFace, TabIcon } from "./tab-face";
+import { kindOf, paneTabKind, type PaneTab } from "./pane-tab";
+import { setTabDrag } from "./tab-face";
 import { EditorHost } from "../editor/EditorHost";
 import { focusEditor } from "../editor/editor-views";
 
@@ -24,6 +27,10 @@ interface PaneProps {
    *  tab; not drawn. */
   focused: boolean;
   onFocus: (paneId: PaneId) => void;
+  /** A right click on the shown tab's bar: the tab's menu (`TabArea`). */
+  onTabMenu: (event: MouseEvent, tabId: string) => void;
+  /** What a terminal's bar offers (`useTabMenu`). */
+  terminalActions: (terminal: TabDescriptor) => TerminalActions;
   /**
    * Pixels: one of the two for a sash-sized pane, neither for the filling one. Numbers, not a
    * style object, so the memo sees an unchanged size as the same prop.
@@ -62,6 +69,8 @@ export const Pane = memo(function Pane({
   width,
   height,
   onFocus,
+  onTabMenu,
+  terminalActions,
   dragOver,
   onDragOverChange,
   onDropTab,
@@ -72,15 +81,30 @@ export const Pane = memo(function Pane({
   const shownTab = tabs.find((tab) => tab.tabId === activeTabId);
   const shownKind = shownTab && kindOf(shownTab);
   const terminal = shownKind?.kind === "terminal" ? shownKind.tab : undefined;
-  const face = terminal && tabFace(terminal, agents);
   /** Whether a drag is the shown tab's, by its bar: whatever else a tab holds bubbles here too. */
   const isBarDrag = (event: DragEvent): boolean => (event.target as Element).classList.contains("editor-bar");
+  /** Whether a press is on the shown tab's bar, but on none of its buttons, which act on it themselves. */
+  const isBarPress = (event: MouseEvent): boolean => {
+    const target = event.target as Element;
+    return target.closest(".editor-bar") !== null && target.closest("button") === null;
+  };
   return (
     <div
       className={`pane${width === undefined && height === undefined ? " fill" : ""}${dragOver ? " drag-over" : ""}`}
       style={width !== undefined ? { width } : height !== undefined ? { height } : undefined}
       // Capture: xterm's mousedown calls stopPropagation() once a TUI turns on mouse tracking.
       onMouseDownCapture={focusHere}
+      // Keeps the terminal or editor focused across a right-click on the bar, as a tab's row does.
+      onMouseDown={(event) => {
+        if (event.button === 2 && isBarPress(event)) {
+          event.preventDefault();
+        }
+      }}
+      onContextMenu={(event) => {
+        if (shownTab && isBarPress(event)) {
+          onTabMenu(event, shownTab.tabId);
+        }
+      }}
       onDragStart={(event) => {
         if (shownTab && isBarDrag(event)) {
           event.dataTransfer.effectAllowed = "move";
@@ -147,13 +171,8 @@ export const Pane = memo(function Pane({
         }
       }}
     >
-      {/* A terminal's bar, as an editor tab draws its own. */}
-      {terminal && face && (
-        <div className="editor-bar" draggable onClick={() => focusTerminal(at, terminal.tabId)} title={face.tooltip}>
-          <TabIcon face={face} />
-          <span className="editor-bar-title">{terminalLabel(terminal, agents)}</span>
-        </div>
-      )}
+      {/* Keyed, or a menu left open would pass to the next tab. */}
+      {terminal && <TerminalBar key={terminal.tabId} at={at} terminal={terminal} agents={agents} actions={terminalActions(terminal)} />}
       <div className="pane-body">
         {tabs.map((tab) => {
           const kinded = kindOf(tab);

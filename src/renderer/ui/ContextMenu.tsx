@@ -7,7 +7,7 @@ import { useLatest } from "./use-latest";
 import { useTopDialog } from "./window-covered";
 
 /** One entry of a context menu; an action with neither `run` nor `entries` renders disabled. */
-interface ContextMenuAction {
+export interface ContextMenuAction {
   /** What the entry does; a sentence naming what it acts on is `named`. */
   label: ReactNode;
   /** Leads the label, e.g. an agent's icon in the new-tab menu. */
