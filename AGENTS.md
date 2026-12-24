@@ -266,8 +266,8 @@ per-line decision is for an agent.
 - **Layout**: lanes left and right of the tab area (`LANES`, by side, in that fixed order), none of them
   a tab. Left: the projects (with their worktrees) and below them the Tabs section, toggled by shortcut
   alone. Right, toggled by the Navigation Bar at the window's right edge (`NavigationBar.tsx`, full
-  height, at its foot settings and below it the bell of the notifications' lane, their marks above the
-  bell): git, files, the project's issues (read from its tracker, written from an issue's tab and the
+  height, at its foot settings and below it the bell of the notifications'
+  lane): git, files, the project's issues (read from its tracker, written from an issue's tab and the
   section's new issue, rename and delete), its repository's pull or merge requests (read from its own
   remote, written from their tab and opened from the section's new one, as from Branches), the contacts
   (their WhatsApp chats and mails, written to from their tab, one who has not written yet made from the
@@ -276,8 +276,8 @@ per-line decision is for an agent.
   requests by what its host has switched on (`tracked.offered`), contacts until WhatsApp is linked or
   email signed in, in Settings. Each side shows one at most; a toggle swaps it in, or closes it where it is shown (`use-lanes.ts`). No pinning, no reordering. Which lane a side shows and its width are the
   window's layout storage. The Tabs section lists the agent, shell and editor tabs of the active
-  repository or worktree, in one order — VS Code's preview rule, one preview tab each
-  (`editor-tab.ts`); no pane has a tab strip, but every tab a bar naming it (`.editor-bar`).
+  repository or worktree, in one order, a session's framed with those of what it is linked to
+  (`tab-groups.ts`) — VS Code's preview rule, one preview tab each (`editor-tab.ts`); no pane has a tab strip, but every tab a bar naming it (`.editor-bar`).
 - **Section titles are the screen's, code names the code's**: Projects `ProjectList`, Tabs `TabList`, Commands
   `CommandList`, Branches `BranchTree` (its header's button swaps it for Graph `CommitGraph`),
   Local Changes `ChangesList`, Search `FileSearch`, Explorer `Explorer`, Issues `IssueList`, Pull Requests or

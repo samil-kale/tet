@@ -33,6 +33,7 @@ import { LANES, type Lane, type LaneSide } from "../shared/types/settings";
 import { LANES_CHROME_WIDTH, MIN_CONTENT_WIDTH, MIN_AREA_HEIGHT, MIN_AREA_WIDTH, Sash } from "./ui/Sash";
 import { TabList } from "./tabs/TabList";
 import { TabArea } from "./tabs/TabArea";
+import { groupTabs } from "./tabs/tab-groups";
 import { NO_IDS } from "./tabs/tab-marks";
 import { useTabMarks } from "./tabs/use-tab-marks";
 import { PlusIcon } from "./ui/icons";
@@ -270,17 +271,16 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     [showTab],
   );
 
-  /** The `nextTab`/`previousTab` shortcuts, within the focused pane. */
+  /** The `nextTab`/`previousTab` shortcuts, within the focused pane, as the Tabs section lists them. */
   const cycleTab = useCallback(
     (direction: 1 | -1) => {
       if (!activeRefKey) {
         return;
       }
       const layout = layouts[activeRefKey] ?? DEFAULT_LAYOUT;
-      const list = inOrder(
-        layout.order,
-        (paneTabs[activeRefKey] ?? []).filter((tab) => paneOf(layout, tab.tabId) === layout.focusedPane),
-      );
+      const list = groupTabs(inOrder(layout.order, paneTabs[activeRefKey] ?? []))
+        .flat()
+        .filter((tab) => paneOf(layout, tab.tabId) === layout.focusedPane);
       if (list.length === 0) {
         return;
       }

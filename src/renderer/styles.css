@@ -596,14 +596,12 @@ textarea:focus,
   margin-top: auto;
 }
 
-/* The bell under its marks, as wide as the toggles above; in the finished mark's colour while
+/* The bell, as wide as the toggles above; in the finished mark's colour while
    something is unread or an agent's notice stands. */
 .notices-button {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  justify-content: center;
   flex: none;
-  gap: 10px;
   width: var(--action-size);
   /* Further off the window's bottom edge than the islands. */
   margin-bottom: var(--island-gap);
@@ -774,7 +772,7 @@ textarea:focus,
 }
 
 /* Being dragged; it stays in place until the drop. A project moves with its worktrees. */
-:is(.project-group, .list-row, .edit-row).dragging {
+:is(.project-group, .tab-group, .list-row, .edit-row).dragging {
   opacity: 0.5;
 }
 
@@ -789,12 +787,13 @@ textarea:focus,
 
 /* A group's line is drawn over what it holds, whose hover and selection would paint over a
    shadow. */
-.project-group {
+.project-group,
+.tab-group {
   position: relative;
 }
 
-.project-group.drop-before::before,
-.project-group.drop-after::after {
+:is(.project-group, .tab-group).drop-before::before,
+:is(.project-group, .tab-group).drop-after::after {
   content: "";
   position: absolute;
   pointer-events: none;
@@ -805,12 +804,32 @@ textarea:focus,
   height: 1px;
 }
 
-.project-group.drop-before::before {
+:is(.project-group, .tab-group).drop-before::before {
   top: 0;
 }
 
-.project-group.drop-after::after {
+:is(.project-group, .tab-group).drop-after::after {
   bottom: 0;
+}
+
+/* A session's tab and those of what it is linked to. The room around the frame is padding, not a margin,
+   so a drop there is the group's. */
+.tab-group.framed {
+  --frame-inset: calc(var(--island-gap) / 2);
+  padding-block: var(--frame-inset);
+}
+
+/* Its corners run parallel to its rows'. */
+.tab-group.framed > .tab-group-rows {
+  padding: var(--frame-inset);
+  border-radius: calc(var(--border-radius) + var(--frame-inset));
+  outline: 1px solid var(--tet-app-border);
+  outline-offset: -1px;
+}
+
+/* Less the frame's inset, so icons and buttons line up with an unframed row's (`.list-row`). */
+.tab-group.framed .tab-row {
+  padding-inline: calc(9px - var(--frame-inset)) calc(6px - var(--frame-inset));
 }
 
 /* A row's label with what follows it on its line: the whole row, or a two-line row's first line (a

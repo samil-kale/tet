@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import type { AgentId, AgentInfo } from "../../shared/types/agents";
 import { LINK_KINDS, turnMarked, type LinkRef, type TabDescriptor } from "../../shared/types/terminals";
 import { inOrder, PANE_LABELS, paneOf, PRESET_PANES, visibleTabIds } from "./pane-layout";
@@ -15,6 +15,7 @@ import { TabMark } from "../ui/TabMark";
 import { clearTerminalOutput, hasTerminal, isTabAnnotating, resetMouseModes, setAnnotating } from "./terminal-views";
 import { editorLabel, keepMoved, kindOf, paneTabKind, terminalLabel, type PaneTab, type PaneTabKind } from "./pane-tab";
 import { LINK_FACES, setTabDrag, tabFace, TabIcon } from "./tab-face";
+import { groupTabs } from "./tab-groups";
 import { tabMarkOf } from "./tab-marks";
 import { useEditorBusy } from "../editor/EditorHost";
 import { openContactTab, openTrackedTab, type OpenEditor } from "../editor/editor-tab";
@@ -59,9 +60,9 @@ interface TabListProps {
 
 /**
  * The tabs of the active repository or worktree, whichever pane they lie in: terminals and editors
- * in one order. A click shows one in its pane; dragged onto a pane or a snap zone it moves there
- * (`TabArea`), within the list it is reordered, disabled while filtering. Keyed by repository or
- * worktree by the app.
+ * in one order, a session's framed with those of what it is linked to (`groupTabs`). A click shows one
+ * in its pane; dragged onto a pane or a snap zone it moves there (`TabArea`), within the list its group is
+ * reordered by the first tab, disabled while filtering. Keyed by repository or worktree by the app.
  */
 export const TabList = memo(function TabList({
   resolved,
@@ -83,12 +84,20 @@ export const TabList = memo(function TabList({
   useWatchedSessions("change-request", at.projectId);
   const [filter, setFilter] = useState("");
   const query = filter.trim().toLowerCase();
-  const tabs = inOrder(layout.order, unordered);
+  const groups = groupTabs(inOrder(layout.order, unordered));
+  const tabs = groups.flat();
   const nameOf = (tab: PaneTab): string => {
     const kinded = kindOf(tab);
     return kinded.kind === "editor" ? editorLabel(kinded.tab) : terminalLabel(kinded.tab, agents);
   };
-  const shownTabs = tabs.map((tab, index) => ({ tab, index })).filter(({ tab }) => nameOf(tab).toLowerCase().includes(query));
+  // A session's tab stays above one of its group that matches.
+  const shownGroups = groups
+    .map((group, index) => {
+      const matching = group.filter((tab) => nameOf(tab).toLowerCase().includes(query));
+      return { index, shown: matching.length === 0 || matching.includes(group[0]) ? matching : [group[0], ...matching] };
+    })
+    .filter(({ shown }) => shown.length > 0);
+  const shownTabs = shownGroups.flatMap(({ shown }) => shown);
   const activeTabId = layout.activeTab[layout.focusedPane];
   const onScreen = visibleTabIds(layout);
 
@@ -99,16 +108,18 @@ export const TabList = memo(function TabList({
 
   // Disabled while filtering: a drag's index is the full list's, and a filtered-out row no longer sits there.
   const reorderable = query === "";
-  const { rowProps, handleProps, listProps, rowClasses } = useDragReorder({
+  const { targetProps, handleProps, listProps, rowClasses } = useDragReorder({
     dragType: ROW_DRAG_TYPE,
-    count: tabs.length,
-    payloadOf: (index) => tabs[index].tabId,
-    indexOf: (tabId) => tabs.findIndex((tab) => tab.tabId === tabId),
+    count: groups.length,
+    payloadOf: (index) => groups[index][0].tabId,
+    indexOf: (tabId) => groups.findIndex(([lead]) => lead.tabId === tabId),
     onMove: (from, to) => {
-      keepMoved(tabs[from].tabId);
+      keepMoved(groups[from][0].tabId);
       onReorderTabs(
         refKey,
-        reorder(tabs, from, to).map((tab) => tab.tabId),
+        reorder(groups, from, to)
+          .flat()
+          .map((tab) => tab.tabId),
       );
     },
   });
@@ -261,7 +272,7 @@ export const TabList = memo(function TabList({
    */
   const tabMenuEntries = (tabId: string): ContextMenuEntry[] => {
     const menuTab = tabs.find((tab) => tab.tabId === tabId);
-    const ids = shownTabs.map(({ tab }) => tab.tabId).filter((id) => paneTabKind(id) === paneTabKind(tabId));
+    const ids = shownTabs.map((tab) => tab.tabId).filter((id) => paneTabKind(id) === paneTabKind(tabId));
     const siblingPanes = PRESET_PANES[layout.preset].filter((id) => id !== paneOf(layout, tabId));
     const closeAction = (label: string, targets: string[]): ContextMenuEntry => ({
       label,
@@ -394,6 +405,59 @@ export const TabList = memo(function TabList({
     ];
   };
 
+  /** A tab's row. `handle`: it leads its group, whose drag it starts; any other drags to the panes alone. */
+  const tabRow = (tab: PaneTab, handle: HTMLAttributes<HTMLElement> | undefined): ReactNode => {
+    const face = tabFace(tab, agents);
+    const kinded = kindOf(tab);
+    const mark = kinded.kind === "terminal" ? tabMarkOf(kinded.tab, waitingTabIds, finishedTabIds) : undefined;
+    return (
+      <div
+        key={tab.tabId}
+        ref={(element) => {
+          if (element) {
+            rowElements.current.set(tab.tabId, element);
+          } else {
+            rowElements.current.delete(tab.tabId);
+          }
+        }}
+        className={[
+          "list-row",
+          "tab-row",
+          ...(tab.tabId === activeTabId ? ["active"] : onScreen.includes(tab.tabId) ? ["on-screen"] : []),
+          ...(face.inactive ? ["inactive"] : []),
+        ].join(" ")}
+        draggable
+        {...handle}
+        onDragStart={(event) => {
+          event.dataTransfer.effectAllowed = "move";
+          handle?.onDragStart?.(event);
+          setTabDrag(event.dataTransfer, tab);
+        }}
+        onClick={() => activate(tab.tabId)}
+        // Keeps the terminal focused across a right-click: mousedown would blur xterm's
+        // textarea to <body>, leaving no typing once the menu closes.
+        onMouseDown={(event) => {
+          if (event.button === 2) {
+            event.preventDefault();
+          }
+        }}
+        onContextMenu={(event) => tabMenu.open(event, tab.tabId)}
+        title={face.tooltip}
+      >
+        <TabIcon face={face} />
+        <span className="list-main">{face.label}</span>
+        {mark && (
+          <span className="status-icon">
+            <TabMark kind={mark} />
+          </span>
+        )}
+        <IconButton title={face.closeTitle} isolated onClick={() => void closeTabs([tab.tabId])}>
+          <CloseIcon />
+        </IconButton>
+      </div>
+    );
+  };
+
   return (
     <>
       <Section
@@ -414,57 +478,17 @@ export const TabList = memo(function TabList({
         <div className="filter-list">
           <FilterField placeholder="Filter tabs..." value={filter} onChange={setFilter} />
           <div className="tree" {...(reorderable ? listProps : {})}>
-            {shownTabs.map(({ tab, index }) => {
-              const face = tabFace(tab, agents);
-              const kinded = kindOf(tab);
-              const mark = kinded.kind === "terminal" ? tabMarkOf(kinded.tab, waitingTabIds, finishedTabIds) : undefined;
-              const drag = reorderable ? rowProps(index) : handleProps(index);
-              return (
-                <div
-                  key={tab.tabId}
-                  ref={(element) => {
-                    if (element) {
-                      rowElements.current.set(tab.tabId, element);
-                    } else {
-                      rowElements.current.delete(tab.tabId);
-                    }
-                  }}
-                  className={[
-                    "list-row",
-                    "tab-row",
-                    ...(tab.tabId === activeTabId ? ["active"] : onScreen.includes(tab.tabId) ? ["on-screen"] : []),
-                    ...(face.inactive ? ["inactive"] : []),
-                    ...rowClasses(index),
-                  ].join(" ")}
-                  {...drag}
-                  onDragStart={(event) => {
-                    drag.onDragStart?.(event);
-                    setTabDrag(event.dataTransfer, tab);
-                  }}
-                  onClick={() => activate(tab.tabId)}
-                  // Keeps the terminal focused across a right-click: mousedown would blur xterm's
-                  // textarea to <body>, leaving no typing once the menu closes.
-                  onMouseDown={(event) => {
-                    if (event.button === 2) {
-                      event.preventDefault();
-                    }
-                  }}
-                  onContextMenu={(event) => tabMenu.open(event, tab.tabId)}
-                  title={face.tooltip}
-                >
-                  <TabIcon face={face} />
-                  <span className="list-main">{face.label}</span>
-                  {mark && (
-                    <span className="status-icon">
-                      <TabMark kind={mark} />
-                    </span>
-                  )}
-                  <IconButton title={face.closeTitle} isolated onClick={() => void closeTabs([tab.tabId])}>
-                    <CloseIcon />
-                  </IconButton>
+            {shownGroups.map(({ shown, index }) => (
+              <div
+                key={shown[0].tabId}
+                className={["tab-group", ...(shown.length > 1 ? ["framed"] : []), ...rowClasses(index)].join(" ")}
+                {...(reorderable ? targetProps(index) : {})}
+              >
+                <div className="tab-group-rows">
+                  {shown.map((tab, position) => tabRow(tab, position === 0 ? handleProps(index) : undefined))}
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
         </div>
       </Section>

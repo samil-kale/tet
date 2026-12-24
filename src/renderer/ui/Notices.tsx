@@ -294,8 +294,8 @@ export function removable(notice: ShownNotice): boolean {
   return !notice.mark;
 }
 
-/** The marks top to bottom, above the Navigation Bar's bell and in the notification center. */
-export const MARK_ORDER: readonly NoticeMark[] = ["waiting", "finished"];
+/** The marks top to bottom in the notification center. */
+const MARK_ORDER: readonly NoticeMark[] = ["waiting", "finished"];
 
 /**
  * The notification center's order: the notices that follow their tab's state first, in
