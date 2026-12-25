@@ -4066,14 +4066,14 @@ video.message-media::-webkit-media-controls-time-remaining-display {
    take the pointer. */
 .notices {
   position: absolute;
-  right: var(--navigation-bar-width);
-  bottom: var(--island-gap);
+  right: calc(var(--navigation-bar-width) + 5px);
+  bottom: calc(var(--island-gap) + 4px);
   /* Above the views and the context menus. Over a dialog they are drawn inside it (Notices). */
   z-index: 28;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  max-width: calc(100% - var(--navigation-bar-width));
+  max-width: calc(100% - var(--navigation-bar-width) - 5px);
   border-radius: var(--border-radius);
   pointer-events: none;
 }
