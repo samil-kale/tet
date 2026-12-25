@@ -150,6 +150,23 @@ function checkGif(bytes: Buffer): string | undefined {
   return "no GIF trailer";
 }
 
+/** The WebP's RIFF header against the file's length, and its chunks, each padded to an even length, up to the end. */
+function checkWebp(bytes: Buffer): string | undefined {
+  if (bytes.toString("latin1", 0, 4) !== "RIFF" || bytes.toString("latin1", 8, 12) !== "WEBP") {
+    return "no WebP signature";
+  }
+  const length = bytes.readUInt32LE(4) + 8;
+  if (length !== bytes.length) {
+    return `the header says ${length} bytes, the file has ${bytes.length}`;
+  }
+  let at = 12;
+  while (at + 8 <= bytes.length) {
+    const size = bytes.readUInt32LE(at + 4);
+    at += 8 + size + (size % 2);
+  }
+  return at === bytes.length ? undefined : "a chunk runs past the end";
+}
+
 const CHECKS: Record<string, Check> = {
   ".png": checkPng,
   ".ico": checkIco,
@@ -157,6 +174,7 @@ const CHECKS: Record<string, Check> = {
   ".woff2": checkWoff2,
   ".ttf": checkTrueType,
   ".gif": checkGif,
+  ".webp": checkWebp,
 };
 
 /** Text has no NUL byte; the first 8000 are what git looks at too. */
