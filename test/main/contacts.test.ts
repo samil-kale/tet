@@ -320,56 +320,6 @@ describe("ContactStore", () => {
     );
   });
 
-  it("takes the JSON files the contacts were kept in before, once, and deletes them", () => {
-    const dir = tempDir("contacts-store");
-    const write = (name: string, content: unknown): void => {
-      fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
-      fs.writeFileSync(path.join(dir, name), JSON.stringify(content));
-    };
-    write("contacts.json", {
-      nextId: 9,
-      nextAddressId: 8,
-      contacts: {
-        3: { name: "Mira", company: "Acme", notes: "", fields: [], projects: ["p"], addresses: [5], posted: { notes: 1, open: 1 } },
-      },
-      addresses: { 5: { channel: "whatsapp", jids: [PN], phone: PHONE, label: "M", readAt: 0 } },
-      names: { [LID]: "Named" },
-      folders: { INBOX: { uidValidity: "7", lastUid: 4 } },
-      ownEmails: [ME],
-    });
-    write("messages/5.json", [chat("a", 1), { id: "broken" }, chat("b", 3)]);
-    write("notes/3.json", [{ channel: "note", id: "note:n", at: chat("n", 2).at, fromMe: true, text: "n", attachments: [] }]);
-    fs.mkdirSync(path.join(dir, "media", "5"), { recursive: true });
-    const check = (store: ContactStore): void => {
-      assert.deepEqual(
-        store.messages(3, undefined, 10).messages.map((message) => message.text),
-        ["a", "n", "b"],
-      );
-      assert.equal(store.contact(3).name, "Mira");
-      assert.equal(store.contact(3).openNotes, 1);
-      assert.deepEqual(store.folderState("INBOX"), { uidValidity: "7", lastUid: 4 });
-      assert.equal(store.isOwnEmail(ME), true);
-    };
-    const store = storeIn(dir);
-    check(store);
-    assert.deepEqual(fs.readdirSync(dir).sort(), ["contacts.db", "media"]);
-    check(storeIn(dir));
-    assert.equal(store.ensureWhatsApp(LID, undefined, undefined), 8);
-    assert.equal(store.contact(9).addresses[0].label, "Named");
-  });
-
-  it("imports nothing, and deletes nothing, while one of the JSON files cannot be read", () => {
-    const dir = tempDir("contacts-store");
-    // A folder in the file's place: there, but not to be read.
-    fs.mkdirSync(path.join(dir, "messages", "1.json"), { recursive: true });
-    const address = { channel: "mail", email: "mira@acme.example", label: "Mira", readAt: 0 };
-    fs.writeFileSync(path.join(dir, "contacts.json"), JSON.stringify({ addresses: { 1: address } }));
-    assert.throws(() => new ContactStore(dir));
-    assert.equal(fs.existsSync(path.join(dir, "contacts.json")), true);
-    fs.rmdirSync(path.join(dir, "messages", "1.json"));
-    assert.equal(storeIn(dir).mailAddressOf("mira@acme.example"), 1);
-  });
-
   it("pages through a mail kept under two addresses once, and through notes and messages of one time", () => {
     const store = storeIn(tempDir("contacts-store"));
     const first = store.ensureMail("mira@acme.example", "");

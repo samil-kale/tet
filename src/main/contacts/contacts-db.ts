@@ -2,7 +2,6 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { DatabaseSync, type SQLInputValue, type StatementSync } from "node:sqlite";
 import type { MessageCursor, NoteMessage } from "../../shared/types/contacts";
-import { hasStrings, isRecord, logFailure } from "../util/json-file";
 import type { StoredMessage } from "./protocol";
 
 /** The version of `SCHEMA`, kept as the database's `user_version`; 0 is a database just made. */
@@ -86,7 +85,6 @@ export class ContactsDb {
       if (this.get("PRAGMA user_version")?.user_version === 0) {
         this.begin();
         this.db.exec(SCHEMA);
-        importJson(dir, this);
         this.db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
         this.commit();
       }
@@ -94,7 +92,6 @@ export class ContactsDb {
       this.db.close();
       throw error;
     }
-    dropJson(dir);
   }
 
   private statement(sql: string): StatementSync {
@@ -267,73 +264,5 @@ export class ContactsDb {
   /** The notes of one contact made another's. */
   moveNotes(fromId: number, intoId: number): void {
     this.run("UPDATE notes SET contact_id = ? WHERE contact_id = ?", intoId, fromId);
-  }
-}
-
-// The JSON files the contacts were kept in before `contacts.db`, taken into it once and then deleted.
-// Everything below goes on 2027-07-01, and with it `Contacts.forgetProject`'s look for `contacts.json`.
-
-/** A file of them, parsed; undefined where there is none or it is no JSON. One that is there but cannot be
- *  read throws, so nothing is imported, and then deleted, without it. */
-function jsonOf(file: string): unknown {
-  let text: string;
-  try {
-    text = fs.readFileSync(file, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return undefined;
-    }
-    throw error;
-  }
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
-
-function rowsOf(file: string): Record<string, unknown>[] {
-  const parsed: unknown = jsonOf(file);
-  return Array.isArray(parsed)
-    ? parsed.filter((entry): entry is Record<string, unknown> => hasStrings(entry, "id", "text") && typeof entry.at === "number")
-    : [];
-}
-
-function importJson(dir: string, db: ContactsDb): void {
-  const parsed = jsonOf(path.join(dir, "contacts.json"));
-  if (!isRecord(parsed)) {
-    return;
-  }
-  const table = (name: string): Record<string, unknown> => (isRecord(parsed[name]) ? parsed[name] : {});
-  const addresses = table("addresses");
-  const contacts = table("contacts");
-  db.writeRecords({
-    contacts,
-    addresses,
-    names: table("names"),
-    folders: table("folders"),
-    nextId: typeof parsed.nextId === "number" ? parsed.nextId : 1,
-    nextAddressId: typeof parsed.nextAddressId === "number" ? parsed.nextAddressId : 1,
-    ownEmails: Array.isArray(parsed.ownEmails) ? (parsed.ownEmails as string[]) : [],
-  });
-  for (const id of Object.keys(addresses)) {
-    for (const row of rowsOf(path.join(dir, "messages", `${id}.json`))) {
-      if (row.channel === "whatsapp" || row.channel === "mail") {
-        db.putMessage(Number(id), row as unknown as StoredMessage);
-      }
-    }
-  }
-  for (const id of Object.keys(contacts)) {
-    for (const row of rowsOf(path.join(dir, "notes", `${id}.json`))) {
-      if (row.channel === "note" && Array.isArray(row.attachments)) {
-        db.putNote(Number(id), row as unknown as NoteMessage);
-      }
-    }
-  }
-}
-
-function dropJson(dir: string): void {
-  for (const name of ["contacts.json", "messages", "notes"]) {
-    logFailure("delete the contacts' JSON files", () => fs.rmSync(path.join(dir, name), { recursive: true, force: true }));
   }
 }
