@@ -3,6 +3,11 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.33.0 (2026-12-25)
+
+- **Contacts in a database.** Contacts, their messages and notes are now kept in one SQLite file, so a contact's tab reads only the messages it shows.
+- **Contacts start empty.** Those kept by 0.31.0 and 0.32.0 are not taken over: names, notes and projects have to be entered again, and mails are read anew. To get WhatsApp's recent chats back, unlink it in Settings and link it again.
+
 ## 0.32.0 (2026-12-25)
 
 - **Tabs in a list.** A Tabs section below the projects replaces the tab strip: it lists every agent, shell and file tab of the active repository or worktree, with its status at the row's edge. A session stands in one frame with the open tabs of the issue, change request or contact it is linked to.
