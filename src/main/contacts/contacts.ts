@@ -212,7 +212,7 @@ export class Contacts implements ContactsProcess {
 
   /** A removed project taken off every contact; nothing to do where no contact was ever kept. */
   async forgetProject(projectId: string): Promise<void> {
-    if (fs.existsSync(path.join(this.dir, "contacts.json"))) {
+    if (["contacts.db", "contacts.json"].some((name) => fs.existsSync(path.join(this.dir, name)))) {
       await (await this.api()).forgetProject(projectId);
     }
   }

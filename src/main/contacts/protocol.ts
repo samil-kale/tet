@@ -31,7 +31,7 @@ export type HostEvent =
   | { type: "error"; message: string };
 
 /**
- * A WhatsApp message as the contacts process keeps it, in its address's file: its id WhatsApp's own,
+ * A WhatsApp message as the contacts process keeps it: its id WhatsApp's own,
  * `source` holding what downloading its media takes (its key and content, through Baileys'
  * `BufferJSON`), where it has any.
  */
@@ -43,7 +43,7 @@ export interface StoredWhatsAppMessage extends Omit<WhatsAppMessage, "addressId"
 }
 
 /**
- * A mail as the contacts process keeps it, in its address's file: its id its Message-ID (else
+ * A mail as the contacts process keeps it: its id its Message-ID (else
  * `<uidValidity>-<uid>`), where it lies on the server, for fetching an attachment, and the
  * Message-IDs it answers (In-Reply-To, References), for its thread.
  */

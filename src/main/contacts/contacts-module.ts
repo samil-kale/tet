@@ -124,12 +124,12 @@ export function contactsModule(
       if (dir === folder) {
         return;
       }
-      dir = folder;
       store = new ContactStore(
         folder,
         (messages) => emit({ type: "changed", contacts: storeOf().contacts(), messages }),
         (error) => fail("could not write the contacts", error),
       );
+      dir = folder;
     },
 
     whatsappConnect: (): Promise<void> => whatsapp.connect(),
@@ -145,11 +145,12 @@ export function contactsModule(
     mailWipe: (): Promise<void> => mail.wipe(),
     mailSetNewSenderDays: (days: number): void => mail.setNewSenderDays(days),
 
-    /** Closes both connections at once, their logins kept, and writes what is pending: each close is
+    /** Closes both connections at once, their logins kept, writes what is pending and closes the database: each close is
      *  bounded, so this answers within the quit's wait for it (main.ts's `QUIT_TEARDOWN_TIMEOUT_MS`). */
     async disconnect(): Promise<void> {
       await Promise.all([whatsapp.disconnect(), mail.disconnect()]);
-      store?.flush();
+      store?.close();
+      store = undefined;
     },
 
     contacts: (): Contact[] => storeOf().contacts(),

@@ -253,7 +253,7 @@ function mail(id: string, minutes: number, fields: Partial<StoredMailMessage> = 
 
 const stores: ContactStore[] = [];
 
-/** A store in `dir`, written out after the test. */
+/** A store in `dir`, written out and closed after the test. */
 function storeIn(dir: string): ContactStore {
   const store = new ContactStore(dir);
   stores.push(store);
@@ -262,7 +262,7 @@ function storeIn(dir: string): ContactStore {
 
 afterEach(() => {
   for (const store of stores.splice(0)) {
-    store.flush();
+    store.close();
   }
 });
 
@@ -301,7 +301,7 @@ describe("ContactStore", () => {
     assert.equal(store.contact(store.ownerOf(id)).addresses[0].label, "Mira K.");
   });
 
-  it("keeps the newest mails of a mail address alone, those read from an older file too", () => {
+  it("keeps the newest mails of a mail address alone", () => {
     const dir = tempDir("contacts-store");
     const store = storeIn(dir);
     const id = store.ensureMail("mira@acme.example", "Mira");
@@ -314,11 +314,77 @@ describe("ContactStore", () => {
       mails.slice(2).map((each) => each.subject),
     );
     store.flush();
-    fs.writeFileSync(path.join(dir, "messages", `${id}.json`), JSON.stringify(mails));
     assert.deepEqual(
       subjects(storeIn(dir)),
       mails.slice(2).map((each) => each.subject),
     );
+  });
+
+  it("takes the JSON files the contacts were kept in before, once, and deletes them", () => {
+    const dir = tempDir("contacts-store");
+    const write = (name: string, content: unknown): void => {
+      fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+      fs.writeFileSync(path.join(dir, name), JSON.stringify(content));
+    };
+    write("contacts.json", {
+      nextId: 9,
+      nextAddressId: 8,
+      contacts: {
+        3: { name: "Mira", company: "Acme", notes: "", fields: [], projects: ["p"], addresses: [5], posted: { notes: 1, open: 1 } },
+      },
+      addresses: { 5: { channel: "whatsapp", jids: [PN], phone: PHONE, label: "M", readAt: 0 } },
+      names: { [LID]: "Named" },
+      folders: { INBOX: { uidValidity: "7", lastUid: 4 } },
+      ownEmails: [ME],
+    });
+    write("messages/5.json", [chat("a", 1), { id: "broken" }, chat("b", 3)]);
+    write("notes/3.json", [{ channel: "note", id: "note:n", at: chat("n", 2).at, fromMe: true, text: "n", attachments: [] }]);
+    fs.mkdirSync(path.join(dir, "media", "5"), { recursive: true });
+    const check = (store: ContactStore): void => {
+      assert.deepEqual(
+        store.messages(3, undefined, 10).messages.map((message) => message.text),
+        ["a", "n", "b"],
+      );
+      assert.equal(store.contact(3).name, "Mira");
+      assert.equal(store.contact(3).openNotes, 1);
+      assert.deepEqual(store.folderState("INBOX"), { uidValidity: "7", lastUid: 4 });
+      assert.equal(store.isOwnEmail(ME), true);
+    };
+    const store = storeIn(dir);
+    check(store);
+    assert.deepEqual(fs.readdirSync(dir).sort(), ["contacts.db", "media"]);
+    check(storeIn(dir));
+    assert.equal(store.ensureWhatsApp(LID, undefined, undefined), 8);
+    assert.equal(store.contact(9).addresses[0].label, "Named");
+  });
+
+  it("imports nothing, and deletes nothing, while one of the JSON files cannot be read", () => {
+    const dir = tempDir("contacts-store");
+    // A folder in the file's place: there, but not to be read.
+    fs.mkdirSync(path.join(dir, "messages", "1.json"), { recursive: true });
+    const address = { channel: "mail", email: "mira@acme.example", label: "Mira", readAt: 0 };
+    fs.writeFileSync(path.join(dir, "contacts.json"), JSON.stringify({ addresses: { 1: address } }));
+    assert.throws(() => new ContactStore(dir));
+    assert.equal(fs.existsSync(path.join(dir, "contacts.json")), true);
+    fs.rmdirSync(path.join(dir, "messages", "1.json"));
+    assert.equal(storeIn(dir).mailAddressOf("mira@acme.example"), 1);
+  });
+
+  it("pages through a mail kept under two addresses once, and through notes and messages of one time", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const first = store.ensureMail("mira@acme.example", "");
+    const second = store.ensureMail("mira@home.example", "");
+    const id = store.ownerOf(first);
+    store.merge(store.ownerOf(second), id);
+    store.addMessages(first, [mail("a", 1), mail("b", 1)]);
+    store.addMessages(second, [mail("a", 1), mail("b", 1)]);
+    store.addNote(id, { channel: "note", id: "note:n", at: mail("a", 1).at, fromMe: true, text: "n", attachments: [] });
+    const texts: string[] = [];
+    let page = store.messages(id, undefined, 1);
+    for (texts.unshift(page.messages[0].text); page.more; texts.unshift(page.messages[0].text)) {
+      page = store.messages(id, page.messages[0], 1);
+    }
+    assert.deepEqual(texts, ["a", "b", "n"]);
   });
 
   it("merges messages by id, oldest first, the newest its preview, and never hands out where they came from", () => {
@@ -766,7 +832,7 @@ describe("ContactStore", () => {
     assert.equal(store.prune(30, mail("", 1).at + 400 * DAY_MS), 0);
   });
 
-  it("writes a change of an address read while more than it keeps read wait to be written", () => {
+  it("writes a change of an address beside those of many others", () => {
     const dir = tempDir("contacts-store");
     const store = storeIn(dir);
     const address = store.ensureWhatsApp(PN, undefined, PHONE);

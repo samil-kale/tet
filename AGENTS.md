@@ -130,7 +130,7 @@ change, and every agent added, fits it. The one file TET writes elsewhere is sbx
   askpass/                         for TET's git runs and its host tabs
   update/
   config/<agent>/                  a host tab's setup, once per agent (HostSetups)
-  contacts/                        the contacts, each address's messages and fetched media, each contact's notes and their files, the linked WhatsApp's keys (whatsapp/auth/)
+  contacts/                        the contacts, their messages and notes (contacts.db, SQLite), each address's fetched media, the notes' files, the linked WhatsApp's keys (whatsapp/auth/)
   projects/<id>/                   id: the repository's `tet.id`
     archive.json                   the sessions kept archived in the repository and its worktrees
     issues-seen.json               each issue's update as its tab showed it, and since when others count as unread
