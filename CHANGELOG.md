@@ -3,6 +3,14 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.32.0 (2026-12-25)
+
+- **Tabs in a list.** A Tabs section below the projects replaces the tab strip: it lists every agent, shell and file tab of the active repository or worktree, with its status at the row's edge. A session stands in one frame with the open tabs of the issue, change request or contact it is linked to.
+- **Lanes on both sides.** Projects and tabs stay on the left, while git, files, issues, change requests, contacts, commands and the archive open on the right, from the Navigation Bar now at the window's right edge. Issues and change requests are left out where the project's host has them switched off.
+- **Notifications lane.** The bell at the foot of the Navigation Bar opens the notifications as a lane of their own, with a filter. The status bar is gone.
+- **A bar for every terminal.** It names the tab and offers its common actions as buttons: open what the session is linked to, annotate, hand over, rename, clear, restart and archive. Drag it, or the tab's row, to split the view.
+- **Annotate below the bar.** The Annotate buttons now hang from the terminal's bar at its right end instead of being moved by hand.
+
 ## 0.31.0 (2026-12-24)
 
 - **Contacts.** A new lane lists the people who write to you, their WhatsApp chats and mails merged in one tab per contact. Link WhatsApp or sign in to a mail account in Settings, then add people to a project from Other Contacts, or create a contact by hand. Unread contacts and open notes are listed first.
