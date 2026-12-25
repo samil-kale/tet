@@ -2487,6 +2487,12 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   pointer-events: none;
 }
 
+/* Over the annotate mode's island, which slides out from under it; the new-tab menu's rule below wins. */
+.pane:has(.annotate-island) > .editor-bar {
+  z-index: 2;
+  position: relative;
+}
+
 :is(.editor-tab, .pane):has(> .new-tab-menu) > .editor-bar {
   z-index: 28;
   position: relative;
@@ -2585,47 +2591,28 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   visibility: hidden;
 }
 
-/* The room the annotate mode's island moves in: the terminal's width, over its top edge. Takes no
-   pointer itself, so the terminal below keeps it. */
-.annotate-track {
-  position: absolute;
-  top: 0;
-  left: var(--terminal-inset-start);
-  right: var(--terminal-inset-end);
-  z-index: 1;
-  pointer-events: none;
-}
-
-/* The annotate mode's island (`AnnotateIsland`) lies over the terminal's top edge, which keeps its
-   size: an island that took room would refit the pty, and the agent would redraw what is being marked.
-   Floats as the menus do, for it stands on the terminal's own fill. Its place is `--share` of the
-   room it has to move in, by `left` and `translate`, which its slide (a `transform`) leaves alone.
-   Slides down as a pane's new-tab menu does (`drop-in`), and back up when the mode ends. */
+/* The annotate mode's island (`AnnotateIsland`) hangs from the bar at the terminal's right end, over
+   the terminal's top edge, which keeps its size: an island that took room would refit the pty, and the
+   agent would redraw what is being marked. The bar's line is its top edge and the pane's its right, and
+   its buttons stand below the bar's by the same padding, on the bar's own fill. Slides out
+   from under the bar as a pane's new-tab menu does (`drop-in`), and back when the mode ends. */
 .annotate-island {
   position: absolute;
-  top: 2px;
-  left: calc(var(--share) * 100%);
-  translate: calc(var(--share) * -100%) 0;
-  pointer-events: auto;
+  top: 0;
+  right: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
-  width: max-content;
-  padding: 7px 0;
-  border-radius: var(--island-radius);
+  /* As high as the bar, its buttons centered as the bar's: the top's pixel evens out the line below. */
+  height: var(--bar-height);
+  padding: 1px calc(var(--island-gap) + 6px) 0;
+  background: var(--tet-editor-background);
+  border-width: 0 0 1px 1px;
+  border-radius: 0 0 0 var(--island-radius);
   animation: drop-in var(--popup-fade) ease-out;
   transition:
     opacity var(--popup-fade) ease-out,
     transform var(--popup-fade) ease-out;
-}
-
-/* What carries it: the grip, as a status in an action's place. */
-.annotate-grip {
-  cursor: grab;
-  touch-action: none;
-}
-
-.annotate-grip:active {
-  cursor: grabbing;
 }
 
 /* A tab not on screen keeps its island, so that it does not slide in again on coming back. */
