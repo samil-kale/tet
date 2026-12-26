@@ -34,7 +34,7 @@ import {
   type TrackedDeps,
 } from "./issues";
 import { issueMarkdown, NoRemoteError } from "./providers/tracker";
-import { notOpenMessage, PROJECT_NOT_FOUND } from "./store/resolved-ref";
+import { notOpenMessage, PROJECT_NOT_FOUND } from "./store/runtime-ref";
 import type { InitialFile } from "./terminals/tab-state";
 
 /**

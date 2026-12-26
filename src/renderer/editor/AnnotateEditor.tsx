@@ -19,23 +19,23 @@ import {
 } from "./annotate-views";
 import { hasUnsaved } from "./editor-views";
 
-function targetEntries(at: ProjectRef): ContextMenuEntry[] {
+function targetEntries(ref: ProjectRef): ContextMenuEntry[] {
   // The agent reads the files off the disk.
-  if (hasUnsaved(at, annotatedPaths(at))) {
+  if (hasUnsaved(ref, annotatedPaths(ref))) {
     return [{ label: "Save the annotated files to send" }];
   }
-  const entries = annotateTargets(at).map(({ tabId, agentId, label, waiting }): ContextMenuEntry => ({
+  const entries = annotateTargets(ref).map(({ tabId, agentId, label, waiting }): ContextMenuEntry => ({
     label,
     icon: <AgentIcon agentId={agentId} className="line-icon" />,
-    run: waiting ? undefined : () => void sendAnnotations(at, tabId),
+    run: waiting ? undefined : () => void sendAnnotations(ref, tabId),
   }));
   return entries.length > 0 ? entries : [{ label: "No agent running" }];
 }
 
 /** The menu of `SendAnnotationsButton`: the agents' tabs the annotations can be sent to, and dropping
  *  them all. */
-export function annotationEntries(at: ProjectRef): ContextMenuEntry[] {
-  return [...targetEntries(at), SEPARATOR, { label: "Remove All Annotations", run: () => clearAnnotations(at) }];
+export function annotationEntries(ref: ProjectRef): ContextMenuEntry[] {
+  return [...targetEntries(ref), SEPARATOR, { label: "Remove All Annotations", run: () => clearAnnotations(ref) }];
 }
 
 interface SendAnnotationsButtonProps {

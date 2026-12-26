@@ -42,10 +42,10 @@ async function existingFolder(candidate: string): Promise<string | undefined> {
 export function registerProjectsIpc({
   store,
   accounts,
-  repoCache,
+  repositoryCache,
   logins,
   projectDeps,
-}: Pick<IpcDeps, "store" | "accounts" | "repoCache" | "logins" | "projectDeps">): void {
+}: Pick<IpcDeps, "store" | "accounts" | "repositoryCache" | "logins" | "projectDeps">): void {
   handle("projects:list", (): Project[] => store.list());
 
   /** Where a picker opens: the first of `startPaths` on disk, or its nearest folder. A path the
@@ -146,7 +146,7 @@ export function registerProjectsIpc({
   handle("providers:remove-account", (_event, accountId: string): ActionResult => {
     try {
       accounts.remove(accountId);
-      repoCache.remove(accountId);
+      repositoryCache.remove(accountId);
       return { ok: true };
     } catch (error) {
       return failure(error);
@@ -158,22 +158,22 @@ export function registerProjectsIpc({
     logFailure("remember the namespace", () => accounts.setNamespace(accountId, namespace)),
   );
 
-  handle("providers:repos", async (_event, accountId: string): Promise<ListRepositoriesResult> => {
+  handle("providers:repositories", async (_event, accountId: string): Promise<ListRepositoriesResult> => {
     const account = accounts.get(accountId);
     const token = await accounts.token(accountId);
     if (!account || token === undefined) {
       return { error: "The account's token could not be read — add the account again" };
     }
     try {
-      const repos = await PROVIDERS[account.provider].account.listRepositories(account.host, token);
-      repoCache.set(accountId, repos);
-      return { repos };
+      const repositories = await PROVIDERS[account.provider].account.listRepositories(account.host, token);
+      repositoryCache.set(accountId, repositories);
+      return { repositories };
     } catch (error) {
       return { error: errorMessage(error) };
     }
   });
 
-  handle("providers:cached-repos", (_event, accountId: string): RemoteRepository[] | undefined => repoCache.get(accountId));
+  handle("providers:cached-repositories", (_event, accountId: string): RemoteRepository[] | undefined => repositoryCache.get(accountId));
 
   // The project list's order, kept for the next start: not kept, only the order is lost.
   handle("projects:reorder", (_event, projectIds: string[]): void =>

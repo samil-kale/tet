@@ -11,7 +11,7 @@ import {
   type TrackedChange,
   type TrackedEvent,
   type TrackedField,
-  type TrackedNote,
+  type TrackedComment,
 } from "../../../shared/types/providers";
 import { changeRequestFields, pickField, type GraphqlPage, type NamedId } from "../provider";
 
@@ -269,7 +269,7 @@ export function toPullRequestEvents(items: GitHubEvent[]): TrackedEvent[] {
 }
 
 /** The texts of a pull request's reviews, which show beside its comments but are none of them. */
-export function reviewNotes(items: GitHubEvent[]): TrackedNote[] {
+export function reviewNotes(items: GitHubEvent[]): TrackedComment[] {
   return items.flatMap((item) =>
     item.__typename === "PullRequestReview" && item.id !== undefined && item.body?.trim()
       ? [{ id: item.id, author: item.actor?.login ?? "ghost", createdAt: item.createdAt, body: item.body, fixed: true as const }]
@@ -289,7 +289,7 @@ export function toReviewThreads(threads: GitHubReviewThread[]): ReviewThread[] {
             line: thread.line ?? thread.originalLine ?? undefined,
             resolved: thread.isResolved,
             outdated: thread.isOutdated,
-            comments: thread.comments.nodes.map(toNote),
+            comments: thread.comments.nodes.map(toComment),
           },
         ],
   );
@@ -438,7 +438,7 @@ export function githubState(state: "open" | "closed"): "OPEN" | "CLOSED" {
 }
 
 /** What of a change `updateIssue` sets, in GitHub's words. */
-export function toIssueInput(issueId: string, { title, body, state }: TrackedChange): object {
+export function toIssueInput(issueId: string, { title, description: body, state }: TrackedChange): object {
   return { id: issueId, title, body, state: state && githubState(state) };
 }
 
@@ -553,7 +553,7 @@ export function toIssue(entry: GitHubIssue): Issue {
   };
 }
 
-export function toNote(entry: GitHubComment): TrackedNote {
+export function toComment(entry: GitHubComment): TrackedComment {
   return {
     id: entry.id,
     author: entry.author?.login ?? "ghost",

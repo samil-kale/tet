@@ -228,7 +228,7 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
     return (
       <div className={`editor-tab${active ? "" : " hidden"}`}>
         {kind === "error" && <div className="placeholder">Could not read the {tracked.kind === "issue" ? "issue" : "change request"}.</div>}
-        {trackedDetail && <TrackedView issue={trackedDetail} session={trackedSession} actions={trackedActions} />}
+        {trackedDetail && <TrackedView detail={trackedDetail} session={trackedSession} actions={trackedActions} />}
       </div>
     );
   }

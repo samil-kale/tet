@@ -30,7 +30,7 @@ export interface RemoteRepository {
 export type AddAccountResult = (ActionDone & { account: ProviderAccount }) | ActionRefused;
 
 export interface ListRepositoriesResult {
-  repos?: RemoteRepository[];
+  repositories?: RemoteRepository[];
   error?: string;
 }
 
@@ -190,7 +190,7 @@ export interface ReviewThread {
   /** The lines it was written on have changed since; only GitHub tells. */
   outdated?: boolean;
   /** Oldest first, never empty. */
-  comments: TrackedNote[];
+  comments: TrackedComment[];
 }
 
 /** One change request with what its row leaves out, for its tab: a tracked detail, its status, its
@@ -332,8 +332,8 @@ export interface TrackedFilterOptions {
   error?: string;
 }
 
-/** A comment of an issue or change request, oldest first in `TrackedDetail.notes`. */
-export interface TrackedNote {
+/** A comment of an issue or change request, oldest first in `TrackedDetail.comments`. */
+export interface TrackedComment {
   /** What the tracker addresses it by, its GraphQL id. */
   id: string;
   author: string;
@@ -444,8 +444,8 @@ export interface TrackedDetail extends TrackedRow {
   /** Whose Markdown its texts are written in (`trackedTextHtml`). */
   provider: ProviderId;
   fields: TrackedField[];
-  body: string;
-  notes: TrackedNote[];
+  description: string;
+  comments: TrackedComment[];
   events: TrackedEvent[];
   /** The login of the account it was read through. */
   viewer?: string;
@@ -469,7 +469,7 @@ export interface IssueUploads {
  *  fields are set one at a time (`TrackedField`). */
 export interface TrackedChange {
   title?: string;
-  body?: string;
+  description?: string;
   state?: "open" | "closed";
 }
 

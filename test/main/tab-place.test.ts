@@ -13,7 +13,7 @@ import { claudeAgent } from "../../src/main/agents/claude";
 import { toContainerPath } from "../../src/main/agents/hook-target";
 import { sandboxName } from "../../src/main/sbx/sbx";
 import { dropsDir, sandboxDir, sandboxDropsDir, sandboxSessionDir } from "../../src/main/store/project-dirs";
-import type { ResolvedRef } from "../../src/main/store/resolved-ref";
+import type { RuntimeRef } from "../../src/main/store/runtime-ref";
 import { CommandPlace, HostPlace, SandboxPlace, type PlaceContext, type TabPlace } from "../../src/main/terminals/tab-place";
 import { HOST_TAB, SANDBOX_TAB } from "../../src/main/terminals/tab-side";
 import { tempDir } from "../helpers";
@@ -22,7 +22,7 @@ import { tempDir } from "../helpers";
 
 const SESSION: AgentSessionInfo = { id: "s1", title: "first", updatedAt: 2, createdAt: 1 };
 
-function resolvedRef(folder: string, worktree?: string): ResolvedRef {
+function resolvedRef(folder: string, worktree?: string): RuntimeRef {
   return { ref: { projectId: "p", worktree }, path: folder, name: () => "repo" };
 }
 

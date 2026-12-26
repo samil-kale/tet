@@ -40,7 +40,7 @@ export interface TrackedActions {
 export interface TextRendering {
   provider: ProviderId;
   /** What a relative link leads from. */
-  issueUrl: string;
+  trackedUrl: string;
   loadImage: LoadImage;
   openFile: TrackedActions["openFile"];
   openLink: TrackedActions["openLink"];

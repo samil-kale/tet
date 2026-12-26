@@ -12,7 +12,7 @@ import {
   type TrackedChange,
   type TrackedEvent,
   type TrackedField,
-  type TrackedNote,
+  type TrackedComment,
 } from "../../../shared/types/providers";
 import { changeRequestFields, pickField, type GraphqlPage, type NamedId } from "../provider";
 
@@ -124,12 +124,12 @@ export interface GitLabStateEvent extends GitLabResourceEvent {
 }
 
 /** What of a change `updateIssue` sets, in GitLab's words. */
-export function toIssueInput(path: string, number: number, { title, body, state }: TrackedChange): object {
+export function toIssueInput(path: string, number: number, { title, description, state }: TrackedChange): object {
   return {
     projectPath: path,
     iid: String(number),
     title,
-    description: body,
+    description,
     stateEvent: state && (state === "open" ? "REOPEN" : "CLOSE"),
   };
 }
@@ -295,7 +295,7 @@ export function authorOf(note: GitLabNote): string {
 }
 
 /** The comments among an issue's or merge request's notes. */
-export function toNotes(entries: GitLabNote[]): TrackedNote[] {
+export function toComments(entries: GitLabNote[]): TrackedComment[] {
   return entries
     .filter((entry) => !entry.system)
     .map((entry) => ({ id: entry.id, author: authorOf(entry), createdAt: entry.createdAt, body: entry.body, internal: entry.internal }));
@@ -314,7 +314,7 @@ export function toReviewThreads(entries: GitLabNote[]): ReviewThread[] {
   for (const entry of entries) {
     const thread = entry.discussion ? threads.get(entry.discussion.id) : undefined;
     if (thread && !entry.system) {
-      thread.comments.push(...toNotes([entry]));
+      thread.comments.push(...toComments([entry]));
     }
   }
   return [...threads.values()].filter((thread) => thread.comments.length > 0);

@@ -337,7 +337,7 @@ export async function revokeMounts(name: string, grants: Grant[], refused: SbxPr
 }
 
 /** A `SandboxSessionMount` with an absolute host side, for `sessionMountSpecs`. */
-export interface SbxSessionMount {
+export interface HostSessionMount {
   host: string;
   target: string;
   file?: boolean;
@@ -354,7 +354,7 @@ export interface SbxSessionMount {
  * `~/.claude/projects`). A host side that cannot be created is left out; one sbx refuses stops the
  * tab like TET's own mounts (prepareSbxRun).
  */
-export async function sessionMountSpecs(mounts: SbxSessionMount[]): Promise<MountSpec[]> {
+export async function sessionMountSpecs(mounts: HostSessionMount[]): Promise<MountSpec[]> {
   const specs: MountSpec[] = [];
   for (const mount of mounts) {
     try {

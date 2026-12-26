@@ -29,7 +29,7 @@ import type { Contacts } from "./contacts/contacts";
 import { PROFILE_DELETED, type EnvStore } from "./store/environment";
 import type { ProjectStore } from "./store/project-store";
 import type { SessionManagerRegistry } from "./terminals/session-registry";
-import { notOpenMessage, PROJECT_NOT_FOUND } from "./store/resolved-ref";
+import { notOpenMessage, PROJECT_NOT_FOUND } from "./store/runtime-ref";
 import { readChanged, tetJsonProblem } from "./store/tet-json";
 import { logError } from "./util/error-log";
 import { directoryMissing } from "./util/watch-dir";

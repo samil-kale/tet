@@ -50,7 +50,7 @@ export function EnvDialog({ request, onClose }: EnvDialogProps) {
   return (
     <DialogFrame
       className="env-dialog"
-      header={{ title: "Environment variables needed" }}
+      header={{ title: "Environment Variables Needed" }}
       busy={busy}
       error={refused}
       onCancel={cancel}

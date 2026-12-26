@@ -6,7 +6,7 @@ import { RowMark } from "../ui/RowSection";
 import { MailSettings } from "./MailSettings";
 import { WhatsAppSettings } from "./WhatsAppSettings";
 
-interface ContactSettingsProps {
+interface ChannelSettingsProps {
   newSenderDays: number;
   onNewSenderDays: (days: number) => void;
   /** What a field of the tab refuses, for the dialog's tab and Save. */
@@ -39,7 +39,7 @@ function whatsappDetail(status: WhatsAppStatus | undefined): string {
  * it the one picked (`MailSettings`, `WhatsAppSettings`). Signing in and linking act at once; the days
  * a new sender counts are written on Save.
  */
-export function ContactSettings({ newSenderDays, onNewSenderDays, onMark, onBusy, onWaiting }: ContactSettingsProps) {
+export function ChannelSettings({ newSenderDays, onNewSenderDays, onMark, onBusy, onWaiting }: ChannelSettingsProps) {
   const [shown, setShown] = useState<Channel>("mail");
   const mail = useMailStatus();
   const whatsapp = useWhatsAppStatus();

@@ -23,7 +23,7 @@ import { useTextContextMenu } from "../../ui/use-text-context-menu";
 /** Text written on the tracker, rendered in a shadow root of its own as the Markdown preview's is
  *  (`trackedTextHtml`), before the card's first paint. A link to a file of the repository opens it; the
  *  rest go to `openLink`. `text` is the Markdown as written. */
-export function TrackedText({ text, provider, issueUrl, loadImage, openFile, openLink }: TextRendering & { text: string }) {
+export function TrackedText({ text, provider, trackedUrl, loadImage, openFile, openLink }: TextRendering & { text: string }) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const { scroller, body } = createMarkdownPreview();
@@ -33,9 +33,9 @@ export function TrackedText({ text, provider, issueUrl, loadImage, openFile, ope
       if (link) {
         event.preventDefault();
         const href = link.getAttribute("href") ?? "";
-        const file = trackedFileLink(href, issueUrl);
+        const file = trackedFileLink(href, trackedUrl);
         const path = file === undefined ? undefined : resolveLink("", file);
-        const target = trackedLink(href, issueUrl);
+        const target = trackedLink(href, trackedUrl);
         if (path !== undefined) {
           openFile(path);
         } else if (target !== undefined) {
@@ -44,10 +44,10 @@ export function TrackedText({ text, provider, issueUrl, loadImage, openFile, ope
       }
     });
     host.current?.replaceChildren(scroller);
-    renderHtmlInto(body, trackedTextHtml(text, provider, issueUrl), loadImage).catch((error: unknown) =>
+    renderHtmlInto(body, trackedTextHtml(text, provider, trackedUrl), loadImage).catch((error: unknown) =>
       console.warn("[TET] An issue's text failed to render:", error),
     );
-  }, [text, provider, issueUrl, loadImage, openFile, openLink]);
+  }, [text, provider, trackedUrl, loadImage, openFile, openLink]);
   return <div ref={host} className="markdown-text" />;
 }
 

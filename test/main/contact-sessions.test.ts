@@ -6,7 +6,7 @@ import {
   contactMessageMarkdown,
   createContact,
   createContactIssue,
-  editContact,
+  saveContactEdit,
   mergeContacts,
   sendContactToAgent,
   sendContactToSession,
@@ -176,7 +176,7 @@ function depsWith(
         created.push(contact);
         return { ok: true, contactId: 11 };
       },
-      editContact: async (_id: number, edit: ContactEdit) => {
+      saveContactEdit: async (_id: number, edit: ContactEdit) => {
         edited.push(edit);
         return { ok: true };
       },
@@ -445,7 +445,7 @@ describe("editing a contact", () => {
   it("hands over the texts trimmed, a number as its digits, with the address each was typed over", async () => {
     const { deps, edited } = depsWith(CHAT);
     const typed = edit({ id: 1, channel: "whatsapp", text: "+49 (151) 234-5678" }, { channel: "mail", text: " mira@home.example " });
-    assert.deepEqual(await editContact(deps, 7, typed), { ok: true });
+    assert.deepEqual(await saveContactEdit(deps, 7, typed), { ok: true });
     assert.deepEqual(edited, [
       {
         name: "Mira",
@@ -467,7 +467,7 @@ describe("editing a contact", () => {
       [[{ ...mail, text: " " }], 0, "Enter an email address."],
       [[mail, { ...mail, id: 3, text: "Mira@home.example" }], 1, "The address is typed twice."],
     ] as [ContactEdit["addresses"], number, string][]) {
-      assert.deepEqual(await editContact(deps, 7, edit(...addresses)), { ok: false, address, error });
+      assert.deepEqual(await saveContactEdit(deps, 7, edit(...addresses)), { ok: false, address, error });
     }
     assert.deepEqual(edited, []);
   });

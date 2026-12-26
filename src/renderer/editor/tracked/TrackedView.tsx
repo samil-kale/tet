@@ -18,87 +18,94 @@ import { useSelectionContextMenu } from "../../ui/use-selection-context-menu";
  * refuses says so in a notice, a title in the dialog that asked.
  */
 export function TrackedView({
-  issue,
+  detail,
   session,
   actions,
 }: {
-  issue: TrackedDetail;
+  detail: TrackedDetail;
   session: LinkedSession | undefined;
   actions: TrackedActions;
 }) {
   const writing: TextWriting = {
     rendering: {
-      provider: issue.provider,
-      issueUrl: issue.url,
+      provider: detail.provider,
+      trackedUrl: detail.url,
       loadImage: actions.loadImage,
       openFile: actions.openFile,
       openLink: actions.openLink,
     },
-    upload: issue.uploads ? actions.upload : undefined,
-    accept: issue.uploads?.extensions?.map((extension) => `.${extension}`).join(","),
+    upload: detail.uploads ? actions.upload : undefined,
+    accept: detail.uploads?.extensions?.map((extension) => `.${extension}`).join(","),
   };
-  const { viewer } = issue;
-  const request = changeRequestOf(issue);
-  const noun = trackedNoun(issue).toLowerCase();
+  const { viewer } = detail;
+  const request = changeRequestOf(detail);
+  const noun = trackedNoun(detail).toLowerCase();
   const selectionMenu = useSelectionContextMenu();
   return (
     <>
-      <TrackedBar issue={issue} session={session} actions={actions} />
+      <TrackedBar detail={detail} session={session} actions={actions} />
       <div className="tracked-view" onContextMenu={selectionMenu.onContextMenu}>
         <div className="tracked-columns">
           <div className="tracked-main">
             {request && <ChangeRequestCard request={request} viewer={viewer} actions={actions} />}
             <TrackedCard
-              author={issue.author}
-              avatar={issue.avatars[issue.author]}
+              author={detail.author}
+              avatar={detail.avatars[detail.author]}
               opened
-              at={issue.createdAt}
-              text={issue.body}
+              at={detail.createdAt}
+              text={detail.description}
               writing={writing}
               onDraft={actions.draft}
-              onEdit={(body) => {
-                actions.update({ body });
+              onEdit={(description) => {
+                actions.update({ description });
                 return Promise.resolve(true);
               }}
             />
-            {trackedThread(issue.notes, issue.events, request?.reviewThreads).map((entry, index) => {
+            {trackedThread(detail.comments, detail.events, request?.reviewThreads).map((entry, index) => {
               if ("event" in entry) {
                 return <TrackedEventLine key={`event${index}`} event={entry.event} noun={noun} />;
               }
               if ("review" in entry) {
                 return (
-                  <ReviewThreadCard key={entry.review.id} thread={entry.review} avatars={issue.avatars} rendering={writing.rendering} />
+                  <ReviewThreadCard key={entry.review.id} thread={entry.review} avatars={detail.avatars} rendering={writing.rendering} />
                 );
               }
-              const { note } = entry;
+              const { comment } = entry;
               return (
                 <TrackedCard
-                  key={note.id}
-                  author={note.author}
-                  avatar={issue.avatars[note.author]}
-                  at={note.createdAt}
-                  text={note.body}
+                  key={comment.id}
+                  author={comment.author}
+                  avatar={detail.avatars[comment.author]}
+                  at={comment.createdAt}
+                  text={comment.body}
                   writing={writing}
-                  internal={note.internal}
+                  internal={comment.internal}
                   onDraft={actions.draft}
-                  onEdit={note.author === viewer && !note.fixed ? (body) => actions.editComment(note.id, body) : undefined}
+                  onEdit={comment.author === viewer && !comment.fixed ? (body) => actions.editComment(comment.id, body) : undefined}
                   onDelete={
-                    note.author === viewer && !note.fixed
-                      ? () => void confirmDeleteOnTracker("comment").then((answer) => (answer ? actions.deleteComment(note.id) : undefined))
+                    comment.author === viewer && !comment.fixed
+                      ? () =>
+                          void confirmDeleteOnTracker("comment").then((answer) => (answer ? actions.deleteComment(comment.id) : undefined))
                       : undefined
                   }
                 />
               );
             })}
-            <CommentBox issue={issue} internalNotes={issue.internalNotes === true} actions={actions} writing={writing} />
+            <CommentBox detail={detail} internalNotes={detail.internalNotes === true} actions={actions} writing={writing} />
           </div>
           <div className="tracked-side">
-            <SessionSection session={session} link={trackedRefOf(issue)} noun={trackedNoun(issue)} />
-            {sectionsOf(issue.fields).map((section) =>
+            <SessionSection session={session} link={trackedRefOf(detail)} noun={trackedNoun(detail)} />
+            {sectionsOf(detail.fields).map((section) =>
               "group" in section ? (
-                <GroupSection key={section.group} title={section.group} fields={section.fields} avatars={issue.avatars} actions={actions} />
+                <GroupSection
+                  key={section.group}
+                  title={section.group}
+                  fields={section.fields}
+                  avatars={detail.avatars}
+                  actions={actions}
+                />
               ) : (
-                <FieldSection key={section.field.id} field={section.field} issue={issue} actions={actions} />
+                <FieldSection key={section.field.id} field={section.field} detail={detail} actions={actions} />
               ),
             )}
           </div>

@@ -104,7 +104,7 @@ project's tabs.
   comments alike. The repository is the folder the user opened, holding `.git`; never call it a
   worktree (nor "main worktree"), and there is no noun for both: where one of them is meant — where
   tabs, git and the Explorer run — it is addressed by a `ProjectRef { projectId, worktree? }`
-  (without `worktree`: the repository), resolved to its folder and name as a `ResolvedRef`, and
+  (without `worktree`: the repository), resolved to its folder and name as a `ResolvedRef` (main's: `RuntimeRef`), and
   said as "the repository or a worktree". A worktree has no id of its own; one string
   (`refKeyOf`, a `refKey` where held) only where a single key is unavoidable. A bare `key` is a
   worktree's folder key alone. The one whose tabs are shown is the active one (`activeRef`).
@@ -285,6 +285,11 @@ per-line decision is for an agent.
   swaps it for Other Contacts, those not in the project, to assign them), Archive `ArchiveList`, Notifications `NoticeList`. Each title heads a
   `Section`, drawn by the list itself or, for the git and files lanes, by `GitLane` and `FilesLane`
   around them — never a "pane".
+- **Texts are cased as VS Code's**: Title Case for what names an action, a dialog or a section — a menu
+  entry, a button, a link that acts, an icon button's tooltip, a dialog's title ("Rename Session...",
+  "Open in External Editor"; articles, conjunctions and prepositions stay lower case but as first or last word).
+  Sentence case for all else: field and group labels, checkboxes, options, placeholders, messages, notices,
+  and a tooltip that explains (why a button is off, what a double-click does).
 - **A section's rows drag onto a terminal**, which types what was dropped: a file's or folder's
   path (`TreeRow`'s `dragPath`), else what the row names (`DragName`, `ui/row-drag.ts`), its kind
   before it where the tab's agent reads prose (`AgentTerminal.labelsDrops`). A new section, or a

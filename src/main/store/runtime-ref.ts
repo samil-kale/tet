@@ -8,7 +8,7 @@ import { projectRefPath } from "./project-dirs";
  * manager): its address, its folder, and what a notice calls it — asked each time, since a
  * worktree's branch may be renamed meanwhile.
  */
-export interface ResolvedRef {
+export interface RuntimeRef {
   ref: ProjectRef;
   path: string;
   name(): string;
@@ -25,7 +25,7 @@ export function notOpenMessage(projects: ProjectLookup, ref: ProjectRef): string
 }
 
 /** The repository or worktree `ref` names, of a project the store holds. */
-export function resolveProjectRef(dataRoot: string, projects: ProjectLookup, ref: ProjectRef): ResolvedRef {
+export function resolveProjectRef(dataRoot: string, projects: ProjectLookup, ref: ProjectRef): RuntimeRef {
   const project = projects.get(ref.projectId);
   if (!project) {
     throw new Error(PROJECT_NOT_FOUND);

@@ -74,10 +74,10 @@ export async function askLogin(url: string, refused: string, retry: (login: GitL
   // Once a try ran, its refusal stood at the field: a cancel afterwards tells nothing more.
   let tried = false;
   const answered = await prompt({
-    title: "Authentication failed",
+    title: "Authentication Failed",
     detail: `${new URL(url).host} wants a login.`,
     value: emptyLogin(url),
-    confirmLabel: "Sign in",
+    confirmLabel: "Sign In",
     ready: loginReady,
     render: (fields) => <GitLoginFields url={url} {...fields} />,
     submit: (login) => {

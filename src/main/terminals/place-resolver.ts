@@ -1,6 +1,6 @@
 import type { AgentDefinition } from "../agents/agent";
 import type { NoticeSeverity } from "../../shared/types/app";
-import type { ResolvedRef } from "../store/resolved-ref";
+import type { RuntimeRef } from "../store/runtime-ref";
 import type { SettingsStore } from "../store/settings";
 import { readSbxSettings } from "../store/tet-json";
 import { currentTheme } from "../store/theme";
@@ -55,7 +55,7 @@ export class PlaceResolver {
   private sbxPreexistingSaid = false;
 
   constructor(
-    private readonly at: ResolvedRef,
+    private readonly at: RuntimeRef,
     private readonly settings: Pick<SettingsStore, "get">,
     private readonly sbxLocal: SbxLocalStore,
     private readonly target: PlaceTarget,

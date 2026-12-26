@@ -94,7 +94,7 @@ export function registerShellIpc({ repositories, notice }: Pick<IpcDeps, "reposi
     }
   });
 
-  /** "Open in external editor": no editor setting, so the OS default for the type. */
+  /** "Open in External Editor": no editor setting, so the OS default for the type. */
   handle("shell:open-file-externally", async (_event, ref: ProjectRef, filePath: string): Promise<void> => {
     const repository = repositories.get(ref);
     if (!repository) {

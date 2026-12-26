@@ -140,7 +140,7 @@ export const TYPING_HINTS: Record<TypedField["kind"], string> = {
  *  off, and `edit` answers what the tracker refused. */
 export async function askFieldValue(field: TypedField, edit: (value: TrackedFieldValue) => Promise<string | undefined>): Promise<void> {
   await prompt({
-    title: `Change ${field.name.toLowerCase()}`,
+    title: `Change ${field.name}`,
     detail: `${TYPING_HINTS[field.kind]}. Empty takes it off.`,
     confirmLabel: "Save",
     value: field.value === undefined ? "" : String(field.value),
@@ -163,7 +163,7 @@ export interface TimeEntryDraft {
 /** The question a booking of time is made in; `edit` answers what the tracker refused. */
 export async function askTimeEntry(edit: (value: TrackedFieldValue) => Promise<string | undefined>): Promise<void> {
   await prompt<TimeEntryDraft>({
-    title: "Add time entry",
+    title: "Add Time Entry",
     detail: "Track time spent on this issue.",
     confirmLabel: "Save",
     value: { timeSpent: "", spentAt: "", summary: "" },
@@ -210,7 +210,7 @@ export function askField(field: AskedField, actions: TrackedActions): Promise<vo
 
 /** What a group's menu calls the change of one of its fields. */
 export function changeLabel(field: AskedField): string {
-  return field.kind === "timelog" ? "Add time entry" : `Set ${field.name.toLowerCase()}`;
+  return field.kind === "timelog" ? "Add Time Entry" : `Set ${field.name.toLowerCase()}`;
 }
 
 /** The bookings of time an issue has, each with its time, day, who made it and what it was for; one the
@@ -325,16 +325,16 @@ export function GroupSection({
 /** What a field's pick holds, as its values are drawn: as labels, people too, or plain text. */
 export function PickValue({
   field,
-  issue,
+  detail,
   actions,
 }: {
   field: Extract<TrackedField, { kind: "pick" }>;
-  issue: TrackedDetail;
+  detail: TrackedDetail;
   actions: TrackedActions;
 }) {
-  const { viewer } = issue;
+  const { viewer } = detail;
   // A linked issue opens in its tab where the project's issues are read from this same repository.
-  const opensIssues = changeRequestOf(issue)?.ownIssues === true;
+  const opensIssues = changeRequestOf(detail)?.ownIssues === true;
   return (
     <>
       {field.value.length === 0 && <span className="tracked-none">None</span>}
@@ -359,7 +359,7 @@ export function PickValue({
       {field.shown === "text" && field.value.length > 0 && <span>{field.value.join(", ")}</span>}
       {field.shown === "people" && field.editable && viewer !== undefined && !field.value.includes(viewer) && (
         <ActionLink onClick={() => actions.setField(field.id, field.several ? [...field.value, viewer] : [viewer])}>
-          Assign yourself
+          Assign Yourself
         </ActionLink>
       )}
     </>
@@ -368,7 +368,7 @@ export function PickValue({
 
 /** One field of the issue in the side column, drawn by its kind; where it can be changed, its section
  *  offers how. */
-export function FieldSection({ field, issue, actions }: { field: TrackedField; issue: TrackedDetail; actions: TrackedActions }) {
+export function FieldSection({ field, detail, actions }: { field: TrackedField; detail: TrackedDetail; actions: TrackedActions }) {
   switch (field.kind) {
     case "pick":
       return (
@@ -380,7 +380,7 @@ export function FieldSection({ field, issue, actions }: { field: TrackedField; i
           load={() => actions.fieldOptions(field.id)}
           onChange={(value) => actions.setField(field.id, value)}
         >
-          <PickValue field={field} issue={issue} actions={actions} />
+          <PickValue field={field} detail={detail} actions={actions} />
         </PickSection>
       );
     case "flag":
@@ -400,14 +400,14 @@ export function FieldSection({ field, issue, actions }: { field: TrackedField; i
           title={field.name}
           action={
             field.editable && (
-              <IconButton title="Add time entry" onClick={() => void askField(field, actions)}>
+              <IconButton title="Add Time Entry" onClick={() => void askField(field, actions)}>
                 <PlusIcon />
               </IconButton>
             )
           }
         >
           <FieldValue value={field.value} />
-          <TimeLogs field={field} avatars={issue.avatars} actions={actions} />
+          <TimeLogs field={field} avatars={detail.avatars} actions={actions} />
         </SideSection>
       );
     case "text":

@@ -190,7 +190,7 @@ export const SCENES: Record<string, Scene> = {
       await wait(600);
       await click("[title^='Commit']");
       await wait(700);
-      await click("button", "Suggest message");
+      await click("button", "Suggest Message");
     },
   },
   worktrees: {

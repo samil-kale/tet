@@ -892,7 +892,7 @@ export class ContactStore {
   }
 
   /** The user saw the address's messages up to `at`, here or on the phone. */
-  markAddressRead(addressId: number, at: number): void {
+  markAddressSeen(addressId: number, at: number): void {
     const record = this.address(addressId);
     if (at > record.readAt) {
       record.readAt = at;
@@ -901,8 +901,8 @@ export class ContactStore {
   }
 
   /** The user saw the contact's messages up to `at`. */
-  markRead(contactId: number, at: number): void {
-    this.record(contactId).addresses.forEach((address) => this.markAddressRead(address, at));
+  markSeen(contactId: number, at: number): void {
+    this.record(contactId).addresses.forEach((address) => this.markAddressSeen(address, at));
   }
 
   /**
@@ -995,7 +995,7 @@ export class ContactStore {
   }
 
   /** The note gone with its files; one no longer kept is left. */
-  removeNote(contactId: number, noteId: string): void {
+  deleteNote(contactId: number, noteId: string): void {
     if (!this.note(contactId, noteId)) {
       return;
     }
@@ -1169,7 +1169,7 @@ export class ContactStore {
    * message; else it joins beside it, as a message stays under the address it came by. The number of
    * `over` itself, which WhatsApp hid until now, is noted there.
    */
-  edit(contactId: number, change: ContactChange, addresses: { over?: number; typed: TypedAddress }[]): void {
+  saveEdit(contactId: number, change: ContactChange, addresses: { over?: number; typed: TypedAddress }[]): void {
     const record = this.record(contactId);
     for (const { over, typed } of addresses) {
       if (over !== undefined && !record.addresses.includes(over)) {

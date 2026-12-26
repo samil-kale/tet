@@ -27,7 +27,7 @@ import {
   type GitLabStateEvent,
   type GitLabMilestoneEvent,
   toMergeRequestFields,
-  toNotes,
+  toComments,
   jobChecksOf,
   blockersOf,
   reviewersOf,
@@ -70,7 +70,7 @@ export const gitlabChangeRequests: GitProviderChangeRequests = {
     return ownMergeRequest(found, path);
   },
 
-  async create({ host, token, path }, { head, base, title, body, draft, deleteSourceBranch }) {
+  async create({ host, token, path }, { head, base, title, description, draft, deleteSourceBranch }) {
     const { mergeRequest } = await mutate<{ mergeRequest: { iid: string; webUrl: string } | null }>(
       sender(host, token),
       {
@@ -81,7 +81,7 @@ export const gitlabChangeRequests: GitProviderChangeRequests = {
           sourceBranch: head,
           targetBranch: base,
           title: draft ? `Draft: ${title}` : title,
-          description: body,
+          description,
           removeSourceBranch: deleteSourceBranch,
         },
       },
@@ -178,8 +178,8 @@ export const gitlabChangeRequests: GitProviderChangeRequests = {
       kind: gitlabChangeRequests.kind,
       events: toEvents(notes, labels as GitLabLabelEvent[], states as GitLabStateEvent[], milestones as GitLabMilestoneEvent[]),
       fields: toMergeRequestFields(found, closes as { iid: number; title: string }[]),
-      body: found.description ?? "",
-      notes: toNotes(notes).filter((note) => !onChanges.has(note.id)),
+      description: found.description ?? "",
+      comments: toComments(notes).filter((comment) => !onChanges.has(comment.id)),
       reviewThreads,
       status: {
         checks: jobChecksOf(host, found.headPipeline?.jobs?.nodes ?? []),
@@ -216,11 +216,11 @@ export const gitlabChangeRequests: GitProviderChangeRequests = {
 
   setField: mergeRequestFields.setField,
 
-  async update({ host, token, path }, number, { title, body, state }) {
+  async update({ host, token, path }, number, { title, description, state }) {
     await mutate(sender(host, token), {
       mutation: "mergeRequestUpdate",
       inputType: "MergeRequestUpdateInput",
-      input: { projectPath: path, iid: String(number), title, description: body, state: state && (state === "open" ? "OPENED" : "CLOSED") },
+      input: { projectPath: path, iid: String(number), title, description, state: state && (state === "open" ? "OPENED" : "CLOSED") },
     });
   },
 

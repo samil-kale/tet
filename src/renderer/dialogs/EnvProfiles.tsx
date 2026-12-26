@@ -222,7 +222,7 @@ export function EnvProfiles({ profiles, marks, shownId, onShow, onChange, encryp
               </span>
               <RowMark title={profileMark && firstProfileMark(profileMark)} />
               <IconButton
-                title={stays ?? "Remove profile"}
+                title={stays ?? "Remove Profile"}
                 disabled={stays !== undefined}
                 isolated
                 onClick={() => onChange((rows) => without(rows, profile.id))}
@@ -233,7 +233,7 @@ export function EnvProfiles({ profiles, marks, shownId, onShow, onChange, encryp
           );
         })}
         <div className="master-add">
-          <ActionLink onClick={add}>+ Add profile</ActionLink>
+          <ActionLink onClick={add}>+ Add Profile</ActionLink>
         </div>
         <FieldGroup label="Storage">
           <Checkbox label="Encrypt stored values" checked={encryptValues} onChange={onEncryptValues} />
@@ -249,7 +249,7 @@ export function EnvProfiles({ profiles, marks, shownId, onShow, onChange, encryp
                 disabled={shown.isDefault}
                 onClick={() => onChange((rows) => rows.map((row) => ({ ...row, isDefault: row.id === shown.id })))}
               >
-                Set as default
+                Set as Default
               </ActionLink>
             }
             placeholder="Work"
@@ -284,7 +284,7 @@ export function EnvProfiles({ profiles, marks, shownId, onShow, onChange, encryp
             add={
               <FieldRow>
                 <button type="button" className="action-link" onMouseDown={(event) => otherMenu.open(event)}>
-                  + Add from…
+                  + Add From…
                 </button>
                 {otherMenu.render(() => otherEntries(shown), "dropdown-menu")}
                 {envRows.add}

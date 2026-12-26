@@ -100,11 +100,11 @@ export function SbxAccounts({
           </span>
           {signedIn ? (
             <button type="button" className="button secondary" disabled={busy} onClick={onSignOut}>
-              Sign out
+              Sign Out
             </button>
           ) : (
             <button type="button" className="button secondary" disabled={busy} onClick={onBrowserSignIn}>
-              Sign in with browser
+              Sign In with Browser
             </button>
           )}
         </FieldRow>
@@ -139,7 +139,7 @@ export function SbxAccounts({
                 </span>
               ) : (
                 <IconButton
-                  title={user ? `Sign in as ${user}` : "Sign in"}
+                  title={user ? `Sign In as ${user}` : "Sign In"}
                   disabled={busy || user === "" || (row.token === "" && row.account === undefined)}
                   onClick={() => onSignIn(row)}
                 >

@@ -231,7 +231,7 @@ export const CommandList = memo(function CommandList({ resolved, onOpenTab }: Co
   const save = notifying(saveAsked);
 
   const askAdd = async (): Promise<void> => {
-    await askCommand("New command", { command: "", name: "", cwd: "", env: "" }, async (answer) => {
+    await askCommand("New Command", { command: "", name: "", cwd: "", env: "" }, async (answer) => {
       const command = toCommand(answer);
       const current = latestCommands();
       // Already saved word for word: nothing to add, and nothing to say about it.
@@ -250,7 +250,7 @@ export const CommandList = memo(function CommandList({ resolved, onOpenTab }: Co
   /** `askAdd`'s dialog, prefilled. */
   const askEdit = async (command: ProjectCommand): Promise<void> => {
     await askCommand(
-      "Edit command",
+      "Edit Command",
       {
         command: command.command,
         name: command.name ?? "",
@@ -271,7 +271,7 @@ export const CommandList = memo(function CommandList({ resolved, onOpenTab }: Co
 
   const askRemove = async (command: ProjectCommand): Promise<void> => {
     const answer = await confirmed({
-      title: "Delete command",
+      title: "Delete Command",
       message: `Delete "${command.command}"?`,
       detail: "It is removed from the project's tet.json.",
       confirmLabel: "Delete",
@@ -313,7 +313,7 @@ export const CommandList = memo(function CommandList({ resolved, onOpenTab }: Co
       count={commands.length}
       actions={
         editable && (
-          <IconButton title="New command" disabled={!projectId} onClick={() => void askAdd()}>
+          <IconButton title="New Command" disabled={!projectId} onClick={() => void askAdd()}>
             <PlusIcon />
           </IconButton>
         )
@@ -348,7 +348,7 @@ export const CommandList = memo(function CommandList({ resolved, onOpenTab }: Co
                 {/* `env` on unnamed rows only: it changes what the command does, the folder does not. */}
                 {!command.name && formatEnv(command.env) && <span className="list-extra">({formatEnv(command.env)})</span>}
               </span>
-              <IconButton title={`Run ${command.command} in a new tab`} onClick={() => run(command)}>
+              <IconButton title={`Run ${command.command} in a New Tab`} onClick={() => run(command)}>
                 <PlayIcon />
               </IconButton>
             </div>

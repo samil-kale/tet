@@ -42,25 +42,25 @@ export function agoOf(at: string): string {
 }
 
 /** The change request a tab shows, where it shows one rather than an issue. */
-export function changeRequestOf(issue: TrackedDetail): ChangeRequestDetail | undefined {
-  return isChangeRequest(issue) ? issue : undefined;
+export function changeRequestOf(detail: TrackedDetail): ChangeRequestDetail | undefined {
+  return isChangeRequest(detail) ? detail : undefined;
 }
 
 /** What the tab calls what it shows, in a title's case: "Issue", or the host's own word for a change
  *  request, "Pull Request" or "Merge Request". */
-export function trackedNoun(issue: TrackedDetail): string {
-  const request = changeRequestOf(issue);
+export function trackedNoun(detail: TrackedDetail): string {
+  const request = changeRequestOf(detail);
   return request ? titleCased(request.kind.noun) : "Issue";
 }
 
-export function trackedRefOf(issue: TrackedDetail): TrackedRef {
-  return { kind: isChangeRequest(issue) ? "change-request" : "issue", number: issue.number };
+export function trackedRefOf(detail: TrackedDetail): TrackedRef {
+  return { kind: isChangeRequest(detail) ? "change-request" : "issue", number: detail.number };
 }
 
 /** How the tab names it: `#142`, `!42`. */
-export function numberOf(issue: TrackedDetail): string {
-  const request = changeRequestOf(issue);
-  return request ? changeRequestName(request.kind, request.number) : `#${issue.number}`;
+export function numberOf(detail: TrackedDetail): string {
+  const request = changeRequestOf(detail);
+  return request ? changeRequestName(request.kind, request.number) : `#${detail.number}`;
 }
 
 /** Items as a sentence lists them, each set apart by `show`, the last joined by `joiner`. */
@@ -82,12 +82,12 @@ export function label(name: string): React.ReactNode {
 }
 
 /** Where it stands, as the bar says it: open or closed, a change request also draft or merged. */
-export function stateOf(issue: TrackedDetail): string {
-  const request = changeRequestOf(issue);
+export function stateOf(detail: TrackedDetail): string {
+  const request = changeRequestOf(detail);
   if (request?.state === "merged") {
     return "Merged";
   }
-  if (!issue.open) {
+  if (!detail.open) {
     return "Closed";
   }
   return request?.draft ? "Draft" : "Open";

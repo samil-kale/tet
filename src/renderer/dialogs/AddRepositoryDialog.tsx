@@ -42,10 +42,10 @@ interface Namespace {
 
 /** The filter's entries: every level of every namespace, even one holding no repository directly.
  *  A GitLab group nests and covers its subgroups, so counts go by prefix. */
-function namespacesOf(repos: RemoteRepository[]): Namespace[] {
+function namespacesOf(repositories: RemoteRepository[]): Namespace[] {
   const counts = new Map<string, number>();
-  for (const repo of repos) {
-    const segments = parentOf(repo.fullName)
+  for (const repository of repositories) {
+    const segments = parentOf(repository.fullName)
       .split("/")
       .filter((segment) => segment !== "");
     for (let end = 1; end <= segments.length; end++) {
@@ -66,7 +66,7 @@ function inNamespace(fullName: string, namespace: string): boolean {
 
 interface RemoteTabProps {
   /** Opens the clone tab with url, name and account filled in. */
-  onClone: (repo: RemoteRepository, accountId: string) => void;
+  onClone: (repository: RemoteRepository, accountId: string) => void;
   /** The listing underway, on the dialog's bar (as `PromptFields.hold`): the header's progress bar
    *  is the only one. */
   hold: (held: boolean) => void;
@@ -78,12 +78,12 @@ interface RemoteTabProps {
 
 function RemoteTab({ onClone, hold, onBusy, onError }: RemoteTabProps) {
   /** Loaded lists by account, kept while the dialog is open. */
-  const [repos, setRepos] = useState<Record<string, RemoteRepository[]>>({});
-  /** The accounts whose list was fetched in this dialog; a kept list in `repos` alone is still stale. */
+  const [repositories, setRepositories] = useState<Record<string, RemoteRepository[]>>({});
+  /** The accounts whose list was fetched in this dialog; a kept list in `repositories` alone is still stale. */
   const [listed, setListed] = useState<Record<string, true>>({});
   const accountRows = useAccountRows(onBusy, (account) => {
     // A re-entered token may reach further, so the cached list is stale.
-    setRepos((current) => forget(current, account.id));
+    setRepositories((current) => forget(current, account.id));
     setListed((current) => forget(current, account.id));
   });
   /** The stored account shown, whose repositories are listed; none while a new one is. */
@@ -111,22 +111,22 @@ function RemoteTab({ onClone, hold, onBusy, onError }: RemoteTabProps) {
     setListFailure(undefined);
     let cancelled = false;
     // The kept listing shows at once, until the fetch below replaces it.
-    void window.tet.providers.cachedRepos(selectedId).then((kept) => {
+    void window.tet.providers.cachedRepositories(selectedId).then((kept) => {
       if (kept && !cancelled) {
-        setRepos((current) => (current[selectedId] ? current : { ...current, [selectedId]: kept }));
+        setRepositories((current) => (current[selectedId] ? current : { ...current, [selectedId]: kept }));
       }
     });
     // Its cleanup releases the bar only for a fetch still running: the next run turns the bar on
     // only when it fetches, so an already-listed account shows none.
     const release = fetchHeld(
-      () => window.tet.providers.repos(selectedId),
+      () => window.tet.providers.repositories(selectedId),
       hold,
       (result) => {
-        const list = result.repos;
+        const list = result.repositories;
         if (list) {
           setListed((current) => ({ ...current, [selectedId]: true }));
           // Unchanged keeps the identity, so nothing redraws or jumps.
-          setRepos((current) =>
+          setRepositories((current) =>
             JSON.stringify(current[selectedId]) === JSON.stringify(list) ? current : { ...current, [selectedId]: list },
           );
         } else {
@@ -148,7 +148,7 @@ function RemoteTab({ onClone, hold, onBusy, onError }: RemoteTabProps) {
     }
   };
 
-  const list = selectedId !== null ? repos[selectedId] : undefined;
+  const list = selectedId !== null ? repositories[selectedId] : undefined;
   const query = filter.trim().toLowerCase();
   const groups = useMemo(() => namespacesOf(list ?? []), [list]);
   /** The dropdown's value: this dialog's pick, else the stored group, else the first row's (the
@@ -157,7 +157,7 @@ function RemoteTab({ onClone, hold, onBusy, onError }: RemoteTabProps) {
   const wanted = namespace ?? stored ?? (list?.[0] ? parentOf(list[0].fullName) : "");
   const active = wanted === "" || groups.some((group) => group.path === wanted) ? wanted : "";
   const filtered = (list ?? []).filter(
-    (repo) => repo.fullName.toLowerCase().includes(query) && (active === "" || inNamespace(repo.fullName, active)),
+    (repository) => repository.fullName.toLowerCase().includes(query) && (active === "" || inNamespace(repository.fullName, active)),
   );
 
   return (
@@ -182,10 +182,10 @@ function RemoteTab({ onClone, hold, onBusy, onError }: RemoteTabProps) {
           )}
           <FilterField placeholder="Search" value={filter} onChange={setFilter} />
           <div className="repository-list">
-            {filtered.map((repo) => (
-              <div className="repository-row" key={repo.fullName}>
-                <span className="repository-name">{repo.fullName}</span>
-                <button type="button" className="button secondary repository-clone" onClick={() => onClone(repo, selected.id)}>
+            {filtered.map((repository) => (
+              <div className="repository-row" key={repository.fullName}>
+                <span className="repository-name">{repository.fullName}</span>
+                <button type="button" className="button secondary repository-clone" onClick={() => onClone(repository, selected.id)}>
                   Clone
                 </button>
               </div>
@@ -304,9 +304,9 @@ export function AddRepositoryDialog({ onClose }: AddRepositoryDialogProps) {
       : undefined;
 
   /** A remote row's Clone: the clone tab filled in, with the row's account. */
-  const cloneFromRemote = (repo: RemoteRepository, fromAccountId: string): void => {
-    setUrl(repo.cloneUrl);
-    setName(repo.name);
+  const cloneFromRemote = (repository: RemoteRepository, fromAccountId: string): void => {
+    setUrl(repository.cloneUrl);
+    setName(repository.name);
     setAccountId(fromAccountId);
     // A login asked for a previous url would be sent instead of the row's account.
     setLoginUrl(null);
@@ -338,7 +338,7 @@ export function AddRepositoryDialog({ onClose }: AddRepositoryDialogProps) {
               setLoginUrl(null);
             })}
           />
-          <PathField label="Destination" value={cloneDirectory} pickTitle="Clone into" onChange={changing(setCloneDirectory)} />
+          <PathField label="Destination" value={cloneDirectory} pickTitle="Clone Into" onChange={changing(setCloneDirectory)} />
           <TextField label="Folder name" value={folderName} onChange={changing(setName)} />
           {loginUrl !== null && (
             // Its failure shows beside the buttons, as the tab's others do (`refused`).
@@ -348,7 +348,7 @@ export function AddRepositoryDialog({ onClose }: AddRepositoryDialogProps) {
       )}
       {mode === "add" && (
         <>
-          <PathField label="Repository path" value={addDirectory} pickTitle="Add repository" onChange={changing(setAddDirectory)} />
+          <PathField label="Repository path" value={addDirectory} pickTitle="Add Repository" onChange={changing(setAddDirectory)} />
           {initializing && (
             <p className="dialog-detail">Initialize creates a git repository in this folder, and the folder where it is missing.</p>
           )}

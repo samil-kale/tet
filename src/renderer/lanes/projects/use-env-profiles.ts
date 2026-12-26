@@ -94,7 +94,7 @@ export function useEnvProfiles(resolvedRefs: Record<string, ResolvedRef>, tabs: 
         applyAsked([{ projectId: project.id, project: project.name, profileId: profile.id }], (hostTabs) => {
           const closed = moved.filter((id) => hostTabs.some(({ agentId }) => agentId === id)).map((id) => agentName(agents, id));
           return {
-            title: "Switch environment profile",
+            title: "Switch Environment Profile",
             message: `Switch ${project.name} to ${profile.name}?`,
             detail: `${switched(project, profile, closed)}${interrupted(hostTabs)}`,
             confirmLabel: "Switch",
@@ -108,7 +108,7 @@ export function useEnvProfiles(resolvedRefs: Record<string, ResolvedRef>, tabs: 
   const applyHomes = useCallback(
     (changes: EnvProfileChange[]): void =>
       applyAsked(changes, (hostTabs) => ({
-        title: "Apply environment profile",
+        title: "Apply Environment Profile",
         message: `Use the changed agent folders in ${changes.map(({ project }) => project).join(", ")} now?`,
         detail: `${restarted(changes.length === 1 ? "its" : "their")}${interrupted(hostTabs)} The sessions of the folder changed to are shown instead. Otherwise it applies at TET's next start.`,
         confirmLabel: "Apply",

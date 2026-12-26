@@ -133,9 +133,9 @@ export const BranchTree = memo(function BranchTree({
 
   const askCreateBranch = async (startPoint: CheckoutTarget): Promise<void> => {
     await askName({
-      title: "Create branch",
+      title: "Create Branch",
       detail: named`The new branch starts at ${refName(startPoint)} and is checked out.`,
-      confirmLabel: "Create branch",
+      confirmLabel: "Create Branch",
       // git's own words for a name it will not take, at the field (`prompt`'s `submit`).
       submit: (name) => branch.ask(`Creating ${name}...`, () => repository.createBranch(at, name, startPoint)),
     });
@@ -146,7 +146,7 @@ export const BranchTree = memo(function BranchTree({
   const askRenameBranch = async (name: string): Promise<void> => {
     const upstream = upstreamOf(state, name);
     const answer = await prompt({
-      title: "Rename branch",
+      title: "Rename Branch",
       value: { name, onRemote: upstream !== undefined && (await window.tet.settings.get()).git.renameBranchOnRemote },
       confirmLabel: "Rename",
       ready: (value) => filled(value.name),
@@ -190,7 +190,7 @@ export const BranchTree = memo(function BranchTree({
   const askDeleteBranch = async (name: string): Promise<void> => {
     const upstream = upstreamOf(state, name);
     const answer = await confirm({
-      title: "Delete branch",
+      title: "Delete Branch",
       message: named`Are you sure you want to delete ${name}?`,
       detail:
         isCurrent(name) && defaultRef ? (
@@ -200,7 +200,7 @@ export const BranchTree = memo(function BranchTree({
         ) : (
           COMMITS_LOST
         ),
-      confirmLabel: "Delete branch",
+      confirmLabel: "Delete Branch",
       checkboxLabel: upstream ? "Also delete on remote" : undefined,
       checkboxChecked: (await window.tet.settings.get()).git.deleteBranchOnRemote,
     });
@@ -217,10 +217,10 @@ export const BranchTree = memo(function BranchTree({
   const askDeleteRemoteBranch = async (from: string, name: string): Promise<void> => {
     if (
       await confirmed({
-        title: "Delete remote branch",
+        title: "Delete Remote Branch",
         message: named`Are you sure you want to delete ${name} on ${from}?`,
         detail: COMMITS_LOST,
-        confirmLabel: "Delete branch",
+        confirmLabel: "Delete Branch",
       })
     ) {
       branch.run(`Deleting ${from}/${name}...`, (login) => repository.deleteRemoteBranch(at, from, name, login));
@@ -253,10 +253,10 @@ export const BranchTree = memo(function BranchTree({
 
   const askCreateTag = async (target: CheckoutTarget): Promise<void> => {
     await prompt({
-      title: "Create tag",
+      title: "Create Tag",
       detail: named`The tag points at ${refName(target)}.`,
       value: { name: "", message: "" },
-      confirmLabel: "Create tag",
+      confirmLabel: "Create Tag",
       ready: ({ name }) => filled(name),
       render: ({ value, onChange, error, busy, field }) => (
         <>
@@ -284,9 +284,9 @@ export const BranchTree = memo(function BranchTree({
 
   const askDeleteTag = async (name: string): Promise<void> => {
     const answer = await confirm({
-      title: "Delete tag",
+      title: "Delete Tag",
       message: named`Are you sure you want to delete the tag ${name}?`,
-      confirmLabel: "Delete tag",
+      confirmLabel: "Delete Tag",
       checkboxLabel: remote ? "Also delete on remote" : undefined,
       checkboxChecked: (await window.tet.settings.get()).git.deleteTagOnRemote,
     });
@@ -301,9 +301,9 @@ export const BranchTree = memo(function BranchTree({
   const askDiscardStash = async (stash: StashEntry): Promise<void> => {
     if (
       await confirmed({
-        title: "Discard stash?",
+        title: "Discard Stash?",
         message: "Are you sure you want to discard these stashed changes?",
-        confirmLabel: "Discard stash",
+        confirmLabel: "Discard Stash",
       })
     ) {
       branch.run(`Discarding ${stash.ref}...`, () => repository.stash(at, "drop", stash.sha));
@@ -315,7 +315,7 @@ export const BranchTree = memo(function BranchTree({
     if (!state.operation) {
       return [];
     }
-    const label = state.operation === "merge" ? "Abort merge" : "Abort rebase";
+    const label = state.operation === "merge" ? "Abort Merge" : "Abort Rebase";
     return [{ label, run: () => branch.run(`${label}...`, () => repository.abort(at)) }, SEPARATOR];
   };
 
@@ -325,7 +325,7 @@ export const BranchTree = memo(function BranchTree({
   /** Brings the default branch into HEAD; every fetch moves a local default branch up to its
    *  upstream. Nothing to bring in while standing on the default branch. */
   const updateFromDefault = (): ContextMenuEntry => ({
-    label: defaultRef ? named`Update from ${defaultRef}` : "Update from the default branch",
+    label: defaultRef ? named`Update from ${defaultRef}` : "Update from the Default Branch",
     run: defaultBranch && !state.detached && state.head !== defaultRef ? () => merge(defaultBranch) : undefined,
   });
 
@@ -344,10 +344,10 @@ export const BranchTree = memo(function BranchTree({
 
     return [
       ...abortEntries(),
-      { label: "Check out", run: current || inWorktree ? undefined : () => checkout(branchTarget) },
+      { label: "Check Out", run: current || inWorktree ? undefined : () => checkout(branchTarget) },
       // It checks the new branch out, which a worktree's own branch never gives way to.
       {
-        label: named`Create branch from ${ref}...`,
+        label: named`Create Branch from ${ref}...`,
         run: inWorktree ? undefined : () => void askCreateBranch(branchTarget),
       },
       ...(from
@@ -372,13 +372,13 @@ export const BranchTree = memo(function BranchTree({
           ]),
       ...(current ? changeRequestEntries() : []),
       SEPARATOR,
-      { label: "Create tag...", run: () => void askCreateTag(branchTarget) },
+      { label: "Create Tag...", run: () => void askCreateTag(branchTarget) },
     ];
   };
 
   const tagEntries = (name: string): ContextMenuEntry[] => [
     ...abortEntries(),
-    { label: "Check out", run: inWorktree ? undefined : () => checkoutTag(name) },
+    { label: "Check Out", run: inWorktree ? undefined : () => checkoutTag(name) },
     {
       label: remote ? named`Push to ${remote}` : "Push",
       run: remote ? () => branch.run(`Pushing ${name}...`, (login) => repository.pushTag(at, name, login)) : undefined,
@@ -425,12 +425,12 @@ export const BranchTree = memo(function BranchTree({
       ...(worktree.current && !state.detached ? changeRequestEntries() : []),
       SEPARATOR,
       worktreeEntry(
-        "Rename worktree",
+        "Rename Worktree",
         own ? undefined : MADE_ELSEWHERE,
         own && merged ? () => void askRenameWorktree(projectId, merged, branch) : undefined,
       ),
       worktreeEntry(
-        "Delete worktree",
+        "Delete Worktree",
         own ? undefined : MADE_ELSEWHERE,
         own ? () => void askDeleteWorktree(own, name, mergedUpstream, branch) : undefined,
       ),
@@ -596,7 +596,7 @@ export const BranchTree = memo(function BranchTree({
                 key={stash.ref}
                 indent={ROW_INDENT}
                 // No double-click: apply and drop sit one right-click apart, and a drop is final.
-                title={`${stash.ref}: ${stash.message}\nRight-click to apply, pop or drop it`}
+                title={`${stash.ref}: ${stash.message}\nRight-click to apply, pop or discard it`}
                 onContextMenu={(event) => menu.open(event, { kind: "stash", stash })}
                 dragName={{ kind: "stash", name: stash.ref }}
                 icon={<StashIcon className="line-icon" />}

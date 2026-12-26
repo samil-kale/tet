@@ -89,7 +89,7 @@ export interface GitProviderIssues {
   setField(tracker: Tracker, number: number, fieldId: string, value: TrackedFieldValue): Promise<void>;
   /** Whether a new issue can be made confidential, visible to the project's members alone. */
   readonly confidential: boolean;
-  create(tracker: Tracker, title: string, body: string, confidential: boolean): Promise<number>;
+  create(tracker: Tracker, title: string, description: string, confidential: boolean): Promise<number>;
   update(tracker: Tracker, number: number, change: TrackedChange): Promise<void>;
   delete(tracker: Tracker, number: number): Promise<void>;
   /** Whether a comment can be made internal, visible to the project's members alone. */
@@ -147,7 +147,7 @@ export interface ChangeRequestDraft {
   head: string;
   base: string;
   title: string;
-  body: string;
+  description: string;
   draft: boolean;
   /** Ignored where `kind.deletesSourceBranch` is not. */
   deleteSourceBranch: boolean;

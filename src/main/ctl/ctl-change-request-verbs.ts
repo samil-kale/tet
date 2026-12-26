@@ -111,7 +111,7 @@ export function changeRequestVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab
           `the host merges it once its checks passed, which is not taken back (--${CHANGE_REQUEST_OPTION_FLAGS.autoMerge} off leaves that out).`,
         );
       }
-      const description = (optionalText(args, "body") ?? "").trim();
+      const description = (optionalText(args, "description") ?? "").trim();
       const created = await deps.createChangeRequest(ref, { ...applied, title, description });
       if (!created.ok) {
         const login = created.loginUrl === undefined ? "" : `; the push of ${from} wants a login: push it yourself, or ask the user to`;

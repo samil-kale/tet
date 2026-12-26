@@ -81,7 +81,7 @@ export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef
   const unread = contact?.unread === true;
   useEffect(() => {
     if (onScreen && unread && newest !== undefined) {
-      window.tet.contacts.markRead(contactId, newest);
+      window.tet.contacts.markSeen(contactId, newest);
     }
   }, [onScreen, unread, newest, contactId]);
 

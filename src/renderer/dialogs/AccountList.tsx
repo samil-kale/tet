@@ -89,7 +89,7 @@ export function useAccountRows(onBusy: (busy: boolean) => void, onSignedIn?: (ac
     const { account } = row;
     if (account) {
       const answer = await confirmed({
-        title: "Remove account",
+        title: "Remove Account",
         message: `Remove ${account.user} on ${account.host}?`,
         detail: "The stored token is deleted with it.",
         confirmLabel: "Remove",
@@ -147,20 +147,20 @@ export function AccountList({ accountRows: { rows, shown, busy, show, add, remov
             </span>
           </span>
           <RowMark title={row.mark} />
-          <IconButton title="Remove account" isolated onClick={() => void remove(row)}>
+          <IconButton title="Remove Account" isolated onClick={() => void remove(row)}>
             <CloseIcon />
           </IconButton>
         </div>
       ))}
       <div className="master-add">
-        <ActionLink onClick={add}>+ Add account</ActionLink>
+        <ActionLink onClick={add}>+ Add Account</ActionLink>
       </div>
     </div>
   );
 }
 
 /**
- * The shown row's fields beside the list. A new account's take a token, and "Sign in" (Enter in a
+ * The shown row's fields beside the list. A new account's take a token, and "Sign In" (Enter in a
  * field too) has its host check it and stores the account at once; what the host refused stands
  * under the token field and as the row's mark. A stored account's are dimmed.
  */
@@ -187,7 +187,7 @@ export function AccountForm({ accountRows: { shown, edit, signIn } }: { accountR
       {!stored && (
         <FieldRow>
           <button type="button" className="button secondary" disabled={!ready} onClick={submit}>
-            Sign in
+            Sign In
           </button>
         </FieldRow>
       )}

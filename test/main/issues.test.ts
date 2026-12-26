@@ -8,7 +8,7 @@ import { offeredKinds } from "../../src/main/tracked";
 import type { TrackerRepository } from "../../src/main/providers/tracker";
 import type { Tracker } from "../../src/main/providers/provider";
 import { seenFile } from "../../src/main/store/project-dirs";
-import { PROJECT_NOT_FOUND } from "../../src/main/store/resolved-ref";
+import { PROJECT_NOT_FOUND } from "../../src/main/store/runtime-ref";
 import type { ProviderAccount } from "../../src/shared/types/providers";
 import { tempDir } from "../helpers";
 

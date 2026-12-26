@@ -1,4 +1,5 @@
 import type { ProjectRef } from "../../shared/types/project";
+import { titleCased } from "../../shared/types/providers";
 import type { ResolvedRef } from "../resolved-ref";
 import type { OpenEditor } from "./editor-tab";
 import { absolutePath, PLATFORM } from "../platform";
@@ -23,7 +24,7 @@ export function openEntries(
       ? [{ label: "Open Markdown Preview", run: previewEnabled ? () => open({ markdownPreview: true }) : undefined }]
       : []),
     {
-      label: "Open in external editor",
+      label: "Open in External Editor",
       run: enabled ? () => void window.tet.shell.openFileExternally(ref, path) : undefined,
     },
   ];
@@ -40,14 +41,14 @@ export function pathEntries(resolved: ResolvedRef, paths: string[], noun: string
       run: paths.length === 1 ? () => void window.tet.shell.revealFile(resolved.ref, paths[0]) : undefined,
     },
     {
-      label: `Copy ${noun}${plural}`,
+      label: `Copy ${titleCased(noun)}${plural}`,
       run: () => void navigator.clipboard.writeText(paths.map((entry) => absolutePath(resolved.path, entry)).join("\n")),
     },
     ...(paths.includes("")
       ? []
       : [
           {
-            label: `Copy relative ${noun}${plural}`,
+            label: `Copy Relative ${titleCased(noun)}${plural}`,
             run: () => void navigator.clipboard.writeText(paths.join("\n")),
           },
         ]),

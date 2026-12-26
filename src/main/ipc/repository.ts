@@ -36,7 +36,7 @@ import {
 } from "../change-requests/create";
 import { git } from "../git/git-client";
 import { MISSING_BLOB, type Repository } from "../git/repository";
-import { notOpenMessage, PROJECT_NOT_FOUND } from "../store/resolved-ref";
+import { notOpenMessage, PROJECT_NOT_FOUND } from "../store/runtime-ref";
 import type { IpcDeps } from "./deps";
 
 /** Everything the git lane and the editor ask of one repository. */
@@ -203,8 +203,8 @@ export function registerRepositoryIpc({
     inRepository((repository, filePath: string) => repository.createFile(filePath)),
   );
   handle(
-    "repository:create-directory",
-    inRepository((repository, dirPath: string) => repository.createDirectory(dirPath)),
+    "repository:create-folder",
+    inRepository((repository, dirPath: string) => repository.createFolder(dirPath)),
   );
   handle(
     "repository:delete-path",
@@ -224,7 +224,7 @@ export function registerRepositoryIpc({
   );
   handle(
     "repository:exclude-path",
-    inProjectFile((root, relPath: string) => addExclude(root, relPath)),
+    inProjectFile((root, relativePath: string) => addExclude(root, relativePath)),
   );
 
   handle("repository:list-explorer", async (_event, ref: ProjectRef): Promise<ExplorerListing> => {

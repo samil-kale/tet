@@ -115,7 +115,7 @@ export const GitLane = memo(function GitLane({
               <ArrowDownIcon />
             </IconButton>
             <IconButton
-              title={state.upstream === undefined ? "Publish branch" : `Push to ${remote}`}
+              title={state.upstream === undefined ? "Publish Branch" : `Push to ${remote}`}
               disabled={locked || !canSync}
               onClick={() =>
                 branch.run(state.upstream === undefined ? "Publishing..." : "Pushing...", (login) =>
@@ -176,7 +176,7 @@ export const GitLane = memo(function GitLane({
             {state.changes.some((change) => change.status === "conflicted") && (
               <MenuButton
                 className="icon-button"
-                title="Send conflicts to agent"
+                title="Send Conflicts to Agent"
                 entries={agentMenuEntries(agents, (agentId) => onSendConflicts(resolved.ref, agentId))}
                 menuClassName="new-tab-menu"
                 endsAtX
@@ -185,14 +185,14 @@ export const GitLane = memo(function GitLane({
               </MenuButton>
             )}
             <IconButton
-              title="Commit checked changes"
+              title="Commit Checked Changes"
               disabled={locked || !canCommit(state, checked)}
               onClick={() => void askCommit(resolved.ref, state, checked, ask)}
             >
               <CommitIcon />
             </IconButton>
             <IconButton
-              title="Stash all changes"
+              title="Stash All Changes"
               disabled={locked || state.changes.length === 0}
               // `act`, not `branch.run`: it belongs to this section, whose bar shows it.
               onClick={() => act(() => window.tet.repository.stashPush(resolved.ref, ""))}
@@ -200,7 +200,7 @@ export const GitLane = memo(function GitLane({
               <StashIcon />
             </IconButton>
             <IconButton
-              title="Discard checked changes"
+              title="Discard Checked Changes"
               disabled={locked || checked.length === 0}
               onClick={() => void confirmDiscard(resolved.ref, checked, act)}
             >

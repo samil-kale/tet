@@ -172,12 +172,12 @@ export class Contacts implements ContactsProcess {
     return (await this.api()).createContact(contact);
   }
 
-  async editContact(contactId: number, edit: ContactEdit): Promise<ContactEdited> {
-    return (await this.api()).editContact(contactId, edit);
+  async saveContactEdit(contactId: number, edit: ContactEdit): Promise<ContactEdited> {
+    return (await this.api()).saveContactEdit(contactId, edit);
   }
 
-  async markRead(contactId: number, at: number): Promise<void> {
-    await (await this.api()).markRead(contactId, at);
+  async markSeen(contactId: number, at: number): Promise<void> {
+    await (await this.api()).markSeen(contactId, at);
   }
 
   async setDone(contactId: number, messageId: string, done: boolean): Promise<void> {
@@ -200,8 +200,8 @@ export class Contacts implements ContactsProcess {
     await (await this.api()).editNote(contactId, noteId, text);
   }
 
-  async removeNote(contactId: number, noteId: string): Promise<void> {
-    await (await this.api()).removeNote(contactId, noteId);
+  async deleteNote(contactId: number, noteId: string): Promise<void> {
+    await (await this.api()).deleteNote(contactId, noteId);
   }
 
   /** Sends the user's reaction to the WhatsApp message, "" taking it back; throws where WhatsApp did not

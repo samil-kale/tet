@@ -37,7 +37,7 @@ import {
   ownMergeRequest,
   toEvents as toGitLabEvents,
   toReviewThreads as toGitLabReviewThreads,
-  toNotes as toGitLabNotes,
+  toComments as toGitLabNotes,
   toIssue as toGitLabIssue,
   toFields as toGitLabFields,
   toTimeLogs,
@@ -85,7 +85,7 @@ import {
   type GraphqlSend,
   type Tracker,
 } from "../../src/main/providers/provider";
-import { RepoCache } from "../../src/main/providers/repo-cache";
+import { RepositoryCache } from "../../src/main/providers/repository-cache";
 import { readIssueSource } from "../../src/main/store/tet-json";
 import type { WorktreeInfo } from "../../src/shared/types/git";
 import type { ChangeRequestDetail, TrackedFieldValue, ProviderAccount } from "../../src/shared/types/providers";
@@ -372,7 +372,7 @@ describe("the issues of a tracker", () => {
     const issue = { projectPath: "g/t", iid: "12" };
     // As it is sent: what is left out stays out of the request.
     const sent = (change: Parameters<typeof toIssueInput>[2]): unknown => JSON.parse(JSON.stringify(toIssueInput("g/t", 12, change)));
-    assert.deepEqual(sent({ title: "T", body: "B" }), { ...issue, title: "T", description: "B" });
+    assert.deepEqual(sent({ title: "T", description: "B" }), { ...issue, title: "T", description: "B" });
     assert.deepEqual(sent({ state: "closed" }), { ...issue, stateEvent: "CLOSE" });
     assert.deepEqual(sent({ state: "open" }), { ...issue, stateEvent: "REOPEN" });
   });
@@ -634,7 +634,7 @@ describe("the issues of a tracker", () => {
   it("puts a change in GitHub's words", () => {
     // As it is sent: what is left out stays out of the request.
     const sent = (change: Parameters<typeof toGitHubInput>[1]): unknown => JSON.parse(JSON.stringify(toGitHubInput("I1", change)));
-    assert.deepEqual(sent({ title: "T", body: "B" }), { id: "I1", title: "T", body: "B" });
+    assert.deepEqual(sent({ title: "T", description: "B" }), { id: "I1", title: "T", body: "B" });
     assert.deepEqual(sent({ state: "closed" }), { id: "I1", state: "CLOSED" });
     assert.deepEqual(sent({ state: "open" }), { id: "I1", state: "OPEN" });
   });
@@ -1048,8 +1048,8 @@ describe("the issues of a tracker", () => {
         { id: "weight", name: "Weight", editable: true, kind: "number", value: 3 },
         { id: "confidential", name: "Confidential", editable: true, kind: "flag", value: true },
       ],
-      body: "Text",
-      notes: [{ id: "n1", author: "lena", createdAt: "2026-10-03", body: "Comment" }],
+      description: "Text",
+      comments: [{ id: "n1", author: "lena", createdAt: "2026-10-03", body: "Comment" }],
       events: [{ actor: "lena", createdAt: "2026-10-03", kind: "closed" }],
     });
     assert.ok(markdown.startsWith("# #412 Focus is lost\n\nCopied from https://github.com/o/r/issues/412."));
@@ -1075,8 +1075,8 @@ describe("the issues of a tracker", () => {
         { id: "weight", name: "Weight", editable: true, kind: "number", value: undefined },
         { id: "confidential", name: "Confidential", editable: true, kind: "flag", value: false },
       ],
-      body: "",
-      notes: [],
+      description: "",
+      comments: [],
       events: [],
     });
     assert.ok(!bare.includes("Assignees") && !bare.includes("Weight") && !bare.includes("Confidential") && !bare.includes("Comments"));
@@ -1361,8 +1361,8 @@ describe("a pull or merge request", () => {
       avatars: {},
       provider: "github",
       fields: [],
-      body: "Text",
-      notes: [],
+      description: "Text",
+      comments: [],
       events: [],
       state: "open",
       draft: false,
@@ -1550,18 +1550,18 @@ describe("the repositories cache", () => {
 
   it("keeps an account's listing across restarts and drops it with the account", () => {
     const root = tempDir("tet-repos-cache-");
-    const cache = new RepoCache(root);
+    const cache = new RepositoryCache(root);
     assert.equal(cache.get("a"), undefined);
     cache.set("a", [repo]);
-    assert.deepEqual(new RepoCache(root).get("a"), [repo]);
+    assert.deepEqual(new RepositoryCache(root).get("a"), [repo]);
     cache.remove("a");
-    assert.equal(new RepoCache(root).get("a"), undefined);
+    assert.equal(new RepositoryCache(root).get("a"), undefined);
   });
 
   it("reads a damaged file defensively", () => {
     const root = tempDir("tet-repos-cache-");
     fs.writeFileSync(path.join(root, "repos-cache.json"), JSON.stringify({ a: [repo, { fullName: 1 }], b: "x" }));
-    const cache = new RepoCache(root);
+    const cache = new RepositoryCache(root);
     assert.deepEqual(cache.get("a"), [repo]);
     assert.equal(cache.get("b"), undefined);
   });

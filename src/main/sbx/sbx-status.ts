@@ -85,7 +85,7 @@ export interface SbxReading {
 }
 
 /**
- * What the sbx-settings dialog asks before showing its fields. PATH is re-read: "Check again"
+ * What the sbx-settings dialog asks before showing its fields. PATH is re-read: "Check Again"
  * follows an install. Nothing cached — sbx changes from outside TET at any time.
  */
 export async function readSbxStatus(projectRefPath: string, ref: ProjectRef, channel: SandboxChannel): Promise<SbxStatus> {
@@ -93,7 +93,7 @@ export async function readSbxStatus(projectRefPath: string, ref: ProjectRef, cha
 }
 
 /** readSbxStatus, with what it read on the way. `refreshPath` only where an install may have
- *  happened since (the dialog's "Check again"): on macOS/Linux that is a login shell per call. */
+ *  happened since (the dialog's "Check Again"): on macOS/Linux that is a login shell per call. */
 export async function readSbxReading(
   projectRefPath: string,
   ref: ProjectRef,

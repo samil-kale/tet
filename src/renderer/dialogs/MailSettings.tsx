@@ -108,10 +108,10 @@ export function MailSettings({ status, newSenderDays, onNewSenderDays, onMark, o
 
   const signOut = async (): Promise<void> => {
     const answer = await confirmed({
-      title: "Sign out of Email",
+      title: "Sign Out of Email",
       message: "Sign out of the mail account?",
       detail: "TET forgets the account and drops the mails it loaded. Names, metadata, notes and projects stay.",
-      confirmLabel: "Sign out",
+      confirmLabel: "Sign Out",
     });
     if (answer) {
       setError(refusal(await run(() => window.tet.mail.signOut())));
@@ -140,7 +140,7 @@ export function MailSettings({ status, newSenderDays, onNewSenderDays, onMark, o
         <FieldRow className="account-status">
           <span>{status.connected ? "Signed in. Mails show in your contacts' tabs." : "Signed in. Reconnecting..."}</span>
           <button type="button" className="button secondary" disabled={busy} onClick={() => void signOut()}>
-            Sign out
+            Sign Out
           </button>
         </FieldRow>
         <div className="settings-info-row">

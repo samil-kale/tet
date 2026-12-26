@@ -286,7 +286,7 @@ export function whatsappConnection(
         const id = isDirectChat(jid) ? addressOf(userJid(jid), undefined) : undefined;
         // A chat read on the phone counts nothing unread up to its last message.
         if (id !== undefined && !chat.unreadCount) {
-          store().markAddressRead(id, Number(chat.conversationTimestamp ?? 0) * 1000);
+          store().markAddressSeen(id, Number(chat.conversationTimestamp ?? 0) * 1000);
         }
       }
       takeMessages(history.messages);
@@ -336,7 +336,7 @@ export function whatsappConnection(
       // Read on the phone: the chat counts nothing unread any more.
       const id = isDirectChat(chat.id) ? store().whatsappAddressOf(userJid(chat.id)) : undefined;
       if (id !== undefined && chat.unreadCount === 0) {
-        store().markAddressRead(id, Date.now());
+        store().markAddressSeen(id, Date.now());
       }
     }
   };

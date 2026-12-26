@@ -92,7 +92,7 @@ export async function createFile(root: string, filePath: string): Promise<Action
 }
 
 /** The Explorer's "New Folder...". */
-export async function createDirectory(root: string, dirPath: string): Promise<ActionResult> {
+export async function createFolder(root: string, dirPath: string): Promise<ActionResult> {
   const target = resolveNew(root, dirPath);
   if ("ok" in target) {
     return target;

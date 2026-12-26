@@ -4,7 +4,7 @@ import { hasStrings, isRecord, logFailure, readJson, writeJson } from "../util/j
 
 /** The last repository listing of each account, shown at once while the next one is fetched. Holds
  *  no secret; a stale list is only ever shown until the fresh one replaces it. */
-export class RepoCache {
+export class RepositoryCache {
   private readonly file: string;
   private lists: Record<string, RemoteRepository[]> = {};
 

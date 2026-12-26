@@ -25,7 +25,7 @@ import { SHORTCUTS, shortcutLabel } from "../shortcuts";
 import { changedInUse, EnvProfiles, firstProfileMark, profileEdits, profileMarks, profileRows, type ProfileRow } from "./EnvProfiles";
 import { ProviderAccounts } from "./ProviderAccounts";
 import { SuggesterList } from "./SuggesterList";
-import { ContactSettings } from "./ContactSettings";
+import { ChannelSettings } from "./ChannelSettings";
 
 interface SettingsDialogProps {
   /** The tab it opens on, where a view sends the user to one; the first otherwise. */
@@ -123,7 +123,7 @@ const GIT_SWITCHES: { label: string; switches: { key: keyof GitSettings; label: 
 const SORT_ORDERS: { value: ExplorerSortOrder; label: string }[] = [
   { value: "default", label: "Default" },
   { value: "mixed", label: "Mixed" },
-  { value: "filesFirst", label: "Files First" },
+  { value: "filesFirst", label: "Files first" },
   { value: "type", label: "Type" },
   { value: "modified", label: "Modified" },
 ];
@@ -147,7 +147,7 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
   const [tab, setTab] = useState<SettingsTab>(openedOn ?? TABS[0].id);
   /** An account is being added or removed (`ProviderAccounts`). */
   const [addingAccount, setAddingAccount] = useState(false);
-  /** A channel is being signed in or out of, linked or unlinked (`ContactSettings`), and whether
+  /** A channel is being signed in or out of, linked or unlinked (`ChannelSettings`), and whether
    *  WhatsApp waits for a code or the chats. */
   const [changingChannel, setChangingChannel] = useState(false);
   const [waitingForWhatsApp, setWaitingForWhatsApp] = useState(false);
@@ -361,7 +361,7 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
           </FieldGroup>
           {/* No restart caveat: hooks report every turn, and the notification reads the settings as they
               stand on arrival (session-manager's `notification`). */}
-          <FieldGroup label="Notices for pull and merge requests">
+          <FieldGroup label="Notifications for pull and merge requests">
             {CHANGE_REQUEST_SWITCHES.map(({ key, label }) => (
               <Checkbox
                 key={key}
@@ -447,7 +447,7 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
                 label="Prompt text"
                 action={
                   <ActionLink disabled={settings.prompts.texts[promptId] === ""} onClick={() => applyPrompt(promptId, "")}>
-                    Reset to default
+                    Reset to Default
                   </ActionLink>
                 }
               >
@@ -478,7 +478,7 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
         />
       )}
       {shown === "contacts" && settings && (
-        <ContactSettings
+        <ChannelSettings
           newSenderDays={settings.contacts.newSenderDays}
           onNewSenderDays={(newSenderDays) => edit({ contacts: { newSenderDays } })}
           onMark={setContactsMark}

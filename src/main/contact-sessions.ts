@@ -26,7 +26,7 @@ import type { Contacts } from "./contacts/contacts";
 import type { ContactOps } from "./ctl/ctl-verb";
 import type { AgentMessage } from "./contacts/protocol";
 import type { ProjectStore } from "./store/project-store";
-import { notOpenMessage } from "./store/resolved-ref";
+import { notOpenMessage } from "./store/runtime-ref";
 import type { SettingsAccess } from "./store/settings";
 import type { SessionManagerRegistry } from "./terminals/session-registry";
 import type { InitialFile } from "./terminals/tab-state";
@@ -54,8 +54,8 @@ export interface ContactDeps {
     | "detach"
     | "addMailAddress"
     | "createContact"
-    | "editContact"
-    | "markRead"
+    | "saveContactEdit"
+    | "markSeen"
     | "setDone"
     | "addNote"
     | "whatsapp"
@@ -386,7 +386,7 @@ export async function createContact(deps: ContactDeps, contact: NewContact): Pro
 
 /** A contact as the user edited it (`ContactEdit`), refused at the address whose text is no mail address
  *  or no WhatsApp number with its country code, or is another's typed with it. */
-export async function editContact(deps: ContactDeps, contactId: number, edit: ContactEdit): Promise<ContactEdited> {
+export async function saveContactEdit(deps: ContactDeps, contactId: number, edit: ContactEdit): Promise<ContactEdited> {
   const addresses: AddressEdit[] = [];
   for (const [address, { id, channel, text }] of edit.addresses.entries()) {
     const email = text.trim();
@@ -400,7 +400,7 @@ export async function editContact(deps: ContactDeps, contactId: number, edit: Co
     addresses.push({ id, channel, text: typed });
   }
   try {
-    return await deps.contacts.editContact(contactId, { ...edit, name: edit.name.trim(), company: edit.company.trim(), addresses });
+    return await deps.contacts.saveContactEdit(contactId, { ...edit, name: edit.name.trim(), company: edit.company.trim(), addresses });
   } catch (error) {
     return failure(error);
   }
@@ -424,7 +424,7 @@ export function contactOps(deps: ContactDeps): ContactOps {
       }
       return created.contactId;
     },
-    markRead: (contactId, at) => contacts.markRead(contactId, at),
+    markSeen: (contactId, at) => contacts.markSeen(contactId, at),
     setDone: (contactId, messageId, done) => contacts.setDone(contactId, messageId, done),
     addNote: (contactId, text) => contacts.addNote(contactId, { text, files: [] }),
     status: () => ({ whatsapp: contacts.whatsapp.status(), mail: contacts.mail.status() }),

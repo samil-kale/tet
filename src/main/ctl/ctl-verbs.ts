@@ -36,7 +36,7 @@ import {
   type OwnedTab,
   type RefFrom,
 } from "./ctl-verb";
-import { notOpenMessage } from "../store/resolved-ref";
+import { notOpenMessage } from "../store/runtime-ref";
 
 /** `tabs-wait` default timeout and poll interval. */
 const WAIT_TIMEOUT_S = 30;

@@ -427,8 +427,8 @@ function issue(
     createdAt: iso(updated + 2 * DAY),
     updatedAt: iso(updated),
     provider: "github",
-    body,
-    notes: [],
+    description: body,
+    comments: [],
     events: [],
     viewer: "alex",
     fields: [
@@ -451,7 +451,7 @@ export const ISSUES: TrackedDetail[] = [
     2 * HOUR,
     "Some orders are charged **one cent** more than the cart shows.\n\n### Steps to reproduce\n\n1. Put three mugs for 0.10 € into the cart\n2. Open the checkout\n\n| | Expected | Shown |\n| --- | --- | --- |\n| Subtotal | 0.30 € | 0.30000000000000004 € |\n\n### To do\n\n- [x] Find out where it is added up\n- [ ] Add up whole cents in `cart/totals.ts`\n- [ ] Cover it with a test",
     {
-      notes: [
+      comments: [
         { id: "n1", author: "jonas", createdAt: iso(26 * HOUR), body: "Seen in two orders this week. Both had a discount code." },
         {
           id: "n2",
@@ -538,7 +538,8 @@ export const PULLS: ChangeRequestDetail[] = [
     HOUR,
     {
       labels: ["bug", "cart"],
-      body: "Prices were added up as floats, so some totals were off by a cent. They are summed in whole cents now and converted once at the end.\n\n- `money.ts` converts between euros and cents\n- Free shipping starts at 50.00, as the terms say\n\nCloses #91",
+      description:
+        "Prices were added up as floats, so some totals were off by a cent. They are summed in whole cents now and converted once at the end.\n\n- `money.ts` converts between euros and cents\n- Free shipping starts at 50.00, as the terms say\n\nCloses #91",
       fields: [
         pick("reviewers", "Reviewers", ["mira", "jonas"], "people", true),
         pick("assignees", "Assignees", ["alex"], "people", true),
@@ -546,7 +547,7 @@ export const PULLS: ChangeRequestDetail[] = [
         pick("milestone", "Milestone", ["2.5"], "text"),
         pick("issues", "Linked issues", ["#91 Cart total is off by a cent"], "issues", true),
       ],
-      notes: [{ id: "p1", author: "mira", createdAt: iso(50 * MIN), body: "Nice, and the test covers the very order from the issue." }],
+      comments: [{ id: "p1", author: "mira", createdAt: iso(50 * MIN), body: "Nice, and the test covers the very order from the issue." }],
       events: [
         { kind: "review-requested", actor: "alex", createdAt: iso(70 * MIN), login: "mira" },
         { kind: "reviewed", actor: "mira", createdAt: iso(52 * MIN), review: "approved" },

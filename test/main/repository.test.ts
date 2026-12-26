@@ -1121,16 +1121,16 @@ describe("the Explorer's own edits", () => {
     const again = await repository.createFile("src/deep/new.txt");
     assert.equal(again.ok, false);
     assert.match(again.error ?? "", /already exists/);
-    assert.deepEqual(await repository.createDirectory("empty/inner"), { ok: true });
+    assert.deepEqual(await repository.createFolder("empty/inner"), { ok: true });
     assert.ok(fs.statSync(path.join(dir, "empty", "inner")).isDirectory());
-    assert.equal((await repository.createDirectory("a.txt")).ok, false);
+    assert.equal((await repository.createFolder("a.txt")).ok, false);
   });
 
   it("refuses a path that leads out of the repository, whatever it is asked to do", async () => {
     const outside = "../escaped.txt";
     for (const result of [
       await repository.createFile(outside),
-      await repository.createDirectory(outside),
+      await repository.createFolder(outside),
       await repository.deletePath(outside),
       await repository.renamePath(outside, "x.txt"),
       await repository.renamePath("a.txt", outside),

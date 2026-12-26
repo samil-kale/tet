@@ -214,7 +214,7 @@ export const ChangeRequestList = memo(function ChangeRequestList({
               <ListCheckIcon />
             </IconButton>
             {result?.noAccount === true && (
-              <IconButton title="Add account..." onClick={onOpenAccounts}>
+              <IconButton title="Add Account..." onClick={onOpenAccounts}>
                 <UserPlusIcon />
               </IconButton>
             )}

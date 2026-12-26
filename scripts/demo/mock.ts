@@ -543,14 +543,14 @@ const api = {
   },
   providers: {
     accounts: async () => [{ id: "gh", provider: "github", host: "github.com", user: "alex" }],
-    repos: async () => ({
-      repos: ["acme-shop", "acme-api", "acme-docs", "weather-station"].map((name) => ({
+    repositories: async () => ({
+      repositories: ["acme-shop", "acme-api", "acme-docs", "weather-station"].map((name) => ({
         fullName: `acme-demo/${name}`,
         name,
         cloneUrl: `https://github.com/acme-demo/${name}.git`,
       })),
     }),
-    cachedRepos: async () => undefined,
+    cachedRepositories: async () => undefined,
   },
   issues: {
     list: async (projectId: string, filter: never) => ({
@@ -580,7 +580,7 @@ const api = {
     image: async () => null,
     comment: async (_: string, ref: { kind: string; number: number }, body: string) => {
       const found = tracked(ref.kind, ref.number)!;
-      found.notes = [...found.notes, { id: `c${Date.now()}`, author: "alex", createdAt: new Date().toISOString(), body }];
+      found.comments = [...found.comments, { id: `c${Date.now()}`, author: "alex", createdAt: new Date().toISOString(), body }];
       return done;
     },
     fieldOptions: async (_: string, __: unknown, field: string) => ({
@@ -787,7 +787,7 @@ const api = {
     list: async () => data.CONTACTS,
     onChanged: on("contacts"),
     messages: async (id: number) => ({ messages: data.MESSAGES[id] ?? [], more: false }),
-    markRead: (id: number) => {
+    markSeen: (id: number) => {
       if (data.CONTACTS.find((contact) => contact.id === id)?.unread) {
         patchContact(id, { unread: false });
       }

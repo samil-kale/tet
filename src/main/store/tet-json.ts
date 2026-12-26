@@ -426,12 +426,12 @@ export function removeFolder(root: string, folderPath: string): Promise<void> {
 
 /** "Exclude from Explorer": the path itself as a pattern, appended unless listed; a stored
  *  `exclude` that isn't a list is replaced, as an edit can't reach into it. */
-export function addExclude(root: string, relPath: string): Promise<void> {
+export function addExclude(root: string, relativePath: string): Promise<void> {
   return patch(root, (content) => {
     if (!Array.isArray(content.exclude)) {
-      return [[["exclude"], [relPath]]];
+      return [[["exclude"], [relativePath]]];
     }
-    return content.exclude.includes(relPath) ? [] : [[["exclude", content.exclude.length], relPath, true]];
+    return content.exclude.includes(relativePath) ? [] : [[["exclude", content.exclude.length], relativePath, true]];
   });
 }
 

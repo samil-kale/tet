@@ -25,17 +25,17 @@ export function useDraft(draft: TrackedActions["draft"], drafting: boolean): voi
 }
 
 export interface CommentBoxProps {
-  issue: TrackedDetail;
+  detail: TrackedDetail;
   /** Offered where the tracker has internal comments. */
   internalNotes: boolean;
   actions: TrackedActions;
   writing: TextWriting;
 }
 
-export function CommentBox({ issue, internalNotes, actions, writing }: CommentBoxProps) {
-  const { open } = issue;
-  const request = changeRequestOf(issue);
-  const noun = trackedNoun(issue);
+export function CommentBox({ detail, internalNotes, actions, writing }: CommentBoxProps) {
+  const { open } = detail;
+  const request = changeRequestOf(detail);
+  const noun = trackedNoun(detail);
   const [text, setText] = useState("");
   const [internal, setInternal] = useState(false);
   const [busy, setBusy] = useState(false);

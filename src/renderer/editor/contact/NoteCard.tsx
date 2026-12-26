@@ -12,7 +12,7 @@ import { Attachments, MessageCard, type CardProps } from "./MessageCard";
 /** Deletes the note once the user confirmed it; a notice when main refuses. */
 async function deleteNote(contactId: number, noteId: string): Promise<void> {
   const answer = await confirmed({
-    title: "Delete note",
+    title: "Delete Note",
     message: "Delete this note?",
     detail: "It is deleted for good, with its files.",
     confirmLabel: "Delete",
@@ -20,7 +20,7 @@ async function deleteNote(contactId: number, noteId: string): Promise<void> {
   if (!answer) {
     return;
   }
-  const result = await window.tet.contacts.removeNote(contactId, noteId);
+  const result = await window.tet.contacts.deleteNote(contactId, noteId);
   if (!result.ok) {
     notify("error", `Could not delete the note: ${result.error}`);
   }

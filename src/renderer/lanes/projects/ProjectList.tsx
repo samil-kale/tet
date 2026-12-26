@@ -87,7 +87,7 @@ interface ProjectListProps {
   runIn: (refKey: string) => GitRun;
   /** A command started here runs, or the first git state is still read, in any repository or worktree. */
   busy: boolean;
-  /** git creates worktrees (Requirements.worktrees); else "Add worktree" says why not. */
+  /** git creates worktrees (Requirements.worktrees); else "Add Worktree" says why not. */
   worktreesSupported: boolean;
   /** Set by the sash below the list; left out, it takes the whole lane. */
   height?: number;
@@ -165,7 +165,7 @@ export const ProjectList = memo(function ProjectList({
 
   const askRemoteUrl = async (resolved: ResolvedRef, remote: string, current: string | undefined): Promise<void> => {
     await prompt({
-      title: "Change remote URL",
+      title: "Change Remote URL",
       value: current ?? "",
       confirmLabel: "Change URL",
       ready: filled,
@@ -184,13 +184,13 @@ export const ProjectList = memo(function ProjectList({
     const count = project.worktrees.filter((worktree) => worktree.key !== undefined).length;
     if (count > 0) {
       const answer = await confirmed({
-        title: "Remove project",
+        title: "Remove Project",
         message: `Remove ${project.name}?`,
         detail:
           count === 1
             ? "Its worktree is deleted with its branch: uncommitted changes and commits only there are lost. The repository's folder stays."
             : `Its ${count} worktrees are deleted with their branches: uncommitted changes and commits only there are lost. The repository's folder stays.`,
-        confirmLabel: "Remove project",
+        confirmLabel: "Remove Project",
       });
       if (!answer) {
         return;
@@ -250,7 +250,7 @@ export const ProjectList = memo(function ProjectList({
     const own: ContextMenuEntry[] = worktree
       ? [
           {
-            label: base ? named`Merge into ${base}` : "Merge into its base",
+            label: base ? named`Merge into ${base}` : "Merge into Its Base",
             run:
               base && baseResolved && branch && !detached
                 ? () =>
@@ -262,7 +262,7 @@ export const ProjectList = memo(function ProjectList({
           SEPARATOR,
           // Run in the repository, whose state lists the worktrees.
           worktreeEntry(
-            "Rename worktree",
+            "Rename Worktree",
             undefined,
             branch ? () => void askRenameWorktree(projectId, branch, runIn(refKeyOf(projectRef(projectId)))) : undefined,
           ),
@@ -273,15 +273,15 @@ export const ProjectList = memo(function ProjectList({
       ? []
       : [
           {
-            label: web ? `View on ${hostName(web)}` : "View in browser",
+            label: web ? `View on ${hostName(web)}` : "View in Browser",
             run: web ? () => void window.tet.shell.openUrl(web) : undefined,
           },
           {
-            label: "Change remote URL...",
+            label: "Change Remote URL...",
             run: remoteName ? () => void askRemoteUrl(resolved, remoteName, remoteUrl) : undefined,
           },
           worktreeEntry(
-            "Add worktree",
+            "Add Worktree",
             worktreesSupported ? undefined : WORKTREES_NEED_GIT,
             defaultBranch ? () => void askNewWorktree(projectId, runIn(resolved.refKey), defaultBranch) : undefined,
           ),
@@ -292,7 +292,7 @@ export const ProjectList = memo(function ProjectList({
     const settings: ContextMenuEntry[] = worktree
       ? []
       : [
-          ...(project && !project.sandboxed ? [{ label: "Environment profile", entries: profileEntries(project) }] : []),
+          ...(project && !project.sandboxed ? [{ label: "Environment Profile", entries: profileEntries(project) }] : []),
           { label: "SBX Settings...", run: () => onSbxSettings(projectId) },
           SEPARATOR,
         ];
@@ -303,7 +303,7 @@ export const ProjectList = memo(function ProjectList({
       ...own,
       SEPARATOR,
       ...settings,
-      { label: worktree ? "Delete worktree..." : "Remove project", run: () => close(resolved) },
+      { label: worktree ? "Delete Worktree..." : "Remove Project", run: () => close(resolved) },
     ];
   };
 
@@ -383,7 +383,7 @@ export const ProjectList = memo(function ProjectList({
       busy={busy}
       height={height}
       actions={
-        <IconButton title="Add repository" onClick={onAdd}>
+        <IconButton title="Add Repository" onClick={onAdd}>
           <PlusIcon />
         </IconButton>
       }

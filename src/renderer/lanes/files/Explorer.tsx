@@ -280,7 +280,7 @@ export const Explorer = memo(function Explorer({
   const under = (dir: string, name: string): string => (dir ? `${dir}/${name}` : name);
 
   const askNew = async (kind: "file" | "folder", dir: string): Promise<void> => {
-    const create = kind === "file" ? window.tet.repository.createFile : window.tet.repository.createDirectory;
+    const create = kind === "file" ? window.tet.repository.createFile : window.tet.repository.createFolder;
     await askName({
       title: kind === "file" ? "New File" : "New Folder",
       detail: dir ? named`Created inside ${dir}.` : "Created at the repository root.",
@@ -305,7 +305,7 @@ export const Explorer = memo(function Explorer({
   const askDelete = async (node: TreeNode): Promise<void> => {
     const isFolder = node.children !== undefined;
     const answer = await confirmed({
-      title: isFolder ? "Delete folder" : "Delete file",
+      title: isFolder ? "Delete Folder" : "Delete File",
       message: named`Are you sure you want to delete ${node.path}?`,
       detail: "Goes to the trash and can be restored from there.",
       confirmLabel: "Delete",

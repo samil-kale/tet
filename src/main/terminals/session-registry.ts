@@ -2,7 +2,7 @@ import { errorMessage } from "../../shared/errors";
 import { type ProjectRef, refKeyOf } from "../../shared/types/project";
 import { isWorking, type LinkRef, type TabDescriptor } from "../../shared/types/terminals";
 import type { SbxLocalStore } from "../sbx/sbx-local";
-import type { ResolvedRef } from "../store/resolved-ref";
+import type { RuntimeRef } from "../store/runtime-ref";
 import type { SettingsStore } from "../store/settings";
 import { HostSetups } from "./host-setup";
 import { TrackedLinks } from "./tracked-links";
@@ -92,7 +92,7 @@ export class SessionManagerRegistry {
     }
   }
 
-  open(resolved: ResolvedRef): TabSessionManager {
+  open(resolved: RuntimeRef): TabSessionManager {
     const refKey = refKeyOf(resolved.ref);
     const existing = this.managers.get(refKey);
     if (existing) {

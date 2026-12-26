@@ -26,9 +26,9 @@ export function worktreeEntry(label: string, why: string | undefined, run: (() =
 /** Names the new branch, which names the worktree. It starts at the default branch, `base`. */
 export async function askNewWorktree(projectId: string, run: GitRun, base: string): Promise<void> {
   await askName({
-    title: "Add worktree",
+    title: "Add Worktree",
     detail: named`A new worktree starting at ${base}, in its own folder under ~/.tet/projects.`,
-    confirmLabel: "Add worktree",
+    confirmLabel: "Add Worktree",
     // The name is the branch's, so git refuses the same names here; shown at the field.
     submit: (name) =>
       run.ask(`Adding worktree ${name}...`, async () => {
@@ -42,7 +42,7 @@ export async function askNewWorktree(projectId: string, run: GitRun, base: strin
  *  the repository, whose state lists the worktrees. */
 export async function askRenameWorktree(projectId: string, branch: string, run: GitRun): Promise<void> {
   await askName({
-    title: "Rename worktree",
+    title: "Rename Worktree",
     detail: "Renames its branch. Its tabs keep running.",
     current: branch,
     confirmLabel: "Rename",
@@ -57,10 +57,10 @@ export async function askRenameWorktree(projectId: string, branch: string, run: 
  */
 export async function askDeleteWorktree(worktree: ProjectRef, branch: string, upstream: string | undefined, run: GitRun): Promise<void> {
   const answer = await confirm({
-    title: "Delete worktree",
+    title: "Delete Worktree",
     message: named`Are you sure you want to delete ${branch}?`,
     detail: "The worktree and its folder are deleted, and its terminals closed. Commits that exist only in this worktree are lost.",
-    confirmLabel: "Delete worktree",
+    confirmLabel: "Delete Worktree",
     checkboxLabel: upstream ? "Also delete on remote" : undefined,
     checkboxChecked: (await window.tet.settings.get()).git.deleteWorktreeOnRemote,
   });
@@ -81,10 +81,10 @@ export async function askDeleteWorktree(worktree: ProjectRef, branch: string, up
     () =>
       confirmedFollowUp(
         {
-          title: "Delete worktree",
+          title: "Delete Worktree",
           message: named`${branch} has uncommitted changes. Delete them too?`,
           detail: "Its changed and untracked files are lost.",
-          confirmLabel: "Delete worktree",
+          confirmLabel: "Delete Worktree",
         },
         `${branch} has uncommitted changes`,
       ),

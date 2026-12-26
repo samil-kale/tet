@@ -3,7 +3,7 @@ import { PLATFORM } from "./host-platform";
 import type { Platform } from "../../shared/platform";
 
 /**
- * What a ctrl-click or "Open in external editor" may hand the OS (`shell:open-url`, `shell:open-file`,
+ * What a ctrl-click or "Open in External Editor" may hand the OS (`shell:open-url`, `shell:open-file`,
  * `shell:open-file-externally` in ipc/shell.ts). All end in ShellExecute, `open` or `xdg-open`, which
  * run a program as readily as they show a page, so terminal output an agent printed, or a file of a
  * cloned repository, must not reach them unchecked.

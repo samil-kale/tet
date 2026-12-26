@@ -90,13 +90,13 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
       if (
         opened > 0 &&
         !(await confirmed({
-          title: "Close tab",
+          title: "Close Tab",
           message:
             opened === 1
               ? "This session is open in a terminal. Close its tab?"
               : `${opened} sessions are open in a terminal. Close their tabs?`,
           detail: "Closing the tab deletes the session.",
-          confirmLabel: opened === 1 ? "Delete session" : "Delete sessions",
+          confirmLabel: opened === 1 ? "Delete Session" : "Delete Sessions",
         }))
       ) {
         return;
@@ -149,7 +149,7 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
    *  (handPaths says the mount or its refusal as a notice); nothing is typed into the tab. */
   const mountPath = useCallback(
     async (tabId: string, kind: "file" | "folder") => {
-      const title = `Mount a ${kind} into the sandbox`;
+      const title = `Mount a ${kind === "file" ? "File" : "Folder"} into the Sandbox`;
       const picked = await (kind === "file"
         ? window.tet.projects.pickFile(title, [folder])
         : window.tet.projects.pickDirectory(title, [folder]));
@@ -185,7 +185,7 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
   const askRename = useCallback(
     async (tab: TabDescriptor) => {
       await askName({
-        title: "Rename session",
+        title: "Rename Session",
         current: tab.title,
         confirmLabel: "Rename",
         maxLength: MAX_TITLE_LENGTH,
@@ -223,7 +223,7 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
           archive: { label: "Archive", run: withSession && (() => archiveTab(tabId)) },
           ...(handOverAgents.length > 0 && {
             handOver: {
-              label: "Hand over to",
+              label: "Hand Over To",
               entries: withSession && handOverAgents.map((agent) => agentEntry(agent, () => void handOver(tabId, agent.id))),
             },
           }),

@@ -5,7 +5,7 @@ import type { ActionResult } from "../../shared/types/action";
 import type { ProjectRef } from "../../shared/types/project";
 import type { HandoverResult, LinkRef, LinkResult, TabDescriptor } from "../../shared/types/terminals";
 import { effectivePrompt } from "../../shared/prompts";
-import { notOpenMessage } from "../store/resolved-ref";
+import { notOpenMessage } from "../store/runtime-ref";
 import type { IpcDeps } from "./deps";
 
 /** The tabs: the terminals themselves, plus what only the renderer knows about its editor
@@ -65,7 +65,7 @@ export function registerTerminalsIpc({
   );
 
   handle(
-    "tabs:handover",
+    "tabs:hand-over",
     async (_event, ref: ProjectRef, tabId: string, agentId: AgentId): Promise<HandoverResult> =>
       (await tabManagers.get(ref)?.handOver(tabId, agentId)) ?? { ok: false, error: notOpenMessage(store, ref) },
   );

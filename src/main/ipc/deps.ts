@@ -12,7 +12,7 @@ import type { TrackedDeps } from "../issues";
 import type { ProjectDeps } from "../projects";
 import type { ProjectStore } from "../store/project-store";
 import type { AccountStore } from "../providers/accounts";
-import type { RepoCache } from "../providers/repo-cache";
+import type { RepositoryCache } from "../providers/repository-cache";
 import type { SbxAccountStore } from "../sbx/sbx-accounts";
 import type { SandboxChannel } from "../sbx/sbx-status";
 import type { SbxLocalStore } from "../sbx/sbx-local";
@@ -25,7 +25,7 @@ export interface IpcDeps {
   store: ProjectStore;
   settings: SettingsAccess;
   accounts: AccountStore;
-  repoCache: RepoCache;
+  repositoryCache: RepositoryCache;
   /** The logins typed into TET for git hosts without a credential helper. */
   logins: GitLoginStore;
   sbxLocal: SbxLocalStore;

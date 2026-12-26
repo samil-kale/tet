@@ -32,7 +32,7 @@ function SuggesterRow({ entry, name, drag, onChange, hold }: SuggesterRowProps) 
           picked: another machine may offer it. */}
       <Dropdown value={offered ? entry.model : ""} options={options} onChange={(model) => onChange({ ...entry, model })} />
       <RowMark title={error} />
-      <IconButton title={entry.enabled ? "Switch off" : "Switch on"} onClick={() => onChange({ ...entry, enabled: !entry.enabled })}>
+      <IconButton title={entry.enabled ? "Switch Off" : "Switch On"} onClick={() => onChange({ ...entry, enabled: !entry.enabled })}>
         {entry.enabled ? <PowerIcon /> : <PowerOffIcon />}
       </IconButton>
     </EditRow>

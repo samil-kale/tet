@@ -86,7 +86,7 @@ export const ArchiveList = memo(function ArchiveList({ resolved, shown, onOpenTa
 
   const askRename = async (tab: TabDescriptor): Promise<void> => {
     await askName({
-      title: "Rename session",
+      title: "Rename Session",
       current: tab.title,
       confirmLabel: "Rename",
       maxLength: MAX_TITLE_LENGTH,
@@ -96,7 +96,7 @@ export const ArchiveList = memo(function ArchiveList({ resolved, shown, onOpenTa
 
   const askDelete = async (tab: TabDescriptor): Promise<void> => {
     const answer = await confirmed({
-      title: "Delete session",
+      title: "Delete Session",
       message: `Delete "${labelOf(tab)}"?`,
       detail: `The ${agentName(agents, tab.agentId)} session is deleted for good.`,
       confirmLabel: "Delete",
@@ -137,10 +137,10 @@ export const ArchiveList = memo(function ArchiveList({ resolved, shown, onOpenTa
                   <span className="list-label">{labelOf(tab)}</span>
                   {lastActive(tab)}
                 </span>
-                <IconButton title="Reopen session" isolated onClick={() => void reopen(tab)}>
+                <IconButton title="Reopen Session" isolated onClick={() => void reopen(tab)}>
                   <ReopenIcon />
                 </IconButton>
-                <IconButton title="Delete session..." isolated onClick={() => void askDelete(tab)}>
+                <IconButton title="Delete Session..." isolated onClick={() => void askDelete(tab)}>
                   <CloseIcon />
                 </IconButton>
               </div>

@@ -45,7 +45,7 @@ const NEW_ISSUE_BOX_HEIGHT = 220;
 
 interface NewIssue {
   title: string;
-  body: string;
+  description: string;
   confidential: boolean;
 }
 
@@ -76,8 +76,8 @@ function NewIssueFields({
             <div className="tracked-card-edit">
               <TextBox
                 label="Description"
-                value={value.body}
-                onChange={(body) => onChange((current) => ({ ...current, body }))}
+                value={value.description}
+                onChange={(description) => onChange((current) => ({ ...current, description }))}
                 disabled={busy}
                 writing={{ rendering, upload: undefined, accept: undefined }}
                 height={NEW_ISSUE_BOX_HEIGHT}
@@ -200,7 +200,7 @@ export const IssueList = memo(function IssueList({
 
   const askSource = async (): Promise<void> => {
     await prompt({
-      title: "Issue source",
+      title: "Issue Source",
       detail: "Leave empty to show the issues of this repository itself.",
       confirmLabel: "Save",
       value: source ?? "",
@@ -216,21 +216,21 @@ export const IssueList = memo(function IssueList({
     }
     const rendering: TextRendering = {
       provider: tracker.provider,
-      issueUrl: newIssueUrl(tracker.provider, tracker.url),
+      trackedUrl: newIssueUrl(tracker.provider, tracker.url),
       loadImage: (image) => loadProjectTrackedImage(projectId, "issue", image),
       openFile: (path) => onOpenFile(resolved.ref, path),
       openLink: (url) => void openProjectIssueLink(projectId, url),
     };
     let created: number | undefined;
     await prompt<NewIssue>({
-      title: "New issue",
+      title: "New Issue",
       className: "new-issue-dialog",
       confirmLabel: "Create",
-      value: { title: "", body: "", confidential: false },
+      value: { title: "", description: "", confidential: false },
       ready: (value) => filled(value.title),
       render: (fields) => <NewIssueFields {...fields} rendering={rendering} confidentialIssues={tracker.confidentialIssues} />,
-      submit: async ({ title: typed, body, confidential }) => {
-        const result = await write(() => window.tet.issues.create(projectId, typed.trim(), body, confidential));
+      submit: async ({ title: typed, description, confidential }) => {
+        const result = await write(() => window.tet.issues.create(projectId, typed.trim(), description, confidential));
         if (result.ok) {
           created = result.number;
         }
@@ -313,12 +313,12 @@ export const IssueList = memo(function IssueList({
               <ListCheckIcon />
             </IconButton>
             {worktree === undefined && (
-              <IconButton title="Issue source..." onClick={() => void askSource()}>
+              <IconButton title="Issue Source..." onClick={() => void askSource()}>
                 <LinkIcon />
               </IconButton>
             )}
             {result?.noAccount === true && (
-              <IconButton title="Add account..." onClick={onOpenAccounts}>
+              <IconButton title="Add Account..." onClick={onOpenAccounts}>
                 <UserPlusIcon />
               </IconButton>
             )}

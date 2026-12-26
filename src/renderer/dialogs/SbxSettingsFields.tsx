@@ -445,7 +445,7 @@ export function SbxSettingsFields({
                   <div className="sbx-skills-folder">
                     <PathInput
                       value={folder}
-                      pickTitle="Bring skills from a folder"
+                      pickTitle="Bring Skills from a Folder"
                       onChange={setSkillsFolder}
                       pickedOnly
                       placeholder="No folder chosen"
@@ -505,7 +505,7 @@ export function SbxSettingsFields({
           <EditRow
             key={row.id}
             mark={problemOf(problems, "paths", row.path)}
-            remove="Remove path"
+            remove="Remove Path"
             onRemove={() => update("paths", (paths) => without(paths, row.id))}
           >
             {/* Plain text: the path is what the picker returned. */}
@@ -522,11 +522,11 @@ export function SbxSettingsFields({
         add={
           // Two "+ Add", as `addPath` says.
           <FieldRow>
-            <ActionLink onClick={() => void addPath(window.tet.projects.pickDirectory("Allow a folder in the sandbox", [projectPath]))}>
-              + Add folder
+            <ActionLink onClick={() => void addPath(window.tet.projects.pickDirectory("Allow a Folder in the Sandbox", [projectPath]))}>
+              + Add Folder
             </ActionLink>
-            <ActionLink onClick={() => void addPath(window.tet.projects.pickFile("Allow a file in the sandbox", [projectPath]))}>
-              + Add file
+            <ActionLink onClick={() => void addPath(window.tet.projects.pickFile("Allow a File in the Sandbox", [projectPath]))}>
+              + Add File
             </ActionLink>
           </FieldRow>
         }

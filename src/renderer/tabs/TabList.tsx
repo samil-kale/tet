@@ -193,7 +193,7 @@ export const TabList = memo(function TabList({
         actions={
           <MenuButton
             className="icon-button"
-            title="New tab"
+            title="New Tab"
             entries={agents.map((agent) => agentEntry(agent, () => onNewTab(agent.id)))}
             menuClassName="new-tab-menu"
             endsAtX

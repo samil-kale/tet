@@ -90,7 +90,7 @@ export async function askContactEdits(contact: Contact): Promise<void> {
     },
     submit: async ({ name, company, notes, addresses }) => {
       const typed = addresses.flatMap((address, at) => (address.text.trim() === shown[at].text ? [] : [at]));
-      const result = await window.tet.contacts.edit(contact.id, {
+      const result = await window.tet.contacts.saveEdit(contact.id, {
         name,
         company,
         notes: notes.trim(),

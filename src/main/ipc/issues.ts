@@ -58,9 +58,9 @@ export function registerIssuesIpc({
 
   handle(
     "issues:create",
-    async (_event, projectId: string, title: string, body: string, confidential: boolean): Promise<IssueCreateResult> => {
+    async (_event, projectId: string, title: string, description: string, confidential: boolean): Promise<IssueCreateResult> => {
       try {
-        return { ok: true, number: await issues.create(projectId, title, body, confidential) };
+        return { ok: true, number: await issues.create(projectId, title, description, confidential) };
       } catch (error) {
         return failure(error);
       }

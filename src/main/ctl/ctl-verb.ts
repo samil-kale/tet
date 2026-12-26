@@ -51,14 +51,14 @@ import type { HandoverResult, LinkRef, LinkedSession, LinkResult, TabDescriptor,
 import type { AgentDefinition } from "../agents/agent";
 import type { IssueTrackerInfo, TrackedOption } from "../../shared/types/providers";
 import type { ListPage } from "../providers/provider";
-import type { SbxAccess } from "../sbx/sbx-access";
+import type { SbxOperations } from "../sbx/sbx-operations";
 import type { HookOutcome } from "../terminals/session-manager";
 import type { InspectedTab } from "../../shared/types/terminals";
 import type { CallerSide } from "./caller-side";
 import type { EnvStore } from "../store/environment";
 import type { EnvRequests } from "./env-requests";
 import type { ProjectLookup } from "../store/project-store";
-import { notOpenMessage, PROJECT_NOT_FOUND } from "../store/resolved-ref";
+import { notOpenMessage, PROJECT_NOT_FOUND } from "../store/runtime-ref";
 import type { SettingsAccess } from "../store/settings";
 
 /** What a verb is made of, shared by ctl-server.ts and the verb files beside it: the handler,
@@ -252,7 +252,7 @@ export interface IssueOps {
   /** Those changed since their tab last showed them (`isUnread`), among the section's first list. */
   unread(projectId: string): Promise<Issue[]>;
   /** A new issue, answered by its number. */
-  create(projectId: string, title: string, body: string, confidential: boolean): Promise<number>;
+  create(projectId: string, title: string, description: string, confidential: boolean): Promise<number>;
   delete(projectId: string, number: number): Promise<void>;
   /** Answers the Markdown that shows the file in an issue's text. */
   upload(projectId: string, name: string, bytes: Buffer<ArrayBuffer>): Promise<string>;
@@ -306,7 +306,7 @@ export interface ContactOps {
   /** Answers the id of the contact created. */
   create(contact: NewContact): Promise<number>;
   /** Its messages until `at` counted as seen. */
-  markRead(contactId: number, at: number): Promise<void>;
+  markSeen(contactId: number, at: number): Promise<void>;
   /** The message marked done, or no longer. */
   setDone(contactId: number, messageId: string, done: boolean): Promise<void>;
   /** Answers the id of the note posted among the contact's messages. */
@@ -428,8 +428,8 @@ export interface ControlDeps {
   /** main.ts's, shared with ipc/environment.ts. */
   environment: Pick<EnvStore, "change" | "profile" | "profiles" | "remove">;
   envRequests: Pick<EnvRequests, "ask">;
-  /** sbx-access.ts's, built in main.ts. */
-  sbx: SbxAccess;
+  /** sbx-operations.ts's, built in main.ts. */
+  sbx: SbxOperations;
 }
 
 /** The slice of TabSessionManager the verbs use. */

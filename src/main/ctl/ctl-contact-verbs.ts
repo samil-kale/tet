@@ -173,7 +173,7 @@ export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: Owne
       // As its tab marks it: until its newest message.
       if (contact.last) {
         const { at } = contact.last;
-        await refusable(() => deps.contacts.markRead(contact.id, at));
+        await refusable(() => deps.contacts.markSeen(contact.id, at));
       }
       return { result: { seen: contact.id } };
     },

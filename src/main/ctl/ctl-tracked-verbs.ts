@@ -254,11 +254,11 @@ export function trackedVerbs(kind: TrackedKind, deps: ControlDeps, refFrom: RefF
       const change: TrackedChange = {
         ...(title === undefined ? {} : { title }),
         // Empty is a text too: it empties its own.
-        ...(typeof args.body === "string" ? { body: args.body } : {}),
+        ...(typeof args.description === "string" ? { description: args.description } : {}),
         ...(state === undefined ? {} : { state }),
       };
       if (Object.keys(change).length === 0) {
-        throw new ControlError("bad_args", "nothing to change: pass --title, --body or --state");
+        throw new ControlError("bad_args", "nothing to change: pass --title, --description or --state");
       }
       return refusable(async () => {
         await ops.update(project.id, number, change);

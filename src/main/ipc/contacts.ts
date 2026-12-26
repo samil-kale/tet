@@ -20,7 +20,7 @@ import {
   addMailAddress,
   createContact,
   createContactIssue,
-  editContact,
+  saveContactEdit,
   mergeContacts,
   sendContactToAgent,
   sendContactToSession,
@@ -55,13 +55,13 @@ export function registerContactsIpc({
     }
   });
   handle("contacts:create", (_event, contact: NewContact) => createContact(deps, contact));
-  handle("contacts:edit", (_event, contactId: number, edit: ContactEdit) => editContact(deps, contactId, edit));
+  handle("contacts:save-edit", (_event, contactId: number, edit: ContactEdit) => saveContactEdit(deps, contactId, edit));
   handle("contacts:send", (_event, contactId: number, message: OutgoingMessage) => attempt(() => contacts.send(contactId, message)));
   handle("contacts:add-note", (_event, contactId: number, note: NewNote) => attempt(() => contacts.addNote(contactId, note)));
   handle("contacts:edit-note", (_event, contactId: number, noteId: string, text: string) =>
     attempt(() => contacts.editNote(contactId, noteId, text)),
   );
-  handle("contacts:remove-note", (_event, contactId: number, noteId: string) => attempt(() => contacts.removeNote(contactId, noteId)));
+  handle("contacts:delete-note", (_event, contactId: number, noteId: string) => attempt(() => contacts.deleteNote(contactId, noteId)));
   handle("contacts:react", (_event, contactId: number, messageId: string, emoji: string) =>
     attempt(() => contacts.react(contactId, messageId, emoji)),
   );
@@ -74,8 +74,8 @@ export function registerContactsIpc({
   handle("contacts:create-issue", (_event, ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) =>
     createContactIssue(deps, ref, contactId, messageId, agentId),
   );
-  on("contacts:mark-read", (_event, contactId: number, at: number) => {
-    contacts.markRead(contactId, at).catch((error: unknown) => logError("could not mark a contact read", error));
+  on("contacts:mark-seen", (_event, contactId: number, at: number) => {
+    contacts.markSeen(contactId, at).catch((error: unknown) => logError("could not mark a contact read", error));
   });
   handle("contacts:set-done", (_event, contactId: number, messageId: string, done: boolean) =>
     attempt(() => contacts.setDone(contactId, messageId, done)),

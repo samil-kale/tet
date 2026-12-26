@@ -3,7 +3,7 @@ import * as path from "node:path";
 import { describe, it } from "node:test";
 import { claudeAgent } from "../../src/main/agents/claude";
 import { SbxLocalStore } from "../../src/main/sbx/sbx-local";
-import type { ResolvedRef } from "../../src/main/store/resolved-ref";
+import type { RuntimeRef } from "../../src/main/store/runtime-ref";
 import { SettingsStore } from "../../src/main/store/settings";
 import { EMPTY_SBX_SETTINGS } from "../../src/shared/types/sbx";
 import type { NoticeSeverity } from "../../src/shared/types/app";
@@ -14,7 +14,7 @@ import { tempDir } from "../helpers";
 
 /** terminals/place-resolver.ts: where a start runs a tab, and what it says where it runs it nowhere. */
 
-const AT: ResolvedRef = { ref: { projectId: "p" }, path: path.join("projects", "repo"), name: () => "repo" };
+const AT: RuntimeRef = { ref: { projectId: "p" }, path: path.join("projects", "repo"), name: () => "repo" };
 
 /** What sbx and tet.json answer, recording the sandboxes started ahead of the check. */
 function sbxAnswering(enabled: boolean, notReady?: string): { reads: PlaceReads; warmed: string[] } {

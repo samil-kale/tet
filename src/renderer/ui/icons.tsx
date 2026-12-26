@@ -602,7 +602,7 @@ export function AnnotateIcon(props: IconProps) {
   return <Lucide {...props} icon={Highlighter} extent={18} cx={12.5} />;
 }
 
-/** A terminal's bar's "Hand over to": Lucide's `forward`, drawn larger than Lucide's own, which fills
+/** A terminal's bar's "Hand Over To": Lucide's `forward`, drawn larger than Lucide's own, which fills
  *  little of its grid: as wide as the cap on a long icon lets it. */
 export function HandOverIcon(props: IconProps) {
   return <Lucide {...props} icon={Forward} extent={16.6} />;

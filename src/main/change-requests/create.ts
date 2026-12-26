@@ -24,7 +24,7 @@ import { suggestChangeRequest as suggestText } from "../agents/suggest";
 import { git } from "../git/git-client";
 import { hostProvider, NoAccountError, onHost, parseRemoteUrl, WRITE_HANDS_OVER, type TrackerAccounts } from "../providers/tracker";
 import type { GitProvider, Tracker } from "../providers/provider";
-import { notOpenMessage } from "../store/resolved-ref";
+import { notOpenMessage } from "../store/runtime-ref";
 import type { ProjectStore } from "../store/project-store";
 import type { SettingsAccess } from "../store/settings";
 import { logFailure } from "../util/json-file";
@@ -234,7 +234,7 @@ export async function createChangeRequest(
           head: target.head,
           base: target.into,
           title,
-          body: description,
+          description,
           draft,
           deleteSourceBranch,
         });

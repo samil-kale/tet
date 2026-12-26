@@ -12,7 +12,7 @@ import { useWindowDrawn } from "./ui/use-window-drawn";
  */
 export function Startup() {
   const [requirements, setRequirements] = useState<Requirements | null>(null);
-  /** Why the last check failed (opening the stored projects threw): "Check again" runs it anew. */
+  /** Why the last check failed (opening the stored projects threw): "Check Again" runs it anew. */
   const [failure, setFailure] = useState<string | undefined>();
   const { busy, run } = useBusy(true);
 

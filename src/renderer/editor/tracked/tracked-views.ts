@@ -337,7 +337,7 @@ export function withChange(detail: TrackedDetail, change: TrackedChange): Tracke
   const changed = {
     ...detail,
     title: change.title ?? detail.title,
-    body: change.body ?? detail.body,
+    description: change.description ?? detail.description,
     open: change.state === undefined ? detail.open : change.state === "open",
   };
   if (!isChangeRequest(changed) || change.state === undefined) {

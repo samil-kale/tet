@@ -47,7 +47,7 @@ import {
   sessionMountSpecs,
   worktreeMountSpecs,
   type SandboxPaths,
-  type SbxSessionMount,
+  type HostSessionMount,
 } from "./sbx-mounts";
 
 /**
@@ -539,7 +539,7 @@ interface SbxRunRequest {
   /** The variables of the account passed on (SbxLocalStore.accountHost), by name; empty without one. */
   account: Readonly<Record<string, string>>;
   /** Where this agent's sessions land on the host; created if missing, rw, re-applied per spawn. */
-  sessionMounts?: SbxSessionMount[];
+  sessionMounts?: HostSessionMount[];
   /** Setup output, forwarded live to the tab (see `RunOptions.onData`). */
   onData?: OnData;
 }

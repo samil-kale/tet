@@ -97,7 +97,7 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
   const [accounts, setAccounts] = useState<AccountRow[]>([]);
   /** Who sbx says is signed in, however it happened. */
   const [signedInUser, setSignedInUser] = useState<string | undefined>(undefined);
-  /** A sign-in, sign-out or "Check again" running, and the check after it (`recheck`). */
+  /** A sign-in, sign-out or "Check Again" running, and the check after it (`recheck`). */
   const { busy: rechecking, run: runRecheck } = useBusy();
   /** A token's sign-in running: `sbx login` switches the machine's account and the token is kept
    *  after it, whatever a kill cut short, so Cancel waits for it (`holding`). */
@@ -121,7 +121,7 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
   /** The saved settings and tokens are read once: a check after signing in keeps the edits. */
   const loadedOnce = useRef(false);
 
-  /** Installed → saved settings → signed in → policy, on mount and "Check again"; again after a
+  /** Installed → saved settings → signed in → policy, on mount and "Check Again"; again after a
    *  sign-in or sign-out, as the policy and its blockers are the account's. One status call answers
    *  the first three; setting the policy asks again. */
   const setup = async (): Promise<void> => {
@@ -190,7 +190,7 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
 
   useEffect(() => {
     void setup();
-    // Once; "Check again" reruns it. `setup` is remade every render, so naming it would loop.
+    // Once; "Check Again" reruns it. `setup` is remade every render, so naming it would loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -260,7 +260,7 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
     setAccountError(undefined);
   });
 
-  /** "Check again", or after a sign-in or sign-out (`run`), whatever its outcome: the policy and
+  /** "Check Again", or after a sign-in or sign-out (`run`), whatever its outcome: the policy and
    *  its blockers are the account's, and a sign-in whose token could not be kept went through. */
   const recheck = (run?: () => Promise<void>): Promise<void> =>
     runRecheck(async () => {
@@ -293,10 +293,10 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
     });
   const signOut = async (): Promise<void> => {
     const answer = await confirmed({
-      title: "Sign out of Docker",
+      title: "Sign Out of Docker",
       message: "Sign out of Docker?",
       detail: "Every running sandbox stops, in every project.",
-      confirmLabel: "Sign out",
+      confirmLabel: "Sign Out",
     });
     if (!answer) {
       return;
@@ -367,7 +367,7 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
       abort={window.tet.sbx.cancelSetup}
       actions={
         phase.kind === "not-installed" || phase.kind === "blocked" || phase.kind === "failed"
-          ? [{ label: "Check again", disabled: busy, run: () => void recheck() }]
+          ? [{ label: "Check Again", disabled: busy, run: () => void recheck() }]
           : []
       }
       primary={showsAccount ? { label: "Save", blocked, disabled: busy, run: () => void save() } : undefined}

@@ -1,4 +1,4 @@
-import type { TrackedEvent, TrackedNote, ReviewThread } from "../../../shared/types/providers";
+import type { TrackedEvent, TrackedComment, ReviewThread } from "../../../shared/types/providers";
 
 /** One actor's changes of assignees or labels this close together read as one line. */
 const CONSOLIDATION_WINDOW_MS = 10 * 60 * 1000;
@@ -14,7 +14,7 @@ export type ThreadEvent =
   | (Happened & { kind: "assignees"; assigned: string[]; unassigned: string[] })
   | (Happened & { kind: "labels"; added: string[]; removed: string[] });
 
-export type ThreadEntry = { note: TrackedNote } | { event: ThreadEvent } | { review: ReviewThread };
+export type ThreadEntry = { comment: TrackedComment } | { event: ThreadEvent } | { review: ReviewThread };
 
 function withName(names: string[], name: string): string[] {
   return names.includes(name) ? names : [...names, name];
@@ -73,16 +73,16 @@ function shown(event: TrackedEvent): ThreadEvent {
 
 /** An issue's comments and events, and a change request's review threads at their first comment, in
  *  the order they happened; a comment made with a change, at the same moment, comes first. */
-export function trackedThread(notes: TrackedNote[], events: TrackedEvent[], reviews: ReviewThread[] = []): ThreadEntry[] {
+export function trackedThread(comments: TrackedComment[], events: TrackedEvent[], reviews: ReviewThread[] = []): ThreadEntry[] {
   const happened = [
-    ...notes.map((note) => ({ at: note.createdAt, note })),
+    ...comments.map((comment) => ({ at: comment.createdAt, comment })),
     ...reviews.map((review) => ({ at: review.comments[0].createdAt, review })),
     ...events.map((event) => ({ at: event.createdAt, event })),
   ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const thread: ThreadEntry[] = [];
   for (const entry of happened) {
-    if ("note" in entry) {
-      thread.push({ note: entry.note });
+    if ("comment" in entry) {
+      thread.push({ comment: entry.comment });
       continue;
     }
     if ("review" in entry) {

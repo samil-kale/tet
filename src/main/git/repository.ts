@@ -35,18 +35,9 @@ import type {
 } from "../../shared/types/git";
 import type { ProjectRef } from "../../shared/types/project";
 import { PROJECT_FILE } from "../store/tet-json";
-import type { ResolvedRef } from "../store/resolved-ref";
+import type { RuntimeRef } from "../store/runtime-ref";
 import { worktreeKeyOf as projectWorktreeKey } from "../store/project-dirs";
-import {
-  createDirectory,
-  createFile,
-  deletePath,
-  listExplorer,
-  OUTSIDE_REPOSITORY,
-  renamePath,
-  resolveInside,
-  searchFiles,
-} from "./explorer";
+import { createFolder, createFile, deletePath, listExplorer, OUTSIDE_REPOSITORY, renamePath, resolveInside, searchFiles } from "./explorer";
 import { MAX_EDIT_BYTES } from "./explorer-read";
 import { git } from "./git-client";
 import { forgetIgnored, invalidateIgnored, listIgnored } from "./ignored";
@@ -252,7 +243,7 @@ export class Repository {
 
   constructor(
     /** The repository or worktree it reads and runs git in. */
-    readonly at: ResolvedRef,
+    readonly at: RuntimeRef,
     /** TET's key of a worktree of this repository, by its path (project-dirs.ts's worktreeKeyOf). */
     private readonly worktreeKeyOf: (worktreePath: string) => string | undefined,
     /** The logins for the remotes, typed or kept (`network`). */
@@ -884,8 +875,8 @@ export class Repository {
     return createFile(this.at.path, filePath);
   }
 
-  createDirectory(dirPath: string): Promise<ActionResult> {
-    return createDirectory(this.at.path, dirPath);
+  createFolder(dirPath: string): Promise<ActionResult> {
+    return createFolder(this.at.path, dirPath);
   }
 
   deletePath(filePath: string): Promise<ActionResult> {
@@ -1271,7 +1262,7 @@ export class RepositoryManager {
     private readonly callbacks: RepositoryManagerCallbacks,
   ) {}
 
-  open(resolved: ResolvedRef): Repository {
+  open(resolved: RuntimeRef): Repository {
     const { ref } = resolved;
     const existing = this.repositories.get(refKeyOf(ref));
     if (existing) {

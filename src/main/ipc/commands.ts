@@ -4,7 +4,7 @@ import type { ActionResult } from "../../shared/types/action";
 import type { ProjectCommand, ProjectRef } from "../../shared/types/project";
 import type { TabDescriptor } from "../../shared/types/terminals";
 import { readCommands, writeCommands } from "../store/tet-json";
-import { PROJECT_NOT_FOUND } from "../store/resolved-ref";
+import { PROJECT_NOT_FOUND } from "../store/runtime-ref";
 import type { IpcDeps } from "./deps";
 
 /** The project's saved commands (tet.json), and running one in a tab of its own. */

@@ -5,6 +5,7 @@ import {
   type ChangeRequestDetail,
   changeRequestName,
   type ChangeRequestReviewer,
+  titleCased,
 } from "../../../shared/types/providers";
 import { confirmed } from "../../ui/Dialog";
 import { CheckIcon, ChevronIcon, CloseIcon } from "../../ui/icons";
@@ -15,7 +16,7 @@ import type { TrackedActions } from "./tracked-actions";
 export function confirmMerge(request: ChangeRequestDetail, whenChecksPass: boolean): Promise<boolean> {
   const { kind, status } = request;
   return confirmed({
-    title: whenChecksPass ? `Set ${kind.noun} to auto-merge` : `Merge ${kind.noun}`,
+    title: whenChecksPass ? `Set ${titleCased(kind.noun)} to Auto-Merge` : `Merge ${titleCased(kind.noun)}`,
     message: whenChecksPass
       ? named`Merge ${changeRequestName(kind, request.number)} into ${status.base} once nothing is outstanding?`
       : named`Merge ${changeRequestName(kind, request.number)} into ${status.base}?`,

@@ -220,9 +220,9 @@ export interface TETApi {
     /** The remote tab's group filter; "" (all) is a choice too. */
     setNamespace: (accountId: string, namespace: string) => Promise<void>;
     /** Most recently active first. */
-    repos: (accountId: string) => Promise<ListRepositoriesResult>;
+    repositories: (accountId: string) => Promise<ListRepositoriesResult>;
     /** The last listing kept for the account, possibly stale; undefined when none was fetched yet. */
-    cachedRepos: (accountId: string) => Promise<RemoteRepository[] | undefined>;
+    cachedRepositories: (accountId: string) => Promise<RemoteRepository[] | undefined>;
   };
   issues: {
     /** At least the first `limit`, newest first, from the project's tracker; from `after` (a list's
@@ -232,7 +232,7 @@ export interface TETApi {
      *  differs from the `latest` of the list shown. */
     latest: (projectId: string, filter: IssueFilter) => Promise<IssueLatestResult>;
     filterOptions: (projectId: string) => Promise<TrackedFilterOptions>;
-    create: (projectId: string, title: string, body: string, confidential: boolean) => Promise<IssueCreateResult>;
+    create: (projectId: string, title: string, description: string, confidential: boolean) => Promise<IssueCreateResult>;
     /** For good, with its comments. */
     delete: (projectId: string, number: number) => Promise<ActionResult>;
     upload: (projectId: string, name: string, dataBase64: string) => Promise<IssueUploadResult>;
@@ -386,7 +386,7 @@ export interface TETApi {
     /** With parent directories — the Explorer's "New File...". */
     createFile: (ref: ProjectRef, path: string) => Promise<ActionResult>;
     /** The Explorer's "New Folder...". */
-    createDirectory: (ref: ProjectRef, path: string) => Promise<ActionResult>;
+    createFolder: (ref: ProjectRef, path: string) => Promise<ActionResult>;
     /** To the trash — the Explorer's "Delete...". */
     deletePath: (ref: ProjectRef, path: string) => Promise<ActionResult>;
     /** The Explorer's "Rename...". */
@@ -550,9 +550,9 @@ export interface TETApi {
     create: (contact: NewContact) => Promise<ContactCreated>;
     /** The contact as the user edited it, all of it or nothing; refused at the address that is none, or
      *  is a contact's already. */
-    edit: (contactId: number, edit: ContactEdit) => Promise<ContactEdited>;
+    saveEdit: (contactId: number, edit: ContactEdit) => Promise<ContactEdited>;
     /** The user saw the contact's messages up to `at`. */
-    markRead: (contactId: number, at: number) => void;
+    markSeen: (contactId: number, at: number) => void;
     /** The message marked done, or no longer; refused for one no longer kept. */
     setDone: (contactId: number, messageId: string, done: boolean) => Promise<ActionResult>;
     /** Sends the user's message to the contact's address; refused where the channel did not take it. */
@@ -562,7 +562,7 @@ export interface TETApi {
     /** The note's text changed, its files left; refused where nothing would be left of it. */
     editNote: (contactId: number, noteId: string, text: string) => Promise<ActionResult>;
     /** The note deleted for good, its files with it. */
-    removeNote: (contactId: number, noteId: string) => Promise<ActionResult>;
+    deleteNote: (contactId: number, noteId: string) => Promise<ActionResult>;
     /** Sends the user's reaction to the WhatsApp message, in place of the one before, "" taking it back;
      *  refused where WhatsApp did not take it. */
     react: (contactId: number, messageId: string, emoji: string) => Promise<ActionResult>;

@@ -25,7 +25,7 @@ import {
   assigneesOf,
   toPullRequestEvents,
   toPullRequestFields,
-  toNote,
+  toComment,
   reviewNotes,
   toReviewThreads,
   checkListOf,
@@ -70,7 +70,7 @@ export const githubChangeRequests: GitProviderChangeRequests = {
     return ownPullRequest(found, path);
   },
 
-  async create({ host, token, path }, { head, base, title, body, draft }) {
+  async create({ host, token, path }, { head, base, title, description: body, draft }) {
     const send = sender(host, token);
     const { id } = await repositoryIds(send, path);
     const { pullRequest } = await mutate<{ pullRequest: { number: number; url: string } }>(
@@ -201,8 +201,8 @@ export const githubChangeRequests: GitProviderChangeRequests = {
       ]),
       events: toPullRequestEvents(items),
       fields: toPullRequestFields(found),
-      body: found.body,
-      notes: [...comments.map(toNote), ...reviewNotes(items)],
+      description: found.body,
+      comments: [...comments.map(toComment), ...reviewNotes(items)],
       reviewThreads: toReviewThreads(threads),
       status: {
         checks: checkListOf(rollup),
@@ -243,7 +243,7 @@ export const githubChangeRequests: GitProviderChangeRequests = {
 
   setField: pullRequestFields.setField,
 
-  async update({ host, token, path }, number, { title, body, state }) {
+  async update({ host, token, path }, number, { title, description: body, state }) {
     const send = sender(host, token);
     const { id } = await readPullRequestNode(send, path, number);
     await mutate(send, updatePullRequestWrite({ pullRequestId: id, title, body, state: state && githubState(state) }));

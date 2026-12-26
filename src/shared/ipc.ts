@@ -55,8 +55,8 @@ export interface InvokeChannels {
   "providers:add-account": TETApi["providers"]["addAccount"];
   "providers:remove-account": TETApi["providers"]["removeAccount"];
   "providers:set-namespace": TETApi["providers"]["setNamespace"];
-  "providers:repos": TETApi["providers"]["repos"];
-  "providers:cached-repos": TETApi["providers"]["cachedRepos"];
+  "providers:repositories": TETApi["providers"]["repositories"];
+  "providers:cached-repositories": TETApi["providers"]["cachedRepositories"];
   "issues:list": TETApi["issues"]["list"];
   "issues:latest": TETApi["issues"]["latest"];
   "issues:filter-options": TETApi["issues"]["filterOptions"];
@@ -121,7 +121,7 @@ export interface InvokeChannels {
   "repository:discard": TETApi["repository"]["discard"];
   "repository:ignore": TETApi["repository"]["ignore"];
   "repository:create-file": TETApi["repository"]["createFile"];
-  "repository:create-directory": TETApi["repository"]["createDirectory"];
+  "repository:create-folder": TETApi["repository"]["createFolder"];
   "repository:delete-path": TETApi["repository"]["deletePath"];
   "repository:rename-path": TETApi["repository"]["renamePath"];
   "repository:add-folder": TETApi["repository"]["addFolder"];
@@ -145,7 +145,7 @@ export interface InvokeChannels {
   "tabs:rename": TETApi["tabs"]["rename"];
   "tabs:link": TETApi["tabs"]["link"];
   "tabs:unlink": TETApi["tabs"]["unlink"];
-  "tabs:handover": TETApi["tabs"]["handOver"];
+  "tabs:hand-over": TETApi["tabs"]["handOver"];
   "tabs:resolve-conflicts": TETApi["tabs"]["resolveConflicts"];
   "tabs:restart": TETApi["tabs"]["restart"];
   "tabs:open-in-terminal": TETApi["tabs"]["openInTerminal"];
@@ -162,14 +162,14 @@ export interface InvokeChannels {
   "contacts:detach": TETApi["contacts"]["detach"];
   "contacts:add-mail-address": TETApi["contacts"]["addMailAddress"];
   "contacts:create": TETApi["contacts"]["create"];
-  "contacts:edit": TETApi["contacts"]["edit"];
+  "contacts:save-edit": TETApi["contacts"]["saveEdit"];
   "contacts:media": TETApi["contacts"]["media"];
   "contacts:picture": TETApi["contacts"]["picture"];
   "contacts:set-done": TETApi["contacts"]["setDone"];
   "contacts:send": TETApi["contacts"]["send"];
   "contacts:add-note": TETApi["contacts"]["addNote"];
   "contacts:edit-note": TETApi["contacts"]["editNote"];
-  "contacts:remove-note": TETApi["contacts"]["removeNote"];
+  "contacts:delete-note": TETApi["contacts"]["deleteNote"];
   "contacts:react": TETApi["contacts"]["react"];
   "contacts:send-to-agent": TETApi["contacts"]["sendToAgent"];
   "contacts:send-to-session": TETApi["contacts"]["sendToSession"];
@@ -209,7 +209,7 @@ export interface SendChannels {
   "editor:report": TETApi["repository"]["reportEditor"];
   "editor:active": TETApi["repository"]["reportActiveEditor"];
   "whatsapp:cancel-link": TETApi["whatsapp"]["cancelLink"];
-  "contacts:mark-read": TETApi["contacts"]["markRead"];
+  "contacts:mark-seen": TETApi["contacts"]["markSeen"];
   "tabs:seen": TETApi["tabs"]["seen"];
   "tabs:restore": TETApi["tabs"]["restore"];
   "tabs:on-screen": TETApi["tabs"]["reportOnScreen"];

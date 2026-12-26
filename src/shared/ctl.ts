@@ -181,7 +181,7 @@ export const CONTROL_FLAGS = {
   author: "value",
   assignee: "value",
   label: "value",
-  body: "value",
+  description: "value",
   internal: "switch",
   date: "value",
   summary: "value",
@@ -920,7 +920,7 @@ const VERBS = [
     group: "issues",
     usage: "issues-read <number> [--project <id>]",
     summary:
-      "One issue as its tab shows it: text (body), comments (notes, each with the id issues-edit-comment takes), events and fields (each with the id issues-set-field takes, its kind and value).",
+      "One issue as its tab shows it: text (description), comments (each with the id issues-edit-comment takes), events and fields (each with the id issues-set-field takes, its kind and value).",
     positionals: ["number"],
     flags: ["project"],
     sandbox: "ownProject",
@@ -959,20 +959,20 @@ const VERBS = [
   {
     verb: "issues-create",
     group: "issues",
-    usage: "issues-create <title> [<body>] [--confidential] [--project <id>]",
+    usage: "issues-create <title> [<description>] [--confidential] [--project <id>]",
     summary:
       "Create an issue on the project's tracker; answers its number. --confidential shows it to the project's members alone, refused where the tracker has no such issues.",
-    positionals: ["title", "body"],
+    positionals: ["title", "description"],
     flags: ["confidential", "project"],
     sandbox: "ownProject",
   },
   {
     verb: "issues-update",
     group: "issues",
-    usage: `issues-update <number> [--title <text>] [--body <text>] [--state <${ISSUE_STATES.join("|")}>] [--project <id>]`,
+    usage: `issues-update <number> [--title <text>] [--description <text>] [--state <${ISSUE_STATES.join("|")}>] [--project <id>]`,
     summary: "Change the issue's title, text or state; what is left out stays. Its fields are set one at a time (issues-set-field).",
     positionals: ["number"],
-    flags: ["title", "body", "state", "project"],
+    flags: ["title", "description", "state", "project"],
     sandbox: "ownProject",
   },
   {
@@ -1105,24 +1105,24 @@ const VERBS = [
   {
     verb: "change-requests-create",
     group: "change-requests",
-    usage: `change-requests-create <title> [<body>] [--from <branch>] [--into <branch>] [--assignee <login>] [--reviewer <login>] ${Object.values(
+    usage: `change-requests-create <title> [<description>] [--from <branch>] [--into <branch>] [--assignee <login>] [--reviewer <login>] ${Object.values(
       CHANGE_REQUEST_OPTION_FLAGS,
     )
       .map((flag) => `[--${flag} <on|off>]`)
       .join(" ")} [--confirm] [TARGET]`,
     summary:
       "Open a pull or merge request from a local branch (the checked-out one unless --from), pushed first where the remote lacks what it has. What is left out is as TET's dialog starts: the branch it merges into, the people last picked (an empty login: nobody) and the options as the Settings say; a draft is never set to auto-merge, and only one set to auto-merge is squashed. Answers the number (created), the url and what was applied, with why an assignee, reviewer, approval or auto-merge failed. Auto-merge has the host merge it once its checks passed, not taken back: ask the user, then pass --confirm.",
-    positionals: ["title", "body"],
+    positionals: ["title", "description"],
     flags: ["from", "into", "assignee", "reviewer", "confirm", ...Object.values(CHANGE_REQUEST_OPTION_FLAGS), ...TARGET],
     sandbox: "ownProject",
   },
   {
     verb: "change-requests-update",
     group: "change-requests",
-    usage: `change-requests-update <number> [--title <text>] [--body <text>] [--state <${ISSUE_STATES.join("|")}>] [--project <id>]`,
+    usage: `change-requests-update <number> [--title <text>] [--description <text>] [--state <${ISSUE_STATES.join("|")}>] [--project <id>]`,
     summary: "Change its title, text or state (close or reopen it); what is left out stays. It is merged by change-requests-merge alone.",
     positionals: ["number"],
-    flags: ["title", "body", "state", "project"],
+    flags: ["title", "description", "state", "project"],
     sandbox: "ownProject",
   },
   {

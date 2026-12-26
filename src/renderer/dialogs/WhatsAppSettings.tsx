@@ -80,7 +80,7 @@ export function WhatsAppSettings({ onBusy, onWaiting }: WhatsAppSettingsProps) {
               {(expired || error !== undefined) && (
                 <FieldRow>
                   <button type="button" className="button secondary" disabled={busy} onClick={() => void link()}>
-                    {expired ? "New code" : "Try again"}
+                    {expired ? "New Code" : "Try Again"}
                   </button>
                 </FieldRow>
               )}

@@ -212,7 +212,7 @@ export function contactsModule(
 
     /** The contact as the user edited it (`ContactStore.edit`), its addresses checked already, a number
      *  as its digits. Refused at the address a contact has already, nothing changed then. */
-    async editContact(contactId: number, { addresses, ...change }: ContactEdit): Promise<ContactEdited> {
+    async saveContactEdit(contactId: number, { addresses, ...change }: ContactEdit): Promise<ContactEdited> {
       const edits = await Promise.all(addresses.map(async ({ id, channel, text }) => ({ over: id, typed: await typedOf(channel, text) })));
       for (const [address, { over, typed }] of edits.entries()) {
         const error = takenBy(typed, over);
@@ -220,13 +220,13 @@ export function contactsModule(
           return { ok: false, address, error };
         }
       }
-      storeOf().edit(contactId, change, edits);
+      storeOf().saveEdit(contactId, change, edits);
       changed();
       return { ok: true };
     },
 
-    markRead(contactId: number, at: number): void {
-      storeOf().markRead(contactId, at);
+    markSeen(contactId: number, at: number): void {
+      storeOf().markSeen(contactId, at);
       storeOf().flush();
     },
 
@@ -294,8 +294,8 @@ export function contactsModule(
       storeOf().flush();
     },
 
-    removeNote(contactId: number, noteId: string): void {
-      storeOf().removeNote(contactId, noteId);
+    deleteNote(contactId: number, noteId: string): void {
+      storeOf().deleteNote(contactId, noteId);
       storeOf().flush();
     },
 

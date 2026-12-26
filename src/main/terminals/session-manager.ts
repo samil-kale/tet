@@ -18,7 +18,7 @@ import {
   type TabDescriptor,
   type InspectedTab,
 } from "../../shared/types/terminals";
-import type { ResolvedRef } from "../store/resolved-ref";
+import type { RuntimeRef } from "../store/runtime-ref";
 import type { HostSetups } from "./host-setup";
 import type { TrackedLinks } from "./tracked-links";
 import { forgetSessionLinks, linkedOfSession } from "../store/session-links";
@@ -112,7 +112,7 @@ export class TabSessionManager {
   constructor(
     /** The repository or worktree its tabs run in. Its sandboxes take the project's SBX settings
      *  (sbx-local.ts), as it takes the project's tet.json (tet-json.ts's configRoot). */
-    readonly at: ResolvedRef,
+    readonly at: RuntimeRef,
     private readonly dataRoot: string,
     private readonly settings: Pick<SettingsStore, "get">,
     private readonly sbxLocal: SbxLocalStore,

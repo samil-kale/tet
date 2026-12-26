@@ -2,10 +2,10 @@ import MarkdownIt, { type Env, type StateCore, type Token } from "markdown-it";
 import type { ProviderId } from "../../../shared/types/providers";
 
 /** What a text is rendered for. */
-interface IssueTextEnv extends Env {
+interface TrackedTextEnv extends Env {
   provider: ProviderId;
   /** Where its references lead from. */
-  issueUrl: string;
+  trackedUrl: string;
 }
 
 /** Before and after a reference: a line's edge, a space or ASCII punctuation, so `not@mention` is none. */
@@ -22,12 +22,12 @@ const REFERENCES: Record<ProviderId, RegExp> = {
 const TASK = /^\[([ xX])\]\s+/;
 
 /** Where a reference found by `REFERENCES` leads. A `#` may be a pull request, which GitHub redirects to. */
-function referenceUrl(reference: string, { issueUrl }: IssueTextEnv): string {
+function referenceUrl(reference: string, { trackedUrl }: TrackedTextEnv): string {
   const name = reference.slice(1);
   if (reference.startsWith("@")) {
-    return new URL(`/${name}`, issueUrl).href;
+    return new URL(`/${name}`, trackedUrl).href;
   }
-  return new URL(reference.startsWith("!") ? `../merge_requests/${name}` : name, issueUrl).href;
+  return new URL(reference.startsWith("!") ? `../merge_requests/${name}` : name, trackedUrl).href;
 }
 
 function linkOpen(state: StateCore, href: string, level: number): Token {
@@ -51,7 +51,7 @@ function textToken(state: StateCore, content: string, level: number): Token {
 }
 
 /** A text token with its references made links. */
-function withReferences(state: StateCore, token: Token, env: IssueTextEnv): Token[] {
+function withReferences(state: StateCore, token: Token, env: TrackedTextEnv): Token[] {
   const tokens: Token[] = [];
   let end = 0;
   for (const match of token.content.matchAll(REFERENCES[env.provider])) {
@@ -93,7 +93,7 @@ function applyImageSettings(image: Token, next: Token | undefined): void {
 
 /** A line's inline tokens with what IntelliJ's converters add: references made links outside a link,
  *  and on GitLab each image of the size its settings give. */
-function converted(state: StateCore, children: Token[], env: IssueTextEnv): Token[] {
+function converted(state: StateCore, children: Token[], env: TrackedTextEnv): Token[] {
   const tokens: Token[] = [];
   let linkDepth = 0;
   for (const [index, token] of children.entries()) {
@@ -136,7 +136,7 @@ markdown.core.ruler.push("tet_issue_text", (state) => {
   state.tokens.forEach((token, index) => {
     if (token.type === "inline" && token.children) {
       markTask(state, index);
-      token.children = converted(state, token.children, state.env as IssueTextEnv);
+      token.children = converted(state, token.children, state.env as TrackedTextEnv);
     }
   });
 });
@@ -146,8 +146,8 @@ markdown.core.ruler.push("tet_issue_text", (state) => {
  * `GHMarkdownToHtmlConverter` and `GitLabMarkdownToHtmlConverter` do, never by its host, but for
  * the size of a GitLab image (`applyImageSettings`).
  */
-export function trackedTextHtml(text: string, provider: ProviderId, issueUrl: string): string {
-  return markdown.render(text, { provider, issueUrl } satisfies IssueTextEnv);
+export function trackedTextHtml(text: string, provider: ProviderId, trackedUrl: string): string {
+  return markdown.render(text, { provider, trackedUrl } satisfies TrackedTextEnv);
 }
 
 /** The address a new issue of the repository at `repositoryUrl` is given, short of its number: what
@@ -156,19 +156,19 @@ export function newIssueUrl(provider: ProviderId, repositoryUrl: string): string
   return provider === "gitlab" ? `${repositoryUrl}/-/issues/new` : `${repositoryUrl}/issues/new`;
 }
 
-/** Where a link of an issue's text at `issueUrl` leads; undefined for one within the text. An
+/** Where a link of an issue's text at `trackedUrl` leads; undefined for one within the text. An
  *  upload's is relative to the project, whatever else is to the host. */
-export function trackedLink(href: string, issueUrl: string): string | undefined {
+export function trackedLink(href: string, trackedUrl: string): string | undefined {
   if (href === "" || href.startsWith("#")) {
     return undefined;
   }
-  const project = issueUrl.split("/-/")[0];
-  return URL.parse(href.startsWith("/uploads/") ? project + href : href, issueUrl)?.href;
+  const project = trackedUrl.split("/-/")[0];
+  return URL.parse(href.startsWith("/uploads/") ? project + href : href, trackedUrl)?.href;
 }
 
 /** The file of the repository a link of an issue's text means, as written: any other than a web
  *  address, an upload or one into its own project. Undefined for those. */
-export function trackedFileLink(href: string, issueUrl: string): string | undefined {
+export function trackedFileLink(href: string, trackedUrl: string): string | undefined {
   if (href === "" || href.startsWith("#") || href.startsWith("//") || href.startsWith("/uploads/")) {
     return undefined;
   }
@@ -176,6 +176,6 @@ export function trackedFileLink(href: string, issueUrl: string): string | undefi
     return undefined;
   }
   // GitLab's issue lies under `/-/`, GitHub's under `/issues/<number>`, a new one's under `/issues/new`.
-  const project = new URL(issueUrl).pathname.replace(/(?:\/-\/.*|\/issues\/(?:\d+|new))$/, "").replace(/^\//, "");
+  const project = new URL(trackedUrl).pathname.replace(/(?:\/-\/.*|\/issues\/(?:\d+|new))$/, "").replace(/^\//, "");
   return href.replace(/^\/+/, "").startsWith(project) ? undefined : href;
 }

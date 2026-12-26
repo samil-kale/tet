@@ -1,6 +1,6 @@
 import * as path from "node:path";
 import { ISSUE_STATE_FILTERS } from "../../shared/types/providers";
-import { notOpenMessage } from "../store/resolved-ref";
+import { notOpenMessage } from "../store/runtime-ref";
 import { listVerbs, trackedFilter, trackedVerbs } from "./ctl-tracked-verbs";
 import {
   ControlError,
@@ -69,9 +69,9 @@ export function issueVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: OwnedT
     "issues-create": (args, caller) => {
       const { project } = refFrom(args, caller);
       const title = text(args, "title", "title");
-      const body = optionalText(args, "body") ?? "";
+      const description = optionalText(args, "description") ?? "";
       const confidential = args.confidential === true;
-      return refusable(async () => ({ result: { created: await deps.issues.create(project.id, title, body, confidential) } }));
+      return refusable(async () => ({ result: { created: await deps.issues.create(project.id, title, description, confidential) } }));
     },
 
     "issues-delete": (args, caller) => {

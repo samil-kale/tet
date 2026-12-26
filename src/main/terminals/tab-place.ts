@@ -16,9 +16,9 @@ import type { AgentId } from "../../shared/types/agents";
 import type { NoticeSeverity } from "../../shared/types/app";
 import type { SbxSkillsSettings, SbxProjectSettings } from "../../shared/types/sbx";
 import { dropsDir, sandboxDir, sandboxDropsDir, sandboxHandoverDir, sandboxSessionDir } from "../store/project-dirs";
-import type { ResolvedRef } from "../store/resolved-ref";
+import type { RuntimeRef } from "../store/runtime-ref";
 import { holdsWorkspace, prepareSbxRun, sandboxName } from "../sbx/sbx";
-import { mountDropped, type SbxSessionMount } from "../sbx/sbx-mounts";
+import { mountDropped, type HostSessionMount } from "../sbx/sbx-mounts";
 import type { checkSbxReady, SandboxControl } from "../sbx/sbx-status";
 import type { AgentHomes } from "../agents/homes";
 import { openInside, removeInside } from "../util/path-inside";
@@ -97,7 +97,7 @@ export interface StartingPlace extends TabPlace {
 
 /** What both places are built from: one agent's tabs in one repository or worktree. */
 export interface PlaceContext<A extends AgentDefinition = AgentDefinition> {
-  at: ResolvedRef;
+  at: RuntimeRef;
   dataRoot: string;
   agent: A;
   /** The agent's host executable (AgentDefinition.executable), for its session operations too. */
@@ -295,7 +295,7 @@ export class SandboxPlace implements TabPlace {
   }
 
   /** Where the agent's sessions land on the host (AgentSandbox.sessions' mounts). */
-  protected sessionMounts(): SbxSessionMount[] {
+  protected sessionMounts(): HostSessionMount[] {
     const root = sandboxSessionDir(this.agentDir);
     return (this.context.agent.sandbox.sessions?.mounts ?? []).map((mount) => ({
       host: path.join(root, mount.sub),

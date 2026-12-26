@@ -321,7 +321,7 @@ export const LINUX: Platform = {
   startsWithoutChromeSandbox: true,
   modifierKey: "Control",
   modifierLabel: "Ctrl",
-  revealLabel: "Show in your file manager",
+  revealLabel: "Show in Your File Manager",
 };
 
 /** The platform an id names (`process.platform`); any other Unix is taken as Linux. */

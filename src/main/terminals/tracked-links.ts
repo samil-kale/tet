@@ -4,8 +4,8 @@ import { forgetLinkedSession, linkSession, sessionLinks, unlinkSession } from ".
 import { logFailure } from "../util/json-file";
 import type { TabState } from "./tab-state";
 
-function isTab(at: TabRef, ref: ProjectRef, tabId: string): boolean {
-  return at.tabId === tabId && sameProjectRef(at.ref, ref);
+function isTab(tab: TabRef, ref: ProjectRef, tabId: string): boolean {
+  return tab.tabId === tabId && sameProjectRef(tab.ref, ref);
 }
 
 /**
@@ -22,7 +22,7 @@ export class TrackedLinks {
   constructor(
     private readonly dataRoot: string,
     /** Whether the tab is open in its repository or worktree: a closed one waits no more. */
-    private readonly isOpen: (at: TabRef) => boolean,
+    private readonly isOpen: (tab: TabRef) => boolean,
     private readonly changed: (projectId: string) => void,
   ) {}
 

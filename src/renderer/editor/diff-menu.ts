@@ -90,7 +90,7 @@ export function extendDiffMenu(
       }
     };
     const readOnly = editor.getOption(monaco.editor.EditorOption.readOnly);
-    const reverts: DiffMenuEntry[] = readOnly ? [] : [{ id: "tet.revertChange", label: "Revert this change", run: revert }];
+    const reverts: DiffMenuEntry[] = readOnly ? [] : [{ id: "tet.revertChange", label: "Revert This Change", run: revert }];
     monaco.contextMenus.showContextMenu({
       domForShadowRoot: editor.getDomNode() ?? undefined,
       getAnchor: () => ({ x: event.posx, y: bottom + Math.floor(height / 3) }),

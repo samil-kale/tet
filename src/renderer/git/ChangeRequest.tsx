@@ -3,10 +3,10 @@ import { branchRemote, syncRemote, type GitLogin, type RepositoryState } from ".
 import type { ProjectRef } from "../../shared/types/project";
 import {
   applicableOptions,
-  capitalized,
   changeRequestName,
   changeRequestRefusal,
   startingOptions,
+  titleCased,
   type ChangeRequest,
   type ChangeRequestFindResult,
   type ChangeRequestFollowUps,
@@ -28,11 +28,11 @@ import { PickMenu } from "../ui/PickMenu";
 import { askLogin } from "./GitLogin";
 import type { BranchActions, FileAsk } from "./run-action";
 
-/** Branches' button's and the dialog's title, in the host's word: "Push and create Pull-Request".
+/** Branches' button's and the dialog's title, in the host's word: "Push and Create Pull Request".
  *  Until the host is known, or where it is none, it says "Change Request" (the code's word for
  *  either). */
 export function changeRequestTitle(kind: ChangeRequestKind | undefined): string {
-  return `Push and create ${kind ? capitalized(kind.noun).replace(" ", "-") : "Change Request"}`;
+  return `Push and Create ${kind ? titleCased(kind.noun) : "Change Request"}`;
 }
 
 /**
@@ -103,7 +103,7 @@ async function readSource(ref: ProjectRef, from: string, people?: ChangeRequestP
 
 /** The dialog's value: the answer, and what was read of the branch it is opened from, which says
  *  where it can go and whether it can go at all. Only the answer is sent. */
-interface ChangeRequestDraft {
+interface ChangeRequestForm {
   input: ChangeRequestInput;
   read: SourceRead;
 }
@@ -146,7 +146,7 @@ function PersonField({
 
 /** `draft` with what was read of the branch picked: it merges into the branch that one offers first,
  *  and the people picked stay where they can still be picked. */
-function withRead({ input }: ChangeRequestDraft, read: SourceRead): ChangeRequestDraft {
+function withRead({ input }: ChangeRequestForm, read: SourceRead): ChangeRequestForm {
   const { target, people } = read;
   const kept = (login: string | undefined): string | undefined =>
     people.ok && login !== undefined && people.people.some((person) => person.name === login) ? login : undefined;
@@ -182,7 +182,7 @@ function ChangeRequestFields({
   busy,
   field,
   hold,
-}: PromptFields<ChangeRequestDraft> & {
+}: PromptFields<ChangeRequestForm> & {
   at: ProjectRef;
   state: RepositoryState;
   kind: ChangeRequestKind;
@@ -260,7 +260,7 @@ function ChangeRequestFields({
         suggestion={
           canSuggest
             ? {
-                label: "Suggest title and description",
+                label: "Suggest Title and Description",
                 run: async () => {
                   const result = await window.tet.repository.suggestChangeRequest(at, input.from, input.into);
                   if (result.value === undefined) {
@@ -356,7 +356,7 @@ async function askChangeRequest(
     return created;
   };
   const { target, people } = read;
-  await prompt<ChangeRequestDraft>({
+  await prompt<ChangeRequestForm>({
     title: changeRequestTitle(kind),
     value: {
       input:

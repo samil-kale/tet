@@ -30,13 +30,13 @@ export function RequirementsDialog({ requirements, failure, busy, onRecheck }: R
   return (
     <DialogFrame
       // No cancel: nothing stands behind this yet.
-      header={{ title: requirements ? "Missing requirements" : "TET could not start" }}
+      header={{ title: requirements ? "Missing Requirements" : "TET Could Not Start" }}
       busy={busy}
       error={failure}
       // The check only reads, so Quit stays open while it runs.
       locked={false}
       actions={[{ label: "Quit", secondary: true, run: () => window.tet.startup.quit() }]}
-      primary={{ label: "Check again", disabled: busy, run: onRecheck }}
+      primary={{ label: "Check Again", disabled: busy, run: onRecheck }}
     >
       {requirements ? (
         <>

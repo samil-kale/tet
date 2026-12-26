@@ -5,7 +5,7 @@ import { agentEnv, agentHomes } from "./agents/homes";
 import { AccountStore } from "./providers/accounts";
 import { Contacts } from "./contacts/contacts";
 import { MailAccountStore } from "./contacts/mail-accounts";
-import { RepoCache } from "./providers/repo-cache";
+import { RepositoryCache } from "./providers/repository-cache";
 import { GitLoginStore } from "./git/git-logins";
 import { CONTROL_ENV } from "../shared/ctl";
 import { RELEASES_URL } from "../shared/release";
@@ -28,7 +28,7 @@ import { startGitProcess, stopGitProcess } from "./git/git-client";
 import { stopExplorerProcess } from "./git/explorer-client";
 import { registerIpc } from "./ipc";
 import { sweepDropFiles } from "./store/drops";
-import { resolveProjectRef } from "./store/resolved-ref";
+import { resolveProjectRef } from "./store/runtime-ref";
 import { projectRefPath } from "./store/project-dirs";
 import {
   addProject,
@@ -45,7 +45,7 @@ import {
   type ProjectDeps,
 } from "./projects";
 import { ProjectStore } from "./store/project-store";
-import { sbxAccess } from "./sbx/sbx-access";
+import { sbxOperations } from "./sbx/sbx-operations";
 import { SbxAccountStore } from "./sbx/sbx-accounts";
 import type { SandboxChannel } from "./sbx/sbx-status";
 import { SbxLocalStore } from "./sbx/sbx-local";
@@ -152,7 +152,7 @@ installUncaughtHandler(path.join(dataRoot, "errors.log"), notice);
 const store = new ProjectStore(dataRoot);
 const settings = new SettingsStore(dataRoot);
 const accounts = new AccountStore(dataRoot);
-const repoCache = new RepoCache(dataRoot);
+const repositoryCache = new RepositoryCache(dataRoot);
 const logins = new GitLoginStore(dataRoot);
 const environment: EnvStore = new EnvStore(
   dataRoot,
@@ -433,7 +433,7 @@ async function startControl(): Promise<void> {
         notice,
         environment,
         envRequests,
-        sbx: sbxAccess({ sbxLocal, sbxAccounts, notice, anyAgentInstalled, channel: sandboxChannel, projectAccountHost }),
+        sbx: sbxOperations({ sbxLocal, sbxAccounts, notice, anyAgentInstalled, channel: sandboxChannel, projectAccountHost }),
       },
       controlChannel.token,
       controlChannel.port,
@@ -494,7 +494,7 @@ if (!app.requestSingleInstanceLock()) {
       store,
       settings: settingsAccess,
       accounts,
-      repoCache,
+      repositoryCache,
       logins,
       sbxLocal,
       sbxAccounts,

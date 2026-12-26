@@ -28,7 +28,7 @@ import type { ListPage } from "./providers/provider";
 import { forgetAllSessionLinks, forgetLinkedSession } from "./store/session-links";
 import { forgetAllSeen, forgetSeen, markAllSeen, readSeen, setSeen } from "./store/tracked-seen";
 import type { ProjectStore } from "./store/project-store";
-import { PROJECT_NOT_FOUND } from "./store/resolved-ref";
+import { PROJECT_NOT_FOUND } from "./store/runtime-ref";
 import type { SettingsAccess } from "./store/settings";
 import { readIssueSource } from "./store/tet-json";
 import type { SessionManagerRegistry } from "./terminals/session-registry";
@@ -247,11 +247,17 @@ export function issueFieldOptions(deps: TrackerDeps, projectId: string, number: 
 
 /** A new issue, answered by its number; a confidential one is refused where the tracker has none, never
  *  made for everyone to read. */
-export function createIssue(deps: TrackerDeps, projectId: string, title: string, body: string, confidential: boolean): Promise<number> {
+export function createIssue(
+  deps: TrackerDeps,
+  projectId: string,
+  title: string,
+  description: string,
+  confidential: boolean,
+): Promise<number> {
   return writeOnTracker(deps.accounts, trackerRepository(deps, projectId), (provider, tracker) =>
     confidential && !provider.issues.confidential
       ? Promise.reject(new Error(`${tracker.host} has no confidential issues`))
-      : provider.issues.create(tracker, title, body, confidential),
+      : provider.issues.create(tracker, title, description, confidential),
   );
 }
 

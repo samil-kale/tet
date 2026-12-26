@@ -91,7 +91,7 @@ export function SbxMcpSection({ rows, registered, ask, setRows, markOf, onSignIn
             mark={markOf(row, failures[name])}
             action={
               signInWaits && (
-                <IconButton title={`Sign in to ${name}`} disabled={signingIn} onClick={() => void signIn(name)}>
+                <IconButton title={`Sign In to ${name}`} disabled={signingIn} onClick={() => void signIn(name)}>
                   <LogInIcon />
                 </IconButton>
               )
@@ -125,7 +125,7 @@ export function SbxMcpSection({ rows, registered, ask, setRows, markOf, onSignIn
               menu.open(event);
             }}
           >
-            + Add registered server…
+            + Add Registered Server…
           </button>
           {menu.render(entries, "dropdown-menu")}
           {typed.add}

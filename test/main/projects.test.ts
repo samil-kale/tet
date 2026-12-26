@@ -5,7 +5,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { after, before, describe, it } from "node:test";
-import { resolveProjectRef } from "../../src/main/store/resolved-ref";
+import { resolveProjectRef } from "../../src/main/store/runtime-ref";
 import { GitLoginStore } from "../../src/main/git/git-logins";
 import { RepositoryManager } from "../../src/main/git/repository";
 import { projectDir, worktreeDir, worktreeFolders } from "../../src/main/store/project-dirs";

@@ -22,7 +22,7 @@ import {
   type GitLabStateEvent,
   type GitLabMilestoneEvent,
   toFields,
-  toNotes,
+  toComments,
   toIssueInput,
 } from "./mapping";
 import { ISSUES_QUERY, issuesVariables, LATEST_QUERY, ISSUE_QUERY, NOTES_QUERY } from "./queries";
@@ -87,8 +87,8 @@ export const gitlabIssues: GitProviderIssues = {
       provider: "gitlab",
       events: toEvents(notes, labels as GitLabLabelEvent[], states as GitLabStateEvent[], milestones as GitLabMilestoneEvent[]),
       fields: toFields({ ...item, widgets: [...item.widgets, ...extraWidgets] }),
-      body: found.description ?? "",
-      notes: toNotes(notes),
+      description: found.description ?? "",
+      comments: toComments(notes),
     };
   },
 
@@ -116,10 +116,10 @@ export const gitlabIssues: GitProviderIssues = {
 
   confidential: true,
 
-  async create({ host, token, path }, title, body, confidential) {
+  async create({ host, token, path }, title, description, confidential) {
     const { issue } = await mutate<{ issue: { iid: string } | null }>(
       sender(host, token),
-      { mutation: "createIssue", inputType: "CreateIssueInput", input: { projectPath: path, title, description: body, confidential } },
+      { mutation: "createIssue", inputType: "CreateIssueInput", input: { projectPath: path, title, description, confidential } },
       "issue { iid }",
     );
     return Number(reached(issue, `The new issue of ${path}`).iid);

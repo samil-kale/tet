@@ -639,7 +639,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
               <p>No repository open.</p>
               <button className="button" onClick={openAdd}>
                 <PlusIcon />
-                <span>Add repository</span>
+                <span>Add Repository</span>
               </button>
             </div>
           )}

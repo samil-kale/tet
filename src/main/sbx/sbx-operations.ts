@@ -22,7 +22,7 @@ import { readSbxReading, readSbxSignedIn, type SandboxChannel, type SbxReading }
 
 /** The SBX Settings dialog's reads and Save (ipc/sbx.ts, sbx-settings.ts), as tet-ctl's verbs take
  *  them (ControlDeps.sbx). */
-export interface SbxAccess {
+export interface SbxOperations {
   /** sbx-status.ts's readSbxReading: the status, and what the verb's problems check reuses of it. */
   status(project: Project): Promise<SbxReading>;
   /** Whether an agent runs on this machine at all: without one, SBX cannot be disabled. */
@@ -56,22 +56,29 @@ export interface SbxAccess {
   mcpSignIn(name: string): Promise<ActionResult>;
 }
 
-/** What sbxAccess reads from and stores into. */
-export interface SbxAccessDeps {
+/** What sbxOperations reads from and stores into. */
+export interface SbxOperationsDeps {
   sbxLocal: SbxLocalStore;
   sbxAccounts: SbxAccountStore;
   notice: (severity: NoticeSeverity, message: string) => void;
   /** requirements.ts's. */
   anyAgentInstalled: () => Promise<boolean>;
   channel: () => SandboxChannel;
-  /** SbxAccess.projectAccountHost. */
+  /** SbxOperations.projectAccountHost. */
   projectAccountHost: (projectId: string) => Promise<string | undefined>;
 }
 
-/** The SbxAccess of this machine's sbx. */
-export function sbxAccess({ sbxLocal, sbxAccounts, notice, anyAgentInstalled, channel, projectAccountHost }: SbxAccessDeps): SbxAccess {
+/** The SbxOperations of this machine's sbx. */
+export function sbxOperations({
+  sbxLocal,
+  sbxAccounts,
+  notice,
+  anyAgentInstalled,
+  channel,
+  projectAccountHost,
+}: SbxOperationsDeps): SbxOperations {
   return {
-    // No PATH re-read: tet-ctl follows no install, the dialog's "Check again" does.
+    // No PATH re-read: tet-ctl follows no install, the dialog's "Check Again" does.
     status: (project) => readSbxReading(project.path, { projectId: project.id }, false, channel()),
     anyAgentInstalled,
     settings: (project) => readSbxSettings(project.path),

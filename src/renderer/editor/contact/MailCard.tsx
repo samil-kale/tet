@@ -12,7 +12,7 @@ function personWords(person: MailPerson): string {
 
 /**
  * One mail in a contact's timeline: its subject, who wrote it to whom, its text — a long one folded
- * until "Show all" — and its attachments, each opened in the system's own app once fetched, a right
+ * until "Show All" — and its attachments, each opened in the system's own app once fetched, a right
  * click opening its menu (`onMediaMenu`). In a card of its own (`MessageCard`), offering Send to Agent
  * as a WhatsApp message does.
  */
@@ -32,7 +32,7 @@ export const MailCard = memo(function MailCard({ onMediaMenu, ...card }: CardPro
       {message.text && <span className={`message-text${folded ? " folded" : ""}`}>{message.text}</span>}
       {long && (
         <button type="button" className="mail-unfold" onClick={() => setUnfolded(!unfolded)}>
-          {unfolded ? "Show less" : "Show all"}
+          {unfolded ? "Show Less" : "Show All"}
         </button>
       )}
       <Attachments contactId={contactId} message={message} onMediaMenu={onMediaMenu} />

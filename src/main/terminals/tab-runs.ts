@@ -8,7 +8,7 @@ import { writeDropFile } from "../store/drops";
 import type { NoticeSeverity } from "../../shared/types/app";
 import type { ProjectRef } from "../../shared/types/project";
 import { turnMarked, typedKeys, type TerminalStatus } from "../../shared/types/terminals";
-import type { ResolvedRef } from "../store/resolved-ref";
+import type { RuntimeRef } from "../store/runtime-ref";
 import type { SettingsStore } from "../store/settings";
 import { logError } from "../util/error-log";
 import { openExternalTerminal } from "../util/process";
@@ -125,7 +125,7 @@ export class TabRuns {
   private readonly readySessions = new WeakSet<TerminalSession>();
 
   constructor(
-    private readonly at: ResolvedRef,
+    private readonly at: RuntimeRef,
     private readonly settings: Pick<SettingsStore, "get">,
     private readonly terminalEnv: TerminalEnv,
     private readonly callbacks: RunCallbacks,

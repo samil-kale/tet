@@ -101,11 +101,11 @@ export interface ProjectLayout {
    * read on rerun (`placeCommandTab`), persisted with the open ones merged (`serializeLayout`).
    * With the preset: a pane is a position only within its preset.
    */
-  commandPane: Record<string, CommandPlace>;
+  commandPane: Record<string, CommandPosition>;
 }
 
 /** A pane of a preset — the two together name a position on screen. */
-interface CommandPlace {
+interface CommandPosition {
   preset: SplitPreset;
   pane: PaneId;
 }
@@ -289,7 +289,7 @@ export function normalizeLayout(layout: ProjectLayout, tabs: LayoutTab[], previo
     if (tab.command === undefined || currentIds.has(tab.tabId)) {
       continue;
     }
-    const place: CommandPlace = { preset: layout.preset, pane: paneOf(layout, tab.tabId) };
+    const place: CommandPosition = { preset: layout.preset, pane: paneOf(layout, tab.tabId) };
     const known = ownValue(commandPane, tab.command);
     if (known?.preset !== place.preset || known.pane !== place.pane) {
       commandPane = { ...commandPane, [tab.command]: place };
@@ -725,7 +725,7 @@ interface PersistedLayout {
   /** The tabs last made active, by the same ids. */
   recent: string[];
   /** Where each saved command last lay — the closed ones as recorded, the open ones as they are. */
-  commandPane: Record<string, CommandPlace>;
+  commandPane: Record<string, CommandPosition>;
 }
 
 /** A tab that comes back, by what brings it back: its agent's session, or the window. */
@@ -812,7 +812,7 @@ export function loadPersisted(refKey: string): { layout: ProjectLayout; tabs: Pe
         }
       }
     }
-    const places: Record<string, CommandPlace> = {};
+    const places: Record<string, CommandPosition> = {};
     if (commandPane !== null && typeof commandPane === "object") {
       for (const [command, place] of Object.entries(commandPane as Record<string, unknown>)) {
         const { preset: placePreset, pane } = (place ?? {}) as Record<string, unknown>;

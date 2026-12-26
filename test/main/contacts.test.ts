@@ -401,7 +401,7 @@ describe("ContactStore", () => {
     const email = store.ensureMail("mira@acme.example", "");
     store.addMessages(phone, [chat("a", 1)]);
     assert.equal(store.contact(store.ownerOf(phone)).unread, true);
-    store.markRead(store.ownerOf(phone), chat("a", 1).at);
+    store.markSeen(store.ownerOf(phone), chat("a", 1).at);
     assert.equal(store.contact(store.ownerOf(phone)).unread, false);
     store.addMessages(email, [mail("m", 2)]);
     store.merge(store.ownerOf(email), store.ownerOf(phone));
@@ -419,7 +419,7 @@ describe("ContactStore", () => {
       store.addMessages(address, [mail(name, minutes)]);
       const id = store.ownerOf(address);
       if (read) {
-        store.markRead(id, mail(name, minutes).at);
+        store.markSeen(id, mail(name, minutes).at);
       }
       return id;
     };
@@ -669,7 +669,7 @@ describe("ContactStore", () => {
     });
     const [typo, phone] = store.contact(id).addresses.map((address) => address.id);
     store.addMessages(phone, [chat("a", 1)]);
-    store.edit(id, { company: "Acme" }, [
+    store.saveEdit(id, { company: "Acme" }, [
       { over: typo, typed: { channel: "mail", email: "mira@acme.example" } },
       { over: phone, typed: { channel: "whatsapp", jids: ["491700000001@s.whatsapp.net"], phone: "491700000001" } },
     ]);
@@ -690,9 +690,9 @@ describe("ContactStore", () => {
   it("takes the first address of a channel, the contact then one the user touched", () => {
     const store = storeIn(tempDir("contacts-store"));
     const id = store.ownerOf(store.ensureMail("mira@acme.example", ""));
-    store.edit(id, {}, [{ over: store.mailAddressOf("mira@acme.example"), typed: { channel: "mail", email: "mira@home.example" } }]);
+    store.saveEdit(id, {}, [{ over: store.mailAddressOf("mira@acme.example"), typed: { channel: "mail", email: "mira@home.example" } }]);
     assert.equal(store.prune(30, Date.now()), 0, "kept, though no mail of it came yet");
-    store.edit(id, {}, [{ typed: { channel: "whatsapp", jids: [PN], phone: PHONE } }]);
+    store.saveEdit(id, {}, [{ typed: { channel: "whatsapp", jids: [PN], phone: PHONE } }]);
     assert.deepEqual(store.contact(id).addresses.map(addressWords), ["mira@home.example", `+${PHONE}`]);
   });
 
@@ -700,7 +700,7 @@ describe("ContactStore", () => {
     const store = storeIn(tempDir("contacts-store"));
     const hidden = store.ensureWhatsApp(LID, undefined, undefined);
     const id = store.ownerOf(hidden);
-    store.edit(id, {}, [{ over: hidden, typed: { channel: "whatsapp", jids: [PN, LID], phone: PHONE } }]);
+    store.saveEdit(id, {}, [{ over: hidden, typed: { channel: "whatsapp", jids: [PN, LID], phone: PHONE } }]);
     assert.deepEqual(store.contact(id).addresses, [{ id: hidden, channel: "whatsapp", phone: PHONE, label: "" }]);
     assert.equal(store.whatsappAddressOf(PN), hidden);
   });
@@ -710,8 +710,8 @@ describe("ContactStore", () => {
     const id = store.create({ name: "Mira", projects: [], addresses: [typedMail("mira@acme.example")] });
     const ole = store.ensureMail("ole@shop.example", "");
     const typed = (email: string) => ({ channel: "mail" as const, email });
-    assert.throws(() => store.edit(id, { name: "M" }, [{ typed: typed("OLE@shop.example") }]), /another contact's/);
-    assert.throws(() => store.edit(id, { name: "M" }, [{ over: ole, typed: typed("new@shop.example") }]), /no longer has this address/);
+    assert.throws(() => store.saveEdit(id, { name: "M" }, [{ typed: typed("OLE@shop.example") }]), /another contact's/);
+    assert.throws(() => store.saveEdit(id, { name: "M" }, [{ over: ole, typed: typed("new@shop.example") }]), /no longer has this address/);
     assert.deepEqual([store.contact(id).name, store.contact(id).addresses.map(addressWords)], ["Mira", ["mira@acme.example"]]);
   });
 
@@ -1778,11 +1778,11 @@ describe("contactsModule", () => {
     const phone = { channel: "whatsapp" as const, text: PHONE };
     const kept = { name: "Ole", company: "Shop", notes: "" };
     assert.deepEqual(
-      await module.editContact(ole.contactId, { ...kept, addresses: [phone, { channel: "mail", text: "Mira@acme.example" }] }),
+      await module.saveContactEdit(ole.contactId, { ...kept, addresses: [phone, { channel: "mail", text: "Mira@acme.example" }] }),
       { ok: false, address: 1, error: "Mira has this address already." },
     );
     assert.deepEqual([module.contact(ole.contactId)?.company, module.contact(ole.contactId)?.addresses.length], ["", 1]);
-    assert.deepEqual(await module.editContact(ole.contactId, { ...kept, addresses: [phone] }), { ok: true });
+    assert.deepEqual(await module.saveContactEdit(ole.contactId, { ...kept, addresses: [phone] }), { ok: true });
     const edited = module.contact(ole.contactId);
     assert.deepEqual([edited?.company, edited?.addresses.map(addressWords)], ["Shop", ["ole@shop.example", `+${PHONE}`]]);
     await module.disconnect();
@@ -1817,7 +1817,7 @@ describe("contactsModule's notes", () => {
     assert.equal(module.contact(id)?.openNotes, undefined);
     module.editNote(id, noteId, "");
     assert.equal(module.messages(id, undefined, 10).messages[0].text, "", "its file is left of it");
-    module.removeNote(id, noteId);
+    module.deleteNote(id, noteId);
     assert.deepEqual(module.messages(id, undefined, 10).messages, []);
     assert.equal(fs.existsSync(file.path), false);
     assert.throws(() => module.editNote(id, noteId, "x"), { message: "The note is no longer kept" });

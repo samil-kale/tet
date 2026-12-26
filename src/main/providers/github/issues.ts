@@ -34,7 +34,7 @@ import {
   toFields,
   toIssue,
   toIssueInput,
-  toNote,
+  toComment,
 } from "./mapping";
 import {
   ISSUE_SEARCH_QUERY,
@@ -190,8 +190,8 @@ export const githubIssues: GitProviderIssues = {
       ]),
       events: toEvents(items),
       fields: toFields(found, extras),
-      body: found.body ?? "",
-      notes: comments.map(toNote),
+      description: found.body ?? "",
+      comments: comments.map(toComment),
     };
   },
 

@@ -2,7 +2,7 @@ import * as assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { TrackedOps } from "../../src/main/ctl/ctl-verb";
 import type { TrackedDeps } from "../../src/main/issues";
-import { PROJECT_NOT_FOUND } from "../../src/main/store/resolved-ref";
+import { PROJECT_NOT_FOUND } from "../../src/main/store/runtime-ref";
 import { sendTrackedToAgent, trackedOps, linkedSessions } from "../../src/main/tracked";
 import type { AgentId } from "../../src/shared/types/agents";
 import { projectRef, type Project, type ProjectRef } from "../../src/shared/types/project";

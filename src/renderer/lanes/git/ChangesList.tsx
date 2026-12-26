@@ -82,13 +82,13 @@ export function canCommit(state: RepositoryState, paths: string[]): boolean {
 export async function confirmDiscard(ref: ProjectRef, paths: string[], act: FileAct): Promise<void> {
   if (
     await confirmed({
-      title: "Discard changes",
+      title: "Discard Changes",
       message:
         paths.length === 1
           ? named`Are you sure you want to discard all changes to ${paths[0]}?`
           : `Are you sure you want to discard all changes to ${paths.length} files?`,
       detail: "The changed files go to the trash and can be restored from there.",
-      confirmLabel: "Discard changes",
+      confirmLabel: "Discard Changes",
     })
   ) {
     runWithFollowUp(
@@ -99,10 +99,10 @@ export async function confirmDiscard(ref: ProjectRef, paths: string[], act: File
       ({ error }) =>
         confirmedFollowUp(
           {
-            title: "Discard changes permanently",
+            title: "Discard Changes Permanently",
             message: "The files could not be moved to the trash. Discard the changes permanently?",
             detail: error,
-            confirmLabel: "Discard permanently",
+            confirmLabel: "Discard Permanently",
           },
           error ?? "The files could not be moved to the trash",
         ),
@@ -139,7 +139,7 @@ export async function askCommit(ref: ProjectRef, state: RepositoryState, given: 
     return { committed, pushed: committed.ok && push ? await window.tet.repository.push(ref) : undefined };
   };
   await prompt({
-    title: all ? "Commit all changes" : given.length === 1 ? "Commit changes" : `Commit ${given.length} changes`,
+    title: all ? "Commit All Changes" : given.length === 1 ? "Commit Changes" : `Commit ${given.length} Changes`,
     detail: all
       ? `Stages and commits all ${state.changes.length} changed files, untracked ones included.`
       : given.length === 1
@@ -156,7 +156,7 @@ export async function askCommit(ref: ProjectRef, state: RepositoryState, given: 
           value={value.message}
           onChange={(message) => onChange((current) => ({ ...current, message }))}
           suggestion={
-            canSuggest ? { label: "Suggest message", run: () => window.tet.repository.suggestCommitMessage(ref, paths) } : undefined
+            canSuggest ? { label: "Suggest Message", run: () => window.tet.repository.suggestCommitMessage(ref, paths) } : undefined
           }
           disabled={busy}
           multiline
@@ -320,9 +320,9 @@ export const ChangesList = memo(function ChangesList({
       { label: "Discard Changes...", run: () => void confirmDiscard(resolved.ref, [change.path], act) },
     ];
     if (change.status === "untracked") {
-      entries.push(SEPARATOR, { label: "Ignore file (add to .gitignore)", run: ignore("file") });
+      entries.push(SEPARATOR, { label: "Ignore File (Add to .gitignore)", run: ignore("file") });
       if (extension) {
-        entries.push({ label: `Ignore all ${extension} files (add to .gitignore)`, run: ignore("extension") });
+        entries.push({ label: `Ignore All ${extension} Files (Add to .gitignore)`, run: ignore("extension") });
       }
     }
     return entries;

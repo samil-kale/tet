@@ -809,12 +809,12 @@ export async function saveEditorFile(tabId: string): Promise<void> {
     const overwrite = await confirmedFollowUp(
       deleted
         ? {
-            title: "File deleted on disk",
+            title: "File Deleted on Disk",
             message: named`${path} was deleted on disk since it was opened. Save it again with your changes?`,
             confirmLabel: "Save",
           }
         : {
-            title: "File changed on disk",
+            title: "File Changed on Disk",
             message: named`${path} changed on disk since it was opened. Overwrite it with your changes?`,
             confirmLabel: "Overwrite",
           },
@@ -867,9 +867,9 @@ export async function canDiscardEdits(tabIds: string[]): Promise<boolean> {
     return true;
   }
   return confirmed({
-    title: "Unsaved changes",
+    title: "Unsaved Changes",
     message: named`Discard unsaved changes to ${paths}?`,
-    confirmLabel: "Discard changes",
+    confirmLabel: "Discard Changes",
   });
 }
 

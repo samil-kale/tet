@@ -73,7 +73,7 @@ export interface DialogPrimary {
   run: () => void;
 }
 
-/** A button beside the primary one, e.g. "Check again". */
+/** A button beside the primary one, e.g. "Check Again". */
 interface DialogAction {
   label: string;
   run: () => void;

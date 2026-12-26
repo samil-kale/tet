@@ -652,8 +652,8 @@ function deps(): ControlDeps {
             labels: ["bug"],
             avatars: { mira: "https://gitlab.example.com/mira.png" },
             provider: "gitlab",
-            body: "The text",
-            notes: [{ id: "note-1", author: "mira", createdAt: "2026-11-02T00:00:00Z", body: "A comment" }],
+            description: "The text",
+            comments: [{ id: "note-1", author: "mira", createdAt: "2026-11-02T00:00:00Z", body: "A comment" }],
             events: [],
             fields: [
               { id: "labels", name: "Labels", editable: true, kind: "pick", value: ["bug"], several: true, shown: "labels" },
@@ -764,7 +764,7 @@ function deps(): ControlDeps {
         calls.contactCalls.push(`create:${JSON.stringify(contact)}`);
         return 5;
       },
-      markRead: async (contactId, at) => {
+      markSeen: async (contactId, at) => {
         calls.contactCalls.push(`read:${contactId}:${at}`);
       },
       // As the store, which refuses a message it no longer keeps.
@@ -1553,9 +1553,9 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("reads an issue with its comments and fields, and an image of its text", async () => {
-    const read = (await tetCtl(["issues-read", "7"])).result as { number: number; notes: { id: string }[]; fields: { id: string }[] };
+    const read = (await tetCtl(["issues-read", "7"])).result as { number: number; comments: { id: string }[]; fields: { id: string }[] };
     assert.equal(read.number, 7);
-    assert.equal(read.notes[0].id, "note-1");
+    assert.equal(read.comments[0].id, "note-1");
     assert.equal(read.fields[0].id, "labels");
     assert.equal("avatars" in read, false);
     assertUsage(await tetCtl(["issues-read", "404"]), /404 Not Found/);
@@ -1600,7 +1600,7 @@ describe("tet-ctl against the control server", () => {
     await tetCtl(["issues-create", "Only a title"]);
     await tetCtl(["issues-create", "Members only", "--confidential"]);
     await tetCtl(["issues-update", "7", "--title", "New", "--state", "closed"]);
-    await tetCtl(["issues-update", "7", "--body", ""]);
+    await tetCtl(["issues-update", "7", "--description", ""]);
     await tetCtl(["issues-comment", "7", "A comment"]);
     await tetCtl(["issues-comment", "7", "Members only", "--internal"]);
     await tetCtl(["issues-edit-comment", "note-1", "Edited"]);
@@ -1611,7 +1611,7 @@ describe("tet-ctl against the control server", () => {
       `create:${PROJECT.id}:Only a title::false`,
       `create:${PROJECT.id}:Members only::true`,
       'update:7:{"title":"New","state":"closed"}',
-      'update:7:{"body":""}',
+      'update:7:{"description":""}',
       "comment:7:A comment:false",
       "comment:7:Members only:true",
       "edit-comment:note-1:Edited",
