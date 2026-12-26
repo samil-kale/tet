@@ -27,10 +27,11 @@ describe("the startup gate", () => {
   const unmet: Requirements = { ...met, met: false };
 
   function startup(initialRequirements: Promise<Requirements>) {
-    let check!: () => Promise<Requirements>;
+    let check!: (event: unknown, activeRefKey: string | null) => Promise<Requirements>;
     let opened = 0;
+    let openedFirst: string | null | undefined;
     Object.assign(ipcMain, {
-      handle: (channel: string, handler: () => Promise<Requirements>) => {
+      handle: (channel: string, handler: typeof check) => {
         if (channel === "startup:check") {
           check = handler;
         }
@@ -46,12 +47,13 @@ describe("the startup gate", () => {
         },
         patch: () => false,
       },
-      openWorkspace: async () => {
+      openWorkspace: async (activeRefKey) => {
         opened += 1;
+        openedFirst = activeRefKey;
       },
       shutdown: () => undefined,
     });
-    return { check: () => check(), opened: () => opened };
+    return { check: () => check(undefined, "active"), opened: () => opened, openedFirst: () => openedFirst };
   }
 
   /** A fresh check finds the programs without starting the machine's agents or login shell: each
@@ -105,6 +107,7 @@ describe("the startup gate", () => {
     finish(met);
     assert.strictEqual(await answer, met);
     assert.equal(gate.opened(), 1);
+    assert.equal(gate.openedFirst(), "active");
   });
 
   it("re-checks PATH after missing requirements, looking the agents up without starting them", async (t) => {

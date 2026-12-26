@@ -8,7 +8,7 @@ import type { ActionResult } from "../shared/types/action";
 import type { AgentId } from "../shared/types/agents";
 import type { EnvProfileChange } from "../shared/types/environment";
 import { worktreeBase, WORKTREES_NEED_GIT, worktreesSupported } from "../shared/types/git";
-import { projectRef, projectRefsOf, worktreeOf } from "../shared/types/project";
+import { projectRef, projectRefsOf, refKeyOf, worktreeOf } from "../shared/types/project";
 import type { NoticeSeverity } from "../shared/types/app";
 import type { GitActionResult, GitCommandResult, RepositoryState } from "../shared/types/git";
 import type { AddRepositoryResult, Project, ProjectCommand, ProjectRef, ProjectsChange, ProjectWorktree } from "../shared/types/project";
@@ -46,8 +46,9 @@ export interface ProjectDeps {
   contacts: Pick<Contacts, "forgetProject">;
   /** The environment profiles, one of which a project runs in (`Project.envProfile`). */
   environment: Pick<EnvStore, "profile" | "profiles" | "values">;
-  /** Starts the git and terminals of the repository or a worktree; its project is the store's. */
-  openProjectRef: (ref: ProjectRef) => void;
+  /** Starts the git and terminals of the repository or a worktree; its project is the store's. With
+   *  `first`, they read once that one's have. */
+  openProjectRef: (ref: ProjectRef, first?: ProjectRef) => void;
   /** TET's data folder (data-root.ts), holding each project's (project-dirs.ts). */
   dataRoot: string;
   /** Tells the window, as the control channel does. */
@@ -201,14 +202,17 @@ export async function resolveStoredIds(deps: Pick<ProjectDeps, "store" | "notice
 /**
  * Opens the stored projects, the repository and every worktree of each. One whose tet.json is
  * broken stays closed this run, as adding it would be refused, and is said: nothing of it is used
- * without that file, and nothing of it is lost — added again once the file is fixed, it opens.
+ * without that file, and nothing of it is lost — added again once the file is fixed, it opens. The
+ * one the window will show (`activeRefKey`, else the first) goes ahead: read all at once, it would
+ * share git's queue and the transcripts' reading with every other.
  */
-export async function openStoredProjects(deps: ProjectDeps): Promise<void> {
+export async function openStoredProjects(deps: ProjectDeps, activeRefKey: string | null): Promise<void> {
   const projects = deps.store.list();
   const [problems] = await Promise.all([
     Promise.all(projects.map((project) => tetJsonProblem(project.path))),
     Promise.all(projects.map((project) => applyProjectFile(deps, project))),
   ]);
+  const refs: ProjectRef[] = [];
   for (const [index, project] of projects.entries()) {
     if (directoryMissing(project.path)) {
       await removeMissingProject(deps, project.id);
@@ -220,8 +224,15 @@ export async function openStoredProjects(deps: ProjectDeps): Promise<void> {
       deps.notice("error", `${project.name} was not opened: ${problem}. Fix it, then add the project again.`);
       continue;
     }
-    for (const ref of projectRefsOf(project)) {
-      deps.openProjectRef(ref);
+    refs.push(...projectRefsOf(project));
+  }
+  const active = refs.find((ref) => refKeyOf(ref) === activeRefKey) ?? refs[0];
+  if (active) {
+    deps.openProjectRef(active);
+  }
+  for (const ref of refs) {
+    if (ref !== active) {
+      deps.openProjectRef(ref, active);
     }
   }
 }

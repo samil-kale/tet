@@ -101,6 +101,8 @@ export class TabSessionManager {
   );
   /** The tabs on screen, as last reported (`setOnScreen`). */
   private onScreen: ReadonlySet<string> = new Set();
+  /** `bootstrap`'s listing of every agent's sessions. */
+  private listing: Promise<void> = Promise.resolve();
   /** Whether the window has brought back its tabs (`restore`), and what the start phase waits on
    *  for it (`bootstrap`); settled by `dispose` too, so a closed one stops waiting. */
   private restoredByWindow = false;
@@ -227,17 +229,31 @@ export class TabSessionManager {
   /**
    * Restores one tab per persisted session of every installed agent; the start phase lasts until
    * the window has brought back its own tabs too (`restore`), and only then is a first agent tab
-   * opened where there is none.
+   * opened where there is none. Lists once `after` settles: the repository or worktree on screen
+   * goes first (projects.ts's openStoredProjects).
    */
-  async bootstrap(): Promise<void> {
+  async bootstrap(after?: Promise<unknown>): Promise<void> {
     this.indicators.acquire();
     try {
-      await Promise.all(AGENTS.map((agent) => this.runtimeFor(agent.id).ready));
+      this.listing = this.listAll(after);
+      await this.listing;
       await this.windowRestored;
       this.openFirstAgentTab();
     } finally {
       this.indicators.release();
     }
+  }
+
+  private async listAll(after?: Promise<unknown>): Promise<void> {
+    await after;
+    if (!this.disposed) {
+      await Promise.all(AGENTS.map((agent) => this.runtimeFor(agent.id).ready));
+    }
+  }
+
+  /** Once the persisted sessions are listed (`bootstrap`). */
+  listed(): Promise<void> {
+    return this.listing;
   }
 
   /**

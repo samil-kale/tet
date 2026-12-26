@@ -3,6 +3,7 @@ import { errorMessage } from "../shared/errors";
 import type { Requirements } from "../shared/types/agents";
 import { App } from "./App";
 import { RequirementsDialog } from "./dialogs/RequirementsDialog";
+import { rememberedActive } from "./lanes/projects/active-ref";
 import { StartupMascot } from "./StartupMascot";
 import { useBusy } from "./ui/use-busy";
 import { useWindowDrawn } from "./ui/use-window-drawn";
@@ -24,7 +25,7 @@ export function Startup() {
     () =>
       run(async () => {
         try {
-          setRequirements(await window.tet.startup.check());
+          setRequirements(await window.tet.startup.check(rememberedActive()));
           setFailure(undefined);
         } catch (error) {
           setFailure(errorMessage(error));

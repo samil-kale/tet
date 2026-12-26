@@ -35,7 +35,7 @@ import type { TabSessionManager } from "../../src/main/terminals/session-manager
 import type { AgentId } from "../../src/shared/types/agents";
 import type { EnvProfileEdit } from "../../src/shared/types/environment";
 import { EMPTY_SBX_SETTINGS } from "../../src/shared/types/sbx";
-import type { AddRepositoryResult, ProjectRef, ProjectsChange } from "../../src/shared/types/project";
+import { refKeyOf, type AddRepositoryResult, type ProjectRef, type ProjectsChange } from "../../src/shared/types/project";
 import type { NoticeSeverity } from "../../src/shared/types/app";
 import { copyOf, eventually, forkUtilitiesInProcess, git, initRepository, isolateGitConfig, keepEnv, tempDir } from "../helpers";
 import { readLocalConfig } from "../../src/main/util/linked-git-dir";
@@ -241,7 +241,7 @@ describe("a project added", () => {
     fs.writeFileSync(tetJson, "{ not json");
     const notices: string[] = [];
     const later = { ...deps, store: new ProjectStore(dataRoot), notice: (_severity: string, message: string) => notices.push(message) };
-    await openStoredProjects(later);
+    await openStoredProjects(later, null);
     assert.deepEqual(later.store.list(), [], "not opened");
     assert.match(notices.join("\n"), /was not opened: tet\.json is not valid JSON/);
     assert.deepEqual(
@@ -598,7 +598,7 @@ describe("a project removed", () => {
     fs.rmSync(repo.main, { recursive: true, force: true });
     const opened: ProjectRef[] = [];
 
-    await openStoredProjects({ ...deps, openProjectRef: (ref) => opened.push(ref) });
+    await openStoredProjects({ ...deps, openProjectRef: (ref) => opened.push(ref) }, null);
     assert.deepEqual(opened, []);
     assert.deepEqual(store.list(), []);
     assert.deepEqual(new ProjectStore(dataRoot).all(), []);
@@ -606,6 +606,25 @@ describe("a project removed", () => {
     assert.equal(notices.length, 1);
     assert.equal(notices[0].severity, "info");
     assert.match(notices[0].message, /Repository folder no longer exists$/);
+  });
+
+  it("opens the one the window will show first, the others after it", async () => {
+    const { deps, add } = open();
+    const first = { projectId: await add(repository().main) };
+    const second = { projectId: await add(repository().main) };
+    const openedFor = async (activeRefKey: string | null) => {
+      const opened: [ProjectRef, ProjectRef | undefined][] = [];
+      await openStoredProjects({ ...deps, openProjectRef: (ref, after) => opened.push([ref, after]) }, activeRefKey);
+      return opened;
+    };
+    assert.deepEqual(await openedFor(refKeyOf(second)), [
+      [second, undefined],
+      [first, second],
+    ]);
+    assert.deepEqual(await openedFor("gone"), [
+      [first, undefined],
+      [second, first],
+    ]);
   });
 
   it("keeps an existing folder when git fails", async () => {

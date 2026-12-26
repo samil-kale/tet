@@ -6,10 +6,15 @@ import { layoutKey } from "../../ui/layout-storage";
  *  describes the window. */
 const STORAGE_KEY = layoutKey("active-ref");
 
+/** The repository or worktree active when TET last closed, for main to open first. */
+export function rememberedActive(): string | null {
+  return localStorage.getItem(STORAGE_KEY);
+}
+
 /** The active repository or worktree at startup: the one active when TET last closed, while
  *  still open, else the first project's repository. */
 export function activeAtStart(projects: readonly Project[]): string | null {
-  const remembered = localStorage.getItem(STORAGE_KEY);
+  const remembered = rememberedActive();
   const open = projects.flatMap((project) => projectRefsOf(project).map(refKeyOf));
   const first = projects[0];
   return open.find((candidate) => candidate === remembered) ?? (first ? refKeyOf(projectRef(first.id)) : null);

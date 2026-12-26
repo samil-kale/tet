@@ -24,7 +24,7 @@ import { SessionManagerRegistry } from "../../src/main/terminals/session-registr
 import { CONTROL_ENV, CONTROL_START_SIZE, type HookEvent } from "../../src/shared/ctl";
 import type { ProjectRef } from "../../src/shared/types/project";
 import type { TabDescriptor } from "../../src/shared/types/terminals";
-import { eventually, isolateGitConfig, tempDir, withEnv, withEnvAsync } from "../helpers";
+import { deferred, eventually, isolateGitConfig, tempDir, withEnv, withEnvAsync } from "../helpers";
 import { FakeProcess, NO_CALLBACKS, NO_TERMINAL_ENV, noTrackedLinks, withEmptyPath } from "../helpers/session-manager";
 import { reportApplies, REPORT_STALE_MS } from "../../src/main/terminals/turn-order";
 import { notificationFor } from "../../src/main/terminals/turn-reports";
@@ -286,6 +286,22 @@ describe("the window's restore", () => {
       manager.restore([]);
       await booted;
       assert.equal(manager.isStarting(), false);
+    });
+  });
+
+  it("lists nothing before what goes first has settled", async () => {
+    await withEmptyPath({}, async (manager) => {
+      const first = deferred();
+      const booted = manager.bootstrap(first.promise);
+      manager.restore([]);
+      let listed = false;
+      void manager.listed().then(() => (listed = true));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      assert.equal(listed, false);
+      assert.equal(manager.isStarting(), true);
+      first.resolve();
+      await booted;
+      assert.equal(listed, true);
     });
   });
 

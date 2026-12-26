@@ -70,6 +70,7 @@ import { installUncaughtHandler } from "./uncaught";
 import { AppWindow } from "./window";
 import type { ControlChannel } from "./util/control-channel";
 import { logError } from "./util/error-log";
+import { settledWithin } from "./util/async";
 import { KeepAwake } from "./util/keep-awake";
 import { awaitedNotificationTab, showDesktopNotification, startNotifications } from "./util/notifications";
 import { RepositoryManager } from "./git/repository";
@@ -286,10 +287,16 @@ const tabManagers = new SessionManagerRegistry(dataRoot, settings, sbxLocal, ter
   onNotice: notice,
 });
 
-function openProjectRef(ref: ProjectRef): void {
+/** How long the others wait for the one opened first: past it that one hangs (a network drive), and
+ *  must not hold them. */
+const HEAD_START_MS = 3000;
+
+/** ProjectDeps.openProjectRef. */
+function openProjectRef(ref: ProjectRef, first?: ProjectRef): void {
   const resolved = resolveProjectRef(dataRoot, store, ref);
-  repositories.open(resolved);
-  tabManagers.open(resolved);
+  const headStart = (reading: Promise<void> | undefined): Promise<unknown> | undefined => reading && settledWithin(reading, HEAD_START_MS);
+  repositories.open(resolved, headStart(first && repositories.get(first)?.started()));
+  tabManagers.open(resolved, headStart(first && tabManagers.get(first)?.listed()));
 }
 
 /** For opening and closing projects, shared by the window (ipc/) and the control channel. */
@@ -327,10 +334,10 @@ let workspaceOpened: Promise<void> | undefined;
  * Opens the stored projects once the requirements check passes (openStoredProjects). Idempotent:
  * the check reruns. First each project's id as its repository says (resolveStoredIds).
  */
-function openWorkspace(): Promise<void> {
+function openWorkspace(activeRefKey: string | null): Promise<void> {
   workspaceOpened ??= (async () => {
     await resolveStoredIds(projectDeps);
-    await openStoredProjects(projectDeps);
+    await openStoredProjects(projectDeps, activeRefKey);
     void startControl();
   })().catch((error: unknown) => {
     // A failed open is not kept: the check's next pass runs it again.

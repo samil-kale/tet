@@ -25,7 +25,7 @@ const initialBackgroundGradient = process.argv.includes(WINDOW_ARGS.backgroundGr
 
 const api: TETApi = {
   startup: {
-    check: () => invoke("startup:check"),
+    check: (activeRefKey) => invoke("startup:check", activeRefKey),
     anyAgentInstalled: () => invoke("startup:any-agent-installed"),
     quit: () => send("startup:quit"),
   },

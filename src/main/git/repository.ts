@@ -173,13 +173,15 @@ export class Repository {
     await this.starting?.catch(() => undefined);
   }
 
-  start(): Promise<void> {
-    this.starting = this.startReading();
+  /** Reads once `after` settles: the repository or worktree on screen goes first (openStoredProjects). */
+  start(after?: Promise<unknown>): Promise<void> {
+    this.starting = after ? after.then(() => this.startReading()) : this.startReading();
     return this.starting;
   }
 
   private async startReading(): Promise<void> {
-    if (this.reportMissing()) {
+    // Closed while it waited: git started now would hold its folder.
+    if (this.disposed || this.reportMissing()) {
       return;
     }
     // The check and the config at once, each a git start; the state after them, read once with the
@@ -882,7 +884,8 @@ export class RepositoryManager {
     private readonly callbacks: RepositoryManagerCallbacks,
   ) {}
 
-  open(resolved: RuntimeRef): Repository {
+  /** `after`: Repository.start's. */
+  open(resolved: RuntimeRef, after?: Promise<unknown>): Repository {
     const { ref } = resolved;
     const existing = this.repositories.get(refKeyOf(ref));
     if (existing) {
@@ -908,7 +911,7 @@ export class RepositoryManager {
       () => [...this.repositories.values()].filter((other) => other !== repository && other.at.ref.projectId === ref.projectId),
     );
     this.repositories.set(refKeyOf(ref), repository);
-    void repository.start();
+    void repository.start(after);
     return repository;
   }
 

@@ -66,7 +66,7 @@ export interface IpcDeps {
   initialRequirements: Promise<Requirements>;
   /** Opens the stored projects, once, when the requirements are met; resolves once their ids are
    *  read, so the window's first list has them. */
-  openWorkspace: () => Promise<void>;
+  openWorkspace: (activeRefKey: string | null) => Promise<void>;
   /** main.ts's one way out, shared with the control channel's `app-restart`. */
   shutdown: (relaunch: boolean) => void;
 }

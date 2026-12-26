@@ -61,25 +61,30 @@ interface GitBufferOptions extends GitOptions {
 
 /**
  * How many git processes run at once; one more waits for a free slot (`unqueued` excepted): dozens
- * started together slow each other down.
+ * started together slow each other down. A folder git already ran in goes before one it has not: at the
+ * start each repository is read to its end, rather than all of them begun and none done.
  */
 const MAX_QUEUED = 6;
 let queuedRunning = 0;
-const queuedWaiting: (() => void)[] = [];
+const queuedWaiting: { cwd: string; start: () => void }[] = [];
+const begun = new Set<string>();
 
 /** Resolves once a run may start; it hands its slot on with `endQueued` when it ends. */
-function startQueued(): Promise<void> {
+function startQueued(cwd: string): Promise<void> {
   if (queuedRunning < MAX_QUEUED) {
     queuedRunning++;
+    begun.add(cwd);
     return Promise.resolve();
   }
-  return new Promise((resolve) => queuedWaiting.push(resolve));
+  return new Promise((resolve) => queuedWaiting.push({ cwd, start: resolve }));
 }
 
 function endQueued(): void {
-  const next = queuedWaiting.shift();
+  const at = queuedWaiting.findIndex(({ cwd }) => begun.has(cwd));
+  const [next] = queuedWaiting.splice(Math.max(0, at), 1);
   if (next) {
-    next();
+    begun.add(next.cwd);
+    next.start();
   } else {
     queuedRunning--;
   }
@@ -96,7 +101,7 @@ function git(cwd: string, args: string[], options: GitOptions & { encoding?: "bu
   if (options.unqueued) {
     return spawnGit(cwd, args, options);
   }
-  return startQueued().then(() => spawnGit(cwd, args, options).finally(endQueued));
+  return startQueued(cwd).then(() => spawnGit(cwd, args, options).finally(endQueued));
 }
 
 function spawnGit(
@@ -784,9 +789,10 @@ const NETWORK_ENV: NodeJS.ProcessEnv = {
  */
 const AUTH_FAILURES = [/could not read (?:Username|Password)/i, /Authentication failed/i];
 
-/** Drops the track-count and merged caches for a working directory whose project closed; this
- *  process outlives it. */
+/** Drops the track-count and merged caches for a working directory whose project closed, and that git
+ *  ran in it; this process outlives it. */
 export function forget(cwd: string): void {
+  begun.delete(cwd);
   mergedBranches.delete(cwd);
   trackCounts.delete(cwd);
 }

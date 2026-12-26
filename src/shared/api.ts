@@ -95,8 +95,9 @@ export type Unsubscribe = () => void;
 export interface TETApi {
   /** The programs TET cannot run without; the app shows only once they are there. */
   startup: {
-    /** Runs the check and, when it passes, brings the stored projects up. */
-    check: () => Promise<Requirements>;
+    /** Runs the check and, when it passes, brings the stored projects up, the repository or worktree
+     *  the window will show (`activeRefKey`) ahead of the others. */
+    check: (activeRefKey: string | null) => Promise<Requirements>;
     /** Whether any agent CLI is installed now — what makes a project sbx-only. Spawns the checks
      *  fresh: ask where TET already refreshes host state, never on a timer. */
     anyAgentInstalled: () => Promise<boolean>;

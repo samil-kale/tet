@@ -92,7 +92,8 @@ export class SessionManagerRegistry {
     }
   }
 
-  open(resolved: RuntimeRef): TabSessionManager {
+  /** `after`: TabSessionManager.bootstrap's. */
+  open(resolved: RuntimeRef, after?: Promise<unknown>): TabSessionManager {
     const refKey = refKeyOf(resolved.ref);
     const existing = this.managers.get(refKey);
     if (existing) {
@@ -110,7 +111,7 @@ export class SessionManagerRegistry {
     );
     manager.setOnScreen(refKey === this.onScreen.refKey ? this.onScreen.tabIds : []);
     this.managers.set(refKey, manager);
-    manager.bootstrap().catch((error: unknown) => {
+    manager.bootstrap(after).catch((error: unknown) => {
       this.callbacks.onNotice("error", `${resolved.name()} could not be opened: ${errorMessage(error)}`);
     });
     return manager;

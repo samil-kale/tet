@@ -20,13 +20,13 @@ export function registerAppIpc({
 }: Pick<IpcDeps, "agentEnv" | "settings" | "initialRequirements" | "openWorkspace" | "shutdown">): void {
   let firstCheck: Promise<Requirements> | undefined = initialRequirements;
   /** The startup gate, asked on every re-check; passing opens the workspace. */
-  handle("startup:check", async (): Promise<Requirements> => {
+  handle("startup:check", async (_event, activeRefKey: string | null): Promise<Requirements> => {
     const initial = firstCheck;
     firstCheck = undefined;
     // Re-checks re-scan manager bin dirs, so an install since startup is found.
     const requirements = await (initial ?? augmentAgentPath().then(checkRequirements));
     if (requirements.met) {
-      await openWorkspace();
+      await openWorkspace(activeRefKey);
     }
     return requirements;
   });
