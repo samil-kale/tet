@@ -43,38 +43,20 @@ describe("a settings change", () => {
     assert.equal(settingsAccess.get().notifications.finished, false);
   });
 
-  it("reaches the tabs only where it changes the idle reminder", () => {
-    const { settingsAccess, calls } = access();
-    settingsAccess.patch({ files: {} });
-    assert.equal(calls.includes("idle reminder"), false);
-    settingsAccess.patch({ notifications: { finished: true, waiting: true, idleReminder: true } });
-    assert.equal(calls.includes("idle reminder"), true);
-  });
-
-  it("reaches the Explorer only where it changes what lists", () => {
-    const { settingsAccess, calls } = access();
-    settingsAccess.patch({ notifications: { finished: true, waiting: true, idleReminder: false } });
-    assert.equal(calls.includes("files"), false);
-    settingsAccess.patch({ files: { compactFolders: true } });
-    assert.equal(calls.includes("files"), true);
-  });
-
-  it("reaches the computer's sleep only where it changes keeping it awake", () => {
-    const { settingsAccess, calls } = access();
-    settingsAccess.patch({ files: { compactFolders: true } });
-    assert.equal(calls.includes("keep awake"), false);
-    assert.equal(settingsAccess.patch({ general: { keepAwake: false } }), false, "no restart");
-    assert.deepEqual(calls.slice(-1), ["keep awake"]);
-  });
-
-  it("reaches the mail account only where it changes how far back a new sender counts", () => {
-    const { settings, settingsAccess, calls } = access();
-    settingsAccess.patch({ files: { compactFolders: true } });
-    assert.equal(calls.includes("new sender days"), false);
-    settingsAccess.patch({ contacts: { newSenderDays: 7 } });
-    assert.equal(settings.get().contacts.newSenderDays, 7);
-    assert.equal(calls.includes("new sender days"), true);
-  });
+  for (const [reached, call, unrelated, own] of [
+    ["the tabs", "idle reminder", { files: {} }, { notifications: { finished: true, waiting: true, idleReminder: true } }],
+    ["the Explorer", "files", { general: { keepAwake: false } }, { files: { compactFolders: true } }],
+    ["the computer's sleep", "keep awake", { files: { compactFolders: true } }, { general: { keepAwake: false } }],
+    ["the mail account", "new sender days", { files: { compactFolders: true } }, { contacts: { newSenderDays: 7 } }],
+  ] as const) {
+    it(`reaches ${reached} only where it changes what they read, without a restart`, () => {
+      const { settingsAccess, calls } = access();
+      settingsAccess.patch(unrelated);
+      assert.equal(calls.includes(call), false);
+      assert.equal(settingsAccess.patch(own), false, "no restart");
+      assert.equal(calls.includes(call), true);
+    });
+  }
 
   it("with no window yet applies no theme, and asks no restart", () => {
     const { settingsAccess, calls } = access(() => undefined);

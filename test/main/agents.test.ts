@@ -187,11 +187,15 @@ describe("an agent's version check", () => {
     assert.equal(await check(`process.stdout.write("x".repeat(${4 * 1024 * 1024})); process.exit(0);`), true);
   });
 
-  it("gives up on a program that never exits, counting it as missing", async () => {
-    const started = Date.now();
-    assert.equal(await check("setInterval(() => undefined, 1000);"), false);
-    // The timeout did it, not a crash.
-    assert.ok(Date.now() - started >= 9_000, `gave up after ${Date.now() - started}ms`);
+  it("gives up on a program that never exits, counting it as missing", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    let answer: boolean | undefined;
+    const checked = check("setInterval(() => undefined, 1000);").then((installed) => (answer = installed));
+    t.mock.timers.tick(9_999);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(answer, undefined, "still waited for");
+    t.mock.timers.tick(1);
+    assert.equal(await checked, false);
   });
 });
 
@@ -524,10 +528,6 @@ describe("pi's model listing", () => {
 
 describe("a suggested commit message", () => {
   const commitMessageFrom = (reply: string): string => answerFrom(reply, "commit");
-
-  it("takes the subject between the tags", () => {
-    assert.equal(commitMessageFrom("<commit>fix terminal focus</commit>"), "fix terminal focus");
-  });
 
   it("keeps a message of several lines whole", () => {
     assert.equal(

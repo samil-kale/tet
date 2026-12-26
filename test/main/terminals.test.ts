@@ -297,22 +297,6 @@ describe("the window's restore", () => {
   });
 });
 
-describe("a question reported answered", () => {
-  it("clears the mark and leaves the turn running", async () => {
-    await withEmptyPath({}, (manager) => {
-      const { tabId } = manager.createTab("pi");
-      const inspected = () => manager.inspect().find((tab) => tab.tabId === tabId);
-      const at = Date.now();
-      manager.hookEvent(tabId, "prompt-submit", "{}", at, HOST_CALLER);
-      manager.hookEvent(tabId, "permission", "{}", at + 1000, HOST_CALLER);
-      assert.notEqual(inspected()?.waitingAt, undefined);
-      manager.hookEvent(tabId, "answered", "{}", at + 2000, HOST_CALLER);
-      assert.equal(inspected()?.waitingAt, undefined);
-      assert.equal(inspected()?.inTurn, true);
-    });
-  });
-});
-
 describe("a permission reported answered", () => {
   const ask = (tool: string, command: string, agentId?: string) =>
     JSON.stringify({ tool_name: tool, tool_input: { command, description: "d" }, agent_id: agentId });
@@ -350,11 +334,14 @@ describe("a permission reported answered", () => {
   it("is cleared by any answer where the agent names no tool", async () => {
     await withEmptyPath({}, (manager) => {
       const { tabId } = manager.createTab("pi");
+      const inspected = () => manager.inspect().find((tab) => tab.tabId === tabId);
       const at = Date.now();
       manager.hookEvent(tabId, "prompt-submit", "{}", at, HOST_CALLER);
       manager.hookEvent(tabId, "permission", ask("Bash", "echo hi"), at + 1000, HOST_CALLER);
+      assert.notEqual(inspected()?.waitingAt, undefined);
       manager.hookEvent(tabId, "answered", ran("Bash", "ls"), at + 2000, HOST_CALLER);
-      assert.equal(manager.inspect().find((tab) => tab.tabId === tabId)?.waitingAt, undefined);
+      assert.equal(inspected()?.waitingAt, undefined);
+      assert.equal(inspected()?.inTurn, true, "the turn runs on");
     });
   });
 });

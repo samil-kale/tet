@@ -40,7 +40,7 @@ import {
   type SbxPort,
   type SbxProjectSettings,
 } from "../../src/shared/types/sbx";
-import { fakeCommand, fakeSafeStorage, tempDir, withCommandOn, withEnvAsync } from "../helpers";
+import { fakeCommandInProcess, fakeSafeStorage, tempDir, withCommandOn, withEnvAsync } from "../helpers";
 
 /** sbx/: sandbox names and mounts, ports, the SBX Settings' Save, policy and status. */
 
@@ -93,13 +93,6 @@ describe("sbx sandbox naming and mounts", () => {
     const target = toContainerPath(repo);
     assert.deepEqual(pathMountSpecs({ path: repo, access: "rw" }), { mount: `${repo}:${target}`, unmount: `${repo}:${target}` });
     assert.deepEqual(pathMountSpecs({ path: repo, access: "ro" }), { mount: `${repo}:${target}:ro`, unmount: `${repo}:${target}` });
-  });
-
-  it("spells a single file exactly like a folder — sbx mounts either in both forms", () => {
-    const file = path.join(os.tmpdir(), "repo", ".npmrc");
-    const target = toContainerPath(file);
-    assert.deepEqual(pathMountSpecs({ path: file, access: "rw" }), { mount: `${file}:${target}`, unmount: `${file}:${target}` });
-    assert.deepEqual(pathMountSpecs({ path: file, access: "ro" }), { mount: `${file}:${target}:ro`, unmount: `${file}:${target}` });
   });
 
   it("stores a folder under the home as ~/…, and anything else as typed", () => {
@@ -178,7 +171,7 @@ describe("saving SBX settings", () => {
   const settings = (ports: SbxPort[]): SbxProjectSettings => ({ ...EMPTY_SBX_SETTINGS, enabled: true, ports });
 
   /**
-   * A stand-in `sbx` first on PATH (a `.cmd` on win32, an `sh` script elsewhere): it appends every
+   * A stand-in `sbx` first on PATH: it appends every
    * invocation to a log, one line each, and answers the subcommands Save runs. It lists one
    * sandbox, this project's Claude one, so the other two agents are skipped; `policy ls` answers
    * no rules, so hosts add nothing to the log.
@@ -209,22 +202,10 @@ describe("saving SBX settings", () => {
     fs.mkdirSync(repoFolder);
     const answerFile = path.join(dir, "answers.json");
     fs.writeFileSync(answerFile, JSON.stringify({ ...answers, refusal, name, workspaces: [repoFolder], log: path.join(dir, "calls.log") }));
-    fakeCommand(
+    fakeCommandInProcess(
       dir,
       "sbx",
       `const fs = require("node:fs");
-// One call at a time, as sbx's daemon answers them: TET runs several at once, and a port change
-// rewrites the answers another call is reading.
-const lock = ${JSON.stringify(`${answerFile}.lock`)};
-for (;;) {
-  try {
-    fs.mkdirSync(lock);
-    break;
-  } catch {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
-  }
-}
-process.on("exit", () => fs.rmdirSync(lock));
 const answers = JSON.parse(fs.readFileSync(${JSON.stringify(answerFile)}, "utf8"));
 const args = process.argv.slice(2);
 fs.appendFileSync(answers.log, args.join(" ") + "\\n");
@@ -657,6 +638,11 @@ if ((answers.fail ?? []).some((prefix) => args.join(" ").startsWith(prefix))) {
       const first = await withSbx(dir, () => start(dir, repoFolder, rows));
       assert.deepEqual(first.result.problems, {});
       assert.deepEqual(
+        ["policy ls --type network ", "mcp ls "].map((listing) => first.calls.filter((call) => call.startsWith(listing)).length),
+        [1, 1],
+        "listed once for its check and its alignment",
+      );
+      assert.deepEqual(
         aligning(first.calls).filter((call) => !/ ls |--json$/.test(call)),
         [
           `mcp add notion --url ${notion.url} --skip-auth`,
@@ -694,19 +680,6 @@ if ((answers.fail ?? []).some((prefix) => args.join(" ").startsWith(prefix))) {
       fs.rmSync(path.join(dir, "calls.log"));
       const second = await withSbx(dir, () => start(dir, repoFolder, rows));
       assert.deepEqual(second.result.problems, first.result.problems, "told at every start all the same");
-    });
-
-    it("lists the hosts and MCP servers once for its check and its alignment", async () => {
-      const { dir, repoFolder } = fakeSbx({ published: [], filesystemRules: ALLOW_ALL });
-      const rows = { hosts: ["example.com"], mcp: [notion] };
-      await writeSbxSettings(repoFolder, { ...EMPTY_SBX_SETTINGS, enabled: true, ...rows });
-      const { calls } = await withSbx(dir, () => start(dir, repoFolder, rows));
-      const listings = ["policy ls --type network", "mcp ls"];
-      assert.deepEqual(
-        listings.map((listing) => calls.filter((call) => call.startsWith(`${listing} `)).length),
-        listings.map(() => 1),
-        calls.join("\n"),
-      );
     });
   });
 

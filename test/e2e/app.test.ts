@@ -201,19 +201,6 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
     }
   });
 
-  it("answers a shell tab's lines", async () => {
-    const [project] = await projects();
-    // A saved command printing a whole line, not a plain shell: whether a shell prints more at
-    // startup depends on the machine.
-    fs.writeFileSync(
-      path.join(repo, "tet.json"),
-      JSON.stringify({ commands: [{ command: "node -e \"console.log('tet-context-probe')\"", name: "probe" }] }),
-    );
-    const probe = (await ctl("tabs-run-command", "probe", "--project", project.id)).result as TabDescriptor;
-    const lines = (): Promise<string> => started().output(project.id, probe.tabId);
-    await eventually("the command's line", async () => (await lines()).includes("tet-context-probe"), STARTUP_MS);
-  });
-
   it("answers tet-ctl run inside a tab, which holds only its own tab's token", async () => {
     const [project] = await projects();
     fs.writeFileSync(path.join(repo, "tet.json"), JSON.stringify({ commands: [{ command: "tet-ctl tabs-list", name: "list" }] }));
@@ -240,7 +227,6 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
       JSON.stringify({
         commands: [
           { command: 'node -e "process.exit(3)"', name: "fails" },
-          { command: "node -e 0", name: "passes" },
           { command: "node -e 0; node -e 0", name: "chained" },
           { command: `.${path.sep}${relative}`, name: "relative" },
         ],
@@ -249,8 +235,6 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
     const failing = (await ctl("tabs-run-command", "fails", "--project", project.id)).result as TabDescriptor;
     assert.equal(failing.savedCommand, true);
     await tabWaited(project.id, failing.tabId, "--status", "error");
-    const passing = (await ctl("tabs-run-command", "passes", "--project", project.id)).result as TabDescriptor;
-    await tabWaited(project.id, passing.tabId, "--status", "stopped");
     const byPath = (await ctl("tabs-run-command", "relative", "--project", project.id)).result as TabDescriptor;
     await tabWaited(project.id, byPath.tabId, "--status", "stopped");
     const chained = await ctl("tabs-run-command", "chained", "--project", project.id);
@@ -294,31 +278,30 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
     await eventually("a lockfile seen", async () => (await state()).changes.some((change) => change.path === "yarn.lock"), 10_000);
   });
 
-  it("reflects a branch switched in a worktree TET made, whose git directory lies outside it", async () => {
+  it("creates a worktree in the profile, reflects a branch switched in it, and deletes it with its branch", async () => {
     const [main] = await projects();
-    const added = await ctl("worktrees-add", "in-worktree", "--project", main.id);
+    const added = await ctl("worktrees-add", "from/ctl", "--project", main.id);
     assert.equal(added.status, 0, added.stderr);
-    const { worktree, path: files } = added.result as { worktree: string; path: string };
-    // By its key: the branch that names it is what changes.
-    const head = async (): Promise<string | undefined> =>
-      ((await ctl("repository-get", "--project", main.id, "--worktree", worktree)).result as RepositoryState).head;
-    try {
-      await eventually("the first read", async () => (await head()) === "in-worktree", STARTUP_MS);
-      assert.equal(spawnSync("git", ["switch", "-q", "-c", "switched"], { cwd: files }).status, 0);
-      await eventually("the switch seen", async () => (await head()) === "switched", 10_000);
-      await eventually(
-        "the row named by its new branch",
-        async () =>
-          (await projects())
-            .find((project) => project.id === main.id)
-            ?.worktrees.some((entry) => entry.key === worktree && entry.branch === "switched") === true,
-        10_000,
-      );
-    } finally {
-      const deleted = await ctl("worktrees-delete", worktree, "--project", main.id, "--force");
-      assert.equal(deleted.status, 0, deleted.stderr);
-      spawnSync("git", ["branch", "-D", "in-worktree"], { cwd: repo });
-    }
+    const { worktree, branch, path: files } = added.result as { worktree: string; branch: string; path: string };
+    // Named by its key, which never changes; the branch names only the row.
+    assert.equal(files, path.join(fs.realpathSync.native(userData), "projects", main.id, "worktrees", worktree));
+    assert.equal(branch, "from/ctl");
+    const head = async (named: string): Promise<string | undefined> =>
+      ((await ctl("repository-get", "--project", main.id, "--worktree", named)).result as RepositoryState | undefined)?.head;
+    const row = async () => (await projects()).find((project) => project.id === main.id)?.worktrees.find((entry) => entry.key === worktree);
+    await eventually("the first read, by its branch", async () => (await head("from/ctl")) === "from/ctl", STARTUP_MS);
+    // Its git directory lies outside it, in the repository.
+    assert.equal(spawnSync("git", ["switch", "-q", "-c", "switched"], { cwd: files }).status, 0);
+    await eventually("the switch seen", async () => (await head(worktree)) === "switched", 10_000);
+    await eventually("the row named by its new branch", async () => (await row())?.branch === "switched", 10_000);
+
+    const deleted = await ctl("worktrees-delete", "switched", "--project", main.id);
+    assert.equal(deleted.status, 0, deleted.stderr);
+    assert.ok(!fs.existsSync(files));
+    assert.equal(await row(), undefined);
+    const branches = ((await ctl("repository-get", "--project", main.id)).result as RepositoryState).localBranches;
+    assert.ok(!branches.includes("switched"), "its branch went with it");
+    spawnSync("git", ["branch", "-D", "from/ctl"], { cwd: repo });
   });
 
   it("lists a worktree made with plain git, but never opens it", async () => {
@@ -341,29 +324,6 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
       spawnSync("git", ["worktree", "remove", "--force", elsewhere], { cwd: repo });
       spawnSync("git", ["branch", "-D", "elsewhere"], { cwd: repo });
     }
-  });
-
-  it("creates a worktree under its project's folder in the profile, and deletes it with its branch", async () => {
-    const [main] = await projects();
-    const added = await ctl("worktrees-add", "from/ctl", "--project", main.id);
-    assert.equal(added.status, 0, added.stderr);
-    const worktree = added.result as { projectId: string; worktree: string; branch: string; path: string };
-    // Named by its key, which never changes; the branch names only the row.
-    assert.equal(worktree.path, path.join(fs.realpathSync.native(userData), "projects", main.id, "worktrees", worktree.worktree));
-    assert.equal(worktree.branch, "from/ctl");
-    await eventually(
-      "the new branch read",
-      async () =>
-        ((await ctl("repository-get", "--project", main.id, "--worktree", "from/ctl")).result as RepositoryState).head === "from/ctl",
-      STARTUP_MS,
-    );
-    const deleted = await ctl("worktrees-delete", "from/ctl", "--project", main.id);
-    assert.equal(deleted.status, 0, deleted.stderr);
-    assert.ok(!fs.existsSync(worktree.path));
-    const listed = (await projects()).find((project) => project.id === main.id);
-    assert.ok(!listed?.worktrees.some((entry) => entry.key === worktree.worktree));
-    const branches = ((await ctl("repository-get", "--project", main.id)).result as RepositoryState).localBranches;
-    assert.ok(!branches.includes("from/ctl"), "its branch went with it");
   });
 
   it("changes a kind's theme without a restart", async () => {

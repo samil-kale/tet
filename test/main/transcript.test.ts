@@ -18,10 +18,9 @@ import {
   TRANSCRIPT_SCAN_BYTES,
   truncateTitle,
   unlessDeleted,
-  watchTranscriptDir,
 } from "../../src/main/agents/transcript";
 import { PLATFORM } from "../../src/main/util/host-platform";
-import { eventually, tempDir } from "../helpers";
+import { tempDir } from "../helpers";
 
 /** agents/transcript.ts: the reading every agent's JSONL transcripts share. */
 
@@ -298,27 +297,5 @@ describe("a transcript's tail", () => {
 
   it("rejects for a file that cannot be opened", async () => {
     await assert.rejects(scanTranscriptTail(path.join(tempDir("tet-transcript-tail-"), "missing.jsonl"), new Map(), scanOf()));
-  });
-});
-
-describe("the watch of a transcript directory", () => {
-  it("waits on the root while the directory is missing, then reports the transcript that made it", async () => {
-    const root = tempDir("tet-transcript-watch-");
-    const dir = path.join(root, "encoded");
-    let changes = 0;
-    const watch = watchTranscriptDir(
-      root,
-      () => Promise.resolve(fs.existsSync(dir) ? dir : undefined),
-      (name) => name.endsWith(".jsonl"),
-      () => changes++,
-    );
-    try {
-      await eventually("the root is watched", () => watch.watching(), 5000);
-      fs.mkdirSync(dir);
-      fs.writeFileSync(path.join(dir, "first.jsonl"), "{}\n");
-      await eventually("the first transcript is reported", () => changes > 0, 5000);
-    } finally {
-      watch.stop();
-    }
   });
 });

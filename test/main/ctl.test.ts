@@ -35,13 +35,13 @@ import {
 } from "../../src/shared/types/sbx";
 import { type AppSettings, withSettings } from "../../src/shared/types/settings";
 import type { TabDescriptor, TabRef } from "../../src/shared/types/terminals";
-import { CLI, eventually, type Run, tempDir, tetCtl as runCli } from "../helpers";
+import { CLI, eventually, inParallel, type Run, tempDir, tetCtlInWorker as runCli } from "../helpers";
 import { spawn } from "node:child_process";
 import { writeLaunchers } from "../../src/main/ctl/ctl-launcher";
 
 /**
- * The control channel below the app: the real server on a loopback port, the real CLI as a child
- * process, and everything needing electron faked behind ControlDeps.
+ * The control channel below the app: the real server on a loopback port, the built CLI in a worker
+ * thread, and everything needing electron faked behind ControlDeps.
  */
 
 const TOKEN = "test-token";
@@ -923,6 +923,11 @@ function helpLines(stdout: string, usage: string): number {
 }
 
 describe("tet-ctl against the control server", () => {
+  /** A TET that accepts a request and never answers, and a hook sent to it: begun before the tests, as
+   *  the hook's deadline is long. */
+  let stalled: http.Server;
+  let givenUp: Promise<{ run: Run; tookMs: number }>;
+
   before(async () => {
     workDir = tempDir("tet-control-");
     port = await findControlPort(workDir);
@@ -969,10 +974,17 @@ describe("tet-ctl against the control server", () => {
       mcpSignedIn: [],
     };
     server = await startControlServer(deps(), TOKEN, port);
+    stalled = http.createServer(() => undefined);
+    await new Promise<void>((resolve) => stalled.listen(0, "127.0.0.1", () => resolve()));
+    const started = Date.now();
+    const stalledPort = String((stalled.address() as { port: number }).port);
+    givenUp = tetCtl(["hook", "stop"], { [CONTROL_ENV.port]: stalledPort }).then((run) => ({ run, tookMs: Date.now() - started }));
   });
 
   after(async () => {
     await server.close();
+    stalled.closeAllConnections();
+    await new Promise((resolve) => stalled.close(resolve));
   });
 
   beforeEach(() => {
@@ -1083,13 +1095,13 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("answers what the verbs of a group take, or those named", async () => {
-    for (const group of CONTROL_GROUPS) {
+    await inParallel(CONTROL_GROUPS, async (group) => {
       const run = await help([group]);
       for (const entry of CONTROL_VERBS) {
         assert.equal(helpLines(run.stdout, entry.usage), entry.group === group ? 1 : 0, `${entry.verb} in ${group}`);
       }
       assert.ok(run.stdout.length < 20_000, group);
-    }
+    });
     const run = await help(["app-restart", "app", "settings-set"]);
     assert.equal(helpLines(run.stdout, "app-restart --confirm"), 1, "once, though named twice");
     assert.match(run.stdout, /general\.keepAwake <on\|off>/);
@@ -1126,16 +1138,13 @@ describe("tet-ctl against the control server", () => {
     assert.match(run.stderr, /not inside a TET terminal/);
   });
 
-  it("refuses a wrong token", async () => {
-    const run = await tetCtl(["version"], { [CONTROL_ENV.token]: "other" });
-    assert.equal(run.status, EXIT_CODES.unauthorized);
-    assert.match(run.stderr, /not a terminal of this TET/);
-  });
-
   it("takes a caller's ids only with the token made for them", async () => {
+    assertRefused(await tetCtl(["version"], { [CONTROL_ENV.token]: "other" }), /not a terminal of this TET/, "a wrong token");
     const ownToken = tabControlToken(TOKEN, { projectId: PROJECT.id }, OWN_TAB, HOST_SIDE);
     const otherProject = await tetCtl(["tabs-list"], { [CONTROL_ENV.token]: ownToken, [CONTROL_ENV.projectId]: OTHER.id });
     assertRefused(otherProject, /not a terminal of this TET/, "another project named");
+    const ofWorktree = await tetCtl(["tabs-list"], { [CONTROL_ENV.token]: ownToken, [CONTROL_ENV.worktree]: WORKTREE.worktree });
+    assertRefused(ofWorktree, /not a terminal of this TET/, "the repository's token for a worktree's tab");
     assertRefused(
       await tetCtl(["tabs-list"], { [CONTROL_ENV.token]: TOKEN }),
       /not a terminal of this TET/,
@@ -1253,11 +1262,6 @@ describe("tet-ctl against the control server", () => {
     assert.equal(settings.general.keepAwake, true);
   });
 
-  it("asks for no restart a setting does not need, while a theme waits for one", async () => {
-    themeWaits = true;
-    assert.deepEqual((await tetCtl(["settings-set", "git.pushOnCommit", "on"])).result, { saved: true, restartRequired: false });
-  });
-
   it("sets the color scheme, relays whether a restart is needed, and refuses an unknown one", async () => {
     themeWaits = true;
     const set = await tetCtl(["settings-set", "general.colorScheme", "light"]);
@@ -1268,21 +1272,15 @@ describe("tet-ctl against the control server", () => {
     assert.deepEqual(calls.shutdown, []);
   });
 
-  it("switches the background gradient and refuses anything but on and off", async () => {
-    const off = await tetCtl(["settings-set", "general.backgroundGradient", "off"]);
-    assert.deepEqual(off.result, { saved: true, restartRequired: false });
-    assert.equal(settings.general.backgroundGradient, false);
-    assertUsage(await tetCtl(["settings-set", "general.backgroundGradient", "yes"]), /unknown value: yes/);
-    assert.equal(settings.general.backgroundGradient, false);
-  });
-
-  it("switches keeping the computer awake and refuses anything but on and off", async () => {
-    const off = await tetCtl(["settings-set", "general.keepAwake", "off"]);
-    assert.deepEqual(off.result, { saved: true, restartRequired: false });
-    assert.equal(settings.general.keepAwake, false);
-    assertUsage(await tetCtl(["settings-set", "general.keepAwake", "yes"]), /unknown value: yes/);
-    assert.equal(settings.general.keepAwake, false);
-  });
+  for (const key of ["backgroundGradient", "keepAwake"] as const) {
+    it(`switches general.${key} and refuses anything but on and off`, async () => {
+      const off = await tetCtl(["settings-set", `general.${key}`, "off"]);
+      assert.deepEqual(off.result, { saved: true, restartRequired: false });
+      assert.equal(settings.general[key], false);
+      assertUsage(await tetCtl(["settings-set", `general.${key}`, "yes"]), /unknown value: yes/);
+      assert.equal(settings.general[key], false);
+    });
+  }
 
   it("sets how many days back a new sender's mail makes a contact, within its range", async () => {
     assert.deepEqual((await tetCtl(["settings-set", "contacts.newSenderDays", "60"])).result, { saved: true, restartRequired: false });
@@ -1337,6 +1335,8 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("sets one Git setting, leaves the others alone, and refuses an unknown one or a bad value", async () => {
+    // No restart for a setting that needs none, even while a theme waits for one.
+    themeWaits = true;
     const previous = { ...settings.git };
     const set = await tetCtl(["settings-set", "git.pushOnCommit", previous.pushOnCommit ? "off" : "on"]);
     assert.deepEqual(set.result, { saved: true, restartRequired: false });
@@ -1398,14 +1398,9 @@ describe("tet-ctl against the control server", () => {
     assert.equal(await head(["--worktree", "k4"]), `main-of-${refKeyOf(WORKTREE)}`);
     assert.equal(await head(["--project", PROJECT.id]), "main-of-p1", "--project alone is the repository");
     assert.equal(await head([]), "main-of-p1");
+    assert.equal(await head(["--project", OTHER.id]), "main-of-p2");
     assertUsage(await tetCtl(["repository-get", "--worktree", "five"]), /made elsewhere/);
     assert.match((await tetCtl(["repository-get", "--worktree", "nope"])).stderr, /has no worktree nope/);
-  });
-
-  it("takes a worktree tab's ids only with its own token", async () => {
-    const mainToken = tabControlToken(TOKEN, { projectId: PROJECT.id }, OWN_TAB, HOST_SIDE);
-    const run = await tetCtl(["tabs-list"], { [CONTROL_ENV.token]: mainToken, [CONTROL_ENV.worktree]: WORKTREE.worktree });
-    assertRefused(run, /not a terminal of this TET/, "the repository's token for a worktree's tab");
   });
 
   it("lets a host tab reach its repository and every worktree, a sandboxed one only its own", async () => {
@@ -1422,11 +1417,6 @@ describe("tet-ctl against the control server", () => {
       "the repository from a worktree's sandbox",
     );
     assert.equal((await tetCtl(["repository-get"], sandboxed)).status, EXIT_CODES.ok, "its own");
-  });
-
-  it("answers the repository's state for the caller's project, or the one given", async () => {
-    assert.equal(((await tetCtl(["repository-get"])).result as { head: string }).head, "main-of-p1");
-    assert.equal(((await tetCtl(["repository-get", "--project", OTHER.id])).result as { head: string }).head, "main-of-p2");
   });
 
   it("takes --project over the caller's own", async () => {
@@ -1963,9 +1953,11 @@ describe("tet-ctl against the control server", () => {
     await eventually("what the answer was followed by", () => calls.closed.includes(OWN_TAB));
   });
 
-  it("refuses to close a tab it does not know", async () => {
-    assert.equal((await tetCtl(["tabs-close", "tab-9"])).status, EXIT_CODES.usage);
-    assert.deepEqual(calls.closed, []);
+  it("refuses a tab it does not know", async () => {
+    await inParallel([["tabs-close"], ["tabs-rename", "Build log"], ["tabs-archive"], ["tabs-start"]], async ([verb, ...rest]) => {
+      assertUsage(await tetCtl([verb, "tab-9", ...rest]), /unknown tab: tab-9/, verb);
+    });
+    assert.deepEqual([calls.closed, calls.renamed, calls.archived, calls.started], [[], [], [], []]);
   });
 
   it("archives a tab with a session, and no other", async () => {
@@ -1975,7 +1967,6 @@ describe("tet-ctl against the control server", () => {
     tab2Session = "s2";
     assert.deepEqual((await tetCtl(["tabs-archive", "tab-2"])).result, { archived: "tab-2" });
     assert.deepEqual(calls.archived, ["archived:tab-2"]);
-    assert.equal((await tetCtl(["tabs-archive", "tab-9"])).status, EXIT_CODES.usage, "unknown");
     refuseArchive = "Could not keep the Claude Code session: disk full";
     assert.match((await tetCtl(["tabs-archive", "tab-2"])).stderr, /disk full/);
     assert.deepEqual([calls.archived, calls.closed, calls.notices], [["archived:tab-2"], [], []]);
@@ -2018,20 +2009,14 @@ describe("tet-ctl against the control server", () => {
     assert.match(answer.stderr, /no such session/);
   });
 
-  it("refuses to rename a tab it does not know", async () => {
-    assert.equal((await tetCtl(["tabs-rename", "tab-9", "Build log"])).status, EXIT_CODES.usage);
-    assert.deepEqual(calls.renamed, []);
-  });
-
   it("lists what only the session manager knows of a tab", async () => {
     const [, second] = (await tetCtl(["tabs-list"])).result as { reportedSessionId?: string; sandbox?: string }[];
     assert.deepEqual([second.reportedSessionId, second.sandbox], ["reported-2", "tet-claude-abc"]);
   });
 
-  it("starts and restarts a tab it knows, and refuses one it does not", async () => {
+  it("starts and restarts a tab", async () => {
     assert.deepEqual((await tetCtl(["tabs-start", "tab-2"])).result, { started: "tab-2" });
     assert.deepEqual((await tetCtl(["tabs-restart", "tab-2"])).result, { restarted: "tab-2" });
-    assert.equal((await tetCtl(["tabs-start", "tab-9"])).status, EXIT_CODES.usage);
     assert.deepEqual([calls.started, calls.restarted], [["tab-2"], ["tab-2"]]);
     assert.deepEqual(
       calls.shown,
@@ -2092,25 +2077,18 @@ describe("tet-ctl against the control server", () => {
     assert.equal(calls.inspected.length, polled, "no polling for a caller that is gone");
   });
 
-  it("refuses to wait for nothing", async () => {
+  it("refuses to wait for nothing, or for a status there is none of", async () => {
     assert.equal((await tetCtl(["tabs-wait", "tab-2"])).status, EXIT_CODES.usage);
-  });
-
-  it("refuses to wait for a status there is none of", async () => {
     assert.equal((await tetCtl(["tabs-wait", "tab-2", "--status", "runing"])).status, EXIT_CODES.usage);
   });
 
   it("presses keys in a tab, one write each", async () => {
-    assert.deepEqual((await tetCtl(["tabs-keys", "tab-2", "down", "enter"])).result, { pressed: "tab-2" });
+    assert.deepEqual((await tetCtl(["tabs-keys", "tab-2", "down", "enter", "ctrl-c", "backspace", "shift-tab"])).result, {
+      pressed: "tab-2",
+    });
     assert.deepEqual(calls.written, [
       ["tab-2", "\x1b[B"],
       ["tab-2", "\r"],
-    ]);
-  });
-
-  it("presses the keys that interrupt and correct", async () => {
-    await tetCtl(["tabs-keys", "tab-2", "ctrl-c", "backspace", "shift-tab"]);
-    assert.deepEqual(calls.written, [
       ["tab-2", ""],
       ["tab-2", ""],
       ["tab-2", "[Z"],
@@ -2170,9 +2148,7 @@ describe("tet-ctl against the control server", () => {
       ["sbx-set-hosts", "example.com"],
       ["sbx-set-mcp", "notion=https://mcp.notion.com/mcp"],
     ];
-    for (const args of refused) {
-      assertRefused(await tetCtl(args, FROM_SANDBOX), /inside a sandbox/, args[0]);
-    }
+    await inParallel(refused, async (args) => assertRefused(await tetCtl(args, FROM_SANDBOX), /inside a sandbox/, args[0]));
     const shell = await tetCtl(["tabs-create", "--agent", "shell"], FROM_SANDBOX);
     assert.equal(shell.status, EXIT_CODES.unauthorized, "a shell tab runs on this machine");
     assert.deepEqual(
@@ -2299,9 +2275,7 @@ describe("tet-ctl against the control server", () => {
       ["sbx-set-skills", "memory", "ro"],
       ["sbx-set-enabled", "maybe"],
     ];
-    for (const args of refused) {
-      assert.equal((await tetCtl(args)).status, EXIT_CODES.usage, args.join(" "));
-    }
+    await inParallel(refused, async (args) => assert.equal((await tetCtl(args)).status, EXIT_CODES.usage, args.join(" ")));
     sbxStatus = { installed: true, signedIn: false, policyInitialized: false, blockers: [] };
     assert.match((await tetCtl(["sbx-set-enabled", "on"])).stderr, /not signed in/);
     assert.deepEqual(calls.sbxSaved, []);
@@ -2385,14 +2359,8 @@ describe("tet-ctl against the control server", () => {
       ["contacts-create-issue", "1", "11:c", "--agent", "claude"],
       ["contacts-session", "1"],
     ];
-    for (const args of [
-      ...tabVerbs,
-      ["sbx-get"],
-      ["sbx-set-environment", "MODE=1"],
-      ...issueVerbs,
-      ...changeRequestVerbs,
-      ...contactVerbs,
-    ]) {
+    const answered = [...tabVerbs, ["sbx-get"], ["sbx-set-environment", "MODE=1"], ...issueVerbs, ...changeRequestVerbs, ...contactVerbs];
+    await inParallel(answered, async (args) => {
       const elsewhere = await tetCtl([...args, "--project", OTHER.id], FROM_SANDBOX);
       // A contact is no project's: some of its verbs take none.
       if (CONTROL_VERBS.find((entry) => entry.verb === args[0])?.flags?.includes("project")) {
@@ -2401,7 +2369,7 @@ describe("tet-ctl against the control server", () => {
         assertUsage(elsewhere, /takes no --project/, args[0]);
       }
       assert.equal((await tetCtl(args, FROM_SANDBOX)).status, EXIT_CODES.ok, `${args[0]} in its own`);
-    }
+    });
     for (const args of [["repository-get"], ["explorer-list"]]) {
       assertRefused(await tetCtl([...args, "--project", OTHER.id], FROM_SANDBOX), /own repository or worktree/, args[0]);
       assert.equal((await tetCtl(args, FROM_SANDBOX)).status, EXIT_CODES.ok, `${args[0]} in its own`);
@@ -2420,7 +2388,7 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("closes, renames and reads from a sandbox only a tab running there", async () => {
-    for (const args of [
+    const onHost = [
       ["tabs-close", OWN_TAB],
       ["tabs-archive", OWN_TAB],
       ["archive-reopen", "s-old"],
@@ -2431,9 +2399,8 @@ describe("tet-ctl against the control server", () => {
       ["issues-unlink-session", "7", OWN_TAB],
       ["contacts-link-session", "1", OWN_TAB],
       ["contacts-unlink-session", "1", OWN_TAB],
-    ]) {
-      assertUsage(await tetCtl(args, FROM_SANDBOX), /runs on this machine/, args[0]);
-    }
+    ];
+    await inParallel(onHost, async (args) => assertUsage(await tetCtl(args, FROM_SANDBOX), /runs on this machine/, args[0]));
     assert.deepEqual([calls.issueLinks, calls.archived], [[], []], "no host tab's session linked, archived or reopened");
     assert.deepEqual(
       ((await tetCtl(["archive-list"], FROM_SANDBOX)).result as TabDescriptor[]).map(({ tabId }) => tabId),
@@ -2447,15 +2414,14 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("starts, restarts, presses keys and types in and waits on a sandboxed tab of its project, never a host tab", async () => {
-    for (const args of [
+    const onHost = [
       ["tabs-start", OWN_TAB],
       ["tabs-restart", OWN_TAB],
       ["tabs-keys", OWN_TAB, "enter"],
       ["tabs-text", OWN_TAB, "hello"],
       ["tabs-wait", OWN_TAB, "--stopped"],
-    ]) {
-      assertUsage(await tetCtl(args, FROM_SANDBOX), /runs on this machine/, args[0]);
-    }
+    ];
+    await inParallel(onHost, async (args) => assertUsage(await tetCtl(args, FROM_SANDBOX), /runs on this machine/, args[0]));
     assert.deepEqual([calls.started, calls.restarted, calls.written], [[], [], []], "nothing done to a host tab");
     // A worktree's sandboxed tab, from the repository's sandbox.
     const inWorktree = ["--worktree", "four"];
@@ -2476,6 +2442,7 @@ describe("tet-ctl against the control server", () => {
   it("creates and deletes a sandboxed tab's worktrees of its own project only", async () => {
     assertRefused(await tetCtl(["worktrees-add", "x", "--project", OTHER.id], FROM_SANDBOX), /own project/, "worktrees-add");
     assertRefused(await tetCtl(["worktrees-delete", "four", "--project", OTHER.id], FROM_SANDBOX), /own project/, "worktrees-delete");
+    assertRefused(await tetCtl(["worktrees-agent-merge", "four", "--project", OTHER.id], FROM_SANDBOX), /own project/, "agent-merge");
     assert.equal((await tetCtl(["worktrees-add", "x"], FROM_SANDBOX)).status, EXIT_CODES.ok);
     const fromWorktreeSandbox = { ...FROM_SANDBOX, [CONTROL_ENV.worktree]: WORKTREE.worktree };
     assert.equal(
@@ -2505,9 +2472,6 @@ describe("tet-ctl against the control server", () => {
       [1, 2, 3],
       "no host tab's event",
     );
-  });
-
-  it("answers a sandbox the events of its project's worktrees, and of no other project", async () => {
     assert.equal((await tetCtl(["events-tail", "--worktree", "four"], FROM_SANDBOX)).status, EXIT_CODES.ok);
     assertRefused(await tetCtl(["events-tail", "--project", OTHER.id], FROM_SANDBOX), /own project/, "events-tail");
   });
@@ -2562,10 +2526,6 @@ describe("tet-ctl against the control server", () => {
   it("lists the Explorer's files and the notices shown", async () => {
     assert.deepEqual(((await tetCtl(["explorer-list"])).result as { files: string[] }).files, ["p1.txt"]);
     assert.deepEqual((await tetCtl(["notices-list"])).result, [{ severity: "error", message: "Could not delete", at: 1 }]);
-  });
-
-  it("refuses too many arguments", async () => {
-    assert.equal((await tetCtl(["tabs-rename", "tab-2", "a", "b"])).status, EXIT_CODES.usage);
   });
 
   it("takes an argument starting with -- as it is after a bare --", async () => {
@@ -2627,7 +2587,7 @@ describe("tet-ctl against the control server", () => {
     const run = await tetCtl(["worktrees-add", "feature/x"]);
     assert.deepEqual(run.result, { projectId: PROJECT.id, worktree: "k5", branch: "feature/x", path: "/wt/feature/x" });
     assert.deepEqual(calls.worktreesAdded, [[PROJECT.id, "feature/x"]]);
-    assert.equal((await tetCtl(["worktrees-add", "a", "b"])).status, EXIT_CODES.usage, "no start point to name");
+    assertUsage(await tetCtl(["worktrees-add", "a", "b"]), /too many arguments/, "no start point to name");
   });
 
   it("passes on what git said when a worktree could not be created", async () => {
@@ -2749,15 +2709,6 @@ describe("tet-ctl against the control server", () => {
         run.stderr,
         /four is merged into main, but its worktree could not be deleted — it has uncommitted changes since[^]*"tet-ctl worktrees-delete four" \(--force/,
       );
-    });
-
-    it("reaches only the worktrees of a sandboxed caller's own project", async () => {
-      assertRefused(
-        await tetCtl(["worktrees-agent-merge", "four", "--project", OTHER.id], FROM_SANDBOX),
-        /own project/,
-        "worktrees-agent-merge",
-      );
-      assert.equal((await tetCtl(["worktrees-agent-merge", "four"], FROM_SANDBOX)).status, EXIT_CODES.ok);
     });
   });
 
@@ -3125,19 +3076,11 @@ describe("tet-ctl against the control server", () => {
 
   // The agent's turn waits on its hook, so a stalled TET must not hold it up for good.
   it("gives up on a TET that accepts a hook and never answers", async () => {
-    const stalled = http.createServer(() => undefined);
-    await new Promise<void>((resolve) => stalled.listen(0, "127.0.0.1", () => resolve()));
-    try {
-      const started = Date.now();
-      const run = await tetCtl(["hook", "stop"], { [CONTROL_ENV.port]: String((stalled.address() as { port: number }).port) });
-      assert.equal(run.status, EXIT_CODES.ok);
-      assert.equal(run.stdout, "");
-      assert.equal(run.stderr, "");
-      assert.ok(Date.now() - started < 20_000, "ended by its own deadline");
-    } finally {
-      stalled.closeAllConnections();
-      await new Promise((resolve) => stalled.close(resolve));
-    }
+    const { run, tookMs } = await givenUp;
+    assert.equal(run.status, EXIT_CODES.ok);
+    assert.equal(run.stdout, "");
+    assert.equal(run.stderr, "");
+    assert.ok(tookMs < 20_000, "ended by its own deadline");
   });
 });
 

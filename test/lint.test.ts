@@ -2,7 +2,7 @@ import * as assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { describe, it } from "node:test";
+import { before, describe, it } from "node:test";
 import { DEFAULT_THEME_IDS } from "../src/shared/themes";
 import { ROOT } from "./helpers";
 
@@ -208,20 +208,29 @@ function lint(probes: Probe[]): string[][] {
 }
 
 describe("the lint rules", () => {
+  let found: Map<Probe, string[]>;
+  // Both tests' probes in one ESLint run.
+  before(() => {
+    const probes = [...IMPORTS, ...CALLS];
+    const rules = lint(probes);
+    found = new Map(probes.map((probe, index) => [probe, rules[index]]));
+  });
+
   for (const [name, probes] of [
     ["hold the layers and the process borders", IMPORTS],
     ["hold the calls AGENTS.md rules out", CALLS],
   ] as const) {
     it(name, () => {
-      const found = lint([...probes]);
-      probes.forEach(([file, code, refusedBy], index) => {
+      for (const probe of probes) {
+        const [file, code, refusedBy] = probe;
+        const rules = found.get(probe)!;
         const what = `${file}: ${code}`;
         if (refusedBy === null) {
-          assert.deepEqual(found[index], [], `${what} is let through`);
+          assert.deepEqual(rules, [], `${what} is let through`);
         } else {
-          assert.ok(found[index].includes(refusedBy), `${what} is refused by ${refusedBy}, got [${found[index].join(", ")}]`);
+          assert.ok(rules.includes(refusedBy), `${what} is refused by ${refusedBy}, got [${rules.join(", ")}]`);
         }
-      });
+      }
     });
   }
 });

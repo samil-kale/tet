@@ -6,7 +6,7 @@ import { toContainerPath } from "../../src/main/agents/hook-target";
 import { ensureRunning, mountAll, pathMountSpecs, revokeMounts, sessionMountSpecs } from "../../src/main/sbx/sbx-mounts";
 import { normalizeHostPath } from "../../src/main/util/path-inside";
 import type { SbxProblems } from "../../src/shared/types/sbx";
-import { fakeCommand, tempDir, withCommandOn } from "../helpers";
+import { fakeCommandInProcess, tempDir, withCommandOn } from "../helpers";
 
 /** sbx/sbx-mounts.ts: bringing a sandbox's live mounts to what tet.json says, against a stand-in `sbx`. */
 
@@ -28,7 +28,7 @@ async function withSbx<T>(answers: Answers, action: () => Promise<T>): Promise<{
   const log = path.join(dir, "calls.log");
   const state = path.join(dir, "state.json");
   fs.writeFileSync(state, JSON.stringify({ ...answers, started: !answers.stopped }));
-  fakeCommand(
+  fakeCommandInProcess(
     dir,
     "sbx",
     `const fs = require("node:fs");

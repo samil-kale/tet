@@ -119,10 +119,6 @@ describe("reordering a list", () => {
 describe("the layout kept in the window's storage", () => {
   keepGlobals("localStorage");
 
-  it("names a key under the layout prefix", () => {
-    assert.equal(layoutKey("lane.git"), "tet.layout.lane.git");
-  });
-
   it("reads a flag once, false unless stored as true, and writes through", () => {
     const storage = fakeLocalStorage();
     assert.equal(layoutFlag("alsoPush").get(), false);

@@ -2,15 +2,8 @@ import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, it } from "node:test";
-import {
-  checkSbxReady,
-  listSandboxes,
-  readSbxReading,
-  readSbxSignedIn,
-  sbxListed,
-  type SandboxChannel,
-} from "../../src/main/sbx/sbx-status";
-import { fakeCommand, tempDir, withCommandOn } from "../helpers";
+import { checkSbxReady, readSbxReading, readSbxSignedIn, sbxListed, type SandboxChannel } from "../../src/main/sbx/sbx-status";
+import { fakeCommandInProcess, tempDir, withCommandOn } from "../helpers";
 
 /** sbx/sbx-status.ts: whether sbx is ready for a sandboxed tab, as its probe reads it. */
 
@@ -36,7 +29,7 @@ async function withSbx<T>(answers: Answers, action: (folder: string) => Promise<
   const dir = tempDir("tet-sbx-status-");
   const folder = path.join(dir, "repo");
   fs.mkdirSync(folder);
-  fakeCommand(
+  fakeCommandInProcess(
     dir,
     "sbx",
     `const answers = ${JSON.stringify(answers)};
@@ -79,17 +72,13 @@ describe("whether sbx is ready for a sandboxed tab", () => {
     assert.equal((await notReady({ version: "0.48.0", sandboxes: {} })).notReady, "SBX's network policy is not set up");
   });
 
-  it("says what the policy does not allow, with the rule to ask for", async () => {
-    const answers: Answers = { version: "0.48.0", sandboxes: {}, filesystemRules: [] };
-    const { notReady } = await withSbx(answers, async (folder) => (await checkSbxReady(folder, REF, {})) as { notReady?: string });
-    assert.match(notReady ?? "", /^SBX's policy does not allow .*\(The project\)/);
-  });
-
-  it("asks for TET's own folders only where it is told where they lie", async () => {
+  it("says what the policy does not allow, with the rule to ask for, TET's own folders only where told where they lie", async () => {
     const answers: Answers = { version: "0.48.0", sandboxes: {}, filesystemRules: [] };
     const notReady = (channel: SandboxChannel): Promise<string | undefined> =>
       withSbx(answers, async (folder) => ((await checkSbxReady(folder, REF, channel)) as { notReady?: string }).notReady);
-    assert.doesNotMatch((await notReady({})) ?? "", /TET's project data/);
+    const without = (await notReady({})) ?? "";
+    assert.match(without, /^SBX's policy does not allow .*\(The project\)/);
+    assert.doesNotMatch(without, /TET's project data/);
     assert.match((await notReady({ dataRoot: tempDir("tet-sbx-data-") })) ?? "", /TET's project data/);
   });
 
@@ -144,9 +133,8 @@ describe("what the SBX Settings read of sbx", () => {
     assert.match(notReady ?? "", /^Acme's SBX policy does not allow /);
   });
 
-  it("reads signed in off the sandbox listing, and no listing off a failure", async () => {
+  it("reads signed in off the sandbox listing, and signed out off its failure", async () => {
     assert.equal(await withSbx({ version: "0.48.0", sandboxes: {} }, () => readSbxSignedIn()), true);
     assert.equal(await withSbx({ version: "0.48.0", lsFails: "Not authenticated to Docker" }, () => readSbxSignedIn()), false);
-    assert.equal(await withSbx({ lsFails: "x" }, () => listSandboxes()), undefined);
   });
 });

@@ -37,7 +37,7 @@ import type { EnvProfileEdit } from "../../src/shared/types/environment";
 import { EMPTY_SBX_SETTINGS } from "../../src/shared/types/sbx";
 import type { AddRepositoryResult, ProjectRef, ProjectsChange } from "../../src/shared/types/project";
 import type { NoticeSeverity } from "../../src/shared/types/app";
-import { eventually, forkUtilitiesInProcess, git, initBare, initRepository, isolateGitConfig, keepEnv, tempDir } from "../helpers";
+import { copyOf, eventually, forkUtilitiesInProcess, git, initRepository, isolateGitConfig, keepEnv, tempDir } from "../helpers";
 import { readLocalConfig } from "../../src/main/util/linked-git-dir";
 
 /**
@@ -60,12 +60,21 @@ function tetId(folder: string): string | undefined {
 
 /** A repository with a remote; `madeElsewhere` worktrees made with plain git, each on a published branch. */
 function repository(madeElsewhere: string[] = []) {
-  const bare = initBare("tet-projects-bare-");
-  const main = real(tempDir("tet-projects-main-"));
-  git(main, "init", "-q", "--initial-branch=main");
-  git(main, "commit", "-q", "--allow-empty", "-m", "base");
-  git(main, "remote", "add", "origin", bare);
-  git(main, "push", "-q", "-u", "origin", "main");
+  const root = real(
+    copyOf("projects", "tet-projects-", (dir) => {
+      const main = path.join(dir, "main");
+      git(dir, "init", "-q", "--bare", "--initial-branch=main", "bare");
+      git(dir, "init", "-q", "--initial-branch=main", "main");
+      git(main, "commit", "-q", "--allow-empty", "-m", "base");
+      git(main, "remote", "add", "origin", "../bare");
+      git(main, "push", "-q", "-u", "origin", "main");
+    }),
+  );
+  const main = path.join(root, "main");
+  const bare = path.join(root, "bare");
+  // Absolute, as a worktree elsewhere has no "../bare"; written without a git process.
+  const config = path.join(main, ".git", "config");
+  fs.writeFileSync(config, fs.readFileSync(config, "utf8").replace("../bare", bare.replace(/\\/g, "/")));
   const elsewhere = real(tempDir("tet-projects-elsewhere-"));
   const at = (name: string): string => path.join(elsewhere, name);
   for (const name of madeElsewhere) {

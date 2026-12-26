@@ -40,14 +40,18 @@ interface ProjectLayouts {
  * main holds until the window has brought back its tabs too (`TabSessionManager.restore`).
  */
 export function useProjectLayouts(tabs: Record<string, LayoutTab[]>, starting: Record<string, boolean>): ProjectLayouts {
+  /**
+   * Read by the callbacks: depending on `tabs` would remake every pane's props on every push. Set
+   * ahead of `layouts`, whose updaters read it as they run in `useState`: with the last render's
+   * tabs, `settleLayout` would take a tab shown right after its push for one that never came.
+   */
+  const tabsRef = useLatest(tabs);
   const [layouts, setLayouts] = useState<Record<string, ProjectLayout>>({});
   /** The tab list `layouts` was last normalized against, per repository or worktree — see
    *  `normalizeLayout`. */
   const previousTabsRef = useRef<Record<string, LayoutTab[]>>({});
   /** The tab list each layout was reconciled against (`reconcileLayouts`). */
   const reconciledRef = useRef(new WeakMap<ProjectLayout, LayoutTab[]>());
-  /** Read by the callbacks: depending on `tabs` would remake every pane's props on every push. */
-  const tabsRef = useLatest(tabs);
   /** What was last written, and whose bootstrap has finished (`LayoutPersistence`). */
   const persistence = useRef(newLayoutPersistence());
 

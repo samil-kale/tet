@@ -1,5 +1,5 @@
 import * as assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it, mock } from "node:test";
 import { fakeWindow, keepGlobals } from "../helpers";
 import {
   centerOrder,
@@ -26,13 +26,17 @@ function tab(tabId: string, fields: Partial<TabDescriptor> = {}): TabDescriptor 
   return { tabId, agentId: "claude", title: "", status: "running", ...fields };
 }
 
-const later = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, LEFT_MS));
+const later = (): void => mock.timers.tick(LEFT_MS);
 const messages = (): string[] => listNotices().map((notice) => notice.message);
 const turnNotice = (message: string, tabId: string, mark: NoticeMark): void =>
   notify("info", message, { toast: false, target: { ref, tabId }, mark });
 
 /** The tabs the window was told were seen. */
 let seen: string[];
+
+// One clock for the whole file: a toast's slot holds a time across the tests.
+before(() => mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() }));
+after(() => mock.timers.reset());
 
 beforeEach(() => {
   seen = [];
@@ -41,36 +45,36 @@ beforeEach(() => {
     value: { tet: { app: { reportNotice: () => undefined }, tabs: { seen: (_ref: unknown, tabId: string) => seen.push(tabId) } } },
   });
 });
-afterEach(async () => {
+afterEach(() => {
   // What has a mark goes with its tabs; the rest is cleared.
   removeStaleNotices({});
   clearNotices();
-  await later();
+  later();
 });
 keepGlobals("window");
 
 describe("a turn's notice", () => {
-  it("goes once its tab's mark is gone, and stays while it stands", async () => {
+  it("goes once its tab's mark is gone, and stays while it stands", () => {
     turnNotice("done", "a", "finished");
     turnNotice("question", "b", "waiting");
     notify("info", "plain", { toast: false });
     removeStaleNotices({ [refKey]: [tab("a", { finishedAt: 1 }), tab("b", { waitingAt: 2 })] });
-    await later();
+    later();
     assert.deepEqual(messages(), ["done", "question", "plain"]);
 
     removeStaleNotices({ [refKey]: [tab("a"), tab("b", { waitingAt: 2 })] });
-    await later();
+    later();
     assert.deepEqual(messages(), ["question", "plain"], "the finished mark was seen");
 
     removeStaleNotices({ [refKey]: [tab("a"), tab("b")] });
-    await later();
+    later();
     assert.deepEqual(messages(), ["plain"], "the question was answered; a notice without a mark stays");
   });
 
-  it("goes when its tab is closed", async () => {
+  it("goes when its tab is closed", () => {
     turnNotice("question", "a", "waiting");
     removeStaleNotices({ [refKey]: [] });
-    await later();
+    later();
     assert.deepEqual(messages(), []);
   });
 
@@ -86,13 +90,13 @@ describe("a turn's notice", () => {
 });
 
 describe("a notice with a mark", () => {
-  it("cannot be removed, and clearing the notices leaves it with its tab's mark", async () => {
+  it("cannot be removed, and clearing the notices leaves it with its tab's mark", () => {
     turnNotice("done", "a", "finished");
     turnNotice("question", "b", "waiting");
     notify("info", "plain", { toast: false });
     assert.deepEqual(listNotices().map(removable), [false, false, true]);
     clearNotices();
-    await later();
+    later();
     assert.deepEqual(messages(), ["done", "question"]);
     assert.deepEqual(seen, []);
   });
@@ -111,7 +115,7 @@ describe("a notice with a mark", () => {
 describe("a toast and the notification center", () => {
   const toasts = (): string[] => listNotices().flatMap((notice) => (notice.toast ? [notice.message] : []));
 
-  it("ends when the center opens, and does not come back with its closing", async () => {
+  it("ends when the center opens, and does not come back with its closing", () => {
     notify("info", "standing");
     assert.deepEqual(toasts(), ["standing"]);
 
@@ -120,28 +124,28 @@ describe("a toast and the notification center", () => {
     assert.deepEqual(messages(), ["standing"], "the center lists it");
 
     setCenterShown(false);
-    await later();
+    later();
     assert.deepEqual(toasts(), []);
   });
 
-  it("is not raised by a notice arriving while the center is open", async () => {
+  it("is not raised by a notice arriving while the center is open", () => {
     setCenterShown(true);
     notify("info", "while open");
-    await later();
+    later();
     assert.deepEqual(messages(), ["while open"]);
     assert.deepEqual(toasts(), []);
     assert.equal(listNotices()[0].read, true);
 
     setCenterShown(false);
-    await later();
+    later();
     assert.deepEqual(toasts(), []);
   });
 
-  it("is raised by a notice arriving once the center is closed", async () => {
+  it("is raised by a notice arriving once the center is closed", () => {
     setCenterShown(true);
     setCenterShown(false);
     notify("info", "after closing");
-    await later();
+    later();
     assert.deepEqual(toasts(), ["after closing"]);
     assert.equal(listNotices()[0].read, false);
   });
@@ -153,15 +157,10 @@ describe("a runner whose failure is notified", () => {
   keepGlobals("window");
 
   beforeEach(() => {
-    mock.timers.enable({ apis: ["setTimeout"] });
     reported.length = 0;
     fakeWindow({
       tet: { app: { reportNotice: (notice: (typeof reported)[number]) => reported.push(notice) } },
     });
-  });
-
-  afterEach(() => {
-    mock.timers.reset();
   });
 
   it("tells a refusal as an error notice, once", async () => {

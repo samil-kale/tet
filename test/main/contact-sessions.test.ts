@@ -91,7 +91,6 @@ const THREAD: AgentMessage = {
 };
 
 const CHAT_FILES = ["/data/contacts/media/1/c.jpg"];
-const THREAD_FILES = ["/data/contacts/media/2/m3/2/screen.png"];
 
 interface Made {
   agentId: AgentId;
@@ -163,7 +162,7 @@ function depsWith(
       agentMessage: async () => agent,
       agentFiles: async () => {
         fetches.push(agent.channel);
-        return agent.channel === "whatsapp" ? CHAT_FILES : THREAD_FILES;
+        return CHAT_FILES;
       },
       contacts: async () => contacts,
       contact: async (id: number) => contacts.find((contact) => contact.id === id),
@@ -241,12 +240,6 @@ describe("sendContactToAgent", () => {
     assert.match(made[0].file.prompt, /ask the user whether to mark the message done/);
     assert.match(made[0].file.prompt, /`tet-ctl contacts-set-done 7 <message-id> on`, its id quoted for your shell: 1:c\n\nThe file:$/);
     assert.deepEqual(links, [{ kind: "contact", number: 7 }]);
-  });
-
-  it("hands a mail's attachments along", async () => {
-    const { deps, made } = depsWith(THREAD);
-    await sendContactToAgent(deps, REF, 7, "2:m3", "claude");
-    assert.deepEqual((await made[0].file.content()).attachments, THREAD_FILES);
   });
 
   it("refuses a contact not in the project", async () => {

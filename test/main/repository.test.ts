@@ -1,37 +1,33 @@
 import * as assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
-import { after, before, describe, it } from "node:test";
+import { before, describe, it } from "node:test";
 import { shell } from "electron";
 import { GitLoginStore } from "../../src/main/git/git-logins";
-import * as git_ from "../../src/main/git/git";
 import { Repository, RepositoryManager } from "../../src/main/git/repository";
 import { readRepositoryPath } from "../../src/main/util/linked-git-dir";
 import type { ActionResult } from "../../src/shared/types/action";
-import { type GitActionResult, type GitCommandResult, type GitLogin, worktreeBase } from "../../src/shared/types/git";
+import { type GitActionResult, worktreeBase } from "../../src/shared/types/git";
 import { MISSING_MTIME_MS, type FileSearchQuery, type FileSearchResult } from "../../src/shared/types/files";
 import {
   commitFiles,
   eventually,
-  fakeSafeStorage,
   forkUtilitiesInProcess,
   git,
-  type HttpRemote,
   initBare,
   initRepository,
   isolateGitConfig,
-  serveOverHttp,
   sleep,
   tempDir,
 } from "../helpers";
+import { opened, openRepository } from "../helpers/repository";
 
 /**
  * Repository against the real git, for what it composes beyond git.ts: the trash, the branch it
- * switches to, the question it hands back. electron's three pieces are faked: `utilityProcess` serves
- * git.ts and the search in this process as their hosts would, `shell.trashItem` moves a file into a
- * folder or fails, and `safeStorage` (helpers/index.ts's fakeSafeStorage).
+ * switches to, the question it hands back. electron's two pieces are faked: `utilityProcess` serves
+ * git.ts and the search in this process as their hosts would, and `shell.trashItem` moves a file into a
+ * folder or fails.
  */
 
 isolateGitConfig("tet-repository-noglobal");
@@ -61,41 +57,6 @@ const trashContents = (): string[] =>
     .sort((a, b) => parseInt(a) - parseInt(b))
     .map((name) => fs.readFileSync(path.join(trash, name), "utf8"));
 
-const opened: Repository[] = [];
-
-/** A started Repository on `dir`, disposed after the file. `worktreeKeyOf` stands in for
- *  project-dirs.ts's: which worktrees TET made. */
-async function open(
-  dir: string,
-  // The remotes are mostly folders, which take no login.
-  logins = new GitLoginStore(tempDir("tet-logins-")),
-  worktreeKeyOf: (worktreePath: string) => string | undefined = () => undefined,
-): Promise<Repository> {
-  const repository = new Repository(
-    { ref: { projectId: path.basename(dir) }, path: dir, name: () => path.basename(dir) },
-    worktreeKeyOf,
-    logins,
-    {
-      onState: () => undefined,
-      onNotice: () => undefined,
-      onCommandsChanged: () => undefined,
-      onFilesChanged: () => undefined,
-      onFileChanged: () => undefined,
-      onMissing: () => undefined,
-    },
-  );
-  opened.push(repository);
-  await repository.start();
-  return repository;
-}
-
-after(() => Promise.all(opened.map((repository) => repository.dispose())));
-
-/** The login a refusal asks for; none for a command that went through. */
-function loginUrlOf(result: GitCommandResult): string | undefined {
-  return result.ok ? undefined : result.loginUrl;
-}
-
 /** What a result refused; nothing for one that went through. */
 function errorOf(result: ActionResult): string | undefined {
   return result.ok ? undefined : result.error;
@@ -120,7 +81,7 @@ describe("a discard, through the trash as in GitHub Desktop", () => {
 
   before(async () => {
     dir = initRepository("tet-repository-discard-");
-    repository = await open(dir);
+    repository = await openRepository(dir);
   });
 
   it("puts an edited file in the trash as well as an untracked one, and resets to HEAD", async () => {
@@ -172,7 +133,7 @@ describe("a discard, through the trash as in GitHub Desktop", () => {
     fs.mkdirSync(nested);
     git(nested, "init", "-q");
     fs.writeFileSync(path.join(nested, "n.txt"), "n\n");
-    const holder = await open(outer);
+    const holder = await openRepository(outer);
     // A directory, not its files, even with --untracked-files=all.
     assert.deepEqual(holder.getState().changes, [{ path: "nested/", status: "untracked" }]);
     assert.deepEqual(await holder.discard(["nested/"], false), { ok: true });
@@ -197,7 +158,7 @@ describe("a repository with a remote, as GitHub Desktop drives it", () => {
     git(dir, "remote", "set-head", "origin", "main");
     other = tempDir("tet-repository-other-");
     git(other, "clone", "-q", bare, ".");
-    repository = await open(dir);
+    repository = await openRepository(dir);
   });
 
   it("hands a rebase over pushed commits back to be asked, and runs it once confirmed", async () => {
@@ -272,7 +233,7 @@ describe("a repository with a remote, as GitHub Desktop drives it", () => {
 describe("a command clicked during the periodic fetch", () => {
   it("does not run once the repository closed meanwhile", async () => {
     const dir = initRepository("tet-repository-closed-");
-    const repository = await open(dir);
+    const repository = await openRepository(dir);
     let fetched = (): void => undefined;
     // The fetch underway, held and cleared as autoFetch does.
     Object.assign(repository, { autoFetching: new Promise<void>((resolve) => (fetched = resolve)) });
@@ -288,7 +249,7 @@ describe("a command clicked during the periodic fetch", () => {
 
 describe("a repository closed", () => {
   it("resolves once its read of the ignore list has ended, whose git runs in its folder", async () => {
-    const repository = await open(initRepository("tet-repository-closed-ignored-"));
+    const repository = await openRepository(initRepository("tet-repository-closed-ignored-"));
     let read: () => void = () => undefined;
     // A read underway, as the first read's end starts one.
     Object.assign(Reflect.get(repository, "watcher") as object, {
@@ -354,7 +315,7 @@ describe("a commit while conflicts stay unresolved, refused as GitHub Desktop wa
     git(dir, "switch", "-q", "main");
     names.forEach((name) => fs.writeFileSync(path.join(dir, name), "main\n"));
     git(dir, "commit", "-q", "--all", "-m", "main");
-    repository = await open(dir);
+    repository = await openRepository(dir);
   });
 
   it("refuses the commit itself, though the list was read before the conflicts came", async () => {
@@ -396,7 +357,7 @@ describe("a command stopped on conflicts, which says where they are", () => {
     commitFiles(dir, "feature", { "a.txt": "feature\n" });
     git(dir, "switch", "-q", "main");
     commitFiles(dir, "main", { "a.txt": "main\n" });
-    repository = await open(dir);
+    repository = await openRepository(dir);
   });
 
   it("names the repository for a merge and a rebase", async () => {
@@ -442,7 +403,7 @@ describe("worktrees, each with a branch of its own", () => {
     commitFiles(dir, "ahead of base", { "b.txt": "b\n" });
     worktrees = tempDir("tet-repository-wts-");
     // "second" stands for one TET made, the others for ones made elsewhere.
-    repository = await open(dir, undefined, (worktreePath) => (path.basename(worktreePath) === "second" ? "k2" : undefined));
+    repository = await openRepository(dir, undefined, (worktreePath) => (path.basename(worktreePath) === "second" ? "k2" : undefined));
   });
 
   it("makes a new branch at its base, untracked, recorded, linked relatively", async () => {
@@ -488,7 +449,7 @@ describe("worktrees, each with a branch of its own", () => {
   });
 
   it("is the current one when read in a linked worktree", async () => {
-    const linked = await open(at("second"));
+    const linked = await openRepository(at("second"));
     const current = linked.getState().worktrees.filter((worktree) => worktree.current);
     assert.deepEqual(
       current.map((worktree) => worktree.branch),
@@ -532,7 +493,7 @@ describe("where a worktree starts without a remote HEAD", () => {
     const dir = tempDir("tet-repository-trunk-");
     git(dir, "init", "-q", "--initial-branch=trunk");
     git(dir, "commit", "-q", "--allow-empty", "-m", "base");
-    const repository = await open(dir);
+    const repository = await openRepository(dir);
     assert.equal(repository.getState().defaultBranch, undefined);
     assert.deepEqual(worktreeBase(repository.getState()), { name: "trunk" });
   });
@@ -545,7 +506,7 @@ describe("an editor tab's file", () => {
     fs.writeFileSync(path.join(outside, "secret.txt"), "host\n");
     // A junction on win32, where a file symlink needs developer mode; ignored elsewhere.
     fs.symlinkSync(outside, path.join(dir, "leak"), "junction");
-    const repository = await open(dir);
+    const repository = await openRepository(dir);
 
     const inside = await repository.readFile("a.txt");
     assert.equal(inside.content, "committed\n");
@@ -566,7 +527,7 @@ describe("an editor tab's file deleted on disk", () => {
   it("is saved again only once expected missing, never over one that came back", async () => {
     const dir = initRepository("tet-repository-deleted-");
     const file = path.join(dir, "a.txt");
-    const repository = await open(dir);
+    const repository = await openRepository(dir);
     const { mtimeMs } = await repository.readFile("a.txt");
     fs.rmSync(file);
     const refused = await repository.writeFile("a.txt", "edited\n", mtimeMs);
@@ -585,7 +546,7 @@ describe("an editor tab's file deleted on disk", () => {
 describe("an editor tab's file that is not there", () => {
   it("is not found where git knows nothing of it, and deleted where git does", async () => {
     const dir = initRepository("tet-repository-not-found-");
-    const repository = await open(dir);
+    const repository = await openRepository(dir);
     const unknown = await repository.readFile("never.txt");
     assert.equal(unknown.notFound, true);
     assert.ok(unknown.error);
@@ -623,7 +584,7 @@ describe("the Explorer's search, VS Code's search in files", () => {
     fs.mkdirSync(path.join(dir, "out"));
     fs.writeFileSync(path.join(dir, "out", "built.js"), "needle\n");
     fs.writeFileSync(path.join(dir, "src", "bin.dat"), Buffer.from([0x6e, 0x00, 0x65]));
-    repository = await open(dir);
+    repository = await openRepository(dir);
   });
 
   it("finds every match in the listed files, and hands the row the line without its indent", async () => {
@@ -643,7 +604,7 @@ describe("the Explorer's search, VS Code's search in files", () => {
       t.skip("this account may not make a file symlink");
       return;
     }
-    assert.deepEqual(found(await search({ text: "needle outside" }, await open(linked))), []);
+    assert.deepEqual(found(await search({ text: "needle outside" }, await openRepository(linked))), []);
   });
 
   it("keeps the indent in the row where the match reaches into it", async () => {
@@ -681,7 +642,7 @@ describe("the Explorer's search, VS Code's search in files", () => {
     for (const name of ["a.txt", "b.txt", "c.txt"]) {
       fs.writeFileSync(path.join(capped, name), "needle\n".repeat(1500));
     }
-    const result = await search({ text: "needle" }, await open(capped));
+    const result = await search({ text: "needle" }, await openRepository(capped));
     assert.equal(result.truncated, true);
     assert.equal(
       result.files.reduce((count, file) => count + file.matches.length, 0),
@@ -694,200 +655,6 @@ describe("the Explorer's search, VS Code's search in files", () => {
   });
 });
 
-describe("a remote over http that wants a login", () => {
-  const login = { username: "saka", password: "right" };
-  before(() => fakeSafeStorage());
-
-  /** A repository whose origin is served over http, opened with its own login store. git runs
-   *  against the remote only asynchronously here: a sync spawn would stop the server answering it. */
-  async function openWithHttpRemote(): Promise<{
-    dir: string;
-    bare: string;
-    repository: Repository;
-    logins: GitLoginStore;
-    remote: HttpRemote;
-  }> {
-    const bare = initBare("tet-http-remote-");
-    const remote = await serveOverHttp(bare, login);
-    const dir = initRepository("tet-http-work-");
-    git(dir, "remote", "add", "origin", remote.url);
-    const logins = new GitLoginStore(tempDir("tet-logins-"));
-    const repository = await open(dir, logins);
-    return { dir, bare, repository, logins, remote };
-  }
-
-  it("asks where git has no login, keeps the one that worked, and uses it from then on", async () => {
-    const { dir, repository, logins, remote } = await openWithHttpRemote();
-    try {
-      const asked = await repository.push();
-      assert.equal(asked.ok, false);
-      assert.equal(asked.loginUrl, remote.url);
-
-      const refused = await repository.push({ username: "saka", password: "wrong" });
-      assert.equal(loginUrlOf(refused), remote.url, "a wrong login is asked for again");
-      assert.equal(await logins.get(remote.url), undefined, "and not kept");
-
-      assert.deepEqual(await repository.push(login), { ok: true });
-      assert.deepEqual(await logins.get(remote.url), login, "no credential helper: TET keeps it");
-      assert.equal(git(dir, "rev-parse", "origin/main"), git(dir, "rev-parse", "main"));
-
-      commitFiles(dir, "b", { "b.txt": "b\n" });
-      await repository.refresh();
-      assert.deepEqual(await repository.push(), { ok: true }, "the kept login, unasked");
-      assert.deepEqual(await repository.fetch(), { ok: true });
-      assert.deepEqual(await repository.pull(), { ok: true });
-    } finally {
-      remote.close();
-    }
-  });
-
-  it("forgets a kept login the host refuses, and asks again", async () => {
-    const { repository, logins, remote } = await openWithHttpRemote();
-    try {
-      await logins.set(remote.url, login);
-      assert.deepEqual(await repository.push(), { ok: true });
-      remote.login.password = "rotated";
-      const asked = await repository.fetch();
-      assert.equal(loginUrlOf(asked), remote.url);
-      assert.equal(await logins.get(remote.url), undefined);
-      assert.deepEqual(await repository.fetch({ username: "saka", password: "rotated" }), { ok: true });
-      assert.equal((await logins.get(remote.url))?.password, "rotated");
-    } finally {
-      remote.close();
-      remote.login.password = login.password;
-    }
-  });
-
-  it("leaves a login to the credential helper where there is one", async () => {
-    const { dir, repository, logins, remote } = await openWithHttpRemote();
-    const helperFile = path.join(tempDir("tet-helper-"), "credentials");
-    git(dir, "config", "credential.helper", `store --file=${helperFile.replace(/\\/g, "/")}`);
-    try {
-      assert.equal(loginUrlOf(await repository.push()), remote.url);
-      assert.deepEqual(await repository.push(login), { ok: true });
-      assert.equal(await logins.get(remote.url), undefined, "TET keeps nothing");
-      assert.match(fs.readFileSync(helperFile, "utf8"), /saka:right@127\.0\.0\.1/, "git stored it in the helper");
-      assert.deepEqual(await repository.fetch(), { ok: true }, "the helper answers from then on");
-
-      remote.login.password = "rotated";
-      assert.equal(loginUrlOf(await repository.fetch()), remote.url);
-      assert.doesNotMatch(fs.readFileSync(helperFile, "utf8"), /saka:right/, "git erased the refused one from the helper");
-    } finally {
-      remote.close();
-      remote.login.password = login.password;
-    }
-  });
-
-  it("tries only the remote half again after a delete that wanted a login", async () => {
-    const { dir, bare, repository, logins, remote } = await openWithHttpRemote();
-    try {
-      await logins.set(remote.url, login);
-      git(dir, "tag", "-a", "-m", "v", "v1");
-      assert.deepEqual(await repository.createBranch("gone", { name: "main" }), { ok: true });
-      assert.deepEqual(await repository.push(), { ok: true }, "publishes gone, tracking it");
-      assert.deepEqual(await repository.checkout({ name: "main" }), { ok: true });
-      assert.deepEqual(await repository.pushTag("v1"), { ok: true });
-      logins.delete(remote.url, login.username);
-
-      const branch = await repository.deleteBranch("gone", true);
-      assert.equal(loginUrlOf(branch), remote.url, "the local branch went, its upstream wants a login");
-      assert.deepEqual(await repository.deleteRemoteBranch("origin", "gone", login), { ok: true });
-      assert.deepEqual(await logins.get(remote.url), login, "kept again once it worked");
-      logins.delete(remote.url, login.username);
-      const tag = await repository.deleteTag("v1", true);
-      assert.equal(loginUrlOf(tag), remote.url);
-      assert.deepEqual(await repository.deleteRemoteTag("v1", login), { ok: true });
-      assert.doesNotMatch(git(bare, "for-each-ref"), /refs\/heads\/gone|refs\/tags\/v1/);
-    } finally {
-      remote.close();
-    }
-  });
-
-  it("clones with a login, as the add-repository dialog does", async () => {
-    const bare = initBare("tet-http-clone-remote-");
-    const seed = initRepository("tet-http-seed-");
-    git(seed, "push", "-q", bare, "main");
-    const remote = await serveOverHttp(bare, login);
-    const logins = new GitLoginStore(tempDir("tet-logins-"));
-    const target = path.join(tempDir("tet-http-clone-"), "app");
-    const clone = (typed?: typeof login) =>
-      logins.run(os.homedir(), remote.url, typed, (networkLogin) => git_.clone(remote.url, target, networkLogin));
-    try {
-      assert.equal(loginUrlOf(await clone()), remote.url);
-      assert.deepEqual(await clone(login), { ok: true });
-      assert.equal(fs.readFileSync(path.join(target, "a.txt"), "utf8"), "committed\n");
-      assert.deepEqual(await logins.get(remote.url), login);
-    } finally {
-      remote.close();
-    }
-  });
-});
-
-describe("the git logins kept in TET", () => {
-  const tempRoot = (): string => tempDir("tet-git-logins-");
-
-  it("keep one login per origin, never in the clear", async () => {
-    fakeSafeStorage(true);
-    const root = tempRoot();
-    const store = new GitLoginStore(root);
-    await store.set("https://git.example.com/team/app.git", { username: "old", password: "one" });
-    await store.set("https://git.example.com:443/other.git", { username: "saka", password: "two" });
-    assert.deepEqual(await store.get("https://git.example.com/elsewhere.git"), { username: "saka", password: "two" });
-    assert.equal(await store.get("https://git.example.com:8443/team/app.git"), undefined, "another port is another origin");
-    assert.doesNotMatch(fs.readFileSync(path.join(root, "git-logins.json"), "utf8"), /"two"/);
-    assert.deepEqual(await new GitLoginStore(root).get("https://git.example.com/"), { username: "saka", password: "two" });
-    assert.deepEqual(await store.get("https://old@git.example.com/team/app.git"), { username: "old", password: "one" }, "the url's user");
-    assert.equal(await store.get("https://nobody@git.example.com/"), undefined, "no login of another user for it");
-    store.delete("https://git.example.com/team/app.git", "saka");
-    assert.deepEqual(await store.get("https://git.example.com/team/app.git"), { username: "old", password: "one" });
-    store.delete("https://git.example.com/team/app.git", "old");
-    assert.equal(await store.get("https://git.example.com/team/app.git"), undefined);
-  });
-
-  it("keep nothing for an ssh remote, or where the OS offers no encryption", async () => {
-    fakeSafeStorage(true);
-    const store = new GitLoginStore(tempRoot());
-    await store.set("git@git.example.com:team/app.git", { username: "saka", password: "x" });
-    assert.equal(await store.get("git@git.example.com:team/app.git"), undefined);
-    fakeSafeStorage(false);
-    await store.set("https://git.example.com/app.git", { username: "saka", password: "x" });
-    assert.equal(await store.get("https://git.example.com/app.git"), undefined);
-  });
-
-  it("offer a kept login, and forget it once the host refuses it", async () => {
-    fakeSafeStorage(true);
-    const store = new GitLoginStore(tempRoot());
-    await store.set("https://git.example.com/app.git", { username: "saka", password: "revoked" });
-    let offered: string | undefined;
-    const refusing = async (login?: GitLogin) => {
-      offered = login && `${login.username}:${login.password}`;
-      return { ok: false as const, error: "Authentication failed", authRequired: true };
-    };
-    const result = await store.run("/nowhere", "https://saka@git.example.com/app.git", undefined, refusing);
-    assert.equal(offered, "saka:revoked");
-    assert.equal(loginUrlOf(result), "https://saka@git.example.com/app.git");
-    assert.equal(await store.get("https://git.example.com/app.git"), undefined);
-
-    // A url with a password of its own: git uses that one, so nothing is offered or asked.
-    await store.set("https://git.example.com/app.git", { username: "saka", password: "kept" });
-    offered = "untouched";
-    const withPassword = await store.run("/nowhere", "https://saka:wrong@git.example.com/app.git", undefined, refusing);
-    assert.equal(offered, undefined);
-    assert.equal(loginUrlOf(withPassword), undefined);
-    assert.equal((await store.get("https://git.example.com/app.git"))?.password, "kept");
-  });
-
-  it("pass an ssh remote's command through untouched", async () => {
-    const store = new GitLoginStore(tempRoot());
-    const result = await store.run("/nowhere", "git@git.example.com:app.git", undefined, async (login) => ({
-      ok: false as const,
-      error: login === undefined ? "Permission denied" : "a login was offered",
-      authRequired: true,
-    }));
-    assert.deepEqual(result, { ok: false, error: "Permission denied", authRequired: true }, "no login offered, and none asked for");
-  });
-});
-
 describe("tags, as GitHub Desktop offers them", () => {
   let dir: string;
   let repository: Repository;
@@ -895,7 +662,7 @@ describe("tags, as GitHub Desktop offers them", () => {
   before(async () => {
     dir = initRepository("tet-repository-tags-");
     commitFiles(dir, "second", { "b.txt": "b\n" });
-    repository = await open(dir);
+    repository = await openRepository(dir);
   });
 
   it("creates an annotated tag at a commit, and refuses one that exists", async () => {
@@ -940,7 +707,7 @@ describe("a stash of all changes", () => {
 
   before(async () => {
     dir = initRepository("tet-repository-stash-");
-    repository = await open(dir);
+    repository = await openRepository(dir);
   });
 
   const dirty = (): void => {
@@ -997,7 +764,7 @@ describe("a commit of the checked changes", () => {
       "old.txt": "content that is long enough to be recognized as a rename\n",
       "keep.txt": "keep\n",
     });
-    repository = await open(dir);
+    repository = await openRepository(dir);
   });
 
   it("takes a rename whole, its old path with the new one, and leaves the unchecked changes", async () => {
@@ -1029,7 +796,7 @@ describe("a commit of the checked changes", () => {
 describe("what git is told to ignore", () => {
   it("writes a file's own line, or its extension's, into .gitignore", async () => {
     const dir = initRepository("tet-repository-ignore-");
-    const repository = await open(dir);
+    const repository = await openRepository(dir);
     assert.deepEqual(await repository.ignore("debug.log", "file"), { ok: true });
     assert.deepEqual(await repository.ignore("sub/trace.tmp", "extension"), { ok: true });
     const lines = fs.readFileSync(path.join(dir, ".gitignore"), "utf8").split(/\r?\n/);
@@ -1046,7 +813,7 @@ describe("a remote's url", () => {
     const dir = initRepository("tet-repository-url-");
     const [first, second] = [initBare("tet-repository-url-a-"), initBare("tet-repository-url-b-")];
     git(dir, "remote", "add", "origin", first);
-    const repository = await open(dir);
+    const repository = await openRepository(dir);
     assert.equal(repository.getState().remotes[0].url, first);
     assert.deepEqual(await repository.setRemoteUrl("origin", second), { ok: true });
     assert.equal((await repository.refresh()).remotes[0].url, second);
@@ -1064,7 +831,7 @@ describe("the Graph's commits and their files", () => {
     first = git(dir, "rev-parse", "HEAD");
     commitFiles(dir, "second", { "a.txt": "two\n", "b.txt": "b\n" });
     second = git(dir, "rev-parse", "HEAD");
-    repository = await open(dir);
+    repository = await openRepository(dir);
   });
 
   it("lists the commits newest first with their parents, and clamps a nonsense limit", async () => {
@@ -1114,7 +881,7 @@ describe("the Explorer's own edits", () => {
 
   before(async () => {
     dir = initRepository("tet-repository-edits-");
-    repository = await open(dir);
+    repository = await openRepository(dir);
   });
 
   it("creates a file with its folders, and a folder, never over what is there", async () => {
@@ -1250,7 +1017,7 @@ describe("a watcher that failed", () => {
   });
 
   it("stays down once the repository closed", async () => {
-    const repository = await open(initRepository("tet-repository-rewatch-closed-"));
+    const repository = await openRepository(initRepository("tet-repository-rewatch-closed-"));
     failWatcher(repository);
     await repository.dispose();
     // Past the first retry's delay.

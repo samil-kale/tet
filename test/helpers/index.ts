@@ -1,12 +1,15 @@
 import * as assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
-import type { ChildProcess } from "node:child_process";
+import childProcess, { spawn, spawnSync } from "node:child_process";
+import type { ChildProcess, SpawnOptions } from "node:child_process";
 import * as fs from "node:fs";
 import * as http from "node:http";
+import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
 import * as os from "node:os";
 import * as path from "node:path";
+import { PassThrough, type Readable } from "node:stream";
 import { after, afterEach } from "node:test";
+import { Worker } from "node:worker_threads";
 import { safeStorage, utilityProcess } from "electron";
 import { PLATFORM } from "../../src/main/util/host-platform";
 import { findControlPort } from "../../src/main/ctl/ctl-port";
@@ -121,6 +124,66 @@ export function fakeCommand(dir: string, name: string, script: string): void {
   }
 }
 
+/** The scripts of `fakeCommandInProcess`, by the path each is found at. */
+const inProcess = new Map<string, string>();
+
+/**
+ * `fakeCommand` without its processes, for a stand-in run many times: the script runs in this process
+ * where TET spawns the command, with a `process` of its own. It must run through without waiting; the
+ * command's arguments reach it unescaped, which util.test.ts covers over real processes.
+ */
+export function fakeCommandInProcess(dir: string, name: string, script: string): void {
+  const file = path.join(dir, PLATFORM.executableByExtension ? `${name}.exe` : name);
+  // What the command is looked up by; never run.
+  fs.writeFileSync(file, "", { mode: 0o755 });
+  if (inProcess.size === 0) {
+    const real = childProcess.spawn;
+    const fake = (command: string, args: string[], options: SpawnOptions): ChildProcess => {
+      const found = path.isAbsolute(command) ? command : path.join((process.env.PATH ?? "").split(path.delimiter)[0], command);
+      const source = inProcess.get(found);
+      return source === undefined ? real(command, args, options) : runInProcess(source, found, args, options);
+    };
+    childProcess.spawn = fake as typeof childProcess.spawn;
+  }
+  inProcess.set(file, script);
+}
+
+/** Runs `script` as the process of a spawn with `options` would, its output and exit told as a child's. */
+function runInProcess(script: string, file: string, args: string[], options: SpawnOptions): ChildProcess {
+  const [stdin, stdout, stderr] = (options.stdio as string[]).map((kind) => (kind === "pipe" ? new PassThrough() : null));
+  const child = Object.assign(new EventEmitter(), { stdin, stdout, stderr, pid: undefined, kill: () => false });
+  stdin?.resume();
+  setImmediate(() => {
+    let code = 0;
+    const exit = new Error("process.exit");
+    const own = {
+      argv: [process.execPath, file, ...args],
+      stdout: { write: (text: string) => stdout?.write(text) },
+      stderr: { write: (text: string) => stderr?.write(text) },
+      exit: (status = 0) => {
+        code = status;
+        throw exit;
+      },
+    };
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-implied-eval, @typescript-eslint/no-unsafe-call -- a test's own script
+      new Function("process", "require", script)(own, createRequire(__filename));
+    } catch (error) {
+      if (error !== exit) {
+        code = 1;
+        stderr?.write(String(error));
+      }
+    }
+    // `close` comes once every pipe is drained.
+    const open = [stdout, stderr].filter((stream) => stream !== null);
+    void Promise.all(open.map((stream) => new Promise((resolve) => stream.once("end", resolve)))).then(() =>
+      child.emit("close", code, null),
+    );
+    open.forEach((stream) => stream.end());
+  });
+  return child as unknown as ChildProcess;
+}
+
 /** Sets `vars` in the environment (undefined: unset), and answers what puts them back. */
 function setEnv(vars: Record<string, string | undefined>): () => void {
   const before = Object.keys(vars).map((name) => [name, process.env[name]] as const);
@@ -228,6 +291,45 @@ export function tetCtl(args: string[], env: Record<string, string | undefined>, 
       resolve({ status: status ?? -1, stdout, stderr, result });
     });
   });
+}
+
+/**
+ * `tetCtl` in a worker thread instead of a process, for the hundreds of runs of ctl.test.ts: the same
+ * built CLI with arguments, environment, output and exit code of its own, at a fraction of the start.
+ */
+export async function tetCtlInWorker(args: string[], env: Record<string, string | undefined>, input = ""): Promise<Run> {
+  const own = Object.entries({ ...process.env, [CONTROL_ENV.host]: undefined, ...env }).filter(([, value]) => value !== undefined);
+  // Only a hook reads its stdin; closing one nobody reads keeps the worker from ending.
+  const stdin = args[0] === "hook";
+  const worker = new Worker(CLI, { argv: args, env: Object.fromEntries(own) as NodeJS.ProcessEnv, stdin, stdout: true, stderr: true });
+  worker.stdin?.end(input);
+  const read = async (stream: Readable): Promise<string> => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) {
+      chunks.push(Buffer.from(chunk as Buffer));
+    }
+    return Buffer.concat(chunks).toString("utf8");
+  };
+  const exited = new Promise<number>((resolve, reject) => worker.once("exit", resolve).once("error", reject));
+  const [status, stdout, stderr] = await Promise.all([exited, read(worker.stdout), read(worker.stderr)]);
+  let result: unknown;
+  try {
+    result = JSON.parse(stdout);
+  } catch {
+    result = undefined;
+  }
+  return { status, stdout, stderr, result };
+}
+
+/** Runs `run` on every item, a few at a time: for commands that do not depend on each other's order. */
+export async function inParallel<T>(items: readonly T[], run: (item: T) => Promise<void>): Promise<void> {
+  const left = [...items];
+  const worker = async (): Promise<void> => {
+    for (let item = left.shift(); item !== undefined; item = left.shift()) {
+      await run(item);
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
 }
 
 /** A promise and what settles it. */
@@ -382,9 +484,13 @@ export function killApp(target: number, signal: "SIGTERM" | "SIGKILL" = "SIGTERM
   }
 }
 
+/** The global config of the tests: no hook samples copied into each new repository, no maintenance
+ *  started after a commit, and no waiting for the disk. None of it changes what git answers. */
+const GIT_CONFIG = "[init]\n\ttemplateDir =\n[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n[core]\n\tfsync = none\n";
+
 /**
  * git without the machine's config: a signing key or a hook there would turn a commit into a
- * question. `name` gives each file an empty global config of its own.
+ * question. `name` gives each file a global config of its own, holding `GIT_CONFIG` alone.
  */
 export function isolateGitConfig(name: string): void {
   const identity = {
@@ -396,7 +502,7 @@ export function isolateGitConfig(name: string): void {
     GIT_CONFIG_GLOBAL: path.join(os.tmpdir(), name),
   };
   Object.assign(process.env, identity);
-  fs.writeFileSync(identity.GIT_CONFIG_GLOBAL, "");
+  fs.writeFileSync(identity.GIT_CONFIG_GLOBAL, GIT_CONFIG);
 }
 
 /** Runs git in `cwd`, failing the test on a non-zero exit; answers stdout, trimmed. */
@@ -415,20 +521,40 @@ export function commitFiles(dir: string, message: string, files: Record<string, 
   git(dir, "commit", "-q", "-m", message);
 }
 
+const templates = new Map<string, string>();
+
+/** A temporary folder named after `prefix`, holding what `build` makes: made once per `key` and
+ *  copied from then on, since a copy costs far less than the git processes it stands for. */
+export function copyOf(key: string, prefix: string, build: (dir: string) => void): string {
+  let template = templates.get(key);
+  if (template === undefined) {
+    template = tempDir("tet-template-");
+    build(template);
+    templates.set(key, template);
+  }
+  const dir = tempDir(prefix);
+  fs.cpSync(template, dir, { recursive: true });
+  return dir;
+}
+
 /** A repository on main with one commit, "base", of `files` (name to content), in a temporary
  *  folder named after `prefix`. */
-export function initRepository(prefix: string, files: Record<string, string> = { "a.txt": "committed\n" }): string {
+export function initRepository(prefix: string, files?: Record<string, string>): string {
+  const build = (dir: string): void => {
+    git(dir, "init", "-q", "--initial-branch=main");
+    commitFiles(dir, "base", files ?? { "a.txt": "committed\n" });
+  };
+  if (files === undefined) {
+    return copyOf("repository", prefix, build);
+  }
   const dir = tempDir(prefix);
-  git(dir, "init", "-q", "--initial-branch=main");
-  commitFiles(dir, "base", files);
+  build(dir);
   return dir;
 }
 
 /** A bare repository on main, for a test that needs something to push to. */
 export function initBare(prefix: string): string {
-  const dir = tempDir(prefix);
-  git(dir, "init", "-q", "--bare", "--initial-branch=main");
-  return dir;
+  return copyOf("bare", prefix, (dir) => git(dir, "init", "-q", "--bare", "--initial-branch=main"));
 }
 
 /** A bare repository served over http by `git http-backend`, behind a basic-auth login that can be

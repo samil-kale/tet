@@ -783,11 +783,7 @@ ${result.stdout}${result.stderr}`,
       await startTogether();
     });
 
-    it("attach to a running sandbox and both start", { timeout: CREATE_MS }, async () => {
-      await startTogether();
-    });
-
-    it("run the agent in both at once", { timeout: CREATE_MS }, async () => {
+    it("attach to a running sandbox and run the agent in both at once", { timeout: CREATE_MS }, async () => {
       await startTogether(true);
     });
   });

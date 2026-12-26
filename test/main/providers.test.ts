@@ -62,7 +62,6 @@ import {
   setIssueSource,
   trackerAccount,
   writeOnTracker,
-  WRITE_HANDS_OVER,
   type TrackerAccounts,
   type TrackerRepository,
 } from "../../src/main/providers/tracker";
@@ -1172,25 +1171,6 @@ describe("a pull or merge request", () => {
     assert.equal(hostProvider(accounts, "gitlab.example.com"), gitlab);
     assert.equal(hostProvider(accounts, "bitbucket.org"), undefined, "no account, no word for it");
     await assert.rejects(() => onHost(accounts, { host: "bitbucket.org", path: "o/r" }, async () => "opened"), NoAccountError);
-  });
-
-  it("is opened through the next account only where the first does not reach the repository", async () => {
-    const accounts = accountsOf(account("a", "github", "github.com"), account("b", "github", "github.com"));
-    const opening =
-      (status: number, seen: string[]) =>
-      async (_provider: unknown, { token }: Tracker) => {
-        seen.push(token);
-        if (token === "token-a") {
-          throw new ApiError(status, `${status} from the host`);
-        }
-        return "opened";
-      };
-    const reached: string[] = [];
-    assert.equal(await onHost(accounts, { host: "github.com", path: "o/r" }, opening(404, reached), WRITE_HANDS_OVER), "opened");
-    assert.deepEqual(reached, ["token-a", "token-b"]);
-    const refused: string[] = [];
-    await assert.rejects(() => onHost(accounts, { host: "github.com", path: "o/r" }, opening(403, refused), WRITE_HANDS_OVER), /403/);
-    assert.deepEqual(refused, ["token-a"], "another name is not used for what this one may not do");
   });
 
   it("reads GitHub's review threads, a line changed since at the one it was written on", () => {

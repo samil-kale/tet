@@ -3,7 +3,7 @@ import type { ProjectRef } from "../../shared/types/project";
 import type { TabDescriptor } from "../../shared/types/terminals";
 import { barMenuPlace, useAnchoredMenu } from "../ui/ContextMenu";
 import { IconButton } from "../ui/IconButton";
-import { AnnotateIcon, ArchiveIcon, EraserIcon, HandOverIcon, PencilIcon, RestartIcon } from "../ui/icons";
+import { AnnotateIcon, ArchiveIcon, CloseIcon, EraserIcon, HandOverIcon, PencilIcon, RestartIcon } from "../ui/icons";
 import { agentInfo } from "../ui/use-agents";
 import { useAnnotate } from "./annotate-views";
 import { terminalLabel } from "./pane-tab";
@@ -24,7 +24,7 @@ export function TerminalBar({ at, terminal, agents, actions }: TerminalBarProps)
   const { tabId } = terminal;
   const face = tabFace(terminal, agents);
   const { active: annotating } = useAnnotate(viewKey(at, tabId));
-  const { linked, restart, clear, rename, archive, handOver } = actions;
+  const { linked, restart, clear, rename, archive, handOver, close } = actions;
   const handOverMenu = useAnchoredMenu(barMenuPlace, true);
   return (
     <>
@@ -75,6 +75,9 @@ export function TerminalBar({ at, terminal, agents, actions }: TerminalBarProps)
               <ArchiveIcon />
             </IconButton>
           )}
+          <IconButton title={close.label} disabled={!close.run} onClick={() => close.run?.()}>
+            <CloseIcon />
+          </IconButton>
         </div>
       </div>
       {handOverMenu.render(() => handOver?.entries ?? [], "new-tab-menu")}

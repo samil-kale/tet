@@ -1154,29 +1154,13 @@ describe("mailConnection", () => {
         { folder: "[Gmail]/All Mail", uid: 2, from: "alias@me.example", to: ["jan@other.example"], at: recent(1), labels: ["\\Sent"] },
       ],
     );
-    await readOnce(store, server);
+    assert.deepEqual(await readOnce(store, server), { ok: true, folders: ["[Gmail]/All Mail"] }, "All Mail alone");
     assert.equal(store.isOwnEmail("alias@me.example"), true);
     assert.deepEqual(
       store.contacts().map((contact) => contact.addresses.map((address) => address.channel === "mail" && address.email)),
       [["mira@acme.example"]],
     );
     assert.equal(server.log.filter((entry) => entry.endsWith(" since")).length, 1, "nothing read before, nothing read anew");
-  });
-
-  it("takes no mail marked deleted", async () => {
-    const store = storeIn(tempDir("contacts-mail"));
-    const server = fakeServer(
-      [INBOX],
-      [
-        { folder: "INBOX", uid: 1, from: "mira@acme.example", at: recent(2), deleted: true },
-        { folder: "INBOX", uid: 2, from: "jan@other.example", at: recent(2) },
-      ],
-    );
-    await readOnce(store, server);
-    assert.deepEqual(
-      store.contacts().map((contact) => contact.addresses.map((address) => address.channel === "mail" && address.email)),
-      [["jan@other.example"]],
-    );
   });
 
   it("takes a kept mail out once it is gone from the server or marked deleted there, its attachments with it", async () => {
@@ -1309,15 +1293,6 @@ describe("mailConnection", () => {
     assert.equal(closed, true);
     assert.deepEqual(store.contacts(), []);
     assert.deepEqual(made, [{ secure: false, doSTARTTLS: true }]);
-  });
-
-  it("reads Gmail's All Mail alone where the server has it", async () => {
-    const store = storeIn(tempDir("contacts-mail"));
-    const server = fakeServer(
-      [INBOX, { path: "[Gmail]/All Mail", specialUse: "\\All" }, { path: "[Gmail]/Sent Mail", specialUse: "\\Sent" }],
-      [],
-    );
-    assert.deepEqual(await readOnce(store, server), { ok: true, folders: ["[Gmail]/All Mail"] });
   });
 
   it("answers a login the server refused as refused, in its words", async () => {

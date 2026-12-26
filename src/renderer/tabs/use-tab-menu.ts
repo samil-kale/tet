@@ -13,6 +13,7 @@ import { SEPARATOR, useContextMenu, type ContextMenuAction, type ContextMenuEntr
 import { askName, confirmed, refusal } from "../ui/Dialog";
 import { notify } from "../ui/Notices";
 import { agentInfo } from "../ui/use-agents";
+import { useLatest } from "../ui/use-latest";
 import { PANE_LABELS, paneOf, PRESET_PANES, type PaneId, type ProjectLayout } from "./pane-layout";
 import { keepMoved, kindOf, paneTabKind, type PaneTab, type PaneTabKind } from "./pane-tab";
 import { LINK_FACES } from "./tab-face";
@@ -34,6 +35,7 @@ export interface TerminalActions {
   rename?: TerminalAction;
   archive?: TerminalAction;
   handOver?: TerminalAction;
+  close: TerminalAction;
 }
 
 interface TabMenuOptions {
@@ -76,6 +78,9 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
     [at, onOpenEditor],
   );
 
+  /** A ref so `closeTabs`, and with it `terminalActions`, stays stable. */
+  const tabsRef = useLatest(tabs);
+
   /**
    * Editor tabs close in the renderer, terminals in main. Their unsaved-edit question may keep them
    * open while the same "Close All"'s terminals go — deleting their sessions for good, a session
@@ -83,7 +88,7 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
    */
   const closeTabs = useCallback(
     async (tabIds: string[]) => {
-      const opened = tabs.filter((tab) => {
+      const opened = tabsRef.current.filter((tab) => {
         const kinded = kindOf(tab);
         return tabIds.includes(tab.tabId) && kinded.kind === "terminal" && kinded.tab.openedInTerminal === true;
       }).length;
@@ -112,7 +117,7 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
         void window.tet.tabs.close(at, byKind.terminal);
       }
     },
-    [at, refKey, onCloseEditors, tabs],
+    [at, refKey, onCloseEditors, tabsRef],
   );
 
   const restartTab = useCallback(
@@ -228,9 +233,10 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
             },
           }),
         }),
+        close: { label: "Close", run: () => void closeTabs([tabId]) },
       };
     },
-    [at, agents, openLinked, restartTab, archiveTab, askRename, handOver],
+    [at, agents, openLinked, restartTab, archiveTab, askRename, handOver, closeTabs],
   );
 
   /**

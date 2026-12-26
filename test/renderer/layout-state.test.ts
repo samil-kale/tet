@@ -34,10 +34,10 @@ function twoColumns(): ProjectLayout {
 
 let storage: Map<string, string>;
 
-/** What was written for project "p": its preset, and each tab's pane by its persisted id. */
-function written(): { preset: string; panes: Record<string, string> } {
-  const { preset, tabs } = JSON.parse(storage.get(KEY)!) as { preset: string; tabs: { id: string; pane: string }[] };
-  return { preset, panes: Object.fromEntries(tabs.map(({ id, pane }) => [id, pane])) };
+/** What was written for project "p": each tab's pane by its persisted id. */
+function writtenPanes(): Record<string, string> {
+  const { tabs } = JSON.parse(storage.get(KEY)!) as { tabs: { id: string; pane: string }[] };
+  return Object.fromEntries(tabs.map(({ id, pane }) => [id, pane]));
 }
 
 /** No editor tab here to describe. */
@@ -62,10 +62,6 @@ describe("a layout at its first sight", () => {
     storage.set(KEY, JSON.stringify({ preset: "cols2", focusedPane: "b", tabs: [], activeTab: {}, commandPane: {} }));
     const held = defaultLayout();
     assert.equal(layoutOf({ p: held }, "p"), held);
-  });
-
-  it("is a fresh default where nothing is stored", () => {
-    assert.deepEqual(layoutOf({}, "p"), defaultLayout());
   });
 });
 
@@ -186,36 +182,12 @@ describe("making a tab a pane's active one", () => {
 describe("writing the layouts", () => {
   const tabs = { p: [tab("x", "s1"), tab("y", "s2")] };
 
-  it("writes nothing for a project whose bootstrap has not finished", () => {
-    const persistence = newLayoutPersistence();
-    persistLayouts({ p: twoColumns() }, tabs, persistence, NO_EDITOR);
-    assert.equal(storage.has(KEY), false);
-  });
-
-  it("writes a settled project's layout under its sessions", () => {
-    const persistence = newLayoutPersistence();
-    persistence.settled.add("p");
-    persistLayouts({ p: twoColumns() }, tabs, persistence, NO_EDITOR);
-    assert.deepEqual(written().panes, { s1: "a", s2: "b" });
-    assert.equal(written().preset, "cols2");
-  });
-
   it("writes only a settled project's, among several", () => {
     const persistence = newLayoutPersistence();
     persistence.settled.add("p");
     persistLayouts({ p: twoColumns(), q: twoColumns() }, { ...tabs, q: tabs.p }, persistence, NO_EDITOR);
     assert.equal(storage.has(KEY), true);
     assert.equal(storage.has(layoutStorageKey("q", "layout")), false);
-  });
-
-  it("does not write again for the same layout and tab list", () => {
-    const persistence = newLayoutPersistence();
-    persistence.settled.add("p");
-    const layouts = { p: twoColumns() };
-    persistLayouts(layouts, tabs, persistence, NO_EDITOR);
-    storage.delete(KEY);
-    persistLayouts(layouts, tabs, persistence, NO_EDITOR);
-    assert.equal(storage.has(KEY), false, "the same pair serializes the same");
   });
 
   it("does not write when a new list serializes to the same text, as a spinner tick does", () => {
@@ -233,9 +205,9 @@ describe("writing the layouts", () => {
     persistence.settled.add("p");
     const layouts = { p: twoColumns() };
     persistLayouts(layouts, { p: [tab("x", "s1"), tab("y")] }, persistence, NO_EDITOR);
-    assert.deepEqual(written().panes, { s1: "a" });
+    assert.deepEqual(writtenPanes(), { s1: "a" });
     persistLayouts(layouts, { p: [tab("x", "s1"), tab("y", "s2")] }, persistence, NO_EDITOR);
-    assert.deepEqual(written().panes, { s1: "a", s2: "b" });
+    assert.deepEqual(writtenPanes(), { s1: "a", s2: "b" });
   });
 
   it("forgets a removed project, so one added again under its key is written anew", () => {

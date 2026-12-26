@@ -43,14 +43,7 @@ describe("a tab's output flow control", () => {
     assert.deepEqual(paused, []);
   });
 
-  it("resumes a process whose acks never come, and when the page reloads or the tab is gone", (context) => {
-    context.mock.timers.enable({ apis: ["setTimeout"] });
-    const stuck = windowOf();
-    stuck.window.queueOutput(REF, "t", "x".repeat(300 * 1024));
-    stuck.window.flushOutput();
-    context.mock.timers.tick(3500);
-    assert.deepEqual(stuck.paused, [true, false]);
-
+  it("resumes a process whose tab is gone", () => {
     const gone = windowOf();
     gone.window.queueOutput(REF, "t", "x".repeat(300 * 1024));
     gone.window.flushOutput();
@@ -60,13 +53,7 @@ describe("a tab's output flow control", () => {
     assert.deepEqual(gone.paused, [true, false]);
   });
 
-  it("counts output still held here, so a process faster than the flushes is paused too", () => {
-    const { window, paused } = windowOf();
-    window.queueOutput(REF, "t", "x".repeat(300 * 1024));
-    assert.deepEqual(paused, [true]);
-  });
-
-  it("takes late acks after giving up as paying off what was owed, and pauses again once paid", (context) => {
+  it("resumes a process whose acks never come, takes late ones as paying off what was owed, and pauses again once paid", (context) => {
     context.mock.timers.enable({ apis: ["setTimeout"] });
     const { window, paused } = windowOf();
     window.queueOutput(REF, "t", "x".repeat(300 * 1024));
@@ -78,7 +65,7 @@ describe("a tab's output flow control", () => {
     assert.deepEqual(paused, [true, false], "given up: not paused again while acks are owed");
     window.ackOutput(REF, "t", 400 * 1024);
     window.queueOutput(REF, "t", "x".repeat(300 * 1024));
-    assert.deepEqual(paused, [true, false, true]);
+    assert.deepEqual(paused, [true, false, true], "what is still held here counts too, before any flush");
   });
 
   it("hands over at most 64 KB of a tab per timed flush, the rest on the next", (context) => {

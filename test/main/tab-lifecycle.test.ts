@@ -493,13 +493,15 @@ describe("a tab opened in a terminal", () => {
 });
 
 describe("a turn across a restart", () => {
-  it("ends with a process that left in time", async () => {
+  it("ends with a process that left in time, and starts anew with what the new one reports", async () => {
     await withLifecycle(async ({ manager, runningTab, spawned, tab }) => {
       const tabId = await runningTab();
       manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', Date.now(), HOST_CALLER);
       void manager.restartTab(tabId, true);
       await spawned(2);
       assert.equal(tab(tabId)?.inTurn, false);
+      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', Date.now(), HOST_CALLER);
+      assert.equal(tab(tabId)?.inTurn, true);
     });
   });
 
@@ -533,16 +535,6 @@ describe("a turn across a restart", () => {
       manager.handleResize(tabId, 80, 24);
       await spawned(2);
       assert.equal(tab(tabId)?.inTurn, false);
-    });
-  });
-
-  it("starts anew with what the new process reports", async () => {
-    await withLifecycle(async ({ manager, runningTab, spawned, tab }) => {
-      const tabId = await runningTab();
-      void manager.restartTab(tabId, true);
-      await spawned(2);
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', Date.now(), HOST_CALLER);
-      assert.equal(tab(tabId)?.inTurn, true);
     });
   });
 });

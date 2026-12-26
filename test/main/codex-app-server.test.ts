@@ -92,12 +92,6 @@ describe("codex app-server's models", () => {
 });
 
 describe("codex app-server's requests", () => {
-  it("renames a thread by its id, and leaves no server running after", async () => {
-    const { log } = await withCodex({}, (executable) => renameThread(executable, process.cwd(), process.env, "thread-1", "New name"));
-    const requests = log.map((line) => JSON.parse(line) as { method?: string; params?: unknown });
-    assert.deepEqual(requests.find((entry) => entry.method === "thread/name/set")?.params, { threadId: "thread-1", name: "New name" });
-  });
-
   it("rejects with the server's own message for an error reply", async () => {
     await withCodex({ error: "no such thread" }, async (executable) => {
       await assert.rejects(renameThread(executable, process.cwd(), process.env, "missing", "x"), /no such thread/);
@@ -121,10 +115,15 @@ describe("codex app-server's requests", () => {
         renameThread(executable, process.cwd(), process.env, "b", "B"),
       ]),
     );
-    const steps = log.map((line) => {
-      const entry = JSON.parse(line) as { open?: unknown; method?: string };
-      return entry.open ? "open" : entry.method;
-    });
+    const entries = log.map((line) => JSON.parse(line) as { open?: unknown; method?: string; params?: unknown });
+    const steps = entries.map((entry) => (entry.open ? "open" : entry.method));
     assert.deepEqual(steps, ["open", "initialize", "thread/name/set", "open", "initialize", "thread/name/set"]);
+    assert.deepEqual(
+      entries.filter((entry) => entry.method === "thread/name/set").map((entry) => entry.params),
+      [
+        { threadId: "a", name: "A" },
+        { threadId: "b", name: "B" },
+      ],
+    );
   });
 });

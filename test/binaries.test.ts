@@ -206,13 +206,10 @@ describe("the tracked binary files", () => {
     it(`${file} is intact`, () => {
       assert.ok(check, `no integrity check for ${path.extname(file) || file}: add one to test/binaries.test.ts`);
       assert.equal(check(bytes), undefined);
+      // The check must see what it is there for.
+      if (bytes.includes("\r\n")) {
+        assert.notEqual(check(withoutCarriageReturns(bytes)), undefined, "normalized line endings go unnoticed");
+      }
     });
-
-    // The check must see what it is there for.
-    if (check && bytes.includes("\r\n")) {
-      it(`${file}'s check notices normalized line endings`, () => {
-        assert.notEqual(check(withoutCarriageReturns(bytes)), undefined);
-      });
-    }
   }
 });
