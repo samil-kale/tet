@@ -3,6 +3,10 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.33.2 (2026-12-26)
+
+- **Active project first.** At the start, TET reads the repository or worktree you last had open before all others, so its git state and tabs no longer wait for theirs.
+
 ## 0.33.1 (2026-12-26)
 
 - **Conflicts for an agent.** When a merge, rebase, pull or stash stops on conflicts, its notice and the git lane offer to send them to an agent, which resolves them in a new tab and asks before finishing. Its prompt can be changed in Settings.
