@@ -85,7 +85,7 @@ interface ProjectListProps {
    *  `run` on this list's bar and failing as a notice, `ask` on the bar of the question that asked
    *  for it. */
   runIn: (refKey: string) => GitRun;
-  /** A command started here runs, in any repository or worktree. */
+  /** A command started here runs, or the first git state is still read, in any repository or worktree. */
   busy: boolean;
   /** git creates worktrees (Requirements.worktrees); else "Add worktree" says why not. */
   worktreesSupported: boolean;

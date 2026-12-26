@@ -239,6 +239,9 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
 
   /** The project rows' HEAD, remote and dirty flag (use-ref-heads.ts). */
   const heads = useRefHeads(states);
+  /** A repository's or worktree's first read is underway: until it is in, its state is missing or
+   *  the empty one, without a head or an error. */
+  const readingStates = Object.keys(resolvedRefs).some((refKey) => !states[refKey]?.head && !states[refKey]?.error);
 
   /** The title bar's project and branch: the active repository's or worktree's. */
   const activeProject = activeResolved ? projects.find((project) => project.id === activeResolved.ref.projectId) : undefined;
@@ -461,7 +464,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
                   envProfiles={envProfiles}
                   onSetEnvProfile={setEnvProfile}
                   runIn={runIn}
-                  busy={projectListBusy}
+                  busy={projectListBusy || readingStates}
                   worktreesSupported={worktreesSupported}
                   height={activeResolved ? projectsHeight : undefined}
                 />
