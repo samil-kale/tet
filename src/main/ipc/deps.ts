@@ -3,7 +3,7 @@ import type { Requirements } from "../../shared/types/agents";
 import type { TrackedKind } from "../../shared/types/providers";
 import type { ChangeRequestDeps } from "../change-requests/create";
 import type { ControlRecords } from "../ctl/ctl-records";
-import type { ChangeRequestOps, IssueOps, TrackedOps } from "../ctl/ctl-verb";
+import type { ChangeRequestOps, IssueOps, TrackedOps } from "../ops";
 import type { EnvRequests } from "../ctl/env-requests";
 import type { EnvStore } from "../store/environment";
 import type { GitLoginStore } from "../git/git-logins";

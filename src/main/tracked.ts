@@ -18,7 +18,7 @@ import {
   setChangeRequestField,
   updateChangeRequest,
 } from "./change-requests/tracker";
-import type { TrackedOps } from "./ctl/ctl-verb";
+import type { TrackedOps } from "./ops";
 import {
   commentIssue,
   deleteIssueComment,

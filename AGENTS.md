@@ -55,7 +55,7 @@ project's tabs.
      contacts, each one person's WhatsApp chat and mails, read and written over the linked WhatsApp
      account and the mail account by a `utilityProcess` of its own).
   3. `terminals/`: pty, sessions, where a tab runs and the side it runs on (`TabSide`), its
-     control token.
+     control token. Flat beside it `ops.ts`: what the services of layer 5 do for both transports, as types.
   4. `ctl/` (`tet-ctl`): drives the tabs through `ControlTerminals`; the caller's side
      (`CallerSide`) extends the tab's.
   5. The services both transports share, flat but `change-requests/`: `projects.ts`,

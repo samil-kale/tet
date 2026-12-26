@@ -10,7 +10,6 @@ import { ownValue } from "../../shared/own-value";
 import { branchRemote, defaultRemote, EMPTY_REPOSITORY_STATE, fullRefName, headRemote, upstreamOf } from "../../shared/types/git";
 import { refKeyOf } from "../../shared/types/project";
 import type { NoticeSeverity } from "../../shared/types/app";
-import { MISSING_MTIME_MS } from "../../shared/types/files";
 import type {
   CommitFileContent,
   ExplorerListing,
@@ -19,7 +18,6 @@ import type {
   FileSearchQuery,
   FileSearchResult,
   FileWriteResult,
-  HeadBlob,
 } from "../../shared/types/files";
 import type {
   CheckoutTarget,
@@ -34,34 +32,16 @@ import type {
   StashCommand,
 } from "../../shared/types/git";
 import type { ProjectRef } from "../../shared/types/project";
-import { PROJECT_FILE } from "../store/tet-json";
 import type { RuntimeRef } from "../store/runtime-ref";
 import { worktreeKeyOf as projectWorktreeKey } from "../store/project-dirs";
-import { createFolder, createFile, deletePath, listExplorer, OUTSIDE_REPOSITORY, renamePath, resolveInside, searchFiles } from "./explorer";
+import { createFolder, createFile, deletePath, listExplorer, renamePath, searchFiles } from "./explorer";
+import { MISSING_BLOB, readFile, writeFile } from "./editor-file";
 import { MAX_EDIT_BYTES } from "./explorer-read";
 import { git } from "./git-client";
-import { forgetIgnored, invalidateIgnored, listIgnored } from "./ignored";
 import type { GitLoginStore } from "./git-logins";
-import { readLinkedGitDir } from "../util/linked-git-dir";
-import { openInside } from "../util/path-inside";
-import { directoryMissing, watchedDirectoryGone } from "../util/watch-dir";
+import { RepositoryWatcher, settle, type RepositoryWatcherCallbacks } from "./repository-watcher";
+import { directoryMissing } from "../util/watch-dir";
 import type { DiscardTargets, NetworkLogin } from "./git";
-import { isImage, toDataUrl } from "./image-type";
-import { odfText } from "./odf-text";
-import { logError } from "../util/error-log";
-
-/** Filesystem events arrive in bursts (a build, a checkout, an agent editing files). */
-const REFRESH_DEBOUNCE_MS = 250;
-/** Least time between two finished refreshes, or continuous change runs them back to back. The git
- *  starts are the cost (git.ts's `readState`). */
-const REFRESH_MIN_INTERVAL_MS = 2000;
-
-/** Replaces `timer` with one running `run` once events settle, and at least REFRESH_MIN_INTERVAL_MS
- *  after `lastAt`, when it last ran. */
-function settle(timer: ReturnType<typeof setTimeout> | undefined, lastAt: number, run: () => void): ReturnType<typeof setTimeout> {
-  clearTimeout(timer);
-  return setTimeout(run, Math.max(REFRESH_DEBOUNCE_MS, lastAt + REFRESH_MIN_INTERVAL_MS - Date.now()));
-}
 
 /** What the renderer asks the graph's reads about is a commit and nothing git could take for an
  *  option. */
@@ -69,9 +49,6 @@ const isObjectId = (value: string): boolean => /^[0-9a-f]{4,64}$/i.test(value);
 
 /** The most files a refused commit names, the rest counted: a merge may leave dozens. */
 const MAX_NAMED_CONFLICTS = 5;
-
-/** A diff side the revision lacks: it diffs as all new, or all removed. */
-export const MISSING_BLOB: HeadBlob = { content: "", binary: false, missing: true };
 
 /**
  * What the Graph reads, as VS Code's "Auto": HEAD, the current branch's upstream and the default
@@ -97,78 +74,10 @@ const AUTO_FETCH_INTERVAL_MS = 10 * 60_000;
  *  waiting on its own. */
 const AUTO_FETCH_TIMEOUT_MS = 2 * 60_000;
 
-/** Delay before a failed watcher is put back, doubling up to the max. */
-const WATCH_RETRY_MS = 1000;
-const WATCH_RETRY_MAX_MS = 60_000;
-/** Paths that change constantly without affecting the UI; otherwise every object git writes costs a
- *  `git status`. Not the place for status's own index write: `--no-optional-locks` (readStatus).
- *  `ownWorktree` is the name of a linked worktree's admin folder under `.git/worktrees/` (git's, not
- *  an id of TET's), undefined for the repository. */
-function isIgnoredEvent(relativePath: string, ownWorktree?: string): boolean {
-  const normalized = relativePath.replace(/\\/g, "/");
-  // Another worktree's admin directory: of it, a refresh reads only `HEAD` and `gitdir`
-  // (git.ts's readWorktrees) — an agent's `git status` there rewrites its index.
-  const linked = /^\.git\/worktrees\/([^/]+)\/(.+)$/.exec(normalized);
-  if (linked && linked[1] !== ownWorktree && linked[2] !== "HEAD" && linked[2] !== "gitdir") {
-    return true;
-  }
-  return (
-    // A linked worktree's own index is under `worktrees/<id>`; the common one is the repository's.
-    (ownWorktree !== undefined && normalized === ".git/index") ||
-    // git's own locks; a lockfile in the tree (yarn.lock, Cargo.lock) is a change like any other.
-    (normalized.startsWith(".git/") && normalized.endsWith(".lock")) ||
-    normalized.startsWith(".git/objects/") ||
-    normalized.startsWith(".git/logs/") ||
-    // Bookkeeping git rewrites on nearly every command, invisible in status and branches. Not
-    // `.git/index`: the status letters would go stale.
-    /^\.git\/(COMMIT_EDITMSG|ORIG_HEAD|FETCH_HEAD|MERGE_MSG|rebase-)/.test(normalized) ||
-    normalized.includes("node_modules/")
-  );
-}
-
-/** Whether git ignores the path or a folder above it, as `ignored` lists them (git.ts's
- *  `listIgnored`: an ignored folder is one entry with a trailing "/"). A folder holding a tracked
- *  file is not one entry, so what is tracked inside an otherwise ignored folder is still seen; an
- *  ignored folder's own contents are not, whether tracked or not, once it is listed whole. */
-function isUnderIgnored(relativePath: string, ignored: ReadonlySet<string>): boolean {
-  if (ignored.size === 0) {
-    return false;
-  }
-  const normalized = relativePath.replace(/\\/g, "/");
-  if (ignored.has(normalized) || ignored.has(`${normalized}/`)) {
-    return true;
-  }
-  for (let slash = normalized.indexOf("/"); slash !== -1; slash = normalized.indexOf("/", slash + 1)) {
-    if (ignored.has(normalized.slice(0, slash + 1))) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/** This checkout's index: the repository's, or a linked worktree's under its admin folder. */
-function isIndexFile(relativePath: string, ownWorktree?: string): boolean {
-  const normalized = relativePath.replace(/\\/g, "/");
-  return ownWorktree === undefined ? normalized === ".git/index" : normalized === `.git/worktrees/${ownWorktree}/index`;
-}
-
-/** A `.gitignore` anywhere in the tree, or the repository's own exclude file. */
-function isIgnoreFile(relativePath: string): boolean {
-  return /(?:^|[\\/])\.gitignore$|^\.git[\\/]info[\\/]exclude$/.test(relativePath);
-}
-
 /** What a Repository reports, about its own repository or worktree. */
-export interface RepositoryCallbacks {
+export interface RepositoryCallbacks extends Pick<RepositoryWatcherCallbacks, "onCommandsChanged" | "onFilesChanged" | "onFileChanged"> {
   onState: (state: RepositoryState) => void;
   onNotice: (severity: NoticeSeverity, message: string) => void;
-  /** tet.json changed — an editor, an agent or a checkout may rewrite it. */
-  onCommandsChanged: () => void;
-  /** A path was created, deleted or renamed — for the Explorer, which also lists ignored files no
-   *  refresh reports. */
-  onFilesChanged: () => void;
-  /** A `watchFiles` file was written — an edit to an already "modified" file changes nothing a
-   *  refresh reports, so the editor tab would go stale. */
-  onFileChanged: (filePath: string) => void;
   /** The repository's folder disappeared; closing its project belongs to the wiring. */
   onMissing: () => void;
 }
@@ -188,31 +97,8 @@ export interface RepositoryManagerCallbacks {
  *  terminals. Refreshed after filesystem changes, so a branch switched in a terminal shows up. */
 export class Repository {
   private state: RepositoryState = EMPTY_REPOSITORY_STATE;
-  /** What git ignores (ignored.ts), for the watcher to drop events under; empty until first read. */
-  private ignored: ReadonlySet<string> = new Set();
-  /** The newest `reloadIgnored`, so an older read finishing late is not taken. */
-  private ignoredLoad = 0;
-  /** `reloadIgnored`'s reads underway, for `dispose` to wait on: one may outlive a newer. */
-  private readonly ignoredReads = new Set<Promise<void>>();
-  private ignoredTimer: ReturnType<typeof setTimeout> | undefined;
-  /** The Explorer's last listing showed ignored files: paths appearing under them re-list it. */
-  private explorerShowsIgnored = false;
-  private watcher: fs.FSWatcher | undefined;
-  /** A linked worktree's or submodule's git directory — see watchLinkedGitDir. */
-  private gitDirWatcher: fs.FSWatcher | undefined;
-  private watchRetryTimer: ReturnType<typeof setTimeout> | undefined;
-  private watchRetryDelay = WATCH_RETRY_MS;
   private debounceTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Debounce for tet.json, the one watched file that is not git state. */
-  private commandsTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Debounce for a path appearing or disappearing. */
-  private filesTimer: ReturnType<typeof setTimeout> | undefined;
-  /** When the Explorer was last told, spaced like the refresh: each tells it to walk the tree. */
-  private lastFilesChangedAt = 0;
-  /** The files the project's editor tabs show, repository-relative with "/" — see watchFiles. */
-  private watchedFiles = new Set<string>();
-  /** Debounce for a write, per file: one timer would swallow a second file's write. */
-  private readonly watchedFileTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly watcher: RepositoryWatcher;
   private inflight: Promise<RepositoryState> | undefined;
   private refreshPending = false;
   private lastRefreshAt = 0;
@@ -252,12 +138,23 @@ export class Repository {
     /** The project's other open repository and worktrees: one git directory, so the periodic fetch
      *  skips a turn while a command runs in any of them, and a command in any waits for it. */
     private readonly siblings: () => Repository[] = () => [],
-  ) {}
+  ) {
+    this.watcher = new RepositoryWatcher(at.path, {
+      onChanged: () => this.scheduleRefresh(),
+      onConfigChanged: () => {
+        this.configStale = true;
+      },
+      onRestored: () => void this.refresh(),
+      reportMissing: () => this.reportMissing(),
+      onCommandsChanged: callbacks.onCommandsChanged,
+      onFilesChanged: callbacks.onFilesChanged,
+      onFileChanged: callbacks.onFileChanged,
+    });
+  }
 
-  /** The files the project's editor tabs show. A pending report for a file just closed is
-   *  harmless: nothing shows it any more. */
+  /** The files the project's editor tabs show (RepositoryWatcher.watchFiles). */
   watchFiles(paths: string[]): void {
-    this.watchedFiles = new Set(paths.map((filePath) => filePath.replace(/\\/g, "/")));
+    this.watcher.watchFiles(paths);
   }
 
   /** Reports a read error, named by project, only when it changed — not again on every refresh. */
@@ -298,8 +195,7 @@ export class Repository {
     if (this.disposed) {
       return;
     }
-    this.startWatching();
-    this.reloadIgnored();
+    this.watcher.start();
     // The repository's alone: its worktrees share its refs, and their watchers see a fetch land.
     if (this.at.ref.worktree === undefined) {
       this.autoFetchTimer = setInterval(() => void this.autoFetch(), AUTO_FETCH_INTERVAL_MS);
@@ -860,7 +756,7 @@ export class Repository {
 
   /** The Explorer's listing (explorer.ts): a filesystem walk off the index lock `runAction` holds. */
   listExplorer(settings: ExplorerSettings): Promise<ExplorerListing> {
-    this.explorerShowsIgnored = !settings.excludeGitIgnore;
+    this.watcher.explorerShowsIgnored = !settings.excludeGitIgnore;
     return listExplorer(this.at.path, settings);
   }
 
@@ -887,67 +783,18 @@ export class Repository {
     return renamePath(this.at.path, fromPath, toPath);
   }
 
-  /** A file for the editor tab: the working tree's text, plus HEAD's (the diff's original side)
-   *  only where git reports a change — an unchanged file is its own original, a plain editor. A
-   *  deleted, binary or too-large file is read-only (`isReadOnly` in editor-views.ts). */
-  async readFile(filePath: string): Promise<FileContent> {
-    const base = { path: filePath, content: "", mtimeMs: 0, binary: false, tooLarge: false };
-    const absolute = resolveInside(this.at.path, filePath);
-    if (!absolute) {
-      return { ...base, error: OUTSIDE_REPOSITORY.error };
-    }
-    const change = this.state.changes.find((candidate) => candidate.path === filePath);
-    try {
-      const stat = await fs.promises.stat(absolute).catch(() => null);
-      if (!stat) {
-        // Missing: a file git reports deleted shows as all removed, anything else is an error.
-        return change?.status === "deleted"
-          ? { ...base, deleted: true, head: await this.headBlob(filePath, change) }
-          : { ...base, error: "Not a file", notFound: true };
-      }
-      if (!stat.isFile()) {
-        return { ...base, error: "Not a file" };
-      }
-      if (stat.size > MAX_EDIT_BYTES) {
-        return { ...base, mtimeMs: stat.mtimeMs, tooLarge: true };
-      }
-      // Only a file inside, links resolved: a sandboxed agent writes into this folder, and a link it
-      // leaves would show, and save into, any file of this machine.
-      const handle = await openInside(this.at.path, absolute, "r");
-      let buffer: Buffer;
-      try {
-        buffer = await handle.readFile();
-      } finally {
-        await handle.close();
-      }
-      const extracted = odfText(filePath, buffer, MAX_EDIT_BYTES);
-      const binary = extracted === undefined && buffer.includes(0);
-      const image = isImage(filePath) ? toDataUrl(filePath, buffer) : undefined;
-      return {
-        ...base,
-        mtimeMs: stat.mtimeMs,
-        binary,
-        image,
-        extracted: extracted !== undefined || undefined,
-        content: extracted ?? (binary ? "" : buffer.toString("utf8")),
-        // A non-image binary has nothing to compare; don't spend a git process on it.
-        head: binary && !image ? undefined : await this.headBlob(filePath, change),
-      };
-    } catch (error) {
-      return { ...base, error: errorMessage(error) };
-    }
+  /** A file for the editor tab (editor-file.ts), against HEAD where git reports a change. */
+  readFile(filePath: string): Promise<FileContent> {
+    return readFile(
+      this.at.path,
+      filePath,
+      this.state.changes.find((candidate) => candidate.path === filePath),
+    );
   }
 
-  /** The diff editor's original side for a changed file. Untracked costs no git process. A dead git
-   *  process leaves the side out rather than failing the open — the file just carries no marks. */
-  private headBlob(filePath: string, change: FileChange | undefined): Promise<HeadBlob | undefined> {
-    if (!change) {
-      return Promise.resolve(undefined);
-    }
-    if (change.status === "untracked") {
-      return Promise.resolve(MISSING_BLOB);
-    }
-    return git.readBlobAt(this.at.path, "HEAD", filePath, { origPath: change.origPath, maxBytes: MAX_EDIT_BYTES }).catch(() => undefined);
+  /** An editor tab's save (editor-file.ts), refused over another edit. */
+  writeFile(filePath: string, content: string, expectedMtimeMs: number): Promise<FileWriteResult> {
+    return writeFile(this.at.path, filePath, content, expectedMtimeMs);
   }
 
   /** The Graph's commits, only those `search` finds if given. A read beside `runAction`: it touches
@@ -991,181 +838,6 @@ export class Repository {
     return { original, modified };
   }
 
-  /** Refuses when the mtime changed since the read, so a save never silently overwrites another
-   *  edit. Written in place: the user's source file, not one other processes read, and in place
-   *  keeps mode and links. One deleted meanwhile is refused the same way, and made anew only when
-   *  expected missing (`MISSING_MTIME_MS`) — never over one that came back. */
-  async writeFile(filePath: string, content: string, expectedMtimeMs: number): Promise<FileWriteResult> {
-    const absolute = resolveInside(this.at.path, filePath);
-    if (!absolute) {
-      return OUTSIDE_REPOSITORY;
-    }
-    const changed = "The file changed on disk since it was opened";
-    const missing = expectedMtimeMs === MISSING_MTIME_MS;
-    try {
-      // Inside only, as readFile reads.
-      const handle = await openInside(this.at.path, absolute, missing ? "wx" : "r+").catch(async (error: unknown) => {
-        const code = (error as NodeJS.ErrnoException).code;
-        if (!missing && code === "ENOENT") {
-          return { ok: false as const, error: "The file was deleted on disk since it was opened", diskMtimeMs: MISSING_MTIME_MS };
-        }
-        if (missing && code === "EEXIST") {
-          return { ok: false as const, error: changed, diskMtimeMs: (await fs.promises.stat(absolute)).mtimeMs };
-        }
-        throw error;
-      });
-      if ("ok" in handle) {
-        return handle;
-      }
-      try {
-        if (!missing) {
-          const before = await handle.stat();
-          if (before.mtimeMs !== expectedMtimeMs) {
-            return { ok: false, error: changed, diskMtimeMs: before.mtimeMs };
-          }
-          await handle.truncate(0);
-        }
-        await handle.writeFile(content, "utf8");
-        const after = await handle.stat();
-        return { ok: true, mtimeMs: after.mtimeMs };
-      } finally {
-        await handle.close();
-      }
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
-  }
-
-  private startWatching(): void {
-    try {
-      this.watcher = fs.watch(this.at.path, { recursive: true }, (event, filename) => this.onGitEvent(filename?.toString(), event));
-      this.watcher.on("error", (error) => this.onWatchError(this.at.path, error));
-      this.watchLinkedGitDir();
-    } catch (error) {
-      // A filesystem that can't watch recursively throws here instead of emitting an error. The
-      // root's watcher may already stand when the git directory's threw.
-      this.onWatchError(this.at.path, error);
-    }
-  }
-
-  /**
-   * A linked worktree's or a submodule's `.git` is a file naming the git directory elsewhere, where
-   * a commit or checkout in a terminal writes HEAD, index and refs without an event under the root.
-   * `gitdir`, and for a worktree the `commondir` holding it, whose events are named as the root's
-   * `.git/` ones.
-   */
-  private watchLinkedGitDir(): void {
-    const linked = readLinkedGitDir(this.at.path);
-    if (!linked) {
-      return;
-    }
-    const dir = linked.commonDir ?? linked.gitDir;
-    const ownWorktree = linked.commonDir === undefined ? undefined : path.basename(linked.gitDir);
-    this.gitDirWatcher = fs.watch(dir, { recursive: true }, (_event, filename) =>
-      this.onGitEvent(filename === null ? undefined : `.git/${filename.replace(/\\/g, "/")}`, undefined, ownWorktree),
-    );
-    this.gitDirWatcher.on("error", (error) => this.onWatchError(dir, error));
-  }
-
-  /**
-   * An event of either watcher: `name` relative to the root, the linked git directory's as
-   * `.git/…`. `rootEvent` is the root watcher's event type, undefined for the git directory's;
-   * `ownWorktree` as `isIgnoredEvent` takes it.
-   */
-  private onGitEvent(name: string | undefined, rootEvent?: fs.WatchEventType, ownWorktree?: string): void {
-    if (name && isIgnoredEvent(name, ownWorktree)) {
-      return;
-    }
-    if (rootEvent !== undefined) {
-      if (watchedDirectoryGone(this.at.path, name)) {
-        this.onWatchError(this.at.path);
-        return;
-      }
-      // Events arrive, so the next failure backs off from the start.
-      this.watchRetryDelay = WATCH_RETRY_MS;
-      // Under an ignored folder nothing a refresh reports changes: a build's output costs no status
-      // read, and no re-list of a tree that leaves it out. tet.json and the ignore files count
-      // wherever they are.
-      if (name && name !== PROJECT_FILE && !isIgnoreFile(name) && isUnderIgnored(name, this.ignored)) {
-        if (rootEvent === "rename" && this.explorerShowsIgnored) {
-          this.scheduleFilesChanged();
-        }
-        this.notifyWatchedFile(name);
-        return;
-      }
-    }
-    if (name && /^\.git[\\/]config$/.test(name)) {
-      this.configStale = true;
-    }
-    // `git add -f` or `git rm --cached` makes a folder partly tracked or wholly ignored again.
-    if (name && isIndexFile(name, ownWorktree)) {
-      invalidateIgnored(this.at.path);
-      this.scheduleReloadIgnored();
-    }
-    if (name === PROJECT_FILE) {
-      // Debounced: the file is written in place, and a read mid-write finds half of it.
-      clearTimeout(this.commandsTimer);
-      this.commandsTimer = setTimeout(() => this.callbacks.onCommandsChanged(), REFRESH_DEBOUNCE_MS);
-    }
-    // A path appearing or going is "rename", a write only "change", so an edit never re-lists the
-    // tree. Nothing under .git is in it. An ignore file's edit re-lists whatever the event, as it
-    // hides or shows other paths (listIgnored) — a worktree's exclude file is the common one, which
-    // only the git directory's watcher sees.
-    if (name && ((rootEvent === "rename" && !/^\.git(?:[\\/]|$)/.test(name)) || isIgnoreFile(name))) {
-      // The ignore list moves with the paths and the ignore files: asked again, for the Explorer too.
-      invalidateIgnored(this.at.path);
-      this.scheduleReloadIgnored();
-      this.scheduleFilesChanged();
-    }
-    if (rootEvent !== undefined) {
-      this.notifyWatchedFile(name);
-    }
-    this.scheduleRefresh();
-  }
-
-  /** Any event on a `watchFiles` file: writing beside and renaming into place reports "rename", not
-   *  "change". The size check first: this runs for every event under the root, mostly with no file
-   *  open. */
-  private notifyWatchedFile(name: string | undefined): void {
-    const watchedFile = this.watchedFiles.size > 0 ? name?.replace(/\\/g, "/") : undefined;
-    if (watchedFile === undefined || !this.watchedFiles.has(watchedFile)) {
-      return;
-    }
-    clearTimeout(this.watchedFileTimers.get(watchedFile));
-    this.watchedFileTimers.set(
-      watchedFile,
-      setTimeout(() => {
-        this.watchedFileTimers.delete(watchedFile);
-        this.callbacks.onFileChanged(watchedFile);
-      }, REFRESH_DEBOUNCE_MS),
-    );
-  }
-
-  /** Debounced like the refresh: a checkout renames many paths at once. */
-  private scheduleReloadIgnored(): void {
-    clearTimeout(this.ignoredTimer);
-    this.ignoredTimer = setTimeout(() => this.reloadIgnored(), REFRESH_DEBOUNCE_MS);
-  }
-
-  /** Takes the ignore list the Explorer's listing shares (ignored.ts); a failed read keeps the last. */
-  private reloadIgnored(): void {
-    if (this.disposed) {
-      return;
-    }
-    const load = ++this.ignoredLoad;
-    const read = listIgnored(this.at.path)
-      .then(
-        (entries) => {
-          if (load === this.ignoredLoad && !this.disposed) {
-            this.ignored = new Set(entries);
-          }
-        },
-        () => undefined,
-      )
-      .finally(() => this.ignoredReads.delete(read));
-    this.ignoredReads.add(read);
-  }
-
   /** Only a missing repository folder closes the project; a worktree belongs to syncWorktrees. */
   private reportMissing(): boolean {
     if (this.at.ref.worktree !== undefined || !directoryMissing(this.at.path)) {
@@ -1175,52 +847,6 @@ export class Repository {
       this.callbacks.onMissing();
     }
     return true;
-  }
-
-  /** A watcher failed, logged, or (no `error`) its directory went: both watchers are put back. */
-  private onWatchError(dir: string, error?: unknown): void {
-    const missing = this.reportMissing();
-    if (!missing && error !== undefined) {
-      logError(`watcher failed for ${dir}`, error);
-    }
-    this.closeWatchers();
-    this.retryWatching();
-  }
-
-  /** Tells the Explorer to re-list, debounced and spaced like the refresh. */
-  private scheduleFilesChanged(): void {
-    this.filesTimer = settle(this.filesTimer, this.lastFilesChangedAt, () => {
-      this.lastFilesChangedAt = Date.now();
-      this.callbacks.onFilesChanged();
-    });
-  }
-
-  private closeWatchers(): void {
-    this.watcher?.close();
-    this.watcher = undefined;
-    this.gitDirWatcher?.close();
-    this.gitDirWatcher = undefined;
-  }
-
-  /** Puts a failed watcher back, then refreshes and re-lists the Explorer to catch what changed
-   *  unwatched. */
-  private retryWatching(): void {
-    clearTimeout(this.watchRetryTimer);
-    const delay = this.watchRetryDelay;
-    this.watchRetryDelay = Math.min(delay * 2, WATCH_RETRY_MAX_MS);
-    this.watchRetryTimer = setTimeout(() => {
-      if (this.disposed) {
-        return;
-      }
-      this.startWatching();
-      if (this.watcher) {
-        // Changes while unwatched may include ignore files.
-        invalidateIgnored(this.at.path);
-        this.reloadIgnored();
-        void this.refresh();
-        this.scheduleFilesChanged();
-      }
-    }, delay);
   }
 
   /**
@@ -1233,17 +859,11 @@ export class Repository {
     this.disposed = true;
     this.search?.abort();
     clearTimeout(this.debounceTimer);
-    clearTimeout(this.commandsTimer);
-    clearTimeout(this.filesTimer);
-    clearTimeout(this.ignoredTimer);
-    forgetIgnored(this.at.path);
-    this.watchedFileTimers.forEach(clearTimeout);
-    clearTimeout(this.watchRetryTimer);
     clearInterval(this.autoFetchTimer);
-    this.closeWatchers();
+    const watcherEnded = this.watcher.dispose();
     // The git process caches per-directory answers; on quit it is stopped after this.
     void git.forget(this.at.path).catch(() => undefined);
-    return Promise.allSettled([this.starting, this.inflight, this.action, this.autoFetching, ...this.ignoredReads]).then(() => undefined);
+    return Promise.allSettled([this.starting, this.inflight, this.action, this.autoFetching, watcherEnded]).then(() => undefined);
   }
 
   /** Resolves once the action underway has ended, whatever else still runs. */

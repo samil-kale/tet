@@ -291,7 +291,9 @@ describe("a repository closed", () => {
     const repository = await open(initRepository("tet-repository-closed-ignored-"));
     let read: () => void = () => undefined;
     // A read underway, as the first read's end starts one.
-    Object.assign(repository, { ignoredReads: new Set([new Promise<void>((resolve) => (read = resolve))]) });
+    Object.assign(Reflect.get(repository, "watcher") as object, {
+      ignoredReads: new Set([new Promise<void>((resolve) => (read = resolve))]),
+    });
     const closed = repository.dispose();
     assert.equal(await settled(closed), false);
     read();
@@ -1199,5 +1201,60 @@ describe("the watcher under a folder git ignores", () => {
     fs.writeFileSync(path.join(dir, "new.txt"), "new\n");
     await eventually("a new file elsewhere is listed", () => listings > baseline.listings, 5000);
     await eventually("and shows in the state", () => states > baseline.states, 5000);
+  });
+});
+
+describe("a watcher that failed", () => {
+  /** The watcher on the repository's folder; undefined while it is down. */
+  const watching = (repository: Repository): fs.FSWatcher | undefined =>
+    Reflect.get(Reflect.get(repository, "watcher") as object, "watcher") as fs.FSWatcher | undefined;
+
+  /** Fails it as the OS does, with an error event. */
+  const failWatcher = (repository: Repository): void => {
+    watching(repository)?.emit("error", new Error("the watcher failed (test)"));
+    assert.equal(watching(repository), undefined);
+  };
+
+  it("is put back, catching up on what changed meanwhile and reporting what changes after", async () => {
+    const dir = initRepository("tet-repository-rewatched-");
+    let listings = 0;
+    let missing = 0;
+    const repository = new Repository(
+      { ref: { projectId: path.basename(dir) }, path: dir, name: () => path.basename(dir) },
+      () => undefined,
+      new GitLoginStore(tempDir("tet-logins-")),
+      {
+        onState: () => undefined,
+        onNotice: () => undefined,
+        onCommandsChanged: () => undefined,
+        onFilesChanged: () => listings++,
+        onFileChanged: () => undefined,
+        onMissing: () => missing++,
+      },
+    );
+    opened.push(repository);
+    await repository.start();
+    const lists = (name: string): boolean => repository.getState().changes.some((change) => change.path === name);
+
+    failWatcher(repository);
+    fs.writeFileSync(path.join(dir, "unwatched.txt"), "1\n");
+    await eventually("it stands again", () => watching(repository) !== undefined, 5000);
+    await eventually("what changed unwatched is in the state", () => lists("unwatched.txt"), 5000);
+    await eventually("and the Explorer is told", () => listings > 0, 5000);
+
+    const before = listings;
+    fs.writeFileSync(path.join(dir, "watched.txt"), "2\n");
+    await eventually("a change after is in the state", () => lists("watched.txt"), 5000);
+    await eventually("and told to the Explorer", () => listings > before, 5000);
+    assert.equal(missing, 0, "the folder is there");
+  });
+
+  it("stays down once the repository closed", async () => {
+    const repository = await open(initRepository("tet-repository-rewatch-closed-"));
+    failWatcher(repository);
+    await repository.dispose();
+    // Past the first retry's delay.
+    await sleep(1500);
+    assert.equal(watching(repository), undefined);
   });
 });

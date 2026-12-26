@@ -16,7 +16,7 @@ import {
   type TrackedOption,
   type ReviewThread,
 } from "../../shared/types/providers";
-import type { ChangeRequestOps } from "../ctl/ctl-verb";
+import type { ChangeRequestOps } from "../ops";
 import { MAX_EDIT_BYTES } from "../git/explorer-read";
 import { trackerRepository, type TrackedDeps } from "../issues";
 import { hostProvider, onHost, trackedMarkdown, trackerRemote, WRITE_HANDS_OVER, type TrackerCall } from "../providers/tracker";

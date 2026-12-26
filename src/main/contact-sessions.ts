@@ -23,7 +23,7 @@ import type { ActionResult } from "../shared/types/action";
 import type { ProjectRef } from "../shared/types/project";
 import type { HandoverResult } from "../shared/types/terminals";
 import type { Contacts } from "./contacts/contacts";
-import type { ContactOps } from "./ctl/ctl-verb";
+import type { ContactOps } from "./ops";
 import type { AgentMessage } from "./contacts/protocol";
 import type { ProjectStore } from "./store/project-store";
 import { notOpenMessage } from "./store/runtime-ref";

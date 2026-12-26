@@ -12,45 +12,23 @@ import { profileNameKey } from "../../shared/env-rules";
 import type { EnvProfile } from "../../shared/types/environment";
 import { projectRef } from "../../shared/types/project";
 import type { AgentId, AskModelsResult } from "../../shared/types/agents";
-import type {
-  Channel,
-  Contact,
-  ContactChange,
-  ContactMessages,
-  MailStatus,
-  MessageCursor,
-  NewContact,
-  WhatsAppStatus,
-} from "../../shared/types/contacts";
 import type { EditorListing, EditorReport, NoticeMark, NoticeReport, NoticeSeverity } from "../../shared/types/app";
 import type { ExplorerListing, ExplorerSettings } from "../../shared/types/files";
 import type { CheckoutTarget, GitActionResult, GitCommandResult, RepositoryState } from "../../shared/types/git";
 import type { AddRepositoryResult, Project, ProjectCommand, ProjectRef } from "../../shared/types/project";
 import type {
   ChangeRequestCreateResult,
-  ChangeRequestFilter,
   ChangeRequestFindResult,
   ChangeRequestInput,
-  ChangeRequestKind,
   ChangeRequestPeopleResult,
-  ChangeRequestRow,
-  ChangeRequestsLatest,
   ChangeRequestTargetResult,
-  Issue,
-  TrackedChange,
-  TrackedFieldValue,
-  IssueFilter,
-  IssueListResult,
-  TrackedLatest,
-  TrackedDetail,
   TrackedKind,
   TrackedRef,
 } from "../../shared/types/providers";
 import type { ActionResult } from "../../shared/types/action";
 import type { HandoverResult, LinkRef, LinkedSession, LinkResult, TabDescriptor, TabRef } from "../../shared/types/terminals";
 import type { AgentDefinition } from "../agents/agent";
-import type { IssueTrackerInfo, TrackedOption } from "../../shared/types/providers";
-import type { ListPage } from "../providers/provider";
+import type { ChangeRequestOps, ContactOps, IssueOps, TrackedOps } from "../ops";
 import type { SbxOperations } from "../sbx/sbx-operations";
 import type { HookOutcome } from "../terminals/session-manager";
 import type { InspectedTab } from "../../shared/types/terminals";
@@ -200,119 +178,6 @@ export function labelsArg(args: Record<string, unknown>): string[] {
 export function withoutAvatars<T extends object>(item: T): Omit<T, "avatars"> {
   // Its own entries but one: what Omit says of it.
   return Object.fromEntries(Object.entries(item).filter(([key]) => key !== "avatars")) as Omit<T, "avatars">;
-}
-
-/** What an issue's tab and a change request's do alike on its host (tracked.ts's `trackedOps`); each
- *  throws what the host or the account refused (`refusable`). */
-export interface TrackedOps {
-  /** How a sentence names one: `issue #3`, `change request 4`. */
-  nameOf(number: number): string;
-  /** It, with its text: its tab's, and the file a tab opened on it starts with. */
-  read(projectId: string, number: number): Promise<{ detail: TrackedDetail; markdown: string }>;
-  /** The text and first prompt of a tab of the repository or worktree `ref` opened on it. */
-  agentFile(ref: ProjectRef, number: number): Promise<{ content: string; prompt: string }>;
-  /** An image of its text as a data url; null when it takes no token or cannot be read. */
-  image(projectId: string, source: string): Promise<string | null>;
-  fieldOptions(projectId: string, number: number, fieldId: string): Promise<TrackedOption[]>;
-  setField(projectId: string, number: number, fieldId: string, value: TrackedFieldValue): Promise<void>;
-  /** Its title, text or state; a change request is merged by `mergeChangeRequest` alone. */
-  update(projectId: string, number: number, change: TrackedChange): Promise<void>;
-  /** `internal` where its host has such comments (`TrackedDetail.internalNotes`). */
-  comment(projectId: string, number: number, body: string, internal: boolean): Promise<void>;
-  editComment(projectId: string, id: string, body: string): Promise<void>;
-  deleteComment(projectId: string, id: string): Promise<void>;
-  /** Counts it as its tab shows it, as the host has it now; without a number, every one until now. */
-  markSeen(projectId: string, number?: number): Promise<void>;
-}
-
-/** What the Issues section and `tet-ctl`'s issue verbs do on the project's tracker beyond an issue's
- *  tab (issues.ts's `issueOps`), by project; each throws what the tracker or the account refused
- *  (`refusable`). */
-export interface IssueOps {
-  /** Where the project's issues are read from (`readIssueTracker`). */
-  tracker(projectId: string): Promise<IssueTrackerInfo>;
-  /** The `issues` of the project's tet.json, where it names one. */
-  source(projectId: string): Promise<string | undefined>;
-  /** Saves the project's issue source once the tracker reads it, answering what was saved; "" goes
-   *  back to the remote's own. */
-  setSource(projectId: string, source: string): Promise<string | undefined>;
-  /** At least the first `limit` issues the filter leaves, from `after` where given; read from the
-   *  start, with what the tracker said of the list just before and where the issues are read from. */
-  page(
-    projectId: string,
-    filter: IssueFilter,
-    limit: number,
-    after?: string,
-  ): Promise<ListPage<Issue> & Pick<IssueListResult, "latest" | "tracker">>;
-  /** Every issue the filter leaves. */
-  list(projectId: string, filter: IssueFilter): Promise<Issue[]>;
-  /** What the tracker says of the filtered list without sending it. */
-  latest(projectId: string, filter: IssueFilter): Promise<TrackedLatest>;
-  filterOptions(projectId: string): Promise<{ labels: string[]; people: TrackedOption[] }>;
-  /** Those changed since their tab last showed them (`isUnread`), among the section's first list. */
-  unread(projectId: string): Promise<Issue[]>;
-  /** A new issue, answered by its number. */
-  create(projectId: string, title: string, description: string, confidential: boolean): Promise<number>;
-  delete(projectId: string, number: number): Promise<void>;
-  /** Answers the Markdown that shows the file in an issue's text. */
-  upload(projectId: string, name: string, bytes: Buffer<ArrayBuffer>): Promise<string>;
-  /** The file name of the upload a link of an issue's text leads to; undefined for any other link. */
-  uploadName(projectId: string, source: string): Promise<string | undefined>;
-  /** Saves that upload as `target`; `onProgress` gets the share read after each chunk. */
-  saveUpload(projectId: string, source: string, target: string, onProgress: (fraction: number) => void): Promise<void>;
-}
-
-/** What the change requests section and `tet-ctl`'s change request verbs do on the repository's own
- *  remote beyond a change request's tab (change-requests/tracker.ts's `changeRequestOps`), by project;
- *  each throws what the host or the account refused (`refusable`). */
-export interface ChangeRequestOps {
-  /** What the host calls one; undefined without an account for it. */
-  kind(projectId: string): Promise<ChangeRequestKind | undefined>;
-  /** As `IssueOps.page`. */
-  page(
-    projectId: string,
-    filter: ChangeRequestFilter,
-    limit: number,
-    after?: string,
-  ): Promise<ListPage<ChangeRequestRow> & { latest?: ChangeRequestsLatest }>;
-  list(projectId: string, filter: ChangeRequestFilter): Promise<ChangeRequestRow[]>;
-  latest(projectId: string, filter: ChangeRequestFilter): Promise<ChangeRequestsLatest>;
-  filterOptions(projectId: string): Promise<{ labels: string[]; people: TrackedOption[] }>;
-  /** Those changed, or whose checks failed, since their tab last showed them (`isChangeRequestUnread`). */
-  unread(projectId: string): Promise<ChangeRequestRow[]>;
-  approve(projectId: string, number: number): Promise<void>;
-  /** By the repository's own method; `whenChecksPass` has the host merge it once they did. */
-  merge(projectId: string, number: number, whenChecksPass: boolean): Promise<void>;
-}
-
-/** What the Contacts section and a contact's tab do of the contacts, for `tet-ctl`'s contact verbs
- *  (contact-sessions.ts's `contactOps`); each throws what refused it (`refusable`). */
-export interface ContactOps {
-  /** Every contact: the unread first, then those with a note not done, each newest message first. */
-  list(): Promise<Contact[]>;
-  /** The contact with the id; undefined for one not kept. */
-  get(contactId: number): Promise<Contact | undefined>;
-  /** A page of the contact's messages before `before`, oldest first; of the channel alone where one
-   *  is given. */
-  messages(contactId: number, before: MessageCursor | undefined, limit: number, channel?: Channel): Promise<ContactMessages>;
-  /** Taken off a project, its session there is no longer linked to it. */
-  update(contactId: number, change: ContactChange): Promise<void>;
-  /** `fromId` merged into `intoId`, its sessions moving along. */
-  merge(fromId: number, intoId: number): Promise<void>;
-  /** Answers the id of the contact the address became. */
-  detach(contactId: number, addressId: number): Promise<number>;
-  /** Answers the contact merged in, where another one had the address. */
-  addMailAddress(contactId: number, email: string): Promise<{ merged?: number }>;
-  /** Answers the id of the contact created. */
-  create(contact: NewContact): Promise<number>;
-  /** Its messages until `at` counted as seen. */
-  markSeen(contactId: number, at: number): Promise<void>;
-  /** The message marked done, or no longer. */
-  setDone(contactId: number, messageId: string, done: boolean): Promise<void>;
-  /** Answers the id of the note posted among the contact's messages. */
-  addNote(contactId: number, text: string): Promise<string>;
-  /** Where the linked WhatsApp account and the mail account stand. */
-  status(): { whatsapp: WhatsAppStatus; mail: MailStatus };
 }
 
 /**

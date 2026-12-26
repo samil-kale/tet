@@ -12,7 +12,7 @@ import {
   type IssueListResult,
   type TrackedLatest,
 } from "../shared/types/providers";
-import type { IssueOps } from "./ctl/ctl-verb";
+import type { IssueOps } from "./ops";
 import { MAX_EDIT_BYTES } from "./git/explorer-read";
 import {
   onTracker,

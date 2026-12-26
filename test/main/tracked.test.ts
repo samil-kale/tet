@@ -1,6 +1,6 @@
 import * as assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { TrackedOps } from "../../src/main/ctl/ctl-verb";
+import type { TrackedOps } from "../../src/main/ops";
 import type { TrackedDeps } from "../../src/main/issues";
 import { PROJECT_NOT_FOUND } from "../../src/main/store/runtime-ref";
 import { sendTrackedToAgent, trackedOps, linkedSessions } from "../../src/main/tracked";

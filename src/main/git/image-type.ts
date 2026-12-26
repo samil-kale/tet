@@ -17,7 +17,7 @@ function imageType(filePath: string): string | undefined {
 }
 
 /** Tells an image from any other binary, for HEAD's side (git.ts) and the working tree's
- *  (Repository.readFile) alike. Its own module: repository.ts runs in the main process, git.ts in
+ *  (editor-file.ts) alike. Its own module: that one runs in the main process, git.ts in
  *  the git one, and neither should pull in the other for two functions. */
 export function isImage(filePath: string): boolean {
   return imageType(filePath) !== undefined;

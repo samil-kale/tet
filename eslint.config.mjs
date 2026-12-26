@@ -219,7 +219,7 @@ const MAIN_LAYERS = [
   { util: [] },
   { store: ["*"] },
   { git: [], agents: [], sbx: ["agents"], providers: [], update: [], contacts: [] },
-  { terminals: [] },
+  { terminals: [], ops: [] },
   { ctl: [] },
   {
     projects: [],

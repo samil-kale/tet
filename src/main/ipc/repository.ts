@@ -35,7 +35,8 @@ import {
   suggestChangeRequest,
 } from "../change-requests/create";
 import { git } from "../git/git-client";
-import { MISSING_BLOB, type Repository } from "../git/repository";
+import { MISSING_BLOB } from "../git/editor-file";
+import type { Repository } from "../git/repository";
 import { notOpenMessage, PROJECT_NOT_FOUND } from "../store/runtime-ref";
 import type { IpcDeps } from "./deps";
 
