@@ -1,6 +1,8 @@
 import { memo, useRef, useState } from "react";
 import { refName, syncRemote, upstreamOf } from "../../../shared/types/git";
 import type { RepositoryState } from "../../../shared/types/git";
+import type { AgentId } from "../../../shared/types/agents";
+import type { ProjectRef } from "../../../shared/types/project";
 import type { ResolvedRef } from "../../resolved-ref";
 import type { OpenEditor } from "../../editor/editor-tab";
 import { BranchTree } from "./BranchTree";
@@ -19,9 +21,13 @@ import {
   GraphIcon,
   ListIcon,
   ListTreeIcon,
+  SendIcon,
   StashIcon,
   SyncIcon,
 } from "../../ui/icons";
+import { agentMenuEntries } from "../../ui/agent-icons";
+import { MenuButton } from "../../ui/MenuButton";
+import { useAgents } from "../../ui/use-agents";
 import { CollapseExpandAllButton } from "../../ui/CollapseExpandAllButton";
 import { useStoredToggle } from "../../ui/layout-storage";
 import { Section } from "../../ui/Section";
@@ -43,6 +49,8 @@ interface GitLaneProps {
   onOpenDiff: (path: string, how?: OpenEditor) => void;
   /** See BranchTree. */
   onActivateRef: (refKey: string) => void;
+  /** Opens a tab of the agent on the conflicts left there, as their notice does. */
+  onSendConflicts: (ref: ProjectRef, agentId: AgentId) => void;
 }
 
 /** The git lane: branches, or their commit graph, over the changed files, nothing else. */
@@ -55,8 +63,10 @@ export const GitLane = memo(function GitLane({
   onTreeHeight,
   onOpenDiff,
   onActivateRef,
+  onSendConflicts,
 }: GitLaneProps) {
   const { acting, act, ask } = useFileAct(resolved.refKey);
+  const agents = useAgents();
   const changesRef = useRef<ChangesListHandle>(null);
   /** What the Local Changes header's buttons stand for, reported by the list that holds the state. */
   const [checked, setChecked] = useState<string[]>([]);
@@ -133,6 +143,7 @@ export const GitLane = memo(function GitLane({
             state={state}
             commits={graph.commits}
             searched={graph.searched}
+            empty={graph.empty}
             search={graph.search}
             onSearch={graph.setSearch}
             hasMore={graph.hasMore}
@@ -162,6 +173,17 @@ export const GitLane = memo(function GitLane({
         busy={acting}
         actions={
           <>
+            {state.changes.some((change) => change.status === "conflicted") && (
+              <MenuButton
+                className="icon-button"
+                title="Send conflicts to agent"
+                entries={agentMenuEntries(agents, (agentId) => onSendConflicts(resolved.ref, agentId))}
+                menuClassName="new-tab-menu"
+                endsAtX
+              >
+                <SendIcon />
+              </MenuButton>
+            )}
             <IconButton
               title="Commit checked changes"
               disabled={locked || !canCommit(state, checked)}

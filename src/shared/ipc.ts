@@ -146,6 +146,7 @@ export interface InvokeChannels {
   "tabs:link": TETApi["tabs"]["link"];
   "tabs:unlink": TETApi["tabs"]["unlink"];
   "tabs:handover": TETApi["tabs"]["handOver"];
+  "tabs:resolve-conflicts": TETApi["tabs"]["resolveConflicts"];
   "tabs:restart": TETApi["tabs"]["restart"];
   "tabs:open-in-terminal": TETApi["tabs"]["openInTerminal"];
   "tabs:starting": TETApi["tabs"]["starting"];

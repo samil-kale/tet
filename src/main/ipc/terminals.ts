@@ -4,12 +4,19 @@ import type { EditorReport, NoticeReport } from "../../shared/types/app";
 import type { ActionResult } from "../../shared/types/action";
 import type { ProjectRef } from "../../shared/types/project";
 import type { HandoverResult, LinkRef, LinkResult, TabDescriptor } from "../../shared/types/terminals";
+import { effectivePrompt } from "../../shared/prompts";
 import { notOpenMessage } from "../store/resolved-ref";
 import type { IpcDeps } from "./deps";
 
 /** The tabs: the terminals themselves, plus what only the renderer knows about its editor
  *  tabs and shown notices. */
-export function registerTerminalsIpc({ store, tabManagers, records }: Pick<IpcDeps, "store" | "tabManagers" | "records">): void {
+export function registerTerminalsIpc({
+  store,
+  settings,
+  repositories,
+  tabManagers,
+  records,
+}: Pick<IpcDeps, "store" | "settings" | "repositories" | "tabManagers" | "records">): void {
   handle("tabs:list", (_event, ref: ProjectRef): TabDescriptor[] => {
     return tabManagers.get(ref)?.snapshot() ?? [];
   });
@@ -62,6 +69,20 @@ export function registerTerminalsIpc({ store, tabManagers, records }: Pick<IpcDe
     async (_event, ref: ProjectRef, tabId: string, agentId: AgentId): Promise<HandoverResult> =>
       (await tabManagers.get(ref)?.handOver(tabId, agentId)) ?? { ok: false, error: notOpenMessage(store, ref) },
   );
+
+  // From the notice of a git command stopped on conflicts, which may be resolved by the time it is used,
+  // and from Local Changes.
+  handle("tabs:resolve-conflicts", (_event, ref: ProjectRef, agentId: AgentId): HandoverResult => {
+    const manager = tabManagers.get(ref);
+    const repository = repositories.get(ref);
+    if (!manager || !repository) {
+      return { ok: false, error: notOpenMessage(store, ref) };
+    }
+    if (!repository.hasConflicts()) {
+      return { ok: false, error: "No conflicts are left to resolve" };
+    }
+    return { ok: true, tab: manager.createTab(agentId, false, effectivePrompt(settings.get().prompts.texts, "conflicts")) };
+  });
 
   handle("archive:list", (_event, ref: ProjectRef): TabDescriptor[] => {
     return tabManagers.get(ref)?.archivedSnapshot() ?? [];

@@ -124,5 +124,7 @@ export function useCommitGraph(resolved: ResolvedRef, state: RepositoryState, en
     setSearch,
     /** The commits shown are a search's finds, not the graph. */
     searched: shown?.searched ?? false,
+    /** The log was read and holds no commit. */
+    empty: shown !== undefined && !shown.searched && shown.commits.length === 0,
   };
 }

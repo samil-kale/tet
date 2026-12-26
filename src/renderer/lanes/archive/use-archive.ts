@@ -5,10 +5,10 @@ import type { ResolvedRef } from "../../resolved-ref";
 
 /** The repository's or worktree's archived tabs, newest archived or dragged first, kept current
  *  as they change. Held per repository or worktree by the caller's `key`: until the answer comes,
- *  none. None open (`resolved` absent) stays empty. */
-export function useArchive(resolved: ResolvedRef | null): TabDescriptor[] {
+ *  undefined. None open (`resolved` absent) stays empty. */
+export function useArchive(resolved: ResolvedRef | null): TabDescriptor[] | undefined {
   const ref = resolved?.ref;
-  const [tabs, setTabs] = useState<TabDescriptor[]>([]);
+  const [tabs, setTabs] = useState<TabDescriptor[]>();
   useEffect(() => {
     if (!ref) {
       setTabs([]);

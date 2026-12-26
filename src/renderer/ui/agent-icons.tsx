@@ -23,6 +23,17 @@ export function agentEntry(agent: AgentInfo, run: () => void): ContextMenuEntry 
   return { label: agent.displayName, icon: <AgentIcon agentId={agent.id} className="line-icon" />, run };
 }
 
+/** The agents a prompt can start, wherever something is sent to one. */
+export function promptAgentEntries(agents: readonly AgentInfo[], open: (agentId: AgentId) => void): ContextMenuEntry[] {
+  return agents.filter((agent) => agent.takesPrompt).map((agent) => agentEntry(agent, () => open(agent.id)));
+}
+
+/** `promptAgentEntries` as a button's own menu lists them, saying so where there is none. */
+export function agentMenuEntries(agents: readonly AgentInfo[], open: (agentId: AgentId) => void): ContextMenuEntry[] {
+  const offered = promptAgentEntries(agents, open);
+  return offered.length > 0 ? offered : [{ label: "No agent installed" }];
+}
+
 function DrawnIcon({ icon, className }: { icon: AgentIconData; className?: string }) {
   const shapes = icon.shapes.map((shape, index) => createElement(shape.element, { key: index, ...shape.attributes }));
   if (icon.kind === "fill") {

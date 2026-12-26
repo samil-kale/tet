@@ -44,7 +44,8 @@ function lastActive({ updatedAt, createdAt }: TabDescriptor) {
  */
 export const ArchiveList = memo(function ArchiveList({ resolved, shown, onOpenTab }: ArchiveListProps) {
   const agents = useAgents();
-  const tabs = useArchive(resolved);
+  const listed = useArchive(resolved);
+  const tabs = listed ?? [];
   const [filter, setFilter] = useState("");
   const query = filter.trim().toLowerCase();
   const shownTabs = tabs.map((tab, index) => ({ tab, index })).filter(({ tab }) => labelOf(tab).toLowerCase().includes(query));
@@ -121,6 +122,7 @@ export const ArchiveList = memo(function ArchiveList({ resolved, shown, onOpenTa
         <div className="filter-list">
           <FilterField placeholder="Filter archive..." value={filter} onChange={setFilter} />
           <div className="tree" {...(reorderable ? listProps : {})}>
+            {listed?.length === 0 && <div className="placeholder">No archived sessions to show.</div>}
             {shownTabs.map(({ tab, index }) => (
               <div
                 key={tab.tabId}

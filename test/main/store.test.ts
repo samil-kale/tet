@@ -861,6 +861,7 @@ describe("the stores", () => {
       {
         commitMessage: "",
         handover: "",
+        conflicts: "",
         issue: "",
         changeRequest: "",
         changeRequestTab: "",
@@ -884,6 +885,7 @@ describe("the stores", () => {
         {
           commitMessage: "write a subject",
           handover: "",
+          conflicts: "",
           issue: "",
           changeRequest: "",
           changeRequestTab: "",

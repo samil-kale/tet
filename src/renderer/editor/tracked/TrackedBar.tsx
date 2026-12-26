@@ -1,7 +1,7 @@
 import type { AgentInfo, AgentId } from "../../../shared/types/agents";
 import type { TrackedDetail } from "../../../shared/types/providers";
 import type { LinkedSession } from "../../../shared/types/terminals";
-import { agentEntry, AgentIcon } from "../../ui/agent-icons";
+import { AgentIcon, agentMenuEntries, promptAgentEntries } from "../../ui/agent-icons";
 import { barMenuPlace, useAnchoredMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { CopyLinkButton } from "../../ui/CopyLinkButton";
 import { askName, confirmed } from "../../ui/Dialog";
@@ -42,17 +42,6 @@ export function confirmDeleteOnTracker(what: string): Promise<boolean> {
   });
 }
 
-/** The agents an issue can be opened in, wherever that is offered: those a prompt can start. */
-export function trackedAgentEntries(agents: readonly AgentInfo[], open: (agentId: AgentId) => void): ContextMenuEntry[] {
-  return agents.filter((agent) => agent.takesPrompt).map((agent) => agentEntry(agent, () => open(agent.id)));
-}
-
-/** `trackedAgentEntries` as a button's own menu lists them, saying so where there is none. */
-export function agentMenuEntries(agents: readonly AgentInfo[], open: (agentId: AgentId) => void): ContextMenuEntry[] {
-  const offered = trackedAgentEntries(agents, open);
-  return offered.length > 0 ? offered : [{ label: "No agent installed" }];
-}
-
 /** A menu's entry for an issue: its session opened where it has one, as an issue has one, else the
  *  agents to send it to. */
 export function trackedSessionEntry(
@@ -62,7 +51,7 @@ export function trackedSessionEntry(
 ): ContextMenuEntry {
   return session
     ? { label: "Open Session", run: () => void openLinkedSession(session) }
-    : { label: "Send to Agent", entries: trackedAgentEntries(agents, send) };
+    : { label: "Send to Agent", entries: promptAgentEntries(agents, send) };
 }
 
 /** A bar's button for the session of what its tab shows: opening it, by its agent's icon, where there is

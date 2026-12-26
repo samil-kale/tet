@@ -2,13 +2,12 @@ import type { AgentInfo } from "../../../shared/types/agents";
 import type { ContactMessage, MailAttachment } from "../../../shared/types/contacts";
 import type { ProjectRef } from "../../../shared/types/project";
 import type { LinkedSession } from "../../../shared/types/terminals";
-import { AgentIcon } from "../../ui/agent-icons";
+import { AgentIcon, agentMenuEntries } from "../../ui/agent-icons";
 import { IconButton } from "../../ui/IconButton";
 import { ChannelIcon, DoneIcon, DownloadIcon, IssuesIcon, ReactIcon, SendIcon } from "../../ui/icons";
 import { MenuButton } from "../../ui/MenuButton";
 import { notify } from "../../ui/Notices";
 import { createContactIssue, sendContactToAgent, sendContactToSession } from "../editor-tab";
-import { agentMenuEntries } from "../tracked/TrackedBar";
 import { attachmentWords, timeOf } from "./contact-words";
 
 /** Opens a message's media, or a mail's attachment by its `part`, with the system's own app; a notice

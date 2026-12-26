@@ -39,6 +39,8 @@ interface CommitGraphProps {
   commits: GraphCommit[];
   /** `commits` are a search's finds: listed flat, since the commits between them are missing. */
   searched: boolean;
+  /** There is no commit to show, search or not. */
+  empty: boolean;
   search: CommitSearch;
   onSearch: (search: CommitSearch) => void;
   hasMore: boolean;
@@ -246,6 +248,7 @@ export function CommitGraph({
   state,
   commits,
   searched,
+  empty,
   search,
   onSearch,
   hasMore,
@@ -317,6 +320,7 @@ export function CommitGraph({
         ))}
       </FilterField>
       <div className={state.head === "" ? "graph-tree tree pending" : "graph-tree tree"} ref={scroller} onScroll={scrolled}>
+        {empty && <div className="placeholder">No commits to show.</div>}
         <RowSpacer height={windowing.before} />
         {lines
           .slice(windowing.start, windowing.end)

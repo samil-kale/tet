@@ -68,6 +68,7 @@ let settings: AppSettings = {
     texts: {
       commitMessage: "",
       handover: "",
+      conflicts: "",
       issue: "",
       changeRequest: "",
       changeRequestTab: "",
@@ -734,6 +735,8 @@ const api = {
         "Take over this session and go on where it stopped.",
         undefined,
       ),
+    resolveConflicts: (ref: ProjectRef, agentId: string) =>
+      sendToAgent(ref, agentId, "Resolve the conflicts", "Resolve the conflicts in this working tree.", undefined),
     restart: async () => {},
     seen: (ref: ProjectRef, tabId: string) => {
       const tab = tabsOf(ref).find((entry) => entry.tabId === tabId);

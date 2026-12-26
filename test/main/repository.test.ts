@@ -10,7 +10,7 @@ import * as git_ from "../../src/main/git/git";
 import { Repository, RepositoryManager } from "../../src/main/git/repository";
 import { readRepositoryPath } from "../../src/main/util/linked-git-dir";
 import type { ActionResult } from "../../src/shared/types/action";
-import { type GitCommandResult, type GitLogin, worktreeBase } from "../../src/shared/types/git";
+import { type GitActionResult, type GitCommandResult, type GitLogin, worktreeBase } from "../../src/shared/types/git";
 import { MISSING_MTIME_MS, type FileSearchQuery, type FileSearchResult } from "../../src/shared/types/files";
 import {
   commitFiles,
@@ -378,6 +378,51 @@ describe("a commit while conflicts stay unresolved, refused as GitHub Desktop wa
     assert.equal(await repository.commitRefusal(), undefined);
     assert.deepEqual(await repository.commitAll("resolved"), { ok: true });
     assert.equal(git(dir, "show", "HEAD:c1.txt"), "resolved");
+  });
+});
+
+describe("a command stopped on conflicts, which says where they are", () => {
+  let dir: string;
+  let repository: Repository;
+  const write = (text: string): void => fs.writeFileSync(path.join(dir, "a.txt"), text);
+  /** Where a result says the conflicts are. */
+  const conflictsOf = (result: GitActionResult) => (result.ok || result.needsConfirmation !== undefined ? undefined : result.conflicts);
+
+  before(async () => {
+    dir = initRepository("tet-repository-conflicts-", { "a.txt": "base\n" });
+    git(dir, "switch", "-q", "--create", "feature");
+    commitFiles(dir, "feature", { "a.txt": "feature\n" });
+    git(dir, "switch", "-q", "main");
+    commitFiles(dir, "main", { "a.txt": "main\n" });
+    repository = await open(dir);
+  });
+
+  it("names the repository for a merge and a rebase", async () => {
+    assert.deepEqual(conflictsOf(await repository.merge({ name: "feature" })), repository.at.ref);
+    assert.equal(repository.hasConflicts(), true);
+    await repository.abort();
+    assert.equal(repository.hasConflicts(), false);
+    assert.deepEqual(conflictsOf(await repository.rebase({ name: "feature" }, true)), repository.at.ref);
+    await repository.abort();
+  });
+
+  it("names it for a stash, which leaves no operation underway", async () => {
+    write("stashed\n");
+    assert.deepEqual(await repository.stashPush(""), { ok: true });
+    commitFiles(dir, "main again", { "a.txt": "main again\n" });
+    await repository.refresh();
+    const stash = repository.getState().stashes[0];
+    assert.ok(stash);
+    assert.deepEqual(conflictsOf(await repository.stash("pop", stash.sha)), repository.at.ref);
+    git(dir, "reset", "-q", "--hard");
+    await repository.refresh();
+  });
+
+  it("names none for a merge refused before it began", async () => {
+    write("in the way\n");
+    const refused = await repository.merge({ name: "feature" });
+    assert.equal(refused.ok, false);
+    assert.equal(conflictsOf(refused), undefined);
   });
 });
 

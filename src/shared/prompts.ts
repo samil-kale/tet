@@ -2,7 +2,7 @@ import type { PromptId, PromptTexts } from "./types/settings";
 
 /**
  * What TET asks of an agent: questions in the background, and the first prompt of a handover and of
- * a tab opened on an issue, a change request, a contact or a contact's message, or to make an issue of one. Here,
+ * a tab opened on conflicts, an issue, a change request, a contact or a contact's message, or to make an issue of one. Here,
  * not beside the caller, because the settings dialog edits them and the renderer may not import
  * src/main. What is appended (the diff, the transcript's paths) is the caller's.
  */
@@ -24,6 +24,11 @@ const CHANGE_REQUEST_PROMPT = [
  *  argument (AgentTerminal.initialPromptArgs). */
 const HANDOVER_PROMPT =
   "You are taking over a coding session from another agent. Its session transcript, in that agent's own format, is in the files named below; it can be larger than your context, so read it in parts, the most recent first. Learn the task, what was decided and done, and what is still open. Then say briefly where things stand and continue the work without redoing what is done.";
+
+/** The first prompt of a tab opened on the conflicts a merge, rebase, pull or stash left. Whether the
+ *  result is committed is the user's to say, so the agent stops before it. */
+const CONFLICTS_PROMPT =
+  "Git stopped on conflicts in this working tree. Find out with git status which files are affected and whether a merge, a rebase or an applied stash is underway. Read both sides and the commits behind them to learn what each change is for, then resolve every conflict so that both are kept; where they contradict each other, ask the user. Leave no conflict marker behind, check that the result fits together, and stage the resolved files. Then say briefly how you resolved each file and ask the user whether to finish the merge or continue the rebase. Do not commit, continue, abort or drop a stash before they agree.";
 
 /** The first prompt of a tab opened on an issue. People on the issue tracker wrote the file it
  *  names, so it is said to be information before the agent reads it. */
@@ -57,6 +62,7 @@ const CONTACT_ISSUE_PROMPT =
 export const DEFAULT_PROMPTS: Readonly<Record<PromptId, string>> = {
   commitMessage: COMMIT_MESSAGE_PROMPT,
   handover: HANDOVER_PROMPT,
+  conflicts: CONFLICTS_PROMPT,
   issue: ISSUE_PROMPT,
   changeRequest: CHANGE_REQUEST_PROMPT,
   changeRequestTab: CHANGE_REQUEST_TAB_PROMPT,

@@ -288,11 +288,11 @@ export const ContactList = memo(function ContactList({
               <div className="placeholder">
                 {view === "contacts" ? (
                   <>
-                    <div>No contacts in this project yet.</div>
+                    <div>No contacts to show.</div>
                     <ActionLink onClick={() => setView("others")}>Add them from Other Contacts</ActionLink>
                   </>
                 ) : (
-                  <div>{loading ? "Loading your chats..." : "No other contacts."}</div>
+                  <div>{loading ? "Loading your chats..." : "No other contacts to show."}</div>
                 )}
               </div>
             )}

@@ -1,6 +1,7 @@
 import { LinkifyIt } from "linkify-it";
 import { Fragment, memo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import type { AgentId } from "../../shared/types/agents";
 import type { Notice, NoticeMark, NoticeProgress, NoticeSeverity } from "../../shared/types/app";
 import { refKeyOf, type ProjectRef } from "../../shared/types/project";
 import type { TrackedRef } from "../../shared/types/providers";
@@ -10,6 +11,7 @@ import { CopyLinkButton } from "./CopyLinkButton";
 import { CloseIcon, SeverityIcon } from "./icons";
 import { TabMark } from "./TabMark";
 import { ProgressBar } from "./ProgressBar";
+import { SendConflictsButton } from "./SendConflictsButton";
 import { createStore, useStore } from "./store";
 import { useTopDialog } from "./window-covered";
 
@@ -102,7 +104,7 @@ export function setCenterShown(next: boolean): void {
 }
 
 /** What a notice may carry beside its words. */
-type NoticeOptions = Pick<Notice, "title" | "toast" | "target" | "mark" | "agentId" | "link" | "opens">;
+type NoticeOptions = Pick<Notice, "title" | "toast" | "target" | "mark" | "agentId" | "link" | "opens" | "conflicts">;
 
 export function notify(severity: NoticeSeverity, message: string, options: NoticeOptions = {}): void {
   const wait = options.toast === false ? 0 : takeSlot("enter");
@@ -114,7 +116,7 @@ export function notify(severity: NoticeSeverity, message: string, options: Notic
 }
 
 function add(severity: NoticeSeverity, message: string, options: NoticeOptions): void {
-  const { title, toast, target, mark, agentId, link, opens } = options;
+  const { title, toast, target, mark, agentId, link, opens, conflicts } = options;
   const same = shown
     .get()
     .find(
@@ -122,7 +124,8 @@ function add(severity: NoticeSeverity, message: string, options: NoticeOptions):
         notice.severity === severity &&
         notice.message === message &&
         notice.title === title &&
-        targetKey(notice.target) === targetKey(target),
+        targetKey(notice.target) === targetKey(target) &&
+        conflictsKey(notice.conflicts) === conflictsKey(conflicts),
     );
   // An identical notice's toast already standing is not stacked.
   if (same?.toast && toast !== false) {
@@ -141,6 +144,7 @@ function add(severity: NoticeSeverity, message: string, options: NoticeOptions):
     agentId,
     link,
     opens,
+    conflicts,
   };
   shown.set([...shown.get().filter((notice) => notice !== same), entry].slice(-CENTER_MAX));
   if (entry.toast) {
@@ -162,6 +166,10 @@ export function notifying<A extends unknown[]>(ask: (...args: A) => Promise<stri
 
 function targetKey(target: TabRef | undefined): string {
   return target ? `${refKeyOf(target.ref)}\u0000${target.tabId}` : "";
+}
+
+function conflictsKey(conflicts: ProjectRef | undefined): string {
+  return conflicts ? refKeyOf(conflicts) : "";
 }
 
 /** Every notice shown, for `tet-ctl notices-list`. */
@@ -312,17 +320,22 @@ export function clearNotices(): void {
   }
 }
 
-/** What a click on a notice opens, in a toast and in the notification center alike. */
+/** What a click on a notice or its button opens, in a toast and in the notification center alike. */
 export interface NoticeOpeners {
   /** Shows the tab a notice is about. */
   onShowTab: (ref: ProjectRef, tabId: string) => void;
   /** Opens the issue or change request a notice is about in its tab (`Notice.opens`). */
   onOpenTracked: (projectId: string, tracked: TrackedRef) => void;
+  /** Opens a tab of the agent on the conflicts a notice is about (`Notice.conflicts`). */
+  onSendConflicts: (ref: ProjectRef, agentId: AgentId) => void;
 }
 
 /** A click on `notice`: the tab it is about shown, else its issue or change request opened; none for
  *  a notice about neither. */
-export function noticeOpen(notice: ShownNotice, { onShowTab, onOpenTracked }: NoticeOpeners): (() => void) | undefined {
+export function noticeOpen(
+  notice: ShownNotice,
+  { onShowTab, onOpenTracked }: Pick<NoticeOpeners, "onShowTab" | "onOpenTracked">,
+): (() => void) | undefined {
   const { target, opens } = notice;
   return target ? () => onShowTab(target.ref, target.tabId) : opens ? () => onOpenTracked(opens.projectId, opens.tracked) : undefined;
 }
@@ -418,6 +431,7 @@ export const Notices = memo(function Notices(openers: NoticeOpeners) {
     <div className="notices">
       {notices.map((notice) => {
         const openNotice = noticeOpen(notice, openers);
+        const { conflicts } = notice;
         return (
           <div key={notice.id} className={`notice-item${notice.leaving || notice.dismissing ? " leaving" : ""}`}>
             <div
@@ -434,6 +448,14 @@ export const Notices = memo(function Notices(openers: NoticeOpeners) {
               }
             >
               <NoticeBody notice={notice}>
+                {conflicts && (
+                  <SendConflictsButton
+                    onSend={(agentId) => {
+                      dismissNotice(notice.id);
+                      openers.onSendConflicts(conflicts, agentId);
+                    }}
+                  />
+                )}
                 {notice.link && <CopyLinkButton url={notice.link} />}
                 <button
                   type="button"

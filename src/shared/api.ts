@@ -478,6 +478,9 @@ export interface TETApi {
     unlink: (ref: ProjectRef, tabId: string, link: LinkRef) => Promise<ActionResult>;
     /** A tab of `agentId` taking over this tab's session; this tab stays. */
     handOver: (ref: ProjectRef, tabId: string, agentId: AgentId) => Promise<HandoverResult>;
+    /** A new tab of `agentId` resolving the conflicts left in the repository or worktree; refused
+     *  where none are left. */
+    resolveConflicts: (ref: ProjectRef, agentId: AgentId) => Promise<HandoverResult>;
     /** Respawns a saved command in the same tab. */
     restart: (ref: ProjectRef, tabId: string) => Promise<void>;
     /** Resumes the tab's session in the OS's own terminal, outside TET; the tab stays as it is. */

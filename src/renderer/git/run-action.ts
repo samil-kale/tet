@@ -65,7 +65,9 @@ function gitRun(onBar: GitRunner, offBar: GitRunner): GitRun {
           await askLogin(loginUrl, error, async (login) => refusal(await offBar(() => action(login)), `${label} failed`));
         } else {
           // A question nobody asks (runWithFollowUp) brings no words of its own.
-          notify("error", result.error ?? `${label} failed`);
+          notify("error", result.error ?? `${label} failed`, {
+            conflicts: result.needsConfirmation === undefined ? result.conflicts : undefined,
+          });
         }
       }),
     ask: async (label, action) => refusal(await offBar(() => action()), `${label} failed`),

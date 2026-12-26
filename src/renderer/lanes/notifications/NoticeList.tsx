@@ -17,6 +17,7 @@ import {
   type NoticeOpeners,
   type ShownNotice,
 } from "../../ui/Notices";
+import { SendConflictsButton } from "../../ui/SendConflictsButton";
 import { Section } from "../../ui/Section";
 
 interface NoticeListProps extends NoticeOpeners {
@@ -58,8 +59,10 @@ export const NoticeList = memo(function NoticeList({ shown, ...openers }: Notice
         <div className="filter-list">
           <FilterField placeholder="Filter notifications..." value={filter} onChange={setFilter} />
           <div className="tree notice-list">
+            {notices.length === 0 && <div className="placeholder">No notifications to show.</div>}
             {shownNotices.map((notice) => {
               const open = noticeOpen(notice, openers);
+              const { conflicts } = notice;
               return (
                 <div
                   key={notice.id}
@@ -67,6 +70,7 @@ export const NoticeList = memo(function NoticeList({ shown, ...openers }: Notice
                 >
                   <div className={`${noticeClass(notice)}${open ? " clickable" : ""}`} onClick={open}>
                     <NoticeBody notice={notice}>
+                      {conflicts && <SendConflictsButton onSend={(agentId) => openers.onSendConflicts(conflicts, agentId)} />}
                       {notice.link && <CopyLinkButton url={notice.link} />}
                       {removable(notice) && (
                         <IconButton title="Remove" isolated onClick={() => leaveNotice(notice.id)}>

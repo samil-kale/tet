@@ -332,6 +332,8 @@ export const ChangesList = memo(function ChangesList({
     <div className="dense-tree">
       <FilterField placeholder="Filter changes..." value={filter} onChange={setFilter} />
       <div className="tree" ref={scroller}>
+        {/* No head: the state is not read yet. */}
+        {changes.length === 0 && state.head !== "" && <div className="placeholder">No local changes to show.</div>}
         {changes.length > 0 && <RowSpacer height={windowing.before} />}
         {changes.length > 0 &&
           rows.slice(windowing.start, windowing.end).map(({ node, depth, expanded: isExpanded }) => {

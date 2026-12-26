@@ -199,6 +199,7 @@ const api: TETApi = {
     link: (ref, tabId, tracked) => invoke("tabs:link", ref, tabId, tracked),
     unlink: (ref, tabId, tracked) => invoke("tabs:unlink", ref, tabId, tracked),
     handOver: (ref, tabId, agentId) => invoke("tabs:handover", ref, tabId, agentId),
+    resolveConflicts: (ref, agentId) => invoke("tabs:resolve-conflicts", ref, agentId),
     restart: (ref, tabId) => invoke("tabs:restart", ref, tabId),
     openInTerminal: (ref, tabId) => invoke("tabs:open-in-terminal", ref, tabId),
     seen: (ref, tabId) => send("tabs:seen", ref, tabId),

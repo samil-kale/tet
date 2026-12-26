@@ -394,8 +394,8 @@ export const Explorer = memo(function Explorer({
         className="tree"
         ref={scroller}
         onContextMenu={(event) => {
-          // Only the empty space below the rows.
-          if (event.target === event.currentTarget) {
+          // Only the empty space below the rows, the words standing in for them included.
+          if (event.target === event.currentTarget || flat.length === 0) {
             menu.open(event, null);
           }
         }}
@@ -414,6 +414,7 @@ export const Explorer = memo(function Explorer({
         onDrop={drop}
         onDragEnd={endDrag}
       >
+        {files !== undefined && flat.length === 0 && !filtering && <div className="placeholder">No files to show.</div>}
         <RowSpacer height={windowing.before} />
         {flat.slice(windowing.start, windowing.end).map((row) => (
           <ExplorerRow

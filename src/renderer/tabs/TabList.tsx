@@ -205,6 +205,7 @@ export const TabList = memo(function TabList({
         <div className="filter-list">
           <FilterField placeholder="Filter tabs..." value={filter} onChange={setFilter} />
           <div className="tree" {...(reorderable ? listProps : {})}>
+            {tabs.length === 0 && !busy && <div className="placeholder">No tabs to show.</div>}
             {shownGroups.map(({ shown, index }) => (
               <div
                 key={shown[0].tabId}

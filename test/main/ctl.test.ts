@@ -1003,6 +1003,7 @@ describe("tet-ctl against the control server", () => {
         texts: {
           commitMessage: "",
           handover: "",
+          conflicts: "",
           issue: "",
           changeRequest: "",
           changeRequestTab: "",

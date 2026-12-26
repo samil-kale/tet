@@ -1,4 +1,5 @@
 import type { ActionDone, ActionRefused } from "./action";
+import type { ProjectRef } from "./project";
 import { ownValue } from "../own-value";
 
 /** A username and password (or token) typed into TET for a git host. */
@@ -162,6 +163,9 @@ export interface GitRefused extends ActionRefused, NoQuestion {
    *  offered the action asks for one and runs it again with it. Never for an ssh remote or a local
    *  path, where there is nothing to type. */
   loginUrl?: string;
+  /** The repository or worktree a merge, rebase, pull or stash left with conflicts, for an agent to
+   *  resolve them there (`Notice.conflicts`). */
+  conflicts?: ProjectRef;
 }
 
 /**

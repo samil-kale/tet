@@ -14,7 +14,7 @@ import { askTrackedTitle } from "../../editor/tracked/TrackedBar";
 import { TextBox } from "../../editor/tracked/TextBox";
 import type { TextRendering } from "../../editor/tracked/tracked-actions";
 import { Person } from "../../editor/tracked/Person";
-import { dayOf } from "../../editor/tracked/tracked-words";
+import { dayOf, noneWords } from "../../editor/tracked/tracked-words";
 import type { ResolvedRef } from "../../resolved-ref";
 import { SEPARATOR, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { filled, prompt, refusal, singleField, type PromptFields } from "../../ui/Dialog";
@@ -175,12 +175,13 @@ export const IssueList = memo(function IssueList({
   const { projectId, worktree } = resolved.ref;
   const [filter, setFilter] = useStoredJson(`issues-filter.${projectId}`, DEFAULT_ISSUE_FILTER);
   const [title, setTitle] = useState("");
-  const { items: issues, result, total, rowsKey, more, options, busy, reload, write } = useIssues(projectId, filter, title, shown);
+  const { items: issues, result, total, empty, rowsKey, more, options, busy, reload, write } = useIssues(projectId, filter, title, shown);
   const { source, tracker } = result ?? {};
   const seen = useSeen("issue", projectId);
   const unread = (issue: Issue): boolean => isUnread(issue, seen);
   // Keyed by the page count too: the rows a page more brings come as they are, the tracker added none.
   const shownRows = useTrackedRows(issues, rowsKey ?? {}, trackedNumber);
+  const none = empty ? noneWords("issues", filter) : undefined;
   const scroller = useScrollMore(more);
   // Not while a row unfolds or folds away: it is then no fixed height.
   const windowing = useWindowedRows(
@@ -331,6 +332,7 @@ export const IssueList = memo(function IssueList({
           <FilterField placeholder="Filter issues..." value={title} onChange={setTitle} />
           <IssueFilterBar filter={filter} options={options} onChange={setFilter} />
           <div className="tree" ref={scroller.ref} onScroll={scroller.onScroll}>
+            {none && <div className="placeholder">{none}</div>}
             <RowSpacer height={windowing.before} />
             {shownRows.slice(windowing.start, windowing.end).map(({ item: issue, entering, leaving }) => (
               <div key={issue.number} className={`tracked-item${entering ? " entering" : ""}${leaving ? " leaving" : ""}`}>

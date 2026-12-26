@@ -322,6 +322,7 @@ export const CommandList = memo(function CommandList({ resolved, onOpenTab }: Co
       <div className="filter-list">
         <FilterField placeholder="Filter commands..." value={filter} onChange={setFilter} />
         <div className="command-list" {...(reorderable ? listProps : {})}>
+          {held?.projectId === projectId && commands.length === 0 && <div className="placeholder">No commands to show.</div>}
           {shownCommands.map(({ command, index }) => (
             <div
               // The position, as in the hook's payload above.

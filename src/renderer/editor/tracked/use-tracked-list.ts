@@ -65,6 +65,8 @@ export interface TrackedList<T, R> {
   result: R | undefined;
   /** How many the host counts under the filter, those not read yet among them. */
   total: number | undefined;
+  /** The host has none under the filter, no text searched for: read, not failed. */
+  empty: boolean;
   /** What the rows were read under, for `useTrackedRows`: a filter of its own, or a page more, comes
    *  as it is. */
   rowsKey: { filterKey: string; pages: number } | undefined;
@@ -284,6 +286,7 @@ export function useTrackedList<F extends object, T extends TrackedRow, L extends
     items: read?.items,
     result: read?.result,
     total: read?.result.latest?.total,
+    empty: read?.filterKey === filterKey && sent === "" && read.items.length === 0 && read.result.error === undefined,
     rowsKey: read && { filterKey: read.filterKey, pages: read.pages },
     more: hasMore ? more : undefined,
     options,

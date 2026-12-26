@@ -28,6 +28,7 @@ import type {
   GitActionResult,
   GitCommandResult,
   GitLogin,
+  GitRefused,
   GraphCommit,
   RepositoryState,
   StashCommand,
@@ -486,6 +487,20 @@ export class Repository {
     }
   }
 
+  /** `runAction` for a command that may stop on conflicts, its refusal then saying where they are:
+   *  read off the state refreshed after it, never git's words. */
+  private async conflictingAction<T extends GitActionResult>(action: () => Promise<T>): Promise<T | GitRefused> {
+    const result: GitActionResult = await this.runAction(action);
+    return !result.ok && result.needsConfirmation === undefined && this.hasConflicts()
+      ? { ...result, conflicts: this.at.ref }
+      : (result as T | GitRefused);
+  }
+
+  /** Whether the last state read lists a file in conflict. */
+  hasConflicts(): boolean {
+    return this.state.changes.some((change) => change.status === "conflicted");
+  }
+
   /** The periodic fetch underway in this project, its own or the repository's. */
   private fetchUnderway(): Promise<void> | undefined {
     return this.autoFetching ?? this.siblings().find((sibling) => sibling.autoFetching !== undefined)?.autoFetching;
@@ -518,7 +533,7 @@ export class Repository {
   /** Then, as GitHub Desktop does, the remote's HEAD is asked for again and the other branches only
    *  behind their upstreams are moved up. */
   pull(login?: GitLogin): Promise<GitCommandResult> {
-    return this.runAction(async () => {
+    return this.conflictingAction(async () => {
       const remote = headRemote(this.state);
       const pulled = await this.network(remote, login, (networkLogin) => git.pull(this.at.path, networkLogin, remote));
       await git.fastForwardBranches(this.at.path);
@@ -646,7 +661,7 @@ export class Repository {
 
   /** `fastForwardOnto`: see git.ts's merge. */
   merge(target: CheckoutTarget, fastForwardOnto?: string): Promise<GitCommandResult> {
-    return this.runAction(() => git.merge(this.at.path, target, fastForwardOnto));
+    return this.conflictingAction(() => git.merge(this.at.path, target, fastForwardOnto));
   }
 
   /** A read beside the actions, never on the refresh path. */
@@ -657,7 +672,7 @@ export class Repository {
   /** Unless `confirmed`, refused with `rewrites-pushed` where it would rewrite commits the upstream
    *  has: the caller asks, since pushing them afterwards takes a force push. */
   rebase(target: CheckoutTarget, confirmed: boolean): Promise<GitActionResult> {
-    return this.runAction(async () => {
+    return this.conflictingAction(async () => {
       if (!confirmed && (await git.rebaseRewritesPushed(this.at.path, target))) {
         return { ok: false, needsConfirmation: "rewrites-pushed" };
       }
@@ -789,7 +804,7 @@ export class Repository {
 
   /** By the stash's commit, which a stash made meanwhile doesn't move. */
   stash(command: StashCommand, sha: string): Promise<GitCommandResult> {
-    return this.runAction(() => git.stash(this.at.path, command, sha));
+    return this.conflictingAction(() => git.stash(this.at.path, command, sha));
   }
 
   /** Throws away changes to these files, each file on disk going to the trash first, as in GitHub

@@ -177,6 +177,20 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   useEffect(() => window.tet.tabs.onShow(({ ref, tabId }) => showTab(refKeyOf(ref), tabId)), [showTab]);
   const showNoticeTab = useCallback((ref: ProjectRef, tabId: string) => showTab(refKeyOf(ref), tabId), [showTab]);
 
+  /** The conflicts a notice is about, sent to a new tab of the agent, shown; a notice when refused. */
+  const sendConflicts = useCallback(
+    (ref: ProjectRef, agentId: AgentId) => {
+      void window.tet.tabs.resolveConflicts(ref, agentId).then((result) => {
+        if (result.ok) {
+          showTab(refKeyOf(ref), result.tab.tabId);
+        } else {
+          notify("error", result.error);
+        }
+      });
+    },
+    [showTab],
+  );
+
   const focused = useWindowFocused();
   const covered = useWindowCovered();
 
@@ -552,7 +566,9 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
               // Keyed by repository or worktree: each has its own archived tabs.
               <ArchiveList key={activeResolved.refKey} resolved={activeResolved} shown={shown} onOpenTab={showTab} />
             )}
-            {lane === "notifications" && <NoticeList shown={shown} onShowTab={showNoticeTab} onOpenTracked={openNoticeTracked} />}
+            {lane === "notifications" && (
+              <NoticeList shown={shown} onShowTab={showNoticeTab} onOpenTracked={openNoticeTracked} onSendConflicts={sendConflicts} />
+            )}
             {lane === "git" && activeResolved && (
               <GitLane
                 resolved={activeResolved}
@@ -563,6 +579,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
                 onTreeHeight={setBranchTreeHeight}
                 onOpenDiff={openActiveDiff}
                 onActivateRef={activateRef}
+                onSendConflicts={sendConflicts}
               />
             )}
           </div>
@@ -642,7 +659,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
       {sbxSettingsProject && <SbxSettingsDialog key={sbxSettingsProject.id} project={sbxSettingsProject} onClose={closeSbxSettings} />}
       {envRequest && <EnvDialog key={envRequest.id} request={envRequest} onClose={closeEnvRequest} />}
 
-      <Notices onShowTab={showNoticeTab} onOpenTracked={openNoticeTracked} />
+      <Notices onShowTab={showNoticeTab} onOpenTracked={openNoticeTracked} onSendConflicts={sendConflicts} />
       <Dialogs />
     </div>
   );

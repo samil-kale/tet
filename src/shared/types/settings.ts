@@ -101,6 +101,7 @@ export const GIT_SETTING_IDS = [
 export const PROMPT_IDS = [
   "commitMessage",
   "handover",
+  "conflicts",
   "issue",
   "changeRequest",
   "changeRequestTab",

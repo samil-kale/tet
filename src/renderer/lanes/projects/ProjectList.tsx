@@ -391,6 +391,7 @@ export const ProjectList = memo(function ProjectList({
       <div className="filter-list">
         <FilterField placeholder="Filter projects..." value={filter} onChange={setFilter} />
         <div className="project-list" {...(reorderable ? listProps : {})}>
+          {projects.length === 0 && <div className="placeholder">No projects to show.</div>}
           {shownProjects.map(({ project, index }) => {
             const main = resolvedRefs[refKeyOf(projectRef(project.id))];
             return (

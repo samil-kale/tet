@@ -1,5 +1,7 @@
 import { Fragment } from "react";
 import {
+  type ChangeRequestFilter,
+  type IssueFilter,
   type TrackedDetail,
   type ChangeRequestDetail,
   isChangeRequest,
@@ -89,4 +91,13 @@ export function stateOf(issue: TrackedDetail): string {
     return "Closed";
   }
   return request?.draft ? "Draft" : "Open";
+}
+
+/** What a section says in place of its rows while the host has none of `plural` in the state picked;
+ *  undefined under a filter narrowing further, which may only hide them. */
+export function noneWords(plural: string, { state, labels, ...people }: IssueFilter | ChangeRequestFilter): string | undefined {
+  if (labels.length > 0 || Object.values(people).some((value) => value !== undefined)) {
+    return undefined;
+  }
+  return `No ${state === undefined ? "" : `${state} `}${plural} to show.`;
 }

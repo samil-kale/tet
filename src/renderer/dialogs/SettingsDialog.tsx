@@ -59,6 +59,7 @@ const COLOR_SCHEME_LABELS: Record<ColorScheme, string> = {
 const PROMPT_LABELS: Record<PromptId, string> = {
   commitMessage: "Commit message",
   handover: "Session handover",
+  conflicts: "Send conflicts to agent",
   issue: "Send issue to agent",
   changeRequest: "Pull/merge request",
   changeRequestTab: "Send pull/merge request to agent",

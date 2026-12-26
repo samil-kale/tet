@@ -1,4 +1,5 @@
 import type { AgentId } from "./agents";
+import type { ProjectRef } from "./project";
 import type { TrackedRef } from "./providers";
 import type { TabRef } from "./terminals";
 
@@ -65,6 +66,8 @@ export interface Notice {
   agentId?: AgentId;
   /** The url of a page the notice is about: a button beside the close copies it. */
   link?: string;
+  /** The repository or worktree the notice says has conflicts: a button beside the close sends them to an agent. */
+  conflicts?: ProjectRef;
 }
 
 /** A download's notice, updated in place by its `key` (Notices.tsx's `showProgress`). */

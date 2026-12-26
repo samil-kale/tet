@@ -14,7 +14,7 @@ import { linkTrackedSession, openTrackedTab, sendTrackedToAgent, type OpenEditor
 import { reloadTrackedTabs } from "../../editor/tracked/tracked-views";
 import { trackedSessionEntry } from "../../editor/tracked/TrackedBar";
 import { Person } from "../../editor/tracked/Person";
-import { dayOf } from "../../editor/tracked/tracked-words";
+import { dayOf, noneWords } from "../../editor/tracked/tracked-words";
 import { keepAllSeen, keepSeen, keepUnread, useSeen } from "../../editor/tracked/tracked-seen";
 import { linkedSessionsOf, useWatchedSessions } from "../../editor/tracked/use-linked-sessions";
 import { useChangeRequestButton } from "../../git/ChangeRequest";
@@ -140,12 +140,13 @@ export const ChangeRequestList = memo(function ChangeRequestList({
   const { projectId } = resolved.ref;
   const [filter, setFilter] = useStoredJson(`change-requests-filter.${projectId}`, DEFAULT_CHANGE_REQUEST_FILTER);
   const [title, setTitle] = useState("");
-  const { items, result, total, rowsKey, more, options, busy, reload } = useChangeRequests(projectId, filter, title, shown);
+  const { items, result, total, empty, rowsKey, more, options, busy, reload } = useChangeRequests(projectId, filter, title, shown);
   const kind = result?.kind;
   const seen = useSeen("change-request", projectId);
   const unread = (row: Row): boolean => isChangeRequestUnread(row, seen);
   // Keyed by the page count too, as the Issues section's rows.
   const shownRows = useTrackedRows(items, rowsKey ?? {}, trackedNumber);
+  const none = empty ? noneWords(titleOf(kind).toLowerCase(), filter) : undefined;
   const scroller = useScrollMore(more);
   const menu = useContextMenu<Row>();
   const agents = useAgents();
@@ -231,6 +232,7 @@ export const ChangeRequestList = memo(function ChangeRequestList({
           <FilterField placeholder={`Filter ${titleOf(kind).toLowerCase()}...`} value={title} onChange={setTitle} />
           <ChangeRequestFilterBar filter={filter} options={options} onChange={setFilter} />
           <div className="tree" ref={scroller.ref} onScroll={scroller.onScroll}>
+            {none && <div className="placeholder">{none}</div>}
             {shownRows.map(({ item: row, entering, leaving }) => (
               <div key={row.number} className={`tracked-item${entering ? " entering" : ""}${leaving ? " leaving" : ""}`}>
                 <ChangeRequestRow
