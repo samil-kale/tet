@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLatest } from "../ui/use-latest";
-import type { AgentInfo } from "../../shared/types/agents";
+import type { AgentId, AgentInfo } from "../../shared/types/agents";
 import type { ProjectRef } from "../../shared/types/project";
 import type { TrackedRef } from "../../shared/types/providers";
 import { openTrackedTab, type OpenEditor } from "../editor/editor-tab";
@@ -71,6 +71,7 @@ interface TabAreaProps {
   onActivateTab: (refKey: string, tabId: string, paneId?: PaneId) => void;
   onSnapTab: (refKey: string, tabId: string, transition: SnapTransition) => void;
   onFocusPane: (refKey: string, paneId: PaneId) => void;
+  onNewTab: (agentId: AgentId) => void;
   /** Editor tabs are renderer-only, unknown to `tabs.close`. */
   onCloseEditors: (refKey: string, tabIds: string[]) => void;
 }
@@ -86,6 +87,7 @@ export const TabArea = memo(function TabArea({
   onActivateTab,
   onSnapTab,
   onFocusPane,
+  onNewTab,
   onCloseEditors,
 }: TabAreaProps) {
   /**
@@ -309,6 +311,7 @@ export const TabArea = memo(function TabArea({
       width={size.width}
       height={size.height}
       onFocus={onFocus}
+      onNewTab={onNewTab}
       onTabMenu={openTabMenu}
       terminalActions={terminalActions}
       dragOver={dragOverPane === paneId}

@@ -1,11 +1,12 @@
 import { memo, useCallback, type DragEvent, type MouseEvent } from "react";
-import type { AgentInfo } from "../../shared/types/agents";
+import type { AgentId, AgentInfo } from "../../shared/types/agents";
 import type { ProjectRef } from "../../shared/types/project";
 import type { TrackedRef } from "../../shared/types/providers";
 import type { TabDescriptor } from "../../shared/types/terminals";
 import { ARCHIVED_TAB_DRAG_TYPE, TAB_DRAG_TYPE, TRACKED_DRAG_TYPE } from "./pane-layout";
 import type { PaneId } from "./pane-layout";
 import { agentInfo } from "../ui/use-agents";
+import { NewTabButton } from "./NewTabButton";
 import { TerminalBar } from "./TerminalBar";
 import { TerminalHost } from "./TerminalHost";
 import type { TerminalActions } from "./use-tab-menu";
@@ -27,6 +28,8 @@ interface PaneProps {
    *  tab; not drawn. */
   focused: boolean;
   onFocus: (paneId: PaneId) => void;
+  /** The plus of a pane without tabs. */
+  onNewTab: (agentId: AgentId) => void;
   /** A right click on the shown tab's bar: the tab's menu (`TabArea`). */
   onTabMenu: (event: MouseEvent, tabId: string) => void;
   /** What a terminal's bar offers (`useTabMenu`). */
@@ -69,6 +72,7 @@ export const Pane = memo(function Pane({
   width,
   height,
   onFocus,
+  onNewTab,
   onTabMenu,
   terminalActions,
   dragOver,
@@ -196,7 +200,12 @@ export const Pane = memo(function Pane({
               );
           }
         })}
-        {tabs.length === 0 && <div className="placeholder">No tabs open.</div>}
+        {tabs.length === 0 && (
+          <div className="placeholder pane-empty">
+            <span>No tabs open.</span>
+            <NewTabButton agents={agents} onNewTab={onNewTab} />
+          </div>
+        )}
       </div>
     </div>
   );

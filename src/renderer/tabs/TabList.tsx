@@ -2,11 +2,10 @@ import { memo, useCallback, useEffect, useRef, useState, type HTMLAttributes, ty
 import type { AgentId, AgentInfo } from "../../shared/types/agents";
 import { inOrder, visibleTabIds } from "./pane-layout";
 import type { PaneId, ProjectLayout } from "./pane-layout";
-import { agentEntry } from "../ui/agent-icons";
 import { FilterField } from "../ui/FilterField";
-import { MenuButton } from "../ui/MenuButton";
 import { Section } from "../ui/Section";
 import { TabMark } from "../ui/TabMark";
+import { NewTabButton } from "./NewTabButton";
 import { editorLabel, keepMoved, kindOf, terminalLabel, type PaneTab } from "./pane-tab";
 import { setTabDrag, tabFace, TabIcon } from "./tab-face";
 import { groupTabs } from "./tab-groups";
@@ -16,7 +15,7 @@ import { useEditorBusy } from "../editor/EditorHost";
 import type { OpenEditor } from "../editor/editor-tab";
 import { useWatchedSessions } from "../editor/tracked/use-linked-sessions";
 import { IconButton } from "../ui/IconButton";
-import { CloseIcon, PlusIcon } from "../ui/icons";
+import { CloseIcon } from "../ui/icons";
 import { reorder, useDragReorder } from "../ui/drag-reorder";
 import type { ProjectRef } from "../../shared/types/project";
 import type { ResolvedRef } from "../resolved-ref";
@@ -186,22 +185,7 @@ export const TabList = memo(function TabList({
 
   return (
     <>
-      <Section
-        title="Tabs"
-        count={tabs.length}
-        busy={busy || editorBusy}
-        actions={
-          <MenuButton
-            className="icon-button"
-            title="New Tab"
-            entries={agents.map((agent) => agentEntry(agent, () => onNewTab(agent.id)))}
-            menuClassName="new-tab-menu"
-            endsAtX
-          >
-            <PlusIcon />
-          </MenuButton>
-        }
-      >
+      <Section title="Tabs" count={tabs.length} busy={busy || editorBusy} actions={<NewTabButton agents={agents} onNewTab={onNewTab} />}>
         <div className="filter-list">
           <FilterField placeholder="Filter tabs..." value={filter} onChange={setFilter} />
           <div className="tree" {...(reorderable ? listProps : {})}>

@@ -269,15 +269,19 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   const activeLayout = activeRefKey ? (layouts[activeRefKey] ?? DEFAULT_LAYOUT) : DEFAULT_LAYOUT;
   const activePaneTabs = activeRefKey ? paneTabs[activeRefKey] : undefined;
   const activeTabId = activeLayout.activeTab[activeLayout.focusedPane] ?? undefined;
-  /** The Tabs section's plus: a tab in the focused pane. */
+  const activeResolvedRef = useLatest(activeResolved);
+  const focusedPaneRef = useLatest(activeLayout.focusedPane);
+  /** The Tabs section's plus and an empty pane's: a tab in the focused pane. Stable, as every
+   *  `TabArea` is handed it. */
   const newTab = useCallback(
     (agentId: AgentId) => {
-      if (activeResolved) {
-        const { ref, refKey } = activeResolved;
-        void window.tet.tabs.create(ref, agentId).then((tab) => appendTab(refKey, tab.tabId, activeLayout.focusedPane));
+      if (activeResolvedRef.current) {
+        const { ref, refKey } = activeResolvedRef.current;
+        const paneId = focusedPaneRef.current;
+        void window.tet.tabs.create(ref, agentId).then((tab) => appendTab(refKey, tab.tabId, paneId));
       }
     },
-    [activeResolved, activeLayout.focusedPane, appendTab],
+    [activeResolvedRef, focusedPaneRef, appendTab],
   );
 
   /** A shell tab in that repository or worktree. */
@@ -631,6 +635,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
               onActivateTab={activateTab}
               onSnapTab={snapTab}
               onFocusPane={focusPane}
+              onNewTab={newTab}
               onCloseEditors={closeEditors}
             />
           ))}
