@@ -245,7 +245,7 @@ const RENDERER_LAYERS = [
   { tabs: [] },
   { git: [] },
   { lanes: [], dialogs: [] },
-  { App: ["*"], Startup: ["*"], StartupMascot: ["*"], main: ["*"], "use-ref-feeds": ["*"] },
+  { App: ["*"], Startup: ["*"], main: ["*"], "use-ref-feeds": ["*"] },
 ];
 
 /**
@@ -478,8 +478,7 @@ export default tseslint.config(
   { files: ["src/main/agents/**"], rules: { "no-restricted-syntax": syntaxWithout(AGENT_ID) } },
   { files: ["src/shared/platform.ts"], rules: { "no-restricted-syntax": syntaxWithout(PLATFORM_ID) } },
   { files: ["src/renderer/**/*.{ts,tsx}"], rules: { "no-restricted-syntax": [...syntaxWithout(), ...COLOR_LITERAL] } },
-  // The mascot is drawn in the app icon's colors, no theme's (THEMES.md).
-  { files: ["src/renderer/themes/**", "src/renderer/StartupMascot.tsx"], rules: { "no-restricted-syntax": syntaxWithout() } },
+  { files: ["src/renderer/themes/**"], rules: { "no-restricted-syntax": syntaxWithout() } },
   // The views under App are memoized (AGENTS.md, "UI rules"): App hands them stable props alone.
   { files: ["src/renderer/App.tsx"], rules: { "no-restricted-syntax": [...syntaxWithout(), ...COLOR_LITERAL, UNSTABLE_PROP] } },
   // What differs between the OSes is a Platform member; only the two files naming the platform ask

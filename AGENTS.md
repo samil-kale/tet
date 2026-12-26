@@ -88,7 +88,7 @@ project's tabs.
   5. `lanes/` and `dialogs/`, apart from each other. Each lane is a folder of `lanes/` (one per
      `LANES` entry; `files/` also holds Seti's file icons) and imports no other lane; beside them,
      their state (`use-lanes.ts`) and the Navigation Bar that toggles the right ones (`NavigationBar.tsx`).
-  6. The shell, flat: `App`, `Startup`, `StartupMascot`, `main.tsx`, `styles.css`, and what feeds `App` from main
+  6. The shell, flat: `App`, `Startup`, `main.tsx`, `styles.css`, and what feeds `App` from main
      (`use-ref-feeds.ts`). `assets/` holds the app icon, for the window and the packages, and the
      fonts the app ships with their licenses (`fonts/`).
 - Each agent is a folder under `src/main/agents/`, described by one `AgentDefinition` (`agent.ts`
@@ -330,8 +330,7 @@ per-line decision is for an agent.
   (`AgentPaths`), so it applies to tabs started afterwards; the theme and the idle reminder redo the
   host setup, once per agent (`HostSetups`).
 - **One progress indicator per section** (`ProgressBar.tsx`): a new slow reason feeds the existing
-  bar, and nothing spins for progress. Before there is a section, the app icon as ASCII art covers the
-  window (`StartupMascot`).
+  bar, and nothing spins for progress.
 - **The keyboard belongs to the terminal**: TET's key handler runs before xterm and takes nothing
   an agent could have received. Check every new shortcut against `src/renderer/shortcuts.ts`. No
   window shortcut closes a tab.
@@ -358,7 +357,7 @@ per-line decision is for an agent.
   re-run, never edit.
 - Icons and marks are monochrome. The one accent is `--tet-focusBorder`, for anything that marks or
   points — but the Navigation Bar's shown lane, a filled box as IntelliJ's stripe draws it.
-  Exceptions: the start's mascot (the app icon's colours), git status letters, the error mark, a notice's severity icon, an editor tab's unsaved
+  Exceptions: git status letters, the error mark, a notice's severity icon, an editor tab's unsaved
   dot, the file icons, an issue's avatars, a change request's meters and check dots and a contact's
   message marked done and its row's dot for a note not done (the terminal's ANSI green, yellow, red). A theme whose own mark colour differs sets it in place of the accent
   (`THEMES.md`).

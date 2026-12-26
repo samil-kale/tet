@@ -22,8 +22,7 @@ export function useRefFeeds(projectsRef: RefObject<Project[]>, onProjects: (stor
    * the progress bar and the layout persistence.
    */
   const [starting, setStarting] = useState<Record<string, boolean>>({});
-  /** Whether the first load above has landed: the lists the views draw first are filled. A failed one
-   *  counts too, or the start's mascot would cover the window for good. */
+  /** Whether the first load above has landed: the lists the views draw first are filled. */
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -76,7 +75,8 @@ export function useRefFeeds(projectsRef: RefObject<Project[]>, onProjects: (stor
         ...Object.fromEntries(loaded.map(([id, , , isStarting]) => [id, isStarting])),
         ...current,
       }));
-    })().finally(() => setLoaded(true));
+      setLoaded(true);
+    })();
 
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
   }, [projectsRef, onProjects]);

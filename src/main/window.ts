@@ -447,8 +447,8 @@ export class AppWindow {
       }
       this.send("app:background-gradient", this.backgroundGradient);
     });
-    // Shown once the page reports what the user sees first (`app:drawn`), so neither an empty window
-    // nor a half-built workspace does; the timer shows it anyway if the page never reports.
+    // Shown once the page reports what the user waits for (`app:drawn`), so neither an empty window
+    // nor a half-built workspace shows first; the timer shows it anyway if the page never reports.
     if (!this.deps.hidden) {
       const showTimer = setTimeout(() => this.showOnce(window), SHOW_FALLBACK_MS);
       window.once("closed", () => clearTimeout(showTimer));

@@ -129,7 +129,5 @@ What draws on a canvas or takes colors through an API reads the resolved values 
 - **The dialog overlay's dim**: `rgb(0 0 0 / 40%)`, the same over every theme.
 - **xterm's hidden scrollbar and ruler**: `#00000000` in `theme-colors.ts`, invisible in every
   theme.
-- **The start's mascot**: the app icon's red and a lighter shade of its blue, one that reads on every
-  theme's ground (`StartupMascot.tsx`).
 - **The WhatsApp QR code**: black on white in every theme, as a phone's scanner reads it best;
   `qrcode-generator` draws it as an image (`ui/QrCode.tsx`), so no literal stands in TET's code.

@@ -58,18 +58,13 @@ import { useTabRestore } from "./tabs/use-tab-restore";
 import { useEditorSync } from "./tabs/use-editor-sync";
 import { useOfferedKinds } from "./lanes/projects/use-offered-kinds";
 import { useRefHeads } from "./lanes/projects/use-ref-heads";
+import { useWindowDrawn } from "./ui/use-window-drawn";
 import { useWindowFocused } from "./ui/use-window-focused";
 import { useWindowShortcuts } from "./ui/use-window-shortcuts";
 import { useRefFeeds } from "./use-ref-feeds";
 
-interface AppProps {
-  /** Git creates them (Requirements.worktrees). */
-  worktreesSupported: boolean;
-  /** The lists the views draw first are filled. */
-  onLoaded: () => void;
-}
-
-export function App({ worktreesSupported, onLoaded }: AppProps) {
+/** `worktreesSupported`: git creates them (Requirements.worktrees). */
+export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   const [projects, setProjects] = useState<Project[]>([]);
   /** The list after an await: the control channel can add a project meanwhile. */
   const projectsRef = useLatest(projects);
@@ -90,11 +85,7 @@ export function App({ worktreesSupported, onLoaded }: AppProps) {
   /** Each repository's or worktree's git state, tabs and starting flag (use-ref-feeds.ts);
    *  everything below is by `refKey` too. */
   const { states, tabs, starting, loaded } = useRefFeeds(projectsRef, loadedProjects);
-  useEffect(() => {
-    if (loaded) {
-      onLoaded();
-    }
-  }, [loaded, onLoaded]);
+  useWindowDrawn(loaded);
   /**
    * Renderer-only, see `editor-tab.ts`; a repository or worktree with none has no entry. Untouched
    * tabs keep their instance across updates: `paneTabs` compares items.
