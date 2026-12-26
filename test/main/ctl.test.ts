@@ -1216,12 +1216,10 @@ describe("tet-ctl against the control server", () => {
       "dark-intellij:dark",
       "dark-dracula:dark",
       "dark-claude:dark",
-      "dark-ayu:dark",
       "light-modern:light",
       "light-github:light",
       "light-intellij:light",
       "light-claude:light",
-      "light-ayu:light",
     ]);
   });
 
@@ -1240,7 +1238,10 @@ describe("tet-ctl against the control server", () => {
 
   it("refuses an unknown theme rather than storing it", async () => {
     assertUsage(await tetCtl(["settings-set", "general.darkTheme", "solarized"]), /unknown theme: solarized/);
-    assertUsage(await tetCtl(["settings-set", "general.darkTheme", "light-ayu"]), /light-ayu is a light theme: set general\.lightTheme/);
+    assertUsage(
+      await tetCtl(["settings-set", "general.darkTheme", "light-claude"]),
+      /light-claude is a light theme: set general\.lightTheme/,
+    );
     assert.equal(settings.general.darkTheme, "dark-modern");
   });
 
