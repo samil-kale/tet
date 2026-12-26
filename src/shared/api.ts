@@ -110,8 +110,7 @@ export interface TETApi {
     reportNotice: (report: NoticeReport) => void;
     /** Ends every session and starts TET again, as `tet-ctl app-restart` does. */
     restart: () => void;
-    /** The page has drawn what the user waits for (the workspace, or the requirements dialog):
-     *  main shows the window. */
+    /** The page has drawn what the user sees first (the start's mascot): main shows the window. */
     drawn: () => void;
   };
   /** Docker Sandboxes, opt-in per project through the project row's "SBX Settings". */

@@ -60,12 +60,35 @@ body {
    and fainter than IntelliJ's: a horizontal ramp from the accent mixed in at the left edge, where
    IntelliJ puts the project widget's offset, to the ground, faded linearly into the ground towards
    the bottom. Only the ground shows it, the islands cover the rest. */
-:root[data-background-gradient] body {
+:root[data-background-gradient] :is(body, .startup.loading) {
   background:
     linear-gradient(to bottom, transparent, var(--tet-app-background)) 0 0 / 1000px 300px no-repeat,
     linear-gradient(to right, color-mix(in srgb, var(--tet-focusBorder) 50%, var(--tet-app-background)), var(--tet-app-background)) 0 0 /
       1000px 300px no-repeat,
     var(--tet-app-background);
+}
+
+/* Over the workspace while it is built, on the window's ground; once it stands, only the mascot's
+   glyphs dissolving over it. */
+.startup {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.startup.loading {
+  background: var(--tet-app-background);
+  pointer-events: auto;
+}
+
+.startup-mascot {
+  width: 260px;
+  height: 238px;
+  font-family: var(--tet-editor-font-family);
 }
 
 /* index.html's filters: out of the layout, as an inline svg would add a line to the body. */
