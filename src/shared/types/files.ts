@@ -82,9 +82,6 @@ export const EXPLORER_SORT_ORDERS = ["default", "mixed", "filesFirst", "type", "
 
 export type ExplorerSortOrder = (typeof EXPLORER_SORT_ORDERS)[number];
 
-/** The Explorer settings by name, as `tet-ctl` sets them. */
-export const EXPLORER_SETTING_IDS = ["excludeGitIgnore", "compactFolders", "sortOrder"] as const;
-
 /** The settings dialog's Files tab (`FilesSettings`), for every project. */
 export interface ExplorerSettings {
   /** Hide what git ignores too. */
