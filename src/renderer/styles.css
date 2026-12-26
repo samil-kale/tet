@@ -2593,13 +2593,13 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 
 /* The annotate mode's island (`AnnotateIsland`) hangs from the bar at the terminal's right end, over
    the terminal's top edge, which keeps its size: an island that took room would refit the pty, and the
-   agent would redraw what is being marked. The bar's line is its top edge and the pane's its right, and
-   its buttons stand below the bar's by the same padding, on the bar's own fill. Slides out
+   agent would redraw what is being marked. The bar's line is its top edge; it stands off the pane's
+   right edge by the radius of its corners, on the bar's own fill. Slides out
    from under the bar as a pane's new-tab menu does (`drop-in`), and back when the mode ends. */
 .annotate-island {
   position: absolute;
   top: 0;
-  right: 0;
+  right: var(--island-radius);
   z-index: 1;
   display: flex;
   align-items: center;
@@ -2607,8 +2607,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   height: var(--bar-height);
   padding: 1px calc(var(--island-gap) + 6px) 0;
   background: var(--tet-editor-background);
-  border-width: 0 0 1px 1px;
-  border-radius: 0 0 0 var(--island-radius);
+  border-width: 0 1px 1px;
+  border-radius: 0 0 var(--island-radius) var(--island-radius);
   animation: drop-in var(--popup-fade) ease-out;
   transition:
     opacity var(--popup-fade) ease-out,
