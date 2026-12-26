@@ -3,6 +3,14 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.33.1 (2026-12-26)
+
+- **Conflicts for an agent.** When a merge, rebase, pull or stash stops on conflicts, its notice and the git lane offer to send them to an agent, which resolves them in a new tab and asks before finishing. Its prompt can be changed in Settings.
+- **New tab from an empty pane.** A pane without tabs has a plus that starts one, as the Tabs section does.
+- **Close in the terminal's bar.** A terminal's bar now has a button that closes its tab.
+- **Ayu themes removed.** Where one was picked, TET uses Dark Modern or Light Modern instead.
+- **Fixes.** The Projects section shows its progress bar until the state of every repository and worktree is read, and dialogs and buttons are cased alike throughout.
+
 ## 0.33.0 (2026-12-25)
 
 - **Contacts in a database.** Contacts, their messages and notes are now kept in one SQLite file, so a contact's tab reads only the messages it shows.
