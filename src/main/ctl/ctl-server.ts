@@ -16,14 +16,14 @@ function reject(code: ControlErrorCode, message: string): ControlResponse {
 /** A tet-ctl writes its request at once. */
 const REQUEST_TIMEOUT_MS = 30_000;
 
-/** How long a request may be, checked while it arrives — see the read in `startControlServer`. */
+/** How long a request may be, checked while it arrives. */
 const MAX_REQUEST_CHARS = 1024 * 1024;
 
 /**
  * The server `tet-ctl` talks to: one POST per connection on 127.0.0.1. HTTP, not raw TCP, because
- * a sandbox reaches `host.docker.internal` through sbx's HTTP-only proxy. Every request must
- * carry this run's token from main.ts, or its tab's token for the caller ids it names
- * (ctl-token.ts), else `unauthorized`.
+ * a sandbox reaches `host.docker.internal` through sbx's HTTP-only proxy. Every request must carry
+ * this run's token, or its tab's token for the caller ids it names (ctl-token.ts), else
+ * `unauthorized`.
  */
 export async function startControlServer(deps: ControlDeps, token: string, port: number): Promise<{ close: () => Promise<void> }> {
   const handlers = verbs(deps);
@@ -35,15 +35,15 @@ export async function startControlServer(deps: ControlDeps, token: string, port:
       tabId: typeof request.caller?.tabId === "string" ? request.caller.tabId : undefined,
     };
     // A caller's ids count only with the token made for them; the run's own token speaks for no
-    // tab, and no terminal has it (ctl-token.ts).
+    // tab, and no terminal has it.
     const given = Buffer.from(typeof request.token === "string" ? request.token : "");
     const matches = (expected: string): boolean => {
       const want = Buffer.from(expected);
       return given.length === want.length && crypto.timingSafeEqual(given, want);
     };
-    // A caller naming no tab is the run itself, on this machine. For a tab, which side's token
-    // matches says where it runs: read off the token, not looked up, so a tab closed with its
-    // repository or worktree is still answered by the rules it started under (ctl-token.ts).
+    // A caller naming no tab is the run itself, on this machine. A tab's side is read off which
+    // side's token matches, not looked up, so a tab closed with its repository or worktree is still
+    // answered by the rules it started under.
     const ofTab = caller.projectId !== undefined || caller.worktree !== undefined || caller.tabId !== undefined;
     const side = ofTab
       ? CALLER_SIDES.find((candidate) =>
@@ -56,7 +56,7 @@ export async function startControlServer(deps: ControlDeps, token: string, port:
       return { response: reject("unauthorized", "not a terminal of this TET") };
     }
     const entry = request.verb === HELP_VERB ? undefined : CONTROL_VERBS.find((candidate) => candidate.verb === request.verb);
-    // Widened to look up by the request's name: every listed verb has its handler (Handlers).
+    // Widened to look up by the request's name.
     const handler = entry && (handlers as Record<string, Handler | undefined>)[entry.verb];
     if (!entry || !handler) {
       return { response: reject("unknown_verb", `unknown verb: ${request.verb} (see tet-ctl help)`) };
@@ -64,8 +64,8 @@ export async function startControlServer(deps: ControlDeps, token: string, port:
     if (!side.admits(entry)) {
       return { response: reject("unauthorized", `${request.verb} ${side.refusal}`) };
     }
-    // A host tab reaches every project, repository and worktree; a sandboxed one only its own, the
-    // one its sandbox mounts, but for an `ownProject` verb.
+    // A host tab reaches every project, repository and worktree; a sandboxed one only its own, but
+    // for an `ownProject` verb.
     const own = callerRef(caller);
     const reach = side.reach(entry);
     try {
@@ -112,13 +112,12 @@ export async function startControlServer(deps: ControlDeps, token: string, port:
         return;
       }
       body += chunk;
-      // The token is only checked once the body is whole, so an unauthenticated caller would
-      // otherwise decide how much of this process's memory to take. Well past the longest real
-      // request (`tabs-create`'s prompt) and nowhere near what would hurt.
+      // The token is only checked once the body is whole, so without a limit an unauthenticated
+      // caller would decide how much memory to take. Well past the longest real request
+      // (`tabs-create`'s prompt).
       //
-      // Nothing is kept from here on, but the rest is still read and dropped, and the answer waits
-      // for `end` like any other: closing the connection early (`req.destroy()`, or answering while
-      // the caller still writes) reaches it as ECONNRESET instead of the refusal.
+      // The rest is still read and dropped, and the answer waits for `end` like any other: closing
+      // the connection or answering early reaches the caller as ECONNRESET instead of the refusal.
       if (body.length > MAX_REQUEST_CHARS) {
         tooLarge = true;
         body = "";
@@ -154,8 +153,8 @@ export async function startControlServer(deps: ControlDeps, token: string, port:
       );
     });
     req.on("error", () => undefined);
-    // A response write failing after hand-over (CLI gone, reset, or this process exiting) is
-    // otherwise an uncaught exception, e.g. `write EAGAIN`.
+    // A response write failing after hand-over (CLI gone, or this process exiting) is otherwise an
+    // uncaught exception.
     res.on("error", () => undefined);
   });
 

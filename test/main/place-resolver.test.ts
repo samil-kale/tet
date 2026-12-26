@@ -31,7 +31,7 @@ function sbxAnswering(enabled: boolean, notReady?: string): { reads: PlaceReads;
   return { reads, warmed };
 }
 
-/** A resolver for the repository with an agent that has a sandbox, its notices collected. */
+/** For the repository, with an agent that has a sandbox; its notices are collected. */
 function resolver(
   reads: PlaceReads,
   { sbxOnly = false, sandboxed = true, accountHost }: { sbxOnly?: boolean; sandboxed?: boolean; accountHost?: string } = {},

@@ -6,14 +6,13 @@ interface ElementSize {
 }
 
 /**
- * `ref`'s element's size, what a sash's share multiplies (TabArea's grid, EditorHost's
- * preview); null until measured.
+ * `ref`'s element's size, what a sash's share multiplies (TabArea's grid, EditorHost's preview);
+ * null until measured.
  *
  * A layout effect seeded with a synchronous `getBoundingClientRect()`, since the observer's first
- * callback is async: a restored split is right on the first paint, not flashed wrong first. A zero
- * is an element hidden with `display: none`, not a real size, and keeps the last one. Re-seeded
- * whenever `remeasure` changes, e.g. on coming on screen: hidden it measured zero, and the
- * observer fires after the paint.
+ * callback is async: a restored split is right on the first paint. A zero is an element hidden
+ * with `display: none`, not a real size, and keeps the last one. Re-seeded whenever `remeasure`
+ * changes, e.g. on coming on screen: the observer fires after the paint.
  */
 export function useElementSize(ref: RefObject<HTMLElement | null>, remeasure: unknown): ElementSize | null {
   const [size, setSize] = useState<ElementSize | null>(null);

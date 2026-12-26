@@ -13,9 +13,8 @@ export function inLinkedWorktree(state: RepositoryState): boolean {
   return state.worktrees.some((worktree) => !worktree.isRepository && worktree.current);
 }
 
-/** Makes the repository or a worktree TET made active; a worktree made elsewhere is never
- *  opened, so it is only told. `onActivateRef` makes a repository or worktree of the project
- *  active, by its `refKey`. */
+/** Makes the repository or a worktree TET made active (`onActivateRef`, by its `refKey`); a
+ *  worktree made elsewhere is never opened, so it is only told. */
 export function openWorktree(projectId: string, worktree: WorktreeInfo, onActivateRef: (refKey: string) => void): void {
   // The repository's has no key, which addresses the repository.
   if (worktree.isRepository || worktree.key !== undefined) {

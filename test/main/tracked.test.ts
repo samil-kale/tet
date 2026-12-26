@@ -23,12 +23,11 @@ const PROJECT: Project = {
   envProfile: "standard",
 };
 
-/** A tab of `agentId` linked to what `linked` names. */
 function tab(tabId: string, linked?: TabDescriptor["linked"]): TabDescriptor {
   return { tabId, agentId: "claude", title: `title of ${tabId}`, status: "running", ...(linked && { linked }) };
 }
 
-/** What a fake manager of one repository or worktree records of the tabs made in it. */
+/** What a fake manager records of the tabs made in its repository or worktree. */
 interface Made {
   ref: ProjectRef;
   agentId: AgentId;
@@ -36,7 +35,7 @@ interface Made {
   sandboxOnly: boolean;
 }
 
-/** A tab manager per ref: its tabs open and archived. */
+/** A tab manager per ref. */
 function depsWith(managers: { ref: ProjectRef; tabs?: TabDescriptor[]; archived?: TabDescriptor[] }[]): {
   deps: Deps;
   made: Made[];

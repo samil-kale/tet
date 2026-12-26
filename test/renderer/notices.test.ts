@@ -31,10 +31,10 @@ const messages = (): string[] => listNotices().map((notice) => notice.message);
 const turnNotice = (message: string, tabId: string, mark: NoticeMark): void =>
   notify("info", message, { toast: false, target: { ref, tabId }, mark });
 
-/** The tabs the window was told were seen. */
+/** As the window was told. */
 let seen: string[];
 
-// One clock for the whole file: a toast's slot holds a time across the tests.
+// For the whole file: a toast's slot holds a time across the tests.
 before(() => mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() }));
 after(() => mock.timers.reset());
 

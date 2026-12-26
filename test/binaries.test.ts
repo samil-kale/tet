@@ -8,9 +8,9 @@ import { ROOT } from "./helpers";
 
 /** Every tracked binary file is intact: a tool that treats one as text (line endings normalized,
  *  bytes re-encoded) breaks it without a trace in the diff, so each format's own checksums and
- *  lengths are checked, and a binary of a format no check knows fails until one is added. */
+ *  lengths are checked. A binary of a format no check knows fails until one is added. */
 
-/** What is wrong with the file's bytes, or undefined. */
+/** What is wrong with the file's bytes. */
 type Check = (bytes: Buffer) => string | undefined;
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -120,7 +120,7 @@ function checkTrueType(bytes: Buffer): string | undefined {
   return wordSum(bytes, 0, bytes.length) === 0xb1b0afba ? undefined : "the file fails its checksum";
 }
 
-/** The GIF's blocks, each chain of data sub-blocks by its own lengths, up to the trailer at the end. */
+/** Each chain of data sub-blocks by its own lengths, up to the trailer at the end. */
 function checkGif(bytes: Buffer): string | undefined {
   if (!/^GIF8[79]a/.test(bytes.toString("latin1", 0, 6))) {
     return "no GIF signature";
@@ -150,7 +150,8 @@ function checkGif(bytes: Buffer): string | undefined {
   return "no GIF trailer";
 }
 
-/** The WebP's RIFF header against the file's length, and its chunks, each padded to an even length, up to the end. */
+/** The RIFF header against the file's length, and its chunks, each padded to an even length, up to the
+ *  end. */
 function checkWebp(bytes: Buffer): string | undefined {
   if (bytes.toString("latin1", 0, 4) !== "RIFF" || bytes.toString("latin1", 8, 12) !== "WEBP") {
     return "no WebP signature";
@@ -177,7 +178,7 @@ const CHECKS: Record<string, Check> = {
   ".webp": checkWebp,
 };
 
-/** Text has no NUL byte; the first 8000 are what git looks at too. */
+/** As git tells it: a NUL byte in the first 8000. */
 const isBinary = (bytes: Buffer): boolean => bytes.subarray(0, 8000).includes(0);
 
 function trackedBinaries(): string[] {
@@ -191,7 +192,7 @@ function trackedBinaries(): string[] {
 
 const BINARIES = trackedBinaries();
 
-/** Line endings normalized, as a tool treating the file as text would leave it. */
+/** As a tool treating the file as text would leave it. */
 const withoutCarriageReturns = (bytes: Buffer): Buffer => Buffer.from(bytes.toString("latin1").replace(/\r\n/g, "\n"), "latin1");
 
 describe("the tracked binary files", () => {

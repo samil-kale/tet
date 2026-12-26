@@ -2,7 +2,7 @@ import * as assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { formatEnv, isSameCommand, parseEnv, splitWords } from "../../src/renderer/lanes/commands/command";
 
-/** The one reading of a saved command line, shared by the dialog and the spawn. */
+/** Shared by the dialog and the spawn. */
 
 describe("splitWords", () => {
   it("splits on whitespace, quotes group a word, and a backslash is a character", () => {
@@ -10,7 +10,7 @@ describe("splitWords", () => {
     assert.deepEqual(splitWords('  mvn   -q  "spring-boot:run"  '), ["mvn", "-q", "spring-boot:run"]);
     assert.deepEqual(splitWords(`echo "a b" 'c d'`), ["echo", "a b", "c d"]);
     assert.deepEqual(splitWords('C:\\tools\\run.exe --path "C:\\my dir"'), ["C:\\tools\\run.exe", "--path", "C:\\my dir"]);
-    // A quote inside a word joins, the way a shell reads it; the other kind is literal inside.
+    // A quote inside a word joins, as in a shell; the other kind is literal inside.
     assert.deepEqual(splitWords(`say"it's"`), ["sayit's"]);
   });
 

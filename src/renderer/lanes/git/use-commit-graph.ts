@@ -6,7 +6,7 @@ import { useLatest } from "../../ui/use-latest";
 /** Commits asked for at first, and added by each "load more". */
 export const GRAPH_PAGE = 300;
 
-/** Typing runs the search, as Search's does — but only once the typing stops. */
+/** Typing runs the search, only once it stops. */
 const SEARCH_DELAY_MS = 300;
 
 const NO_COMMITS: GraphCommit[] = [];
@@ -14,8 +14,8 @@ const NO_COMMITS: GraphCommit[] = [];
 const NO_SEARCH: CommitSearch = { text: "", field: "message" };
 
 /** What moves the graph: the pushed state names HEAD, its upstream and the default branch, not each
- *  ref's commit, so a fetch shows through the counts it changes, and any git action's end covers
- *  the rest. */
+ *  ref's commit, so a fetch shows through the counts it changes; any git action's end covers the
+ *  rest. */
 function graphVersion(state: RepositoryState): string {
   return JSON.stringify([state.head, state.headCommit, state.upstream, state.ahead, state.behind, state.defaultBranch]);
 }
@@ -25,7 +25,7 @@ function graphVersion(state: RepositoryState): string {
  * git action (`busy`) ends — a fetch moves refs the state does not name — and only while the lane
  * is `enabled` (shown, graph on screen): the log is a git process of its own. A re-read asks for
  * as many commits as are shown, in one go. `more` reads the next page after them (`skip`) and
- * appends it, so the history already read is never read again.
+ * appends it.
  *
  * The search typed above them is held with its repository or worktree, as the commits are: another
  * one shows none. It reaches git once the typing stops, and only with text.
@@ -34,7 +34,7 @@ export function useCommitGraph(resolved: ResolvedRef, state: RepositoryState, en
   const { ref, refKey } = resolved;
   const [loaded, setLoaded] = useState<{ refKey: string; commits: GraphCommit[]; searched: boolean; hasMore: boolean } | undefined>();
   const loadedRef = useLatest(loaded);
-  /** Counts the re-reads: a page more that was asked before one belongs to commits since replaced. */
+  /** Counts the re-reads: a page asked for before one belongs to commits since replaced. */
   const generation = useRef(0);
   const paging = useRef(false);
   const [loading, setLoading] = useState(false);
@@ -64,7 +64,7 @@ export function useCommitGraph(resolved: ResolvedRef, state: RepositoryState, en
     generation.current++;
     paging.current = false;
     setLoading(true);
-    // What is shown stays as long, so a re-read does not shorten the list under the reader.
+    // As many as are shown, so a re-read does not shorten the list under the reader.
     const before = loadedRef.current;
     const kept = before?.refKey === refKey && before.searched === (asked !== undefined) ? before.commits.length : 0;
     const count = Math.min(Math.max(kept, GRAPH_PAGE), MAX_GRAPH_COMMITS);

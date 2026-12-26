@@ -29,19 +29,17 @@ interface CommandAnswer {
   color?: LabelColor;
 }
 
-/** Why the typed environment cannot be saved, checked as it is typed: a name TET sets itself. */
+/** Why the typed environment cannot be saved: a name TET sets itself. */
 function envRefusal(env: string): string | undefined {
   return Object.keys(parseEnv(env.trim()) ?? {})
     .map(reservedRefusal)
     .find((refused) => refused !== undefined);
 }
 
-/** A dialog's answer that can be saved: a command, and nothing the environment may not set. */
 function commandReady({ command, env }: CommandAnswer): boolean {
   return filled(command) && envRefusal(env) === undefined;
 }
 
-/** The add and edit dialogs' fields: the command is the one required. */
 const renderCommandFields: PromptOptions<CommandAnswer>["render"] = ({ value, onChange, error, busy, field }) => (
   <>
     <TextField
@@ -75,7 +73,6 @@ const renderCommandFields: PromptOptions<CommandAnswer>["render"] = ({ value, on
   </>
 );
 
-/** The add or edit dialog: the same fields, saved by `submit`. */
 async function askCommand(
   title: string,
   value: CommandAnswer,
@@ -120,7 +117,6 @@ function toCommand(answer: CommandAnswer, edited?: ProjectCommand): ProjectComma
   return command;
 }
 
-/** The tooltip: the line, its folder, its env. */
 function describe(command: ProjectCommand): string {
   const lines = [command.command];
   if (command.cwd) {
@@ -143,15 +139,14 @@ interface CommandListProps {
   onOpenTab: (refKey: string, tabId: string, command?: string) => void;
 }
 
-/** A project's saved commands, from tet.json in the repository root, so they travel with the
- *  project. Running one opens a terminal tab in the active repository or worktree. One list
- *  serves every project: the active one's. */
+/** A project's saved commands, from tet.json in the repository root. Running one opens a terminal
+ *  tab in the active repository or worktree. One list serves every project: the active one's. */
 export const CommandList = memo(function CommandList({ resolved, onOpenTab }: CommandListProps) {
   const projectId = resolved?.ref.projectId ?? null;
   /** A worktree runs its project's commands but never changes them (tet-json.ts's configRoot). */
   const editable = resolved?.ref.worktree === undefined;
-  /** Tagged with its project: until the next project's list answers, the previous one is held but
-   *  counts as none, so neither Run nor a reorder acts on it in the wrong project. */
+  /** Tagged with its project: until the next project's list answers, the previous one counts as
+   *  none, so neither Run nor a reorder acts on it in the wrong project. */
   const [held, setHeld] = useState<{ projectId: string; commands: ProjectCommand[] } | undefined>(undefined);
   const commands = held?.projectId === projectId ? held.commands : [];
   const [filter, setFilter] = useState("");
@@ -159,7 +154,7 @@ export const CommandList = memo(function CommandList({ resolved, onOpenTab }: Co
   const shownCommands = commands
     .map((command, index) => ({ command, index }))
     .filter(({ command }) => (command.name ?? command.command).toLowerCase().includes(query));
-  // Disabled while filtering: a drag's index is the full list's, and a filtered-out row no longer sits there.
+  // Off while filtering: a drag's index is the full list's, and a filtered-out row no longer sits there.
   const reorderable = editable && query === "";
   const menu = useContextMenu<ProjectCommand>();
   /** The current list, for callbacks created before its last change; tagged like `held`. */
@@ -211,8 +206,8 @@ export const CommandList = memo(function CommandList({ resolved, onOpenTab }: Co
   /** The latest list if it is the active project's, else none. */
   const latestCommands = (): ProjectCommand[] => (latest.current?.projectId === activeProjectId.current ? latest.current.commands : []);
 
-  /** Writes the list whole, handing back what refused it — for the questions that stay up to show
-   *  it at their field (`prompt`'s `submit`). */
+  /** Writes the list whole, handing back what refused it, for the question that stays up
+   *  (`prompt`'s `submit`). */
   const saveAsked = async (next: ProjectCommand[]): Promise<string | undefined> => {
     // A dialog answered after the project changed built `next` from the other project's list, and
     // one answered before this project's list arrived from none.
@@ -227,7 +222,7 @@ export const CommandList = memo(function CommandList({ resolved, onOpenTab }: Co
     return refused;
   };
 
-  /** The same for a change with no question up: a reorder, a remove. */
+  /** For a change with no question up: a reorder, a remove. */
   const save = notifying(saveAsked);
 
   const askAdd = async (): Promise<void> => {
@@ -239,15 +234,13 @@ export const CommandList = memo(function CommandList({ resolved, onOpenTab }: Co
     });
   };
 
-  /** The command's index in the latest list: by identity, else by content, since a re-read while a
-   *  dialog is open replaces every object. */
+  /** By identity, else by content, since a re-read while a dialog is open replaces every object. */
   const indexOf = (command: ProjectCommand): number => {
     const current = latestCommands();
     const exact = current.indexOf(command);
     return exact !== -1 ? exact : current.findIndex((entry) => isSameCommand(entry, command));
   };
 
-  /** `askAdd`'s dialog, prefilled. */
   const askEdit = async (command: ProjectCommand): Promise<void> => {
     await askCommand(
       "Edit Command",
@@ -284,7 +277,6 @@ export const CommandList = memo(function CommandList({ resolved, onOpenTab }: Co
     }
   };
 
-  /** Opens the command's tab in the active repository or worktree and switches to it. */
   const run = (command: ProjectCommand): void => {
     if (!resolved) {
       return;

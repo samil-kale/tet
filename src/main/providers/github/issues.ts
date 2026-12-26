@@ -61,7 +61,7 @@ export function attachmentName(host: string, source: string): string | undefined
   }
 }
 
-/** The only files its upload takes from a token, by extension: it refuses any other type. */
+/** The only files its upload takes from a token, by extension. */
 export const UPLOAD_TYPES: Record<string, string> = {
   png: "image/png",
   jpg: "image/jpeg",
@@ -74,7 +74,7 @@ export const UPLOAD_TYPES: Record<string, string> = {
   webm: "video/webm",
 };
 
-/** What the upload takes a file as, off its name; undefined for one it refuses. */
+/** undefined for a file the upload refuses. */
 export function contentTypeOf(name: string): string | undefined {
   return UPLOAD_TYPES[name.split(".").pop()?.toLowerCase() ?? ""];
 }
@@ -84,12 +84,12 @@ export function uploadMarkdown(name: string, url: string, contentType: string): 
   return contentType.startsWith("video/") ? url : `![${name.replace(/[\\[\]]/g, "\\$&")}](${url})`;
 }
 
-/** github.com and its data residency tenants have the upload; a GitHub Enterprise Server does not. */
+/** A GitHub Enterprise Server has no upload. */
 export function hasUpload(host: string): boolean {
   return isDotcom(host);
 }
 
-/** What a filter asks for, in the words of `ISSUES_QUERY` and `LATEST_QUERY`. Its `labels` leave an issue with any of
+/** A filter's variables for `ISSUES_QUERY` and `LATEST_QUERY`. Its `labels` leave an issue with any of
  *  them, so `carriesAll` narrows what it answers. */
 export function issuesVariables(path: string, filter: IssueFilter): Record<string, unknown> {
   return {
@@ -250,7 +250,7 @@ export const githubIssues: GitProviderIssues = {
 
   uploads: (host) => (hasUpload(host) ? { extensions: Object.keys(UPLOAD_TYPES) } : undefined),
 
-  // Undocumented, and the one GitHub's own CLI uploads with; the bytes go as they are.
+  // Undocumented, but what GitHub's own CLI uploads with; the bytes go as they are.
   async uploadFile({ host, token, path }, name, bytes) {
     const contentType = contentTypeOf(name);
     if (contentType === undefined) {

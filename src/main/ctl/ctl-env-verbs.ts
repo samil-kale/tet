@@ -28,8 +28,8 @@ function edited(profiles: EnvProfileEdit[], profileId: string, edit: (profile: E
   return profiles.map((profile) => (profile.id === profileId ? edit(profile) : profile));
 }
 
-/** The variables' value reaches only tabs started afterwards, the caller's own not; an agent's home waits
- *  for its profile to be applied, or TET's restart. */
+/** The value reaches only tabs started afterwards, not the caller's own; an agent's home waits for its
+ *  profile to be applied, or TET's restart. */
 function savedVariables(names: string[]): { restartRequired: boolean; appRestartRequired: boolean } {
   return { restartRequired: true, appRestartRequired: names.some((name) => homeEnvOf(name) !== undefined) };
 }
@@ -77,7 +77,6 @@ export function envVerbs(deps: ControlDeps): HandlersOf<"env-"> {
     return applied;
   };
 
-  /** The profile a verb is about. */
   const named = (args: Record<string, unknown>): EnvProfile => profileByName(deps, text(args, "profile", "profile name"));
 
   return {

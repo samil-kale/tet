@@ -17,12 +17,13 @@ import { normalizeHostPath, samePath } from "../util/path-inside";
 /** Also the order of the "new terminal" menu. */
 export const AGENTS: AgentDefinition[] = [claudeAgent, codexAgent, piAgent, shellAgent];
 
-/** The agents that run in an sbx sandbox: those with `sandbox`, in registration order. */
+/** In registration order. */
 export const SANDBOXED_AGENTS: SandboxedAgent[] = AGENTS.filter(hasSandbox);
 
 /**
- * Whether `agent`'s CLI answers its version check here; the shell has none and always does. The
- * last answer is reused unless `fresh` (the requirements check, which follows new installs).
+ * Whether `agent`'s CLI answers its version check here; the shell has none and always counts as
+ * installed. The last answer is reused unless `fresh` (the requirements check, which follows new
+ * installs).
  */
 export function agentInstalled(agent: AgentDefinition, cwd: string, fresh = false): Promise<boolean> {
   if (!agent.install) {
@@ -32,7 +33,7 @@ export function agentInstalled(agent: AgentDefinition, cwd: string, fresh = fals
   return check(agent.executable(), agent.install.versionArgs, cwd);
 }
 
-/** The installed agents that can `ask`, in registration order. */
+/** In registration order. */
 export async function listAskableAgents(cwd: string): Promise<AgentId[]> {
   const askable = AGENTS.filter((agent) => agent.ask && agent.install);
   const installed = await Promise.all(askable.map((agent) => agentInstalled(agent, cwd)));
@@ -40,7 +41,7 @@ export async function listAskableAgents(cwd: string): Promise<AgentId[]> {
 }
 
 /** The models `agent` answers with at `cwd`, run with `env` (agentEnv), for the commit prompt and
- *  `tet-ctl`; an agent not installed there, or one whose listing fails, answers why. */
+ *  `tet-ctl`; an agent not installed, or one whose listing fails, answers why. */
 export async function listAskModels(agent: AgentDefinition, cwd: string, env: NodeJS.ProcessEnv): Promise<AskModelsResult> {
   if (!agent.ask) {
     return { models: [] };
@@ -89,14 +90,13 @@ export function withAgentHomes(homes: AgentHomes, stored: Record<string, string>
   return { ...Object.fromEntries(others), ...homes };
 }
 
-/** The agents `to` gives another home than `from`. */
 export function agentsMoved(from: AgentHomes, to: AgentHomes): AgentId[] {
   return AGENTS.filter(({ sessions }) => sessions && !samePath(sessions.home(from), sessions.home(to))).map(({ id }) => id);
 }
 
 /** Deletes every session the agents keep on this machine for `cwd`, under any of `homes`: a worktree
- *  TET deleted, whose sandboxes' sessions went with its folder in `~/.tet`. What fails is logged — the
- *  worktree is gone either way. */
+ *  TET deleted, whose sandboxes' sessions went with its folder in `~/.tet`. What fails is only logged:
+ *  the worktree is gone either way. */
 export async function removeAllSessions(cwd: string, homes: AgentHomes[]): Promise<void> {
   await Promise.all(
     AGENTS.map(async (agent) => {
@@ -116,7 +116,7 @@ export async function removeAllSessions(cwd: string, homes: AgentHomes[]): Promi
   );
 }
 
-/** `tet-ctl agents-list`' answer: every agent with whether it is installed (agentInstalled). */
+/** `tet-ctl agents-list`' answer. */
 export function listInstalledAgents(): Promise<{ id: AgentId; name: string; installed: boolean }[]> {
   return Promise.all(
     AGENTS.map(async (agent) => ({ id: agent.id, name: agent.displayName, installed: await agentInstalled(agent, os.tmpdir()) })),

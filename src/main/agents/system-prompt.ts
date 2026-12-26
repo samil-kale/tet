@@ -1,15 +1,14 @@
 import { admitsVerb, type ControlSide } from "../../shared/ctl-side";
 
 /**
- * What every agent tab is told about TET, once per session: never replacing the user's own
- * instructions, not repeated with every message. Claude Code and pi append it to their system
- * prompt at spawn (AgentHost.prepare and AgentSandbox.prepare), Codex takes it as added context in its
- * `SessionStart` hook's answer (codex/hooks.ts). It only says when to look; `tet-ctl help` holds
- * the verbs.
+ * What every agent tab is told about TET, once per session, never replacing the user's own
+ * instructions. Claude Code and pi append it to their system prompt at spawn (AgentHost.prepare and
+ * AgentSandbox.prepare), Codex takes it as added context in its `SessionStart` hook's answer
+ * (codex/hooks.ts). It only says when to look; `tet-ctl help` holds the verbs.
  *
  * One line with no `"`, `\`, backtick or cmd.exe/shell metacharacter (test/main/agents.test.ts): it
- * travels as a plain argument through cmd.exe (pi's npm shim) and through `sbx run`. What a side
- * does not admit (ControlSide.admits) it is not sent looking for: tabs-run-command, the env verbs.
+ * travels as a plain argument through cmd.exe (pi's npm shim) and through `sbx run`. What a side does
+ * not admit (ControlSide.admits) it is not sent looking for: tabs-run-command, the env verbs.
  */
 function tetSentences(side: ControlSide): string {
   return (
@@ -21,7 +20,7 @@ function tetSentences(side: ControlSide): string {
   );
 }
 
-/** Only where the env verbs answer; a side refusing them never hears of them. */
+/** Only where the env verbs answer. */
 const ENVIRONMENT_SENTENCE =
   " When an environment variable you need, a token or password, is not set, never ask for its value in the chat: " +
   "offer the user to type it into TET or to set it themselves, as tet-ctl help describes.";
@@ -32,7 +31,7 @@ const WORKTREE_SENTENCE =
   " To add or delete a git worktree, use tet-ctl rather than git or your own worktree tools: TET opens only the worktrees it made.";
 
 /** In a sandbox too: tabs-create opens an sbx agent's tab there. An agent's own subagents are no
- *  tabs, so it is told which work gets one. */
+ *  tabs, hence which work gets one. */
 const TASK_SENTENCE =
   " When the user wants another agent or a tab of its own on a task, open one with tet-ctl; your own subagents stay as they are.";
 

@@ -12,7 +12,7 @@ import type { IpcDeps } from "./deps";
 
 /** What TET hands to the OS: links, files and folders. */
 export function registerShellIpc({ repositories, notice }: Pick<IpcDeps, "repositories" | "notice">): void {
-  /** Opens `target` with the OS's default app; a refusal is a notice naming it as `shown`. */
+  /** A refusal is a notice naming `target` as `shown`. */
   const openWithNotice = async (target: string, kind: "file" | "folder", shown: string): Promise<void> => {
     const error = await shell.openPath(target);
     if (error) {
@@ -20,7 +20,7 @@ export function registerShellIpc({ repositories, notice }: Pick<IpcDeps, "reposi
     }
   };
 
-  /** A file the same way, or shown in the file manager where its default app would run it. */
+  /** Opened the same way, or shown in the file manager where its default app would run it. */
   const openFile = async (target: string, shown: string): Promise<void> => {
     const stat = await fs.promises.stat(target).catch(() => null);
     if (stat && isExecutableFile(target, stat.mode)) {
@@ -44,17 +44,14 @@ export function registerShellIpc({ repositories, notice }: Pick<IpcDeps, "reposi
 
   /**
    * A Markdown preview's web image as a data URL, fetched here so the page's CSP keeps it off the
-   * network; null for anything that isn't an https image within the cap. `net.fetch` for the
-   * machine's proxy and certificates, as `providers/provider.ts`.
+   * network; null for anything that isn't an https image within the cap.
    *
-   * Redirects are followed by hand (`fetchHttpsImage`): a followed one is a fetch of its own, and
-   * left to `net.fetch` it would carry a README's image off https and onto whatever host the
-   * redirect names — the machine's own network included, which fetching here keeps it from.
+   * Redirects are followed by hand (`fetchHttpsImage`): left to `net.fetch` one could carry a
+   * README's image off https and onto any host, the machine's own network included.
    */
   handle("shell:fetch-image", async (_event, url: string): Promise<string | null> => {
     try {
       const response = await fetchHttpsImage(url);
-      // The editor's cap for a repository file.
       return response ? await imageDataUrl(response, MAX_EDIT_BYTES) : null;
     } catch {
       return null;
@@ -86,7 +83,7 @@ export function registerShellIpc({ repositories, notice }: Pick<IpcDeps, "reposi
     return null;
   });
 
-  /** A file menu's reveal, in the Explorer and the changes list (file-menu.ts's pathEntries). */
+  /** A file menu's reveal (file-menu.ts's pathEntries). */
   handle("shell:reveal-file", (_event, ref: ProjectRef, filePath: string): void => {
     const repository = repositories.get(ref);
     if (repository) {

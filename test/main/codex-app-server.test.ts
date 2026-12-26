@@ -6,12 +6,12 @@ import { agentEnv } from "../../src/main/agents/homes";
 import { listModels, renameThread } from "../../src/main/agents/codex/app-server-client";
 import { eventually, fakeCommand, processAlive, tempDir, withCommandOn } from "../helpers";
 
-/** agents/codex/app-server-client.ts: the JSON-RPC conversation with `codex app-server`, against a stand-in. */
+/** agents/codex/app-server-client.ts, against a stand-in for `codex app-server`. */
 
 interface Behavior {
   /** Every request answers with this JSON-RPC error. */
   error?: string;
-  /** Exits at once with this on stderr, before saying anything. */
+  /** Exits at once with this on stderr. */
   exitEarly?: string;
 }
 

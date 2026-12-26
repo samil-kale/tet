@@ -30,10 +30,10 @@ import type { SettingsAccess } from "../store/settings";
 import { logFailure } from "../util/json-file";
 
 /**
- * A pull or merge request from a local branch, the checked-out one unless named, into a branch of the
- * repository it is pushed to (`branchRemote`), on that remote's host, through the host's accounts as
- * the Issues section reaches its tracker (`onHost`): what Branches' button, the checked-out branch's
- * menu and the change requests section's button ask.
+ * A pull or merge request from a local branch, the checked-out one unless named, into a branch of
+ * the repository it is pushed to (`branchRemote`), on that remote's host, through the host's
+ * accounts (`onHost`): what Branches' button, the checked-out branch's menu and the change requests
+ * section's button ask.
  */
 export interface ChangeRequestDeps {
   accounts: TrackerAccounts;
@@ -44,8 +44,7 @@ export interface ChangeRequestDeps {
   store: ProjectStore;
 }
 
-/** The repository or worktree, as far as one is opened from it: where it is, its state, and the push
- *  of its branch. */
+/** The repository or worktree, as far as one is opened from it. */
 interface OpenRepository {
   at: { path: string };
   getState(): RepositoryState;
@@ -64,10 +63,10 @@ interface PushTarget {
 
 /**
  * The repository or worktree, the push target of the local branch `from` (the checked-out one unless
- * named) and the branches of the remote but its own, or why it has none. It merges into `into`, one of
- * those; asked for none, into the one offered first: the base TET recorded when it made the branch
- * (`WorktreeInfo.base`, of the worktree it is checked out in), else the default branch, each where the
- * remote has it, else the remote's first.
+ * named) and the branches of the remote but its own, or why it has none. It merges into `into`, one
+ * of those; asked for none, into the one offered first: the base TET recorded when it made the branch
+ * (`WorktreeInfo.base`, of the worktree it is checked out in), else the default branch, each where
+ * the remote has it, else the remote's first.
  */
 function targetOf(
   deps: Pick<ChangeRequestDeps, "repositories" | "store">,
@@ -109,7 +108,6 @@ function targetOf(
   return { repository, target: { remote, ...parsed, head, into: into ?? offered }, branches };
 }
 
-/** `targetOf` of a named branch, its refusal thrown. */
 function requireTarget(
   deps: Pick<ChangeRequestDeps, "repositories" | "store">,
   ref: ProjectRef,
@@ -124,7 +122,7 @@ function requireTarget(
 }
 
 /** Where it goes, and what the push target's host calls one, by its accounts' provider, without
- *  asking it. */
+ *  asking the host. */
 export function changeRequestTarget(
   deps: Pick<ChangeRequestDeps, "accounts" | "repositories" | "store">,
   ref: ProjectRef,
@@ -139,7 +137,6 @@ export function changeRequestTarget(
   return provider ? { kind: provider.changeRequests.kind, into, branches: found.branches } : { refusal: new NoAccountError(host).message };
 }
 
-/** The branch's open one, asked of its host. */
 export async function findChangeRequest(
   deps: Pick<ChangeRequestDeps, "accounts" | "repositories" | "store">,
   ref: ProjectRef,
@@ -208,10 +205,10 @@ function needsPush(state: RepositoryState, branch: string): boolean {
 }
 
 /** Opens one from the branch `from`, pushed first where the remote lacks what it has by the state as
- *  it stands then, with the `login` typed after the push answered `loginUrl`; assigns it and asks for
- *  a review, and approves it and sets it to auto-merge as asked, through the account that opened it;
- *  whom it went to is the project's next pick. A write: another account takes over only from one
- *  that does not reach the repository (`WRITE_HANDS_OVER`). */
+ *  it stands then, with the `login` typed after the push answered `loginUrl`; assigns it, asks for a
+ *  review, approves it and sets it to auto-merge as asked, through the account that opened it; whom
+ *  it went to is the project's next pick. A write: another account takes over only from one that does
+ *  not reach the repository (`WRITE_HANDS_OVER`). */
 export async function createChangeRequest(
   deps: Pick<ChangeRequestDeps, "accounts" | "repositories" | "store">,
   ref: ProjectRef,
@@ -254,9 +251,9 @@ export async function createChangeRequest(
 }
 
 /**
- * Assigns an open one and asks for its review, as asked, before `approveAndAutoMerge`: approved and
- * set to auto-merge, the host may merge it before the reviewer is asked. Never throws, for the reason
- * `approveAndAutoMerge` gives.
+ * Assigns an open one and asks for its review, as asked. Must run before `approveAndAutoMerge`: once
+ * approved and set to auto-merge, the host may merge it before the reviewer is asked. Never throws,
+ * for the reason `approveAndAutoMerge` gives.
  */
 export async function assignAndRequestReview(
   provider: GitProvider,
@@ -283,9 +280,9 @@ export async function assignAndRequestReview(
 }
 
 /**
- * Approves an open one and sets it to auto-merge, as asked, approving first: the approval may be what
- * the merge waits on. Never throws, as the request stands either way: thrown inside `onHost`'s call,
- * a failure would hand over to the next account, which would open a second one.
+ * Approves an open one and sets it to auto-merge, as asked, approving first: the approval may be
+ * what the merge waits on. Never throws: inside `onHost`'s call a failure would hand over to the
+ * next account, which would open a second one.
  */
 export async function approveAndAutoMerge(
   provider: GitProvider,

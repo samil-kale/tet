@@ -15,13 +15,13 @@ import {
 } from "../../../shared/types/providers";
 import { changeRequestFields, pickField, type GraphqlPage, type NamedId } from "../provider";
 
-/** A user as GraphQL says it; null for a deleted account. */
+/** null for a deleted account. */
 export interface GitHubUser {
   login: string;
   avatarUrl: string;
 }
 
-/** An issue as GraphQL says it; only one read alone has its body, milestone and participants. */
+/** Only one read alone has its body, milestone and participants. */
 export interface GitHubIssue {
   number: number;
   title: string;
@@ -37,15 +37,14 @@ export interface GitHubIssue {
   participants?: { nodes: (GitHubUser | null)[] };
 }
 
-/** A parent as GraphQL says it. */
 export interface GitHubParent {
   number: number;
   title: string;
   repository: { nameWithOwner: string };
 }
 
-/** An issue field of a repository's organization, by the type it is: `__typename` tells which, and
- *  `options` are a select's. */
+/** An issue field of a repository's organization: `__typename` tells its type, and `options` are a
+ *  select's. */
 export interface GitHubFieldDefinition {
   __typename: string;
   id: string;
@@ -61,19 +60,18 @@ export interface GitHubFieldValue {
   options?: NamedId[];
 }
 
-/** What an issue has of the fields only some hosts have: each is read on its own (`readExtras`), and
- *  left out where the host refuses it. */
+/** What an issue has of the fields only some hosts have, each left out where the host refuses it
+ *  (`readExtras`). */
 export interface GitHubExtras {
-  /** What the issue's type is, which the repository offers, and whether the viewer may change it. */
+  /** The issue's type, those the repository offers, and whether the viewer may change it. */
   issueType?: { current: string | null; available: string[]; editable: boolean };
   /** Null for an issue with no parent. */
   parent?: GitHubParent | null;
-  /** `pinned` are the names of the fields shown for the issue whatever they hold: those pinned to its
-   *  type or, if it has none, to issues without one, in the order they are shown. */
+  /** `pinned` are the names of the fields shown for the issue whatever they hold, in the order they
+   *  are shown: those pinned to its type or, if it has none, to issues without one. */
   issueFields?: { definitions: GitHubFieldDefinition[]; values: GitHubFieldValue[]; pinned: string[]; editable: boolean };
 }
 
-/** A comment as GraphQL says it. */
 export interface GitHubComment {
   id: string;
   body: string;
@@ -81,7 +79,7 @@ export interface GitHubComment {
   author: GitHubUser | null;
 }
 
-/** A timeline item as GraphQL says it; which of the rest it has goes by its `__typename`. */
+/** A timeline item; which of the rest it has goes by its `__typename`. */
 export interface GitHubEvent {
   __typename: string;
   createdAt: string;
@@ -100,7 +98,7 @@ export interface GitHubEvent {
   commit?: { committedDate: string; author: { user: GitHubUser | null } | null };
 }
 
-/** How a commit's checks stand, as GraphQL rolls them up; `contexts` read for a pull request's tab alone. */
+/** How a commit's checks stand; `contexts` read for a pull request's tab alone. */
 export interface GitHubCheckRollup {
   state: string;
   contexts?: { nodes: GitHubCheckContext[] };
@@ -152,8 +150,8 @@ export interface GitHubPullRequestDetail extends GitHubPullRequestRow {
   reviewThreads: GraphqlPage<GitHubReviewThread>;
 }
 
-/** A review thread as GraphQL says it (`REVIEW_THREAD_PAGE`); `line` is null once its lines changed,
- *  `originalLine` where it was written. */
+/** A review thread (`REVIEW_THREAD_PAGE`); `line` is null once its lines changed, `originalLine`
+ *  where it was written. */
 export interface GitHubReviewThread {
   id: string;
   path: string;
@@ -182,7 +180,7 @@ export const EVENT_KINDS: Record<
   CrossReferencedEvent: "linked",
 };
 
-/** What a timeline item shows, for those the tab draws; a comment is read on its own. */
+/** What a timeline item shows, for those the tab draws. */
 export function toEvent(item: GitHubEvent): TrackedEvent | undefined {
   const base = { actor: item.actor?.login ?? "ghost", createdAt: item.createdAt };
   const kind = EVENT_KINDS[item.__typename];
@@ -295,7 +293,7 @@ export function toReviewThreads(threads: GitHubReviewThread[]): ReviewThread[] {
   );
 }
 
-/** How GitHub's rollup of a commit's checks stands, in TET's words; undefined for a commit without any. */
+/** A rollup's state in TET's words; undefined for a commit without checks. */
 export function checksOf(rollup: { state: string } | null | undefined): ChecksState | undefined {
   switch (rollup?.state ?? "") {
     case "SUCCESS":
@@ -322,7 +320,7 @@ export const PASSED_CONCLUSIONS: Record<string, ChangeRequestCheck["state"] | un
   STALE: "skipped",
 };
 
-/** The checks of a rollup, check runs and commit statuses alike. */
+/** Check runs and commit statuses alike. */
 export function checkListOf(rollup: GitHubCheckRollup | null | undefined): ChangeRequestCheck[] {
   return (rollup?.contexts?.nodes ?? []).flatMap((entry): ChangeRequestCheck[] => {
     if (entry.__typename === "CheckRun") {
@@ -353,8 +351,8 @@ export function checkListOf(rollup: GitHubCheckRollup | null | undefined): Chang
   });
 }
 
-/** Each reviewer's latest approval or request for changes (one since dismissed stands no more), a
- *  review asked for again over it; a team asked for has no login and is left out. */
+/** Each reviewer's latest approval or request for changes (not one since dismissed), a review asked
+ *  for again over it; a team asked for has no login and is left out. */
 export function reviewersOf(found: Pick<GitHubPullRequestDetail, "latestOpinionatedReviews" | "reviewRequests">): ChangeRequestReviewer[] {
   const reviewers = new Map<string, ChangeRequestReviewer["state"]>();
   for (const review of found.latestOpinionatedReviews.nodes) {
@@ -414,7 +412,7 @@ export function toPullRequestFields(found: GitHubPullRequestDetail): TrackedFiel
   });
 }
 
-/** The method a merge of the repository takes: its first allowed, in the order GitHub offers them. */
+/** The method a merge of the repository takes: its first allowed, in GitHub's order. */
 export function defaultMergeMethod(allowed: {
   mergeCommitAllowed: boolean;
   squashMergeAllowed: boolean;
@@ -432,12 +430,11 @@ export function defaultMergeMethod(allowed: {
   throw new Error("This repository allows no way to merge a pull request");
 }
 
-/** An issue's or a pull request's state, in GitHub's words. */
 export function githubState(state: "open" | "closed"): "OPEN" | "CLOSED" {
   return state === "open" ? "OPEN" : "CLOSED";
 }
 
-/** What of a change `updateIssue` sets, in GitHub's words. */
+/** What of a change `updateIssue` sets. */
 export function toIssueInput(issueId: string, { title, description: body, state }: TrackedChange): object {
   return { id: issueId, title, body, state: state && githubState(state) };
 }
@@ -489,8 +486,8 @@ export function shownIssueFields({ definitions, values, pinned }: NonNullable<Gi
   ];
 }
 
-/** The fields an issue has, as the tab lists them, in the order of GitHub's own sidebar: those every
- *  issue has, then each that `extras` found the host to have. */
+/** The fields an issue has, in the order of GitHub's own sidebar: those every issue has, then each
+ *  that `extras` found the host to have. */
 export function toFields(issue: GitHubIssue, extras: GitHubExtras): TrackedField[] {
   const { issueType, parent, issueFields } = extras;
   const people = (users: (GitHubUser | null)[]): string[] => users.flatMap((user) => user?.login ?? []);
@@ -532,7 +529,7 @@ export function avatarsOf(users: (GitHubUser | null)[]): Record<string, string> 
   return avatars;
 }
 
-/** Who an issue is assigned to; a deleted account is none. */
+/** A deleted account is left out. */
 export function assigneesOf(entry: GitHubIssue): GitHubUser[] {
   return entry.assignees.nodes.flatMap((person) => person ?? []);
 }

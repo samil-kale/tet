@@ -1,10 +1,9 @@
 import MarkdownIt, { type Env, type StateCore, type Token } from "markdown-it";
 import type { ProviderId } from "../../../shared/types/providers";
 
-/** What a text is rendered for. */
 interface TrackedTextEnv extends Env {
   provider: ProviderId;
-  /** Where its references lead from. */
+  /** What its references lead from. */
   trackedUrl: string;
 }
 
@@ -13,7 +12,8 @@ const EDGE = "\\s!-\\/:-@\\[-`{-~";
 const BEFORE = `(?<=^|[${EDGE}])`;
 const AFTER = `(?=[${EDGE}]|$)`;
 
-/** The references of a text as IntelliJ's converters find them: by their shape, whether or not they exist. */
+/** The references of a text as IntelliJ's converters find them: by their shape, whether or not they
+ *  exist. */
 const REFERENCES: Record<ProviderId, RegExp> = {
   github: new RegExp(`${BEFORE}#\\d+${AFTER}|${BEFORE}@[a-zA-Z0-9-]+${AFTER}`, "g"),
   gitlab: new RegExp(`!\\d+|${BEFORE}(?:@[a-zA-Z0-9_.][a-zA-Z0-9_\\-.]{0,254}[a-zA-Z0-9_\\-]|@[a-zA-Z0-9_])${AFTER}`, "g"),
@@ -50,7 +50,6 @@ function textToken(state: StateCore, content: string, level: number): Token {
   return text;
 }
 
-/** A text token with its references made links. */
 function withReferences(state: StateCore, token: Token, env: TrackedTextEnv): Token[] {
   const tokens: Token[] = [];
   let end = 0;
@@ -92,7 +91,7 @@ function applyImageSettings(image: Token, next: Token | undefined): void {
 }
 
 /** A line's inline tokens with what IntelliJ's converters add: references made links outside a link,
- *  and on GitLab each image of the size its settings give. */
+ *  and on GitLab images sized by their settings. */
 function converted(state: StateCore, children: Token[], env: TrackedTextEnv): Token[] {
   const tokens: Token[] = [];
   let linkDepth = 0;
@@ -130,7 +129,7 @@ function markTask(state: StateCore, index: number): void {
   inline.children?.unshift(box);
 }
 
-// The options of `markdown.ts`'s preview, which reads a text as a file and adds none of this.
+// The options of `markdown.ts`'s preview, which adds none of this.
 const markdown = new MarkdownIt({ html: true, linkify: true });
 markdown.core.ruler.push("tet_issue_text", (state) => {
   state.tokens.forEach((token, index) => {
@@ -142,16 +141,15 @@ markdown.core.ruler.push("tet_issue_text", (state) => {
 });
 
 /**
- * The HTML of an issue's text: rendered here from its Markdown as IntelliJ's
- * `GHMarkdownToHtmlConverter` and `GitLabMarkdownToHtmlConverter` do, never by its host, but for
- * the size of a GitLab image (`applyImageSettings`).
+ * Rendered here as IntelliJ's `GHMarkdownToHtmlConverter` and `GitLabMarkdownToHtmlConverter` do,
+ * never by its host, but for the size of a GitLab image (`applyImageSettings`).
  */
 export function trackedTextHtml(text: string, provider: ProviderId, trackedUrl: string): string {
   return markdown.render(text, { provider, trackedUrl } satisfies TrackedTextEnv);
 }
 
-/** The address a new issue of the repository at `repositoryUrl` is given, short of its number: what
- *  its text's references and links lead from while it is being written. */
+/** A new issue's address without its number: what its text's references and links lead from while
+ *  it is being written. */
 export function newIssueUrl(provider: ProviderId, repositoryUrl: string): string {
   return provider === "gitlab" ? `${repositoryUrl}/-/issues/new` : `${repositoryUrl}/issues/new`;
 }
@@ -166,8 +164,8 @@ export function trackedLink(href: string, trackedUrl: string): string | undefine
   return URL.parse(href.startsWith("/uploads/") ? project + href : href, trackedUrl)?.href;
 }
 
-/** The file of the repository a link of an issue's text means, as written: any other than a web
- *  address, an upload or one into its own project. Undefined for those. */
+/** The repository file a link of an issue's text means, as written; undefined for a web address, an
+ *  upload or one into its own project. */
 export function trackedFileLink(href: string, trackedUrl: string): string | undefined {
   if (href === "" || href.startsWith("#") || href.startsWith("//") || href.startsWith("/uploads/")) {
     return undefined;

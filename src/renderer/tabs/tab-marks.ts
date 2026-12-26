@@ -3,9 +3,8 @@ import type { TabDescriptor } from "../../shared/types/terminals";
 import type { TabMarkKind } from "../ui/TabMark";
 import { sameList } from "../identity";
 
-/** A repository's or worktree's marked sessions by tab id, oldest first: finished out of sight,
- *  and waiting on an answer. `working` excludes a session stopped on a question. Decided in
- *  `useTabMarks`, against what is on screen. */
+/** A repository's or worktree's marked sessions by tab id, oldest first: finished out of sight, and
+ *  waiting on an answer. `working` excludes a session stopped on a question. */
 export interface RefMarks {
   finished: string[];
   waiting: string[];
@@ -15,14 +14,13 @@ export interface RefMarks {
 /** Shared instance, so a view's props stay identical for a repository or worktree with none. */
 export const NO_IDS: string[] = [];
 
-/** The two marks main holds per tab, as the time it was set. */
+/** As the time it was set. */
 export type MarkField = "finishedAt" | "waitingAt";
 
 /**
- * Finished or waiting sessions, oldest first — the Tabs section's marks and what the project row
- * steps through. A finished one on screen is left out: nothing there was out of sight. A waiting one
- * stays until it is answered, on screen or not. Decided here, once: main holds the mark but cannot
- * see the screen, and two views must not each decide.
+ * Finished or waiting sessions, oldest first. A finished one on screen is left out: nothing there
+ * was out of sight. A waiting one stays until it is answered, on screen or not. Decided here, once:
+ * main holds the mark but cannot see the screen.
  */
 export function markedTabs(tabs: readonly TabDescriptor[], field: MarkField, onScreen: readonly string[]): TabDescriptor[] {
   return tabs
@@ -32,7 +30,7 @@ export function markedTabs(tabs: readonly TabDescriptor[], field: MarkField, onS
 
 /**
  * The mark a terminal tab shows on itself, ranked error/missing > waiting > working > finished;
- * none when it has none. A session stopped on a question is not working (and is in `waitingTabIds`).
+ * none when it has none.
  */
 export function tabMarkOf(
   tab: TabDescriptor,
@@ -52,10 +50,9 @@ export function tabMarkOf(
 }
 
 /**
- * The above as tab ids plus `working` (`RefMarks`) for one repository or worktree, identity-stable
- * where unchanged against its `previous`: the Tabs section and the project list take them as props, and most
- * pushes change nothing here. `working` includes the tab on screen (a spinner is about now) but not
- * one waiting on a question: that session is not working, and both marks would stand side by side.
+ * The above as tab ids plus `working` for one repository or worktree, identity-stable where unchanged
+ * against its `previous`, for the memoized views. `working` includes the tab on screen but not one
+ * waiting on a question: both marks would stand side by side.
  */
 export function refMarks(tabs: readonly TabDescriptor[], onScreen: readonly string[], previous: RefMarks | undefined): RefMarks {
   return {
@@ -75,23 +72,22 @@ export function refMarks(tabs: readonly TabDescriptor[], onScreen: readonly stri
 
 /**
  * The working session the project row's spinner shows next, one per press: the one after `shown`,
- * the first when `shown` stopped or is gone, and round again after the last. Viewing one does not
- * stop the spinner, so what was shown last is remembered by the caller.
+ * the first when `shown` stopped or is gone, and round again after the last. The caller remembers
+ * what was shown last, since viewing one does not stop the spinner.
  */
 export function nextWorking(tabs: readonly TabDescriptor[], shown: string | undefined): TabDescriptor | undefined {
   const working = tabs.filter(isWorking);
   if (working.length === 0) {
     return undefined;
   }
-  // -1 when the last shown tab stopped or is gone; the index wraps.
+  // -1 when the last shown tab stopped or is gone.
   const at = working.findIndex((tab) => tab.tabId === shown);
   return working[(at + 1) % working.length];
 }
 
 /**
  * Ctrl/Cmd+Shift+U, across all projects: the longest-waiting question, else the oldest finished
- * turn out of sight — so an unvisited project is not missed. `onScreenOf` names the tabs on screen
- * per repository or worktree.
+ * turn out of sight. `onScreenOf` names the tabs on screen per repository or worktree.
  */
 export function jumpTarget(
   tabs: Record<string, TabDescriptor[]>,

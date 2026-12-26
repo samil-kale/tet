@@ -36,7 +36,7 @@ function channelArg(args: Record<string, unknown>): Channel | undefined {
   return args.channel === undefined ? undefined : oneOf(args, "channel", "channel", CHANNELS);
 }
 
-/** Where `contacts-read`'s page ends, as its `older` spelled it: the oldest message's time and id. */
+/** Where `contacts-read`'s page ends, as its `older` takes it: the oldest message's time and id. */
 function cursorOf(message: { at: number; id: string }): string {
   return `${message.at}:${message.id}`;
 }
@@ -55,10 +55,10 @@ function cursorArg(args: Record<string, unknown>): MessageCursor | undefined {
 }
 
 /**
- * The contact verbs. A contact is no project's, so those of a contact alone reach any from this machine
- * and a sandbox's own project's contacts alone (`CallerSide.reachesAllContacts`); those of its session
- * or its tab act in the repository or worktree `refFrom` finds, a session, Send to Agent and Create
- * Issue only for a contact assigned to its project, as the contact's tab offers them.
+ * The contact verbs. A contact is no project's, so those of a contact alone reach any from this
+ * machine, but from a sandbox its own project's alone (`CallerSide.reachesAllContacts`); those of its
+ * session or its tab act in the repository or worktree `refFrom` finds, a session, Send to Agent and
+ * Create Issue only for a contact assigned to its project.
  */
 export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: OwnedTab): HandlersOf<"contacts-"> {
   const contactId = (args: Record<string, unknown>): number => positiveIntegerArg(args, "contact", "contact id");
@@ -72,8 +72,7 @@ export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: Owne
     return contact;
   };
 
-  /** The contact the arguments name, one the caller reaches: from a sandbox, one of its own project, any
-   *  other being unknown to it. */
+  /** The contact the arguments name; from a sandbox one of another project is unknown. */
   const reached = async (args: Record<string, unknown>, caller: Caller): Promise<Contact> => {
     const id = contactId(args);
     const projectId = caller.side.reachesAllContacts ? undefined : refFrom(args, caller).project.id;
@@ -125,7 +124,7 @@ export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: Owne
   return {
     "contacts-status": () => {
       const { whatsapp, mail } = deps.contacts.status();
-      // The code the phone scans links whichever phone scans it to this TET: the window's alone.
+      // The code links whichever phone scans it to this TET: the window's alone.
       const shown = whatsapp.state === "linking" ? { state: whatsapp.state, ...(whatsapp.expired && { expired: true }) } : whatsapp;
       return { result: { whatsapp: shown, mail } };
     },
@@ -203,7 +202,7 @@ export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: Owne
 
     "contacts-update": async (args, caller) => {
       const contact = await reached(args, caller);
-      // Empty is a text too: it empties its own, a name giving back the channel's.
+      // Empty is a text too: it empties its own, and a name goes back to the channel's.
       const change: ContactChange = {
         ...(typeof args.name === "string" && { name: args.name }),
         ...(typeof args.company === "string" && { company: args.company }),

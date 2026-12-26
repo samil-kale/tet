@@ -19,12 +19,12 @@ import { isTimeRemoval } from "../../../shared/types/providers";
 import { ownValue } from "../../../shared/own-value";
 import { EXTRA_WIDGETS_QUERY } from "./queries";
 
-/** The milestones a project can set, those of its groups included, with their ids. */
+/** The milestones a project can set, those of its groups included. */
 export function allMilestones(send: GraphqlSend, path: string): Promise<NamedId[]> {
   return projectNodes(send, path, "milestones", "id name: title", "state: active, includeAncestors: true");
 }
 
-/** The iterations a project can set, those of its groups included, with their ids. */
+/** The iterations a project can set, those of its groups included. */
 export async function allIterations(send: GraphqlSend, path: string): Promise<NamedId[]> {
   const iterations = await projectNodes<GitLabIteration>(
     send,
@@ -36,8 +36,8 @@ export async function allIterations(send: GraphqlSend, path: string): Promise<Na
   return iterations.map((iteration) => ({ id: iteration.id, name: iterationName(iteration) }));
 }
 
-/** What a change of a work item's field needs of it: its id, and the labels it carries, whose ids a
- *  new set is told apart from. */
+/** What a change of a work item's field needs of it; a new set of labels is told apart from the ids
+ *  of those it carries. */
 export interface Target {
   id: string;
   labels: NamedId[];
@@ -70,7 +70,7 @@ export async function definitionOf(context: Context, selection: string): Promise
   return item.workItemType.widgetDefinitions;
 }
 
-/** The work items of a namespace that are one of `types`, open and not the item itself. */
+/** The open work items of a namespace that are one of `types`, without the item itself. */
 export async function openWorkItems(context: Context, namespace: string, types: string[], ancestors: boolean): Promise<NamedId[]> {
   const query = `query($path: ID!, $types: [IssueType!], $ancestors: Boolean, $cursor: String) {
     namespace(fullPath: $path) {
@@ -88,7 +88,6 @@ export async function openWorkItems(context: Context, namespace: string, types: 
   return entries.filter((entry) => !itself(entry)).map((entry) => ({ id: entry.id, name: parentName(entry) }));
 }
 
-/** What `workItemUpdate` takes to set one of a work item's widgets. */
 export function workItemUpdate(target: Target, input: object): Write {
   return { mutation: "workItemUpdate", inputType: "WorkItemUpdateInput", input: { id: target.id, ...input } };
 }
@@ -133,8 +132,8 @@ export const FIELD_HANDLERS: Record<string, FieldHandler<Target>> = {
   parent: pickHandler(
     {
       what: "parent",
-      // An epic belongs to a group, whose own and ancestors' are listed from its path; the other types
-      // are work items of the project.
+      // An epic belongs to a group, so its own and its ancestors' are listed; the other types are work
+      // items of the project.
       choices: async (context) => {
         const definitions = await definitionOf(
           context,
@@ -168,7 +167,7 @@ export const FIELD_HANDLERS: Record<string, FieldHandler<Target>> = {
   // "0" is how GitLab takes an estimate off.
   timeEstimate: valueHandler((target, value) => workItemUpdate(target, { timeTrackingWidget: { timeEstimate: textOf(value) ?? "0" } })),
   timeSpent: valueHandler((target, value) => {
-    // `workItemUpdate` has no way to take a booking back: it has a mutation of its own.
+    // `workItemUpdate` cannot take a booking back.
     if (isTimeRemoval(value)) {
       return { mutation: "timelogDelete", inputType: "TimelogDeleteInput", input: { id: value.remove } };
     }
@@ -176,7 +175,7 @@ export const FIELD_HANDLERS: Record<string, FieldHandler<Target>> = {
       throw new Error("Time spent is added as an entry");
     }
     const { timeSpent, spentAt, summary } = value;
-    // What was left empty is left out, as GitLab takes now and no summary then.
+    // What was left empty is left out: GitLab then takes now and no summary.
     return workItemUpdate(target, {
       timeTrackingWidget: { timelog: { timeSpent, spentAt: spentAt || undefined, summary: summary || undefined } },
     });
@@ -197,7 +196,6 @@ export function fieldHandlerOf(fieldId: string): FieldHandler<Target> {
   return handler;
 }
 
-/** The work item an issue is, with what a change of its fields needs of it. */
 export async function readTarget(send: GraphqlSend, path: string, number: number): Promise<Target> {
   const item = await readWorkItem<{ id: string; widgets: { type: string; labels?: { nodes: { id: string; title: string }[] } }[] }>(
     send,
@@ -209,15 +207,15 @@ export async function readTarget(send: GraphqlSend, path: string, number: number
   return { id: item.id, labels: labels.map((label) => ({ id: label.id, name: label.title })) };
 }
 
-/** The widgets only some plans have, which an instance without them does not answer: the item shows
- *  without their fields, as it has none there. */
+/** The widgets only some plans have. An instance without them does not answer: the item then shows
+ *  without their fields. */
 export async function readExtraWidgets(send: GraphqlSend, path: string, iid: string): Promise<GitLabWidget[]> {
   const data = (await send(EXTRA_WIDGETS_QUERY, { path, iid }).catch(() => undefined)) as
     { project: { workItems: { nodes: { widgets: GitLabWidget[] }[] } } | null } | undefined;
   return data?.project?.workItems.nodes[0]?.widgets ?? [];
 }
 
-/** What a change of a merge request's field needs of it: where it is, as its mutations name it. */
+/** What a change of a merge request's field needs of it. */
 export interface MergeRequestTarget {
   projectPath: string;
   iid: string;

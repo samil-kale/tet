@@ -8,7 +8,7 @@ import { normalizeHostPath } from "../../src/main/util/path-inside";
 import type { SbxProblems } from "../../src/shared/types/sbx";
 import { fakeCommandInProcess, tempDir, withCommandOn } from "../helpers";
 
-/** sbx/sbx-mounts.ts: bringing a sandbox's live mounts to what tet.json says, against a stand-in `sbx`. */
+/** sbx/sbx-mounts.ts against a stand-in `sbx`: bringing a sandbox's live mounts to what tet.json says. */
 
 interface Answers {
   /** `inspect --json`'s live mounts as `HOST|TARGET[:ro]`; undefined: sbx cannot say. */
@@ -22,7 +22,7 @@ interface Answers {
   refuseUnmount?: string[];
 }
 
-/** A stand-in `sbx` first on PATH answering mount commands from `answers`; every call is logged. */
+/** A stand-in `sbx` first on PATH answering from `answers`; every call is logged. */
 async function withSbx<T>(answers: Answers, action: () => Promise<T>): Promise<{ result: T; calls: string[] }> {
   const dir = tempDir("tet-sbx-mounts-");
   const log = path.join(dir, "calls.log");
@@ -61,13 +61,13 @@ if (args[0] === "inspect") {
   return { result, calls };
 }
 
-/** A folder of this machine and its mount specs, as `sbx mount`/`umount` are handed them. */
+/** With its mount specs, as `sbx mount`/`umount` are handed them. */
 function folder(prefix: string, access: "ro" | "rw" = "rw") {
   const host = normalizeHostPath(tempDir(prefix));
   return { host, ...pathMountSpecs({ path: host, access }) };
 }
 
-/** `inspect`'s live mount for a folder, spelled as the stand-in reads it (`HOST|TARGET[:ro]`). */
+/** As the stand-in reads it (`HOST|TARGET[:ro]`). */
 const liveOf = (mount: { host: string }, readOnly = false): string =>
   `${mount.host}|${toContainerPath(mount.host)}${readOnly ? ":ro" : ""}`;
 

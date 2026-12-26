@@ -28,8 +28,8 @@ export const ELAPSED_UNITS = [
 
 export const RELATIVE_TIME = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
-/** When something was written, worded as GitHub does: how long ago for 30 days, then its date, with
- *  the year where it is not this one. */
+/** Worded as GitHub does: how long ago for 30 days, then its date, with the year where it is not
+ *  this one. */
 export function agoOf(at: string): string {
   const date = new Date(at);
   const elapsed = Date.now() - date.getTime();
@@ -41,12 +41,12 @@ export function agoOf(at: string): string {
   return filled ? RELATIVE_TIME.format(-Math.floor(elapsed / filled[1]), filled[0]) : "now";
 }
 
-/** The change request a tab shows, where it shows one rather than an issue. */
+/** Undefined for an issue. */
 export function changeRequestOf(detail: TrackedDetail): ChangeRequestDetail | undefined {
   return isChangeRequest(detail) ? detail : undefined;
 }
 
-/** What the tab calls what it shows, in a title's case: "Issue", or the host's own word for a change
+/** What the tab calls what it shows, in title case: "Issue", or the host's own word for a change
  *  request, "Pull Request" or "Merge Request". */
 export function trackedNoun(detail: TrackedDetail): string {
   const request = changeRequestOf(detail);
@@ -63,7 +63,7 @@ export function numberOf(detail: TrackedDetail): string {
   return request ? changeRequestName(request.kind, request.number) : `#${detail.number}`;
 }
 
-/** Items as a sentence lists them, each set apart by `show`, the last joined by `joiner`. */
+/** Items as a sentence lists them, each drawn by `show`, the last joined by `joiner`. */
 export function listed<T = string>(items: T[], show: (item: T) => React.ReactNode, joiner = "and"): React.ReactNode {
   return items.map((item, index) => (
     <Fragment key={index}>
@@ -81,7 +81,7 @@ export function label(name: string): React.ReactNode {
   return <span className="label-pill">{name}</span>;
 }
 
-/** Where it stands, as the bar says it: open or closed, a change request also draft or merged. */
+/** As the bar says it: open or closed, a change request also draft or merged. */
 export function stateOf(detail: TrackedDetail): string {
   const request = changeRequestOf(detail);
   if (request?.state === "merged") {

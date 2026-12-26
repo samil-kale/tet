@@ -28,9 +28,8 @@ import { PickMenu } from "../ui/PickMenu";
 import { askLogin } from "./GitLogin";
 import type { BranchActions, FileAsk } from "./run-action";
 
-/** Branches' button's and the dialog's title, in the host's word: "Push and Create Pull Request".
- *  Until the host is known, or where it is none, it says "Change Request" (the code's word for
- *  either). */
+/** Branches' button's and the dialog's title, in the host's word: "Push and Create Pull Request";
+ *  "Change Request" until the host is known, or where it is none. */
 export function changeRequestTitle(kind: ChangeRequestKind | undefined): string {
   return `Push and Create ${kind ? titleCased(kind.noun) : "Change Request"}`;
 }
@@ -39,10 +38,10 @@ export function changeRequestTitle(kind: ChangeRequestKind | undefined): string 
  * The button opening one, from the checked-out branch first (Branches', the change requests
  * section's): the host's word for one, why it is off where the branch has no target
  * (`changeRequestTarget`'s refusal), and its action — none while a command runs (`locked`), without
- * a remote to push to or with HEAD detached (`syncRemote`), or without a target, while it is read
- * too. The target is read again with every state, as an account added meanwhile changes it, and asks
- * no host. Its push and request run as Branches' commands do, one at a time with them
- * (`branch.ask`); `opened` as `askChangeRequest`'s.
+ * a remote to push to or with HEAD detached (`syncRemote`), without a target or while it is read.
+ * The target is read again with every state, as an account added meanwhile changes it, and asks no
+ * host. Its push and request run as Branches' commands do, one at a time with them (`branch.ask`);
+ * `opened` as `askChangeRequest`'s.
  */
 export function useChangeRequestButton(
   ref: ProjectRef,
@@ -80,8 +79,8 @@ function splitSuggestion(text: string): { title: string; description: string } {
   return { title: title.trim(), description: rest.join("\n").trim() };
 }
 
-/** What is read of the branch one is opened from (`from`), and again of each branch picked: where it
- *  can go, whether it has one open already, and who can be assigned to it or review it. */
+/** What is read of each branch one is opened from (`from`): where it can go, whether it has one open
+ *  already, and who can be assigned to it or review it. */
 interface SourceRead {
   from: string;
   target: ChangeRequestTargetResult;
@@ -89,8 +88,8 @@ interface SourceRead {
   people: ChangeRequestPeopleResult;
 }
 
-/** `people` read already stand in for the host's, which name the same, where the branch goes to the
- *  same remote. */
+/** `people` read already stand in for the host's, being the same, where the branch goes to the same
+ *  remote. */
 async function readSource(ref: ProjectRef, from: string, people?: ChangeRequestPeopleResult): Promise<SourceRead> {
   const { repository } = window.tet;
   const [target, found, read] = await Promise.all([
@@ -101,8 +100,8 @@ async function readSource(ref: ProjectRef, from: string, people?: ChangeRequestP
   return { from, target, found, people: read };
 }
 
-/** The dialog's value: the answer, and what was read of the branch it is opened from, which says
- *  where it can go and whether it can go at all. Only the answer is sent. */
+/** The dialog's value: the answer, which alone is sent, and what was read of the branch it is
+ *  opened from. */
 interface ChangeRequestForm {
   input: ChangeRequestInput;
   read: SourceRead;
@@ -110,8 +109,7 @@ interface ChangeRequestForm {
 
 /** The Assignee or Reviewer field: a trigger drawn as a dropdown's, opening the list a tracked tab's
  *  side column picks people from (`PickMenu`), the pick marked and first, picked again to take it
- *  back; empty with nobody picked. Disabled with the dialog's body, as `MenuButton` has no state of
- *  its own for it. */
+ *  back. Disabled with the dialog's body, as `MenuButton` has no state of its own for it. */
 function PersonField({
   label,
   error,
@@ -162,14 +160,12 @@ function withRead({ input }: ChangeRequestForm, read: SourceRead): ChangeRequest
 }
 
 /**
- * The dialog's branch to open it from, one of `state`'s local branches, and to merge into, title and
- * description, whom it goes to, and what follows the opening. Picking another branch reads it again
- * (`readSource`), holding the answer meanwhile as a suggestion does; a branch read before, the one it
- * came from, is not read again. A suggestion reads both branches and writes both texts, so the
- * branches are held while one is fetched, and the suggestion while a branch is read. Why the branch
- * cannot be opened stands under it, and why the host's people could not be read under Assignee,
- * leaving nobody to pick. Approving and deleting the source branch are offered where the host can
- * (the branch's `kind`, else the dialog's).
+ * The dialog's fields. Picking another branch reads it (`readSource`), holding the answer meanwhile
+ * as a suggestion does; the one it came from is not read again. A suggestion reads both branches and
+ * writes both texts, so the branches are held while one is fetched, and the suggestion while a
+ * branch is read. Why the branch cannot be opened stands under it, and why the host's people could
+ * not be read under Assignee. Approving and deleting the source branch are offered where the host
+ * can (the branch's `kind`, else the dialog's).
  */
 function ChangeRequestFields({
   at,
@@ -203,7 +199,7 @@ function ChangeRequestFields({
   const edit = (change: (current: ChangeRequestInput) => ChangeRequestInput): void =>
     onChange((current) => ({ ...current, input: change(current.input) }));
   const pickFrom = (from: string): void => {
-    // The dropdown answers a pick of the branch already picked too.
+    // The dropdown also answers a pick of the branch already picked.
     if (from === input.from) {
       return;
     }
@@ -315,16 +311,16 @@ function ChangeRequestFields({
 }
 
 /**
- * A pull or merge request from a local branch picked in the dialog, the checked-out one first, into a
- * branch its target lists, its title and description typed or suggested; `kind` is the host's word
- * for one, for the dialog and the notice. Create pushes the branch first where the remote lacks what
- * it has, without a checkout (`createChangeRequest`); what refuses stands in the dialog, but a push
- * wanting a login, which is asked once the dialog is gone (one question at a time), and the dialog
- * comes back with what was typed and the login, which its Create pushes with (`again`). Once open, it
- * is assigned and its review asked for as the dropdowns say, which start at the project's last picks,
- * and approved and set to auto-merge as the checkboxes say; what of that failed goes in a notice, not
- * the dialog, as it stands either way and another Create would open a second one. `opened` takes it
- * to its tab, and then the notice comes only for what failed; without it, the notice tells it opened.
+ * A pull or merge request from a local branch picked in the dialog, the checked-out one first, into
+ * a branch its target lists; `kind` is the host's word for one, for the dialog and the notice.
+ * Create pushes the branch first where the remote lacks what it has, without a checkout
+ * (`createChangeRequest`). What refuses stands in the dialog, but a push wanting a login, which is
+ * asked once the dialog is gone (one question at a time); the dialog then comes back with what was
+ * typed and the login, which its Create pushes with (`again`). Once open, it is assigned, its review
+ * asked for, approved and set to auto-merge as the dialog says, its people starting at the project's
+ * last picks; what of that failed goes in a notice, as the request stands and another Create would
+ * open a second one. `opened` takes it to its tab, and then the notice comes only for what failed;
+ * without it, the notice tells it opened.
  */
 async function askChangeRequest(
   ref: ProjectRef,
@@ -334,8 +330,8 @@ async function askChangeRequest(
   opened?: (number: number) => void,
   again?: { typed: ChangeRequestInput; login: GitLogin },
 ): Promise<void> {
-  // Told under the branch before anything is typed: a text typed for one that is open already is
-  // typed for nothing. Everything the dialog needs is read at once, so it waits on the slowest alone.
+  // Told under the branch before anything is typed, as a text for one already open would be typed for
+  // nothing. Everything the dialog needs is read at once, so it waits on the slowest alone.
   const typed = again?.typed;
   const from = typed?.from ?? state.head;
   const [read, askable, { git }] = await Promise.all([readSource(ref, from), window.tet.agents.askable(), window.tet.settings.get()]);
@@ -394,7 +390,7 @@ async function askChangeRequest(
   if (created) {
     const { number, url } = created;
     opened?.(number);
-    // It stands either way, so what did not follow is told beside it.
+    // The request stands either way, so what did not follow is told beside it.
     const missed = [
       created.assignError === undefined ? undefined : `Could not assign it: ${created.assignError}.`,
       created.reviewError === undefined ? undefined : `Could not ask for a review: ${created.reviewError}.`,

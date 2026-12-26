@@ -19,7 +19,7 @@ import { focusEditor } from "../editor/editor-views";
 interface PaneProps {
   at: ProjectRef;
   paneId: PaneId;
-  /** This pane's tabs, mounted all, the active one shown. */
+  /** All mounted, the active one shown. */
   tabs: PaneTab[];
   activeTabId: string | null;
   agents: AgentInfo[];
@@ -36,7 +36,7 @@ interface PaneProps {
   terminalActions: (terminal: TabDescriptor) => TerminalActions;
   /**
    * Pixels: one of the two for a sash-sized pane, neither for the filling one. Numbers, not a
-   * style object, so the memo sees an unchanged size as the same prop.
+   * style object, for the memo.
    */
   width?: number;
   height?: number;
@@ -51,16 +51,15 @@ interface PaneProps {
   onDropTracked: (paneId: PaneId, tracked: TrackedRef) => void;
 }
 
-/** A drag's pointer over a pane. `noZone`: it frames the pane alone, whatever snap zone lies under
- *  it: what a terminal takes. */
+/** A drag's pointer over a pane. `noZone`: a terminal takes the drop, so it frames the pane alone,
+ *  whatever snap zone lies under it. */
 export interface DragPosition {
   x: number;
   y: number;
   noZone: boolean;
 }
 
-/** One pane of a `TabArea`: the tab it shows, dragged by its bar to another pane or a snap zone, and
- *  what is dropped on it. */
+/** One pane of a `TabArea`: the tab it shows, and what is dropped on it. */
 export const Pane = memo(function Pane({
   at,
   paneId,
@@ -87,7 +86,7 @@ export const Pane = memo(function Pane({
   const terminal = shownKind?.kind === "terminal" ? shownKind.tab : undefined;
   /** Whether a drag is the shown tab's, by its bar: whatever else a tab holds bubbles here too. */
   const isBarDrag = (event: DragEvent): boolean => (event.target as Element).classList.contains("editor-bar");
-  /** Whether a press is on the shown tab's bar, but on none of its buttons, which act on it themselves. */
+  /** Whether a press is on the shown tab's bar, but on none of its buttons. */
   const isBarPress = (event: MouseEvent): boolean => {
     const target = event.target as Element;
     return target.closest(".editor-bar") !== null && target.closest("button") === null;
@@ -98,7 +97,7 @@ export const Pane = memo(function Pane({
       style={width !== undefined ? { width } : height !== undefined ? { height } : undefined}
       // Capture: xterm's mousedown calls stopPropagation() once a TUI turns on mouse tracking.
       onMouseDownCapture={focusHere}
-      // Keeps the terminal or editor focused across a right-click on the bar, as a tab's row does.
+      // Keeps the terminal or editor focused across a right-click on the bar.
       onMouseDown={(event) => {
         if (event.button === 2 && isBarPress(event)) {
           event.preventDefault();

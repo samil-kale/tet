@@ -4,7 +4,7 @@ import { CommentIcon, QuestionIcon, TabErrorIcon, SpinnerIcon } from "./icons";
 /** What a tab shows on itself and on its project row ("Turns and tab marks" in AGENTS.md). */
 export type TabMarkKind = NoticeMark | "working" | "error";
 
-/** A session's mark; which one wins where several hold is the site's to rank. */
+/** Which mark wins where several hold is the site's to rank. */
 export function TabMark({ kind, className }: { kind: TabMarkKind; className?: string }) {
   const classes = [className, "tab-mark", `tab-mark-${kind}`].filter(Boolean).join(" ");
   switch (kind) {

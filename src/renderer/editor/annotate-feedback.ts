@@ -1,19 +1,19 @@
 import type { IRange } from "monaco-editor";
 import { feedbackLine } from "../ui/annotate/annotation";
 
-/** What annotated files keep and say, apart from monaco: pure, so a test needs no editor. */
+/** Apart from monaco, so a test needs no editor. */
 
 export interface FileAnnotation {
   /** Identity across removals; the number a view shows is the position in the list. */
   id: number;
-  /** Repository-relative path of its file. */
+  /** Repository-relative. */
   path: string;
   /** The marked text as `plainText` has it. */
   text: string;
   comment: string;
   /** Where the text stands in the file, or last stood. */
   range: IRange;
-  /** The text stands in the file no longer: it shows no more, and stays in the list. */
+  /** The text is no longer in the file: it is not marked, but stays in the list. */
   gone: boolean;
   /** The text is what a change removed from the file; `range` is empty, where it stood. */
   removed?: boolean;
@@ -105,8 +105,8 @@ export function rangeContains(range: IRange, line: number, column: number): bool
   return line !== range.endLineNumber || column < range.endColumn;
 }
 
-/** Where the agent finds an annotation's text, and what says it: its first line, for the rest stands
- *  there; all of it where it stands there no longer. */
+/** Where the agent finds an annotation's text, and its first line, as the rest stands there; all of
+ *  it where it stands there no longer. */
 function quotedPlace({ path, range, text, gone, removed }: FileAnnotation): string {
   if (gone || removed) {
     return `${path} (${removed ? "removed" : "text changed"}) "${text.replace(/\s+/g, " ").trim()}"`;

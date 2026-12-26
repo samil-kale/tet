@@ -31,8 +31,7 @@ import { TERMINAL_STATUSES, type InspectedTab, type TabDescriptor, type LinkedSe
  * The control channel's wire contract, shared by `src/main/ctl/ctl-server.ts` and
  * `src/cli/tet-ctl.ts`. No electron or node imports: the CLI is bundled on its own.
  *
- * One HTTP POST per connection: JSON in, JSON out, connection closed. No ids, no pipelining — one
- * CLI process per invocation.
+ * One HTTP POST per connection: JSON in, JSON out, connection closed.
  */
 
 /** Set on every pty TET spawns; the CLI's whole configuration. */
@@ -58,8 +57,8 @@ export interface ControlRequest {
   token: string;
   verb: string;
   args: Record<string, unknown>;
-  /** The tab the CLI ran in, and the worktree it runs in: the default target without `--project`
-   *  or `--worktree`, and a target a verb must answer *before* acting on. */
+  /** The tab the CLI ran in and its worktree: the default target without `--project` or
+   *  `--worktree`, and a target a verb must answer *before* acting on. */
   caller: { projectId?: string; worktree?: string; tabId?: string };
   /**
    * When the caller spoke, by its own clock. Turn reports are ordered by this, not by arrival: two
@@ -70,7 +69,7 @@ export interface ControlRequest {
 
 export type ControlResponse = { ok: true; result: unknown } | { ok: false; error: { code: ControlErrorCode; message: string } };
 
-/** The groups `tet-ctl help` lists its verbs under, in that order; each as `help <group>` takes it. */
+/** The groups `tet-ctl help` lists its verbs under, in that order. */
 export const CONTROL_GROUPS = [
   "app",
   "settings",
@@ -100,28 +99,28 @@ export interface ControlVerb {
   /** The flags the verb reads, absent for none: the CLI refuses any other, which would be ignored
    *  while the caller counts on it. */
   flags?: readonly ControlFlag[];
-  /** The group `tet-ctl help` lists the verb under; within one, the order is this list's.
-   *  Absent only on an unlisted verb. */
+  /** The group `tet-ctl help` lists the verb under, in this list's order. Absent only on an
+   *  unlisted verb. */
   group?: ControlGroup;
-  /** Left out of `tet-ctl help`: whoever reads that output is already running `help`, and `hook`
-   *  is plumbing an agent's own hook command calls. */
+  /** Left out of `tet-ctl help`: `help` itself, and `hook`, which only an agent's own hook command
+   *  calls. */
   unlisted?: true;
   /**
    * What a caller running in an sbx sandbox may do; absent means refused, so a new verb is closed to
    * it until decided. `ownRef` answers only for the caller's own repository or worktree, the one its
    * sandbox mounts; `ownProject` for its project's repository and every worktree: the worktree verbs,
-   * and the tab verbs, which reach there only tabs running in a sandbox (CallerSide.reachesTab); `any`
-   * as far as from a host tab (HOST_SIDE.reach). The sandbox is the organization's policy: a verb that
-   * starts a process on this machine, or reads outside the project it mounts, would walk around it, so
-   * what acts on this machine (its settings, projects, environment, the SBX settings but `sbx-get` and
-   * `sbx-set-environment`, a saved command, restarting TET) stays refused.
+   * and the tab verbs, which reach there only tabs running in a sandbox (CallerSide.reachesTab);
+   * `any` as far as from a host tab (HOST_SIDE.reach). The sandbox is the organization's policy: a
+   * verb that starts a process on this machine, or reads outside the project it mounts, would walk
+   * around it, so what acts on this machine (its settings, projects, environment, the SBX settings
+   * but `sbx-get` and `sbx-set-environment`, a saved command, restarting TET) stays refused.
    */
   sandbox?: "any" | "ownRef" | "ownProject";
   /**
    * The key of the answer that names a file of the caller's project. A sandboxed caller gets it
-   * only where the file really is inside the repository: a link committed or made in the mounted
-   * repository would otherwise hand it a file of this machine. Enforced centrally, beside
-   * `sandbox`, so a new verb that gives out a file cannot leave it out.
+   * only where the file really is inside the repository: a link made in the mounted repository
+   * would otherwise hand it a file of this machine. Enforced centrally, so a new verb that gives
+   * out a file cannot leave it out.
    */
   sandboxFile?: string;
   /** The last positional takes every argument left, as a list. */
@@ -129,7 +128,7 @@ export interface ControlVerb {
   /** Stdin goes in as `args.payload` — an agent's hook payload. */
   stdin?: true;
   /**
-   * The CLI writes only `result.stdout`, verbatim, and never fails — a hook exiting non-zero can
+   * The CLI writes only `result.stdout`, verbatim, and never fails: a hook exiting non-zero can
    * hold back the prompt it reports.
    */
   stdout?: true;
@@ -215,7 +214,6 @@ export type ControlFlag = keyof typeof CONTROL_FLAGS;
 /** The flags `[TARGET]` stands for in a usage (ctl-side.ts's OWN_LIMITS). */
 const TARGET = ["project", "worktree"] as const;
 
-/** What `--color` takes a profile's color off with. */
 export const NO_COLOR = "none";
 
 /** The checkboxes of the dialog opening a change request, by their flags, each on or off. */
@@ -227,8 +225,8 @@ export const CHANGE_REQUEST_OPTION_FLAGS = {
   deleteSourceBranch: "delete-source-branch",
 } as const;
 
-/** The size `tabs-start` and `tabs-restart` give a tab no window has fitted yet: what its output is
- *  drawn for until one does, and so the size `tabs-output` reads it at. */
+/** The size `tabs-start` and `tabs-restart` give a tab no window has fitted yet, and so the size
+ *  `tabs-output` reads it at. */
 export const CONTROL_START_SIZE = { cols: 120, rows: 30 };
 
 /** What `tabs-keys` presses, as a terminal sends each key. Single keys only: a burst of text is a
@@ -327,8 +325,7 @@ const CONTROL_SETTINGS = [
   },
 ] as const satisfies readonly { keys: readonly string[]; value: string; summary: string }[];
 
-/** A key `settings-set` takes: the server's setters are keyed by it, so one without a setter does not
- *  compile. */
+/** The server's setters are keyed by it, so a key without one does not compile. */
 export type ControlSettingKey = (typeof CONTROL_SETTINGS)[number]["keys"][number];
 
 const VERBS = [
@@ -1456,8 +1453,7 @@ const VERBS = [
     sandbox: "ownRef",
   },
   // Every notice, from a sandbox too: a notice names no repository or worktree to narrow it to, and
-  // among them are those a sandboxed tab's own start raised (the tet.json rows it could not apply,
-  // sbxProblemNotices).
+  // among them are those a sandboxed tab's own start raised (sbxProblemNotices).
   {
     verb: "notices-list",
     group: "notices",
@@ -1488,12 +1484,11 @@ const VERBS = [
   },
 ] as const satisfies readonly ControlVerb[];
 
-/** Every verb with its `tet-ctl help` line. The CLI answers `help` itself; the server refuses
- *  anything else not listed as `unknown_verb`. */
+/** The CLI answers `help` itself; the server refuses anything not listed as `unknown_verb`. */
 export const CONTROL_VERBS: readonly ControlVerb[] = VERBS;
 
-/** A verb's name: the server's handlers are keyed by it, so a verb without one, or a handler
- *  without a verb, does not compile. */
+/** The server's handlers are keyed by it, so a verb without one, or a handler without a verb, does
+ *  not compile. */
 export type ControlVerbName = (typeof VERBS)[number]["verb"];
 
 export const HELP_VERB = "help";
@@ -1502,32 +1497,31 @@ export const HELP_VERB = "help";
 type EveryVerb<T extends Record<Exclude<ControlVerbName, typeof HELP_VERB>, unknown> & Record<Exclude<keyof T, ControlVerbName>, never>> =
   T;
 
-/** `settings-set`'s answer: whether the change waits for a restart to show. */
+/** Whether the change waits for a restart to show. */
 interface SettingSaved {
   saved: true;
   restartRequired: boolean;
 }
 
-/** What an environment verb answers of the variables it saved: they reach only tabs started afterwards,
- *  and one naming an agent's folder waits for its profile to be applied, or TET's restart. */
+/** The variables saved reach only tabs started afterwards, and one naming an agent's folder waits for
+ *  its profile to be applied, or TET's restart. */
 interface VariablesSaved {
   restartRequired: boolean;
   appRestartRequired: boolean;
 }
 
-/** An SBX Settings verb's answer, beside what of it this machine could not apply. */
+/** An SBX Settings verb's answer, with what this machine could not apply. */
 interface SbxSaved extends SettingSaved {
   notApplied?: SbxProblems;
 }
 
-/** A session linked to an issue or change request, as `issues-session` and `change-requests-session`
- *  answer it: its repository or worktree by name. */
+/** A session linked to an issue or change request, its repository or worktree by name. */
 type ControlLinkedSession = Omit<LinkedSession, "ref"> | null;
 
 /**
  * What each verb answers, as `ControlResponse.result`: the JSON an agent reads off `tet-ctl`, held
- * by the server's handlers (ctl-verb.ts's `Handlers`), so an answer that changes its shape does not
- * compile until it is changed here too. `help` is the CLI's own.
+ * by the server's handlers (ctl-verb.ts's `Handlers`), so an answer that changes its shape does
+ * not compile until it is changed here too. `help` is the CLI's own.
  */
 export type ControlResults = EveryVerb<{
   version: { version: string; pid: number };
@@ -1681,7 +1675,7 @@ export const EXIT_CODES = {
   timeout: 4,
 } as const;
 
-/** The exit code of each refusal; everything the caller could correct is `usage`. */
+/** Everything the caller could correct is `usage`. */
 export const ERROR_EXIT_CODES: Record<ControlErrorCode, number> = {
   unauthorized: EXIT_CODES.unauthorized,
   internal: EXIT_CODES.internal,

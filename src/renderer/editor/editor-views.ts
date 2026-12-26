@@ -27,35 +27,35 @@ import { inWorkingTree, MARKDOWN_PREVIEW_MODES, openFile } from "./editor-tab";
 import { editorFontFamily } from "../themes/theme-colors";
 
 /**
- * Each editor tab's editor, outside React like the xterms (`terminal-views.ts`): monaco's
- * element, the diff editor and the file, one set per tab (`editor-tab.ts`), and a Markdown file's
- * preview beside it. The elements follow a tab moved between panes, so an edit survives the move,
- * where React would rebuild the editor.
+ * Each editor tab's editor, outside React like the xterms (`terminal-views.ts`): monaco's element,
+ * the diff editor and the file, one set per tab (`editor-tab.ts`), and a Markdown file's preview
+ * beside it. The elements follow a tab moved between panes, so an edit survives the move, where
+ * React would rebuild the editor.
  *
  * A tab holds two editors, as VS Code has two editor kinds: monaco's diff editor against HEAD, and
- * a plain one for the file alone (`showDiff`). Both are made on the same modified model, so the
- * edit, its undo stack and the dirty mark carry over; each is built the first time its side is
- * shown, and the one off screen keeps its box (`applyMode`).
+ * a plain one for the file alone (`showDiff`). Both share the modified model, so the edit, its
+ * undo stack and the dirty mark carry over; each is built the first time its side is shown, and
+ * the one off screen keeps its box (`applyMode`).
  */
 
 /** Typing re-renders the Markdown preview once it pauses: each render parses, sanitizes and colors
  *  the whole file. */
 const MARKDOWN_PREVIEW_RENDER_DELAY_MS = 150;
-/** How long a scroll one side drove is expected to echo back from the other, which must not then
- *  drive it again. */
+/** How long a scroll one side drove may echo back from the other, which must not then drive it
+ *  again. */
 const SCROLL_ECHO_MS = 150;
-/** A render while typing shows only images already loaded; a new source, likely half typed
- *  (`https://exa`), is asked for once typing has stopped this long. */
+/** A render while typing shows only images already loaded; a new source, likely half typed, is
+ *  asked for once typing has stopped this long. */
 const MARKDOWN_PREVIEW_IMAGE_DELAY_MS = 1000;
 
 /**
- * How a Markdown file opens: the last answer the user gave, for every tab and the next start. A
- * layout key, like the Markdown preview's width (`markdown-preview`, a key of its own): where the
- * preview shows describes the window, not a repository.
+ * How a Markdown file opens: the user's last answer, for every tab and the next start. A layout
+ * key, like the Markdown preview's width (`markdown-preview`): it describes the window, not a
+ * repository.
  */
 const markdownPreviewByDefault = layoutChoice("markdown-preview.mode", MARKDOWN_PREVIEW_MODES, "off");
-/** Whether a diff opens side by side, and with its unchanged regions collapsed: as the Markdown
- *  preview's, the last answer, for every tab and the next start. */
+/** Whether a diff opens side by side, and with its unchanged regions collapsed: the last answer, as
+ *  the Markdown preview's. */
 const diffDefaults = {
   sideBySide: layoutFlag("diff.side-by-side"),
   unchangedCollapsed: layoutFlag("diff.unchanged-collapsed"),
@@ -78,12 +78,11 @@ export interface EditorSnapshot {
   dirty: boolean;
   /** The tab the next file replaces — until kept, which the first edit does (VS Code). */
   preview: boolean;
-  /** The file against HEAD in the diff editor; off shows it in the plain one (`showDiff`). What
-   *  is on screen is `diffShown`. */
+  /** The file against HEAD in the diff editor; off shows it in the plain one (`showDiff`). What is
+   *  on screen is `diffShown`. */
   diff: boolean;
   /** The rendered file beside the editor (VS Code's "Open Preview to the Side") or alone, for a
-   *  Markdown file. As the user last left it, the next Markdown file included
-   *  (`markdownPreviewByDefault`). */
+   *  Markdown file, as the user last left it (`markdownPreviewByDefault`). */
   markdownPreview: MarkdownPreviewMode;
   /** The diff in two columns instead of one (`setDiffOption`), as the user last left it. */
   sideBySide: boolean;
@@ -102,20 +101,20 @@ export interface EditorSnapshot {
 
 type DiffState = Pick<EditorSnapshot, "diff" | "file" | "dirty">;
 
-/** The file differs from HEAD: it has a HEAD side (`FileContent.head`), or unsaved edits. */
+/** It has a HEAD side (`FileContent.head`), or unsaved edits. */
 export function hasChanges({ file, dirty }: Pick<EditorSnapshot, "file" | "dirty">): boolean {
   return Boolean(file?.head) || dirty;
 }
 
-/** The diff on screen: switched on, and the file has changes. Without any the plain editor shows,
- *  the switch kept, so the diff comes back once there are. */
+/** Switched on, and the file has changes. Without any the plain editor shows, the switch kept, so
+ *  the diff comes back once there are. */
 export function diffShown(snapshot: DiffState): boolean {
   return snapshot.diff && hasChanges(snapshot);
 }
 
 /** Whether a Markdown preview beside the editor is withheld: a diff shows the changes, not the
- *  result. Hidden, its toggle, shortcut and menu entry disabled, as any preview added later is. The
- *  preview's own setting stays, so it shows again once the diff is off. */
+ *  result. Its toggle, shortcut and menu entry are then disabled, as must be any preview added
+ *  later. The preview's own setting stays, so it shows again once the diff is off. */
 export function previewWithheld(snapshot: DiffState): boolean {
   return diffShown(snapshot);
 }
@@ -130,7 +129,7 @@ interface MarkdownPreviewView {
   /** In the scroller's shadow root; what a render replaces. */
   body: HTMLDivElement;
   /** The images the file shows, by repository path or URL, until the file or its version changes.
-   *  A source that loaded nothing is not kept: it may be there next time. */
+   *  One that loaded nothing is not kept: it may be there next time. */
   images: Map<string, Promise<string | undefined>>;
   /** Its last render's code blocks, handed to the next (`ColoredBlocks`). */
   colored: ColoredBlocks;
@@ -160,7 +159,7 @@ export interface EditorView {
   buildingDiff: Promise<MonacoEditor.IStandaloneDiffEditor | null> | null;
   buildingPlain: Promise<MonacoEditor.IStandaloneCodeEditor | null> | null;
   models: { original: MonacoEditor.ITextModel; modified: MonacoEditor.ITextModel } | null;
-  /** The modified model's version at the last load or save; anything else is dirty. */
+  /** The modified model's version at the last load or save; any other is dirty. */
   savedVersionId: number;
   /** An outside change is being folded in: its content event is no edit. */
   reloading: boolean;
@@ -196,7 +195,7 @@ export interface EditorView {
 /** By tab id. */
 const views = new Map<string, EditorView>();
 
-/** The view of tab `tabId`, for the actions of an issue's or change request's tab (tracked/tracked-views.ts). */
+/** The view of tab `tabId`, for the actions in tracked/tracked-views.ts. */
 export function viewOf(tabId: string): EditorView | undefined {
   return views.get(tabId);
 }
@@ -288,7 +287,7 @@ function setModels(view: EditorView, models: EditorView["models"]): void {
 }
 
 /** Selects the match a search result opened the file at, once its model is in an editor. Centred
- *  only where it is off screen, as monaco goes to a find match. */
+ *  only where it is off screen, as monaco does for a find match. */
 function applyReveal(view: EditorView): void {
   const reveal = view.pendingReveal;
   const editor = activeEditor(view);
@@ -317,8 +316,8 @@ function applyViewState(view: EditorView): void {
   editor.restoreViewState(state);
 }
 
-/** What a restart brings back of the tab (`EditorEntry`), off its snapshot; its cursor, scroll and
- *  folds the editor's own, or what it was restored with and has yet to show. */
+/** What a restart brings back of the tab; its view state is the editor's own, or the one it was
+ *  restored with and has yet to show. */
 export function editorEntry(tabId: string): EditorEntry | undefined {
   const view = views.get(tabId);
   if (!view) {
@@ -344,7 +343,7 @@ function setReadOnly(view: EditorView, readOnly: boolean): void {
   view.plainEditor?.updateOptions({ readOnly });
 }
 
-/** Switches the tab's diff on or off (`diffShown` says whether it is on screen). */
+/** `diffShown` says whether the diff is then on screen. */
 export function showDiff(tabId: string, shown: boolean): void {
   const view = views.get(tabId);
   if (view && view.snapshot.diff !== shown) {
@@ -354,14 +353,14 @@ export function showDiff(tabId: string, shown: boolean): void {
 
 /**
  * Moves the tab between the diff editor and the plain one once `diffShown` flipped, carrying the
- * cursor and the scroll over from `leaving`. The models stay as they are, HEAD's included, so
- * switching back shows the diff against a HEAD kept current meanwhile (`setEditorVersion`).
+ * cursor and the scroll over from `leaving`. The models stay, HEAD's included, which
+ * `setEditorVersion` keeps current meanwhile.
  */
 function switchEditor(view: EditorView, leaving: MonacoEditor.IStandaloneCodeEditor | null): void {
   const shown = diffShown(view.snapshot);
   const state = leaving?.saveViewState() ?? null;
   const focused = leaving?.hasTextFocus() ?? false;
-  // Shown once the other editor is there, or the switch would uncover an empty frame while it builds.
+  // Shown only once the other editor is there, or an empty frame would show while it builds.
   void ensureEditor(view).then((built) => {
     if (disposed(view) || !built || diffShown(view.snapshot) !== shown) {
       return;
@@ -378,9 +377,9 @@ function switchEditor(view: EditorView, leaving: MonacoEditor.IStandaloneCodeEdi
 }
 
 /**
- * Shows the tab's Markdown file as `mode` says; a file of another kind has no preview. The answer
- * is the default every Markdown file opened afterwards takes. A tab withholding its preview
- * (`previewWithheld`) takes no answer.
+ * Shows the tab's Markdown file as `mode` says, which becomes the default for every Markdown file
+ * opened afterwards. No effect on a file of another kind or while the preview is withheld
+ * (`previewWithheld`).
  */
 export function showMarkdownPreview(tabId: string, mode: MarkdownPreviewMode): void {
   const view = views.get(tabId);
@@ -401,14 +400,12 @@ export function openMarkdownPreview(tabId: string): void {
   }
 }
 
-/** The diff editor laid out as the tab's snapshot says. */
 function applyDiffOptions(view: EditorView): void {
   const { sideBySide, unchangedCollapsed } = view.snapshot;
   view.diffEditor?.updateOptions({ renderSideBySide: sideBySide, hideUnchangedRegions: { enabled: unchangedCollapsed } });
 }
 
-/** Lays the tab's diff out side by side or inline, its unchanged regions collapsed or expanded; the
- *  answer is the default every diff opened afterwards takes. */
+/** Sets how the tab's diff is laid out, which becomes the default for every diff opened afterwards. */
 export function setDiffOption(tabId: string, option: DiffOption, on: boolean): void {
   const view = views.get(tabId);
   if (!view) {
@@ -424,13 +421,14 @@ export function getEditorSnapshot(tabId: string): EditorSnapshot {
 }
 
 /** Whether opening `path` with its Markdown preview would land in a tab withholding it: one opened with
- *  its diff if `diff`, else the tab already showing it with its own. */
+ *  its diff if `diff`, else the tab already showing it. */
 export function previewWithheldAt(ref: ProjectRef, path: string, diff: boolean): boolean {
   const open = refViews(ref).find((view) => view.snapshot.path === path && inWorkingTree(view.snapshot));
   return diff || (open ? previewWithheld(open.snapshot) : false);
 }
 
-/** Whether a tab of the repository or worktree holds unsaved edits to one of the working tree's files. */
+/** Whether a tab of the repository or worktree holds unsaved edits to one of these files of the working
+ *  tree. */
 export function hasUnsaved(ref: ProjectRef, paths: readonly string[]): boolean {
   return refViews(ref).some(({ snapshot }) => snapshot.dirty && inWorkingTree(snapshot) && paths.includes(snapshot.path));
 }
@@ -440,7 +438,6 @@ function refViews(ref: ProjectRef): EditorView[] {
   return [...views.values()].filter((view) => refKeyOf(view.ref) === refKey);
 }
 
-/** The repository's or worktree's preview tab, if it has one. */
 export function previewEditorTab(ref: ProjectRef): string | undefined {
   return refViews(ref).find((view) => view.snapshot.preview)?.tabId;
 }
@@ -489,7 +486,7 @@ function report(view: EditorView): void {
   });
 }
 
-/** "Keep Open": the tab is no longer the one the next file replaces. */
+/** "Keep Open": the next file no longer replaces the tab. */
 export function keepEditor(tabId: string): void {
   const view = views.get(tabId);
   if (view?.snapshot.preview) {
@@ -498,8 +495,8 @@ export function keepEditor(tabId: string): void {
 }
 
 /** A box of tab `tabId`'s issue, change request or contact (`key`, one per box) holds text not yet
- *  sent, or no longer. While any does, the tab is dirty, so asked before it goes, and kept, as a file's
- *  first edit keeps it: a preview tab's reuse would drop the text. */
+ *  sent, or no longer. While any does, the tab is dirty, so asked before it goes, and kept: a preview
+ *  tab's reuse would drop the text. */
 export function setTrackedDraft(tabId: string, key: string, drafting: boolean): void {
   const view = views.get(tabId);
   if (!view || (view.snapshot.tracked === undefined && view.snapshot.contact === undefined)) {
@@ -528,11 +525,10 @@ export function editorContent(tabId: string): string | undefined {
 }
 
 /**
- * Reads `path` afresh into the tab, making its editor on the first call, on the side and with the
- * preview `how` asks for, selecting its match once the text is there (`openEditor`,
- * use-editor-opening.ts). `preview` is whether the tab is the project's preview tab, which is
- * `openEditor`'s to decide. The caller has made sure nothing unsaved is lost, and calls this
- * before the tab is drawn, whose host attaches the element made here.
+ * Reads `path` afresh into the tab, making its editor on the first call, as `how` asks. `preview`,
+ * whether the tab is the project's preview tab, is decided by the caller (`openEditor`,
+ * use-editor-opening.ts), which has made sure nothing unsaved is lost and calls this before the
+ * tab is drawn, whose host attaches the element made here.
  */
 export function openEditorFile(ref: ProjectRef, tabId: string, path: string, preview: boolean, how: OpenEditor): void {
   const { commit, tracked, contact, diff } = how.restored ?? how;
@@ -566,7 +562,8 @@ export function openEditorFile(ref: ProjectRef, tabId: string, path: string, pre
     };
     views.set(tabId, view);
   }
-  // "Open Markdown Preview" is the same answer as the toggle, whether or not the file was already open.
+  // "Open Markdown Preview" sets the default as the toggle does, whether or not the file was already
+  // open.
   if (how.markdownPreview === true && isMarkdown(path)) {
     if (markdownPreviewByDefault.get() === "off") {
       markdownPreviewByDefault.set("side");
@@ -581,7 +578,6 @@ export function openEditorFile(ref: ProjectRef, tabId: string, path: string, pre
   view.onDisk = undefined;
   view.trackedDrafts?.clear();
   view.pendingReveal = how.reveal;
-  // monaco's own shape, as `editorEntry` gave it.
   view.pendingViewState = how.restored?.viewState as MonacoEditor.ICodeEditorViewState | undefined;
   publish(view, {
     path,
@@ -601,7 +597,7 @@ export function openEditorFile(ref: ProjectRef, tabId: string, path: string, pre
     unchangedCollapsed: diffDefaults.unchangedCollapsed.get(),
   });
   applyMode(view);
-  // The diff editor is the tab's for every file it opens.
+  // The diff editor stays the tab's for every file it opens.
   applyDiffOptions(view);
   const current = view;
   const read =
@@ -635,8 +631,8 @@ export function openEditorFile(ref: ProjectRef, tabId: string, path: string, pre
   });
 }
 
-/** A commit's file as the editor tab holds a file: the commit's text with the parent's as its
- *  original, so the diff and the placeholders for images and binaries work unchanged. */
+/** A commit's file as the editor tab holds a file: the parent's text as its original, so the diff
+ *  and the placeholders for images and binaries work unchanged. */
 async function readCommitFile(ref: ProjectRef, path: string, commit: CommitSide): Promise<FileContent> {
   const { original, modified } = await window.tet.repository.readCommitFile(ref, commit.sha, commit.parent, path, commit.origPath);
   return {
@@ -669,10 +665,9 @@ async function readTrackedFile(view: EditorView, seq: number, path: string, trac
 
 /**
  * Folds outside changes into the open file on a HEAD or status change. The edited side only while
- * clean, in place so undo and cursor survive — a dirty tab keeps the read as `onDisk`; HEAD's side
- * always, since a commit or checkout moves what the marks are against. The first report after an
- * open is the baseline. A file that failed to read is read again, so a tab opened before its file
- * existed recovers.
+ * clean — a dirty tab keeps the read as `onDisk`; HEAD's side always, since a commit or checkout
+ * moves what the marks are against. The first report after an open is the baseline. A file that
+ * failed to read is read again, so a tab opened before its file existed recovers.
  */
 export function setEditorVersion(tabId: string, version: string): void {
   const view = views.get(tabId);
@@ -694,7 +689,7 @@ export function setEditorVersion(tabId: string, version: string): void {
     return;
   }
   view.version = version;
-  // A pull or checkout may have changed the images too, and the text may not have.
+  // A pull or checkout may have changed the images without the text.
   view.markdownView?.images.clear();
   renderMarkdownPreview(view, 0);
   const seq = view.readSeq;
@@ -707,10 +702,10 @@ export function setEditorVersion(tabId: string, version: string): void {
     if (!held) {
       return;
     }
-    // No HEAD side means its own original — after a commit, so the marks go.
+    // No HEAD side means its own original, so the marks go after a commit.
     const original = result.head?.content ?? result.content;
     if (view.models && view.models.original.getValue() !== original) {
-      // Same text again would make the worker recompute an identical diff, on every refresh.
+      // Setting the same text would make the worker recompute the diff on every refresh.
       view.models.original.setValue(original);
     }
     if (view.snapshot.dirty || view.saves !== saves || (result.mtimeMs === held.mtimeMs && !held.error)) {
@@ -726,7 +721,7 @@ export function setEditorVersion(tabId: string, version: string): void {
   });
 }
 
-/** A read of the file taken into a clean tab: in place so undo and cursor survive, or as a new
+/** Takes a read of the file into a clean tab: in place so undo and cursor survive, or as a new
  *  generation where the kind changed or the models are still building. */
 function foldIn(view: EditorView, result: FileContent): void {
   view.onDisk = undefined;
@@ -737,11 +732,11 @@ function foldIn(view: EditorView, result: FileContent): void {
   } else if (view.models) {
     const model = view.models.modified;
     // monaco strips a BOM only when building a buffer: pushed as an edit it becomes text, and the
-    // save writes it twice. A BOM that came or went on disk needs a new buffer.
+    // save writes it twice. So a BOM that came or went on disk needs a new buffer.
     const bom = result.content.startsWith("\uFEFF");
     const modelBom = model.getValueLength(undefined, true) !== model.getValueLength();
-    // Monaco reports the change synchronously, before the new version is saved: read as an edit,
-    // it would keep a preview tab.
+    // Monaco reports the change synchronously, before the new version is saved: read as an edit, it
+    // would keep a preview tab.
     view.reloading = true;
     try {
       if (bom === modelBom) {
@@ -754,7 +749,7 @@ function foldIn(view: EditorView, result: FileContent): void {
       view.reloading = false;
     }
     view.savedVersionId = model.getAlternativeVersionId();
-    // As in `showText`: deleted under the tab means read-only, restored means editable.
+    // Deleted under the tab means read-only, restored means editable.
     setReadOnly(view, isReadOnly(result));
     publish(view, { dirty: false });
   } else {
@@ -764,7 +759,7 @@ function foldIn(view: EditorView, result: FileContent): void {
 }
 
 /** VS Code's "Create File" for a tab whose file is not there (`FileContent.notFound`): an empty
- *  one, opened afresh in the same tab, kept. */
+ *  one, opened in the same tab, kept. */
 export async function createMissingFile(tabId: string): Promise<void> {
   const view = views.get(tabId);
   if (!view?.snapshot.file?.notFound) {
@@ -799,10 +794,9 @@ export async function saveEditorFile(tabId: string): Promise<void> {
   if (stale(view, seq)) {
     return;
   }
-  // Changed on disk meanwhile (an agent wrote it): overwritten only once asked — the other version
-  // is gone then — and one deleted there made anew only once asked. With another question up, told
-  // instead. Not saving while asked: the bar shows TET working, never TET waiting on the user
-  // (run-action.ts's runWithFollowUp).
+  // Changed or deleted on disk meanwhile: overwritten or made anew only once asked, as the other
+  // version is then gone. With another question up, a notice instead. Not `saving` while asked: the
+  // bar shows TET working, never TET waiting on the user (run-action.ts's runWithFollowUp).
   if (!result.ok && result.diskMtimeMs !== undefined) {
     publish(view, { saving: false });
     const deleted = result.diskMtimeMs === MISSING_MTIME_MS;
@@ -841,7 +835,7 @@ export async function saveEditorFile(tabId: string): Promise<void> {
   view.saves++;
   view.onDisk = undefined;
   const held = view.snapshot.file;
-  // An unchanged file saved with edits differs from HEAD before the next report says so: its own
+  // A file unchanged until this save differs from HEAD before the next report says so: its own
   // original is HEAD's, so the diff stays on screen meanwhile.
   const original = view.models?.original.getValue();
   const head =
@@ -855,8 +849,8 @@ export async function saveEditorFile(tabId: string): Promise<void> {
 }
 
 /**
- * Asks before losing edits that haven't reached disk; true when there are none. One question for
- * all of them: `Dialog.tsx` answers a second question as cancelled while one is up.
+ * Asks before losing unsaved edits; true when there are none. One question for all of them:
+ * `Dialog.tsx` answers a second question as cancelled while one is up.
  */
 export async function canDiscardEdits(tabIds: string[]): Promise<boolean> {
   const paths = tabIds
@@ -873,7 +867,6 @@ export async function canDiscardEdits(tabIds: string[]): Promise<boolean> {
   });
 }
 
-/** `canDiscardEdits` over every editor tab of the repositories and worktrees. */
 export function canDiscardRefEdits(...refs: ProjectRef[]): Promise<boolean> {
   return canDiscardEdits(refs.flatMap((ref) => refViews(ref).map((view) => view.tabId)));
 }
@@ -965,9 +958,9 @@ async function showText(view: EditorView, seq: number, file: FileContent): Promi
     return;
   }
   // One model per URI or monaco throws; the repository or worktree is the authority, as two can
-  // show one path. Within a repository or worktree a path is open in one tab at most
-  // (use-editor-opening.ts's openEditor), and the previous models are cleared before the next open.
-  // A commit's file lies under its sha, its own models beside the working tree's.
+  // show one path. Within one a path is open in one tab at most (use-editor-opening.ts's
+  // openEditor), and the previous models are cleared before the next open. A commit's file lies
+  // under its sha, beside the working tree's.
   const commit = view.snapshot.commit;
   const uri = (scheme: string): ReturnType<typeof monaco.Uri.from> =>
     monaco.Uri.from({ scheme, authority: refKeyOf(view.ref), path: `/${commit ? `${commit.sha}/` : ""}${file.path}` });
@@ -987,11 +980,11 @@ async function showText(view: EditorView, seq: number, file: FileContent): Promi
     }
     const dirty = models.modified.getAlternativeVersionId() !== view.savedVersionId;
     if (dirty !== view.snapshot.dirty) {
-      // An edit keeps a preview, in the same step: nothing can replace the tab in between.
+      // In the same step: nothing can replace the tab before the edit keeps it.
       publish(view, { dirty, preview: view.snapshot.preview && !dirty });
     }
-    // Undone to clean over a file that changed on disk meanwhile: what a clean tab would have
-    // shown. After this event, as monaco is still inside the edit.
+    // Undone to clean over a file that changed on disk meanwhile: shown as a clean tab would have.
+    // After this event, as monaco is still inside the edit.
     const onDisk = view.onDisk;
     if (!dirty && onDisk) {
       queueMicrotask(() => {
@@ -1016,9 +1009,9 @@ async function showText(view: EditorView, seq: number, file: FileContent): Promi
 
 function makeMarkdownPreview(view: EditorView): MarkdownPreviewView {
   const { scroller, body } = createMarkdownPreview();
-  // Every link is taken here. A path goes where a ctrl-clicked one in a terminal does, a Markdown
-  // file with its Markdown preview; a URL to main, which opens only web and mail links. Main keeps the
-  // window from following anything itself.
+  // Every link is taken here, as main keeps the window from following any. A path goes where a
+  // ctrl-clicked one in a terminal does, a Markdown file with its preview; a URL to main, which opens
+  // only web and mail links.
   scroller.addEventListener("click", (event) => {
     const link = event.composedPath().find((node) => node instanceof HTMLAnchorElement);
     if (!link) {
@@ -1074,7 +1067,7 @@ function scheduleFollow(view: EditorView, side: "editor" | "preview"): void {
 /**
  * Renders the edited text into the Markdown preview after `delay`, if it is shown. A render while
  * typing (`delay` above 0) loads no new image; if it skipped one, a render that does follows once
- * typing has stopped a while.
+ * typing has stopped.
  */
 function renderMarkdownPreview(view: EditorView, delay: number): void {
   const preview = view.markdownView;
@@ -1122,7 +1115,7 @@ function renderMarkdownPreview(view: EditorView, delay: number): void {
           }
         }
       },
-      // The last render stays: a file that fails once fails on every keystroke, no notice for each.
+      // The last render stays; no notice, as it may fail on every keystroke.
       (error: unknown) => console.warn("[TET] Markdown preview failed to render:", error),
     );
   }, delay);
@@ -1139,12 +1132,13 @@ function clearMarkdownPreview(view: EditorView): void {
   }
 }
 
-/** Still the answer to the scroll the other side was given: that one must not drive it back. */
+/** A scroll that only answers the one the other side was given must not drive it back. */
 function echoing(preview: MarkdownPreviewView, side: "editor" | "preview"): boolean {
   return preview.scrolledBy !== undefined && preview.scrolledBy.side !== side && performance.now() - preview.scrolledBy.at < SCROLL_ECHO_MS;
 }
 
-/** Scrolls the Markdown preview to the editor's first visible line, the share of it scrolled past included. */
+/** Scrolls the Markdown preview to the editor's first visible line, the share of it scrolled past
+ *  included. */
 function followEditor(view: EditorView): void {
   const editor = activeEditor(view);
   const line = editor?.getVisibleRanges()[0]?.startLineNumber;
@@ -1164,7 +1158,7 @@ function followEditor(view: EditorView): void {
   scrollToLine(view.markdownView.scroller, view.markdownView.marks, line - 1 + share);
 }
 
-/** And back: the editor scrolls to the line at the top of the Markdown preview (VS Code's
+/** Scrolls the editor to the line at the top of the Markdown preview (VS Code's
  *  `scrollEditorWithPreview`). */
 function followMarkdownPreview(view: EditorView): void {
   const preview = view.markdownView;
@@ -1203,9 +1197,8 @@ async function editorSetup(view: EditorView): Promise<EditorSetup | null> {
 }
 
 /**
- * The actions, keybindings and listeners a tab's editor carries. Given a diff editor's modified
- * side, which is where its `addAction` and `addCommand` put them anyway, so the plain editor is
- * configured by the same call.
+ * The actions, keybindings and listeners a tab's editor carries. Of a diff editor it is given the
+ * modified side, which is where its `addAction` and `addCommand` put them anyway.
  */
 function configureEditor(view: EditorView, setup: EditorSetup, editor: MonacoEditor.IStandaloneCodeEditor): void {
   // Bound through the resolved keybindings below.
@@ -1230,12 +1223,12 @@ function configureEditor(view: EditorView, setup: EditorSetup, editor: MonacoEdi
     run: (instance) => void instance.getAction("actions.find")?.run(),
   });
   // Unknown combos are skipped at parse, unknown command ids silently at run. A command's keybinding
-  // is page-wide and the last registered wins, so each is scoped to this editor the way `addAction`
-  // scopes its own — the tab's other editor included, which has its own id.
+  // is page-wide and the last registered wins, so each is scoped to this editor, as `addAction`
+  // scopes its own.
   const scope = `editorId == '${editor.getId()}'`;
   for (const [combo, commandId] of Object.entries(setup.keybindings)) {
     const parsed = parseKeyCombo(setup.monaco, combo);
-    // Elsewhere Ctrl+Shift+V pastes as plain text: VS Code binds its preview for Markdown alone.
+    // Elsewhere Ctrl+Shift+V pastes as plain text, as in VS Code.
     const when = commandId === "tet.markdownPreview" ? `${scope} && editorLangId == 'markdown'` : scope;
     if (parsed !== undefined) {
       editor.addCommand(parsed, () => void editor.getAction(commandId)?.run(), when);
@@ -1244,8 +1237,8 @@ function configureEditor(view: EditorView, setup: EditorSetup, editor: MonacoEdi
 }
 
 /**
- * What both editors need once monaco has made one, in the order they need it. The file is already
- * open whenever the tab is switched from one to the other, so each starts on the models it finds.
+ * What both editors need once monaco has made one, in this order. The file may already be open, so
+ * each starts on the models it finds.
  */
 function adoptEditor(view: EditorView, setup: EditorSetup, code: MonacoEditor.IStandaloneCodeEditor): void {
   configureEditor(view, setup, code);

@@ -23,7 +23,7 @@ import { ActionLink } from "../../ui/ActionLink";
 import type { ContextMenuEntry } from "../../ui/ContextMenu";
 import { MenuButton } from "../../ui/MenuButton";
 
-/** The widest a list opened from the side column's icons gets, in px: longer names end in an ellipsis. */
+/** The widest a list opened from the side column's icons gets, in px: longer names fade out. */
 export const SIDE_MENU_MAX_WIDTH = 300;
 
 export function SideSection({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
@@ -38,10 +38,10 @@ export function SideSection({ title, action, children }: { title: string; action
   );
 }
 
-/** The session linked to the issue, change request or contact (`LinkedSession`), first in the side column: as its tab,
- *  its agent's icon and title, over the repository or worktree it is in and whether it is archived. A
- *  click brings it to the front, reopening an archived one; its button on hover takes it off `link`,
- *  named by `noun`. */
+/** The session linked to the issue, change request or contact (`LinkedSession`), first in the side
+ *  column: its agent's icon and title over the repository or worktree it is in and whether it is
+ *  archived. A click brings it to the front, reopening an archived one; its button on hover takes it off
+ *  `link`, named by `noun`. */
 export function SessionSection({ session, link, noun }: { session: LinkedSession | undefined; link: LinkRef; noun: string }) {
   return (
     <SideSection title="Session">
@@ -66,8 +66,8 @@ export function SessionSection({ session, link, noun }: { session: LinkedSession
 }
 
 /** A section of what the issue has of a list, and the list to change it from: every pick is set at
- *  once. What it has stays offered, whether or not the tracker still lists it. `several` for more
- *  than one at a time. */
+ *  once. What it has stays offered, even if the tracker no longer lists it. `several` for more than
+ *  one at a time. */
 export function PickSection({
   title,
   picked,
@@ -125,10 +125,8 @@ export function PickSection({
   );
 }
 
-/** A field that is typed rather than picked. */
 export type TypedField = Exclude<AskedField, { kind: "timelog" }>;
 
-/** What a typed field's dialog tells of what to type. */
 export const TYPING_HINTS: Record<TypedField["kind"], string> = {
   text: "Some text",
   number: "A number",
@@ -208,13 +206,11 @@ export function askField(field: AskedField, actions: TrackedActions): Promise<vo
   return field.kind === "timelog" ? askTimeEntry(edit) : askFieldValue(field, edit);
 }
 
-/** What a group's menu calls the change of one of its fields. */
 export function changeLabel(field: AskedField): string {
   return field.kind === "timelog" ? "Add Time Entry" : `Set ${field.name.toLowerCase()}`;
 }
 
-/** The bookings of time an issue has, each with its time, day, who made it and what it was for; one the
- *  viewer's rights allow is taken back after a question. */
+/** An issue's bookings of time; one the viewer's rights allow is deleted after a question. */
 export function TimeLogs({
   field,
   avatars,
@@ -251,7 +247,6 @@ export function TimeLogs({
   ));
 }
 
-/** A typed field's value in the side column, "None" where it has none. */
 export function FieldValue({ value }: { value: string | number | undefined }) {
   return <span className={value === undefined ? "tracked-none" : undefined}>{value ?? "None"}</span>;
 }
@@ -366,8 +361,7 @@ export function PickValue({
   );
 }
 
-/** One field of the issue in the side column, drawn by its kind; where it can be changed, its section
- *  offers how. */
+/** One field of the issue in the side column; where it can be changed, its section offers how. */
 export function FieldSection({ field, detail, actions }: { field: TrackedField; detail: TrackedDetail; actions: TrackedActions }) {
   switch (field.kind) {
     case "pick":

@@ -3,30 +3,29 @@ import { ChevronIcon } from "./icons";
 import { PATH_DRAG_TYPE, setDragName, type DragName } from "./row-drag";
 
 /* VS Code's indent (`workbench.tree.indent`). The chevron sits as in the branch tree's headers
- * (`.tree-header` in styles.css), not as VS Code's twistie. A file has no chevron — VS Code drops it
- * under `align-icons-and-twisties`, which Seti (file icons, no folder icons) turns on — so its file
- * icon sits where a sibling folder's chevron does, its label level with the folder's (.file-icon in
- * styles.css). */
+ *  (`.tree-header` in styles.css), not as VS Code's twistie. A file has no chevron, so its file icon
+ *  sits where a sibling folder's chevron does, its label level with the folder's (.file-icon in
+ *  styles.css), as VS Code's `align-icons-and-twisties`. */
 export const INDENT_STEP = 8;
 export const INDENT_BASE = 9;
-/** Holds a folder's chevron: the chevron's own box, `--icon-size` in styles.css. */
+/** The chevron's box, `--icon-size` in styles.css. */
 const CHEVRON_WIDTH = 14;
 const CHEVRON_GAP = 4;
-/** A match row starts a pixel past its file row's label (`INDENT_BASE` plus the chevron and its
- *  gap): the line it found gets the width the rest of the nesting would have eaten. */
+/** A match row starts a pixel past its file row's label: the line it found gets the width the rest
+ *  of the nesting would have taken. */
 export const MATCH_INDENT = INDENT_BASE + CHEVRON_WIDTH + CHEVRON_GAP + 1;
-/** A level of every other tree TET lays out itself (Branches, the Graph's finds): one column, the
- *  width a chevron, an icon or a status letter takes with its gap, so a child starts under its
- *  parent's label. */
+/** A level of every other tree TET lays out itself (Branches, the Graph's finds): the width a
+ *  chevron, an icon or a status letter takes with its gap, so a child starts under its parent's
+ *  label. */
 export const COLUMN_STEP = CHEVRON_WIDTH + CHEVRON_GAP;
 /** A level of a tree with checkboxes, as IntelliJ's: every row keeps the chevron's box, so a child's
  *  checkbox stands just past its parent's (`.tree-checkbox`'s width and margin). */
 export const CHECK_INDENT_STEP = 17;
 
 /**
- * A row of a tree or list (`.tree-row`), in the branch tree, the Explorer, Search and LOCAL
- * CHANGES alike: what leads it (`icon`: an icon, a chevron, a checkbox), its label, then what
- * trails it (`children`: counts, a folder, a branch's base). `indent` is its left padding.
+ * A row of a tree or list (`.tree-row`): what leads it (`icon`: an icon, a chevron, a checkbox),
+ * its label, then what trails it (`children`: counts, a folder, a branch's base). `indent` is its
+ * left padding.
  */
 export function TreeRow({
   icon,
@@ -51,13 +50,12 @@ export function TreeRow({
   className?: string;
   indent?: number;
   title?: string;
-  /** The row's absolute path, where it can be dragged onto a terminal, which types it as it does a
-   *  dropped file's. */
+  /** The row's absolute path, which a terminal it is dragged onto types as it does a dropped
+   *  file's. */
   dragPath?: string;
-  /** What the row names, where it can be dragged onto a terminal, which types the name. */
+  /** What the row names, which a terminal it is dragged onto types. */
   dragName?: DragName;
-  /** For a view that moves its rows by dragging them within it: a drag of this row began, and one
-   *  is held over it. */
+  /** For a view that moves its rows by dragging them within it. */
   onDragStart?: () => void;
   onDragOver?: (event: DragEvent) => void;
   onClick?: (event: MouseEvent) => void;
@@ -104,9 +102,8 @@ export function TreeRow({
 /** Whether the files under a row are checked: all, some, or none of them. */
 export type CheckState = boolean | "mixed";
 
-/** A row's checkbox, drawn as the dialogs' (`.tree-checkbox` in styles.css); "mixed" for a folder
- *  partly checked. Not an `<input>`: the row is a button. Its click stays its own, as an
- *  `IconButton`'s `isolated`. */
+/** A row's checkbox, drawn as the dialogs' (`.tree-checkbox` in styles.css). Not an `<input>`: the
+ *  row is a button. Its click stays its own, as an `IconButton`'s `isolated`. */
 export function TreeCheckbox({ checked, onToggle }: { checked: CheckState; onToggle: () => void }) {
   return (
     <span

@@ -2,7 +2,6 @@ import * as fs from "node:fs";
 import writeFileAtomic from "write-file-atomic";
 import { logError } from "./error-log";
 
-/** A parsed JSON object; an array or null is not one. */
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -12,8 +11,8 @@ export function recordOf(value: unknown): Record<string, unknown> {
   return isRecord(value) ? value : {};
 }
 
-/** One of TET's own files, parsed; undefined where there is none yet or it cannot be read — the
- *  store then starts empty, and its next save writes over it. The shape is the caller's to check. */
+/** One of TET's own files, parsed; undefined where there is none or it cannot be read: the store
+ *  then starts empty, and its next save writes over it. The caller checks the shape. */
 export function readJson(file: string): unknown {
   try {
     return JSON.parse(fs.readFileSync(file, "utf8"));
@@ -35,9 +34,9 @@ export function readRows<T>(file: string, strings: string[], accepts: (entry: Re
 }
 
 /** Writes one of TET's own files as indented JSON, renamed into place; throws when it cannot. For a
- *  store written from a Save someone waits on: its failure reaches them, in the dialog or `tet-ctl`'s
- *  answer, and the store changes its contents only once the file has them. For this account alone,
- *  as a store may hold variables and accounts in the clear. */
+ *  store written from a Save someone waits on: its failure reaches them, and the store changes its
+ *  contents only once the file has them. For this account alone, as a store may hold variables and
+ *  accounts in the clear. */
 export function writeJson(file: string, value: unknown): void {
   writeFileAtomic.sync(file, JSON.stringify(value, null, 2), { encoding: "utf8", mode: 0o600 });
 }

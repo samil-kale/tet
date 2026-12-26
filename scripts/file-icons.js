@@ -1,15 +1,14 @@
 /**
- * Generates src/renderer/lanes/files/file-icons.ts, the Explorer's file icons, and copies Seti's font
- * beside it as src/renderer/lanes/files/seti.woff:
+ * Generates src/renderer/lanes/files/file-icons.ts, the Explorer's file icons, and copies Seti's
+ * font beside it as src/renderer/lanes/files/seti.woff:
  *
  *   node scripts/file-icons.js <VS Code's resources/app>
  *
- * The icons are Seti's — VS Code's default file icon theme, read from the installation along with
- * the language each built-in extension claims a file for, since Seti maps most files by language
- * id. They are resolved the way VS Code resolves an icon theme: the file name, then each extension
- * from the longest, then the language. A file icon is a glyph of Seti's font and its color, named by
- * Seti's palette; a file Seti leaves on its default icon gets none, and a Seti grey or white is
- * an icon in its own color.
+ * The icons are Seti's, VS Code's default file icon theme, read from the installation along with the
+ * language each built-in extension claims a file for, since Seti maps most files by language id.
+ * They are resolved as VS Code does: the file name, then each extension from the longest, then the
+ * language. A file icon is a glyph of Seti's font and its color, named by Seti's palette; a file
+ * Seti leaves on its default icon gets none, and a Seti grey or white is an icon in its own color.
  *
  * Re-run it on a VS Code upgrade and read the diff.
  */
@@ -61,7 +60,7 @@ for (const dir of fs.readdirSync(extensions)) {
   }
 }
 
-/** Every extension VS Code tries for a name, longest first: `a.spec.ts` is `spec.ts`, then `ts`. */
+/** Longest first: `a.spec.ts` is `spec.ts`, then `ts`. */
 function suffixes(name) {
   const segments = name.split(".");
   return segments.slice(1).map((_, index) => segments.slice(index + 1).join("."));
@@ -99,8 +98,8 @@ function fileIconOf(name) {
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// The tables hold only what the lookup could not work out from a shorter key: an extension whose
-// icon differs from its next shorter extension's, a name whose icon differs from its extensions'.
+// The tables hold only what a shorter key does not already give: an extension whose icon differs
+// from its next shorter extension's, a name whose icon differs from its extensions'.
 const fileExtensions = new Map();
 const firstExtension = (candidates) => {
   const suffix = candidates.find((candidate) => fileExtensions.has(candidate));

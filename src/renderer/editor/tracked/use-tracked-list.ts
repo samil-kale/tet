@@ -26,10 +26,10 @@ const CHECK_MS = 15_000;
 /** Rows asked for at first, and added by each `more`. */
 const PAGE = 20;
 
-/** Typing searches the host, as the Graph's search runs — but only once the typing stops. */
+/** Typing searches the host, only once it stops. */
 const SEARCH_DELAY_MS = 300;
 
-/** How a section reads its list (`useTrackedList`): a constant of the section's, never changing. */
+/** How a section reads its list (`useTrackedList`): must be a constant of the section's. */
 export interface TrackedListSource<F extends object, T extends TrackedRow, L extends TrackedLatest, R extends TrackedListResult<T, L>> {
   /** At least `limit` from the start, or from `after` for a page more. */
   list(projectId: string, filter: F, limit: number, after?: string): Promise<R>;
@@ -41,8 +41,8 @@ export interface TrackedListSource<F extends object, T extends TrackedRow, L ext
   seen(projectId: string, seen: TrackedSeen): void;
   /** Rows came: the tabs whose one they show changed read it again. */
   changed(projectId: string, items: T[]): void;
-  /** What has the list read again: `quiet` as it follows what a tab did, whose own bar says it is
-   *  busy. Answers the unsubscribe. */
+  /** Has the list read again: `quiet` as it follows what a tab did, whose own bar says it is busy.
+   *  Answers the unsubscribe. */
   subscribe(projectId: string, reread: (quiet: boolean) => void): () => void;
 }
 
@@ -52,7 +52,7 @@ interface Read<T, R> {
   items: T[];
   /** Where the next page starts; undefined once the host has no more. */
   after: string | undefined;
-  /** How many pages were added to the first: a page more is no change the host made. */
+  /** Pages added to the first: a page more is no change the host made. */
   pages: number;
   /** The last list read from the start. */
   result: R;
@@ -67,28 +67,28 @@ export interface TrackedList<T, R> {
   total: number | undefined;
   /** The host has none under the filter, no text searched for: read, not failed. */
   empty: boolean;
-  /** What the rows were read under, for `useTrackedRows`: a filter of its own, or a page more, comes
-   *  as it is. */
+  /** What the rows were read under, for `useTrackedRows`, which shows another filter's rows, or a
+   *  page more, as they are. */
   rowsKey: { filterKey: string; pages: number } | undefined;
   /** Asks for another page; undefined while the host has no more, or a read is on its way. */
   more: (() => void) | undefined;
   options: TrackedOptions;
   busy: boolean;
   reload: () => void;
-  /** Runs a write of the section's own under its bar, answering its result: gone through, the list is
-   *  read again, the bar held until it has come. */
+  /** Runs a write of the section's own under its bar, answering its result: once gone through, the
+   *  list is read again, the bar held until it has come. */
   write: <W extends { ok: boolean }>(action: () => Promise<W>) => Promise<W>;
 }
 
 /**
- * The project's issues or change requests under `filter` whose titles hold `text`, read from the host
- * while the lane is shown: nothing is read before, and nothing again until the filter, the text or
- * what `source.subscribe` hears of changes, `reload` is called, or the host says the list is out of
- * date. It is asked on every return of the lane or the window and then every `CHECK_MS`, in one
- * request however long the list. A page is read at first, the next one after the last on each `more`,
- * and as many as shown again on every read from the start, so the rows scrolled to stay; another
- * filter or text starts over at one page. The text is sent once the typing stops. What the filters
- * offer comes once a list came, so one failure is told once. Held per project by the caller's `key`.
+ * The project's issues or change requests under `filter` whose titles hold `text`, read from the
+ * host only while the lane is shown, and again when the filter, the text or what `source.subscribe`
+ * hears of changes, `reload` is called, or the host says the list is out of date: asked on every
+ * return of the lane or the window and then every `CHECK_MS`, in one request however long the list.
+ * A page is read at first, the next one on each `more`, and as many as shown on every read from the
+ * start, so the rows scrolled to stay; another filter or text starts over at one page. The text is
+ * sent once the typing stops. What the filters offer comes once a list came, so one failure is told
+ * once. Held per project by the caller's `key`.
  */
 export function useTrackedList<F extends object, T extends TrackedRow, L extends TrackedLatest, R extends TrackedListResult<T, L>>(
   source: TrackedListSource<F, T, L, R>,
@@ -122,8 +122,8 @@ export function useTrackedList<F extends object, T extends TrackedRow, L extends
     [reload],
   );
   /** How the next read is made: "quiet" as it follows what a tab did, whose own bar says it is busy;
-   *  "unasked" as it follows the host's saying the list is out of date, a failure leaving the list as
-   *  it is and telling nothing, as nobody asked for that read. */
+   *  "unasked" as the host said the list is out of date, a failure then leaving the list as it is
+   *  without a notice. */
   const nextRead = useRef<"asked" | "quiet" | "unasked">("asked");
 
   useEffect(
@@ -224,8 +224,8 @@ export function useTrackedList<F extends object, T extends TrackedRow, L extends
     });
   }, [source, projectId, filterKey, shown, generation]);
 
-  /** Asks the host about the list shown, and reads it again where the answer differs. Nothing is told
-   *  of a failure: the next check asks again. */
+  /** Asks the host about the list shown, and reads it again where the answer differs. A failure is
+   *  not told: the next check asks again. */
   const check = useCallback(async (): Promise<void> => {
     if (checking.current || reading.current) {
       return;
@@ -253,7 +253,7 @@ export function useTrackedList<F extends object, T extends TrackedRow, L extends
     return () => window.clearInterval(timer);
   }, [shown, focused, check]);
 
-  /** The page after the rows shown, added to them; one the host moved meanwhile is shown once. */
+  /** Adds the page after the rows shown; one the host moved meanwhile is shown once. */
   const more = useCallback(() => {
     if (read?.after === undefined || reading.current) {
       return;

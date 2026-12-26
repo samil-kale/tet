@@ -4,7 +4,7 @@ import type { ProviderId, TrackedChange, TrackedFieldValue, TrackedOption } from
 export type LoadImage = (source: string) => Promise<string | undefined>;
 
 /** What the tab does, through its issue's view outside React (`editor-views.ts`). What can be refused
- *  says so in a notice, and false where what was typed then stays. */
+ *  says so in a notice, and answers false where what was typed then stays. */
 export interface TrackedActions {
   loadImage: LoadImage;
   /** A file of the repository a link of its text leads to. */
@@ -18,12 +18,12 @@ export interface TrackedActions {
   deleteComment: (id: string) => Promise<void>;
   deleteIssue: () => Promise<void>;
   update: (change: TrackedChange) => void;
-  /** The title changed; what the tracker refused, for the dialog that asked (`askName`). */
+  /** Answers what the tracker refused, for the dialog that asked (`askName`). */
   rename: (title: string) => Promise<string | undefined>;
   /** What a pick field can be set to; undefined, with a notice, when the tracker cannot say. */
   fieldOptions: (fieldId: string) => Promise<TrackedOption[] | undefined>;
   setField: (fieldId: string, value: TrackedFieldValue) => void;
-  /** A field set; what the tracker refused, for the dialog that asked (`askFieldValue`). */
+  /** Answers what the tracker refused, for the dialog that asked (`askFieldValue`). */
   editField: (fieldId: string, value: TrackedFieldValue) => Promise<string | undefined>;
   /** The Markdown that shows the file, once it is up. */
   upload: (file: File) => Promise<string | undefined>;
@@ -36,7 +36,6 @@ export interface TrackedActions {
   openIssue: (number: number) => void;
 }
 
-/** What an issue's text is rendered with. */
 export interface TextRendering {
   provider: ProviderId;
   /** What a relative link leads from. */
@@ -48,9 +47,8 @@ export interface TextRendering {
 
 /** What a box writing an issue's text takes beside its value, the same for every box of the issue. */
 export interface TextWriting {
-  /** What the preview renders the text with. */
   rendering: TextRendering;
-  /** Where the tracker takes a file for the text. */
+  /** Set where the tracker takes a file for the text. */
   upload: TrackedActions["upload"] | undefined;
   /** What the picker offers, an `accept`; absent offers any file. */
   accept: string | undefined;

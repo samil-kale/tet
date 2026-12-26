@@ -48,13 +48,12 @@ export interface TrackedOps {
   comment(projectId: string, number: number, body: string, internal: boolean): Promise<void>;
   editComment(projectId: string, id: string, body: string): Promise<void>;
   deleteComment(projectId: string, id: string): Promise<void>;
-  /** Counts it as its tab shows it, as the host has it now; without a number, every one until now. */
+  /** Counts it as seen as the host has it now; without a number, every one until now. */
   markSeen(projectId: string, number?: number): Promise<void>;
 }
 
 /** What the Issues section and `tet-ctl`'s issue verbs do on the project's tracker beyond an issue's
- *  tab (issues.ts's `issueOps`), by project; each throws what the tracker or the account refused
- *  (`refusable`). */
+ *  tab (issues.ts's `issueOps`); each throws what the tracker or the account refused (`refusable`). */
 export interface IssueOps {
   /** Where the project's issues are read from (`readIssueTracker`). */
   tracker(projectId: string): Promise<IssueTrackerInfo>;
@@ -63,22 +62,21 @@ export interface IssueOps {
   /** Saves the project's issue source once the tracker reads it, answering what was saved; "" goes
    *  back to the remote's own. */
   setSource(projectId: string, source: string): Promise<string | undefined>;
-  /** At least the first `limit` issues the filter leaves, from `after` where given; read from the
-   *  start, with what the tracker said of the list just before and where the issues are read from. */
+  /** At least the first `limit` issues the filter leaves, from `after` where given, with where they
+   *  are read from and what the tracker said of the list just before. */
   page(
     projectId: string,
     filter: IssueFilter,
     limit: number,
     after?: string,
   ): Promise<ListPage<Issue> & Pick<IssueListResult, "latest" | "tracker">>;
-  /** Every issue the filter leaves. */
   list(projectId: string, filter: IssueFilter): Promise<Issue[]>;
   /** What the tracker says of the filtered list without sending it. */
   latest(projectId: string, filter: IssueFilter): Promise<TrackedLatest>;
   filterOptions(projectId: string): Promise<{ labels: string[]; people: TrackedOption[] }>;
   /** Those changed since their tab last showed them (`isUnread`), among the section's first list. */
   unread(projectId: string): Promise<Issue[]>;
-  /** A new issue, answered by its number. */
+  /** Answers the new issue's number. */
   create(projectId: string, title: string, description: string, confidential: boolean): Promise<number>;
   delete(projectId: string, number: number): Promise<void>;
   /** Answers the Markdown that shows the file in an issue's text. */
@@ -90,8 +88,8 @@ export interface IssueOps {
 }
 
 /** What the change requests section and `tet-ctl`'s change request verbs do on the repository's own
- *  remote beyond a change request's tab (change-requests/tracker.ts's `changeRequestOps`), by project;
- *  each throws what the host or the account refused (`refusable`). */
+ *  remote beyond a change request's tab (change-requests/tracker.ts's `changeRequestOps`); each throws
+ *  what the host or the account refused (`refusable`). */
 export interface ChangeRequestOps {
   /** What the host calls one; undefined without an account for it. */
   kind(projectId: string): Promise<ChangeRequestKind | undefined>;
@@ -112,15 +110,14 @@ export interface ChangeRequestOps {
   merge(projectId: string, number: number, whenChecksPass: boolean): Promise<void>;
 }
 
-/** What the Contacts section and a contact's tab do of the contacts, for `tet-ctl`'s contact verbs
+/** What the Contacts section and a contact's tab do, for `tet-ctl`'s contact verbs
  *  (contact-sessions.ts's `contactOps`); each throws what refused it (`refusable`). */
 export interface ContactOps {
   /** Every contact: the unread first, then those with a note not done, each newest message first. */
   list(): Promise<Contact[]>;
-  /** The contact with the id; undefined for one not kept. */
+  /** undefined for one not kept. */
   get(contactId: number): Promise<Contact | undefined>;
-  /** A page of the contact's messages before `before`, oldest first; of the channel alone where one
-   *  is given. */
+  /** A page of the messages before `before`, oldest first; of the channel alone where one is given. */
   messages(contactId: number, before: MessageCursor | undefined, limit: number, channel?: Channel): Promise<ContactMessages>;
   /** Taken off a project, its session there is no longer linked to it. */
   update(contactId: number, change: ContactChange): Promise<void>;
@@ -130,14 +127,12 @@ export interface ContactOps {
   detach(contactId: number, addressId: number): Promise<number>;
   /** Answers the contact merged in, where another one had the address. */
   addMailAddress(contactId: number, email: string): Promise<{ merged?: number }>;
-  /** Answers the id of the contact created. */
+  /** Answers the new contact's id. */
   create(contact: NewContact): Promise<number>;
-  /** Its messages until `at` counted as seen. */
+  /** Its messages until `at` count as seen. */
   markSeen(contactId: number, at: number): Promise<void>;
-  /** The message marked done, or no longer. */
   setDone(contactId: number, messageId: string, done: boolean): Promise<void>;
-  /** Answers the id of the note posted among the contact's messages. */
+  /** Answers the note's id. */
   addNote(contactId: number, text: string): Promise<string>;
-  /** Where the linked WhatsApp account and the mail account stand. */
   status(): { whatsapp: WhatsAppStatus; mail: MailStatus };
 }

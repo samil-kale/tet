@@ -10,11 +10,11 @@ import { useBusy } from "./use-busy";
 import { useCoversWindow } from "./window-covered";
 
 /**
- * A dialog's answer as it runs (`PromptOptions.submit`): `run` answers what refused it, or throws it,
- * or nothing once it went through, and `onDone` follows (closing the dialog). `busy` is the frame's
- * bar meanwhile; `refused` is the frame's `error` (or a field's), held so what was typed can be
- * corrected, and cleared by the next change, which is about to make it wrong: every edit goes through
- * a setter wrapped in `changing`. The one rule for every dialog, question and card alike.
+ * A dialog's answer as it runs (`PromptOptions.submit`), for question and card alike: `run` answers
+ * or throws what refused it, or nothing once it went through, and `onDone` follows (closing the
+ * dialog). `busy` is the frame's bar meanwhile; `refused` is the frame's `error` (or a field's),
+ * held so what was typed can be corrected and cleared by the next change: every edit goes through a
+ * setter wrapped in `changing`.
  */
 export function useSubmit(
   run: () => Promise<string | undefined>,
@@ -49,8 +49,8 @@ export function useSubmit(
 }
 
 /** A dialog's cancel for ×, its Cancel button and Escape alike (`DialogFrame`'s `onCancel`): nothing
- *  while `locked`, so what runs finishes before the dialog goes. What runs and may be cut short
- *  instead is `abort`ed first (the SBX Settings's setup, a suggested commit message). */
+ *  while `locked`, so what runs finishes before the dialog goes. What may be cut short instead is
+ *  `abort`ed first (the SBX Settings's setup, a suggested commit message). */
 function useCancel(cancel: () => void, locked: boolean, abort?: () => void): () => void {
   const guarded = (): void => {
     if (!locked) {
@@ -66,7 +66,7 @@ function useCancel(cancel: () => void, locked: boolean, abort?: () => void): () 
 export interface DialogPrimary {
   label: string;
   /** Why it cannot go yet: by class, not `disabled`, so that reason shows as its tooltip
-   *  (.button.disabled) — for a dialog whose rows say what holds it back. */
+   *  (.button.disabled). */
   blocked?: string;
   /** Not ready, and plain to see why — an empty name, a value left out — so nothing is told. */
   disabled?: boolean;
@@ -78,16 +78,15 @@ interface DialogAction {
   label: string;
   run: () => void;
   disabled?: boolean;
-  /** Drawn as Cancel is, for one that leaves rather than goes through (RequirementsDialog's Quit). */
+  /** Drawn as Cancel is, for one that leaves the dialog (RequirementsDialog's Quit). */
   secondary?: boolean;
 }
 
-/** The open tab's first field: what is typed into, a checkbox, a picker's input. */
 const FIELD = "input:not([type=hidden]):not(:disabled):not([readonly]), textarea:not(:disabled):not([readonly]), select:not(:disabled)";
 
 /**
- * What heads the dialog, one of two shapes: a title bar, or a tab strip in place of the title for a
- * dialog with several tabs. Either carries × when `onCancel` is given.
+ * What heads the dialog: a title, or a tab strip in its place. Either carries × when `onCancel` is
+ * given.
  */
 type DialogHeader<T extends string> =
   | { title: string }
@@ -102,10 +101,9 @@ interface DialogFrameProps<T extends string> {
   /** Draws the header's progress bar, the dialog's one indicator. */
   busy?: boolean;
   /** A held run: ×, Cancel, the `actions` and Escape wait, and the body's fields are disabled, so
-   *  nothing is edited under a Save. Defaults to `busy`: what runs finishes before the dialog goes,
-   *  unless it is aborted (`abort`). */
+   *  nothing is edited under a Save. Defaults to `busy`, unless the run can be aborted (`abort`). */
   locked?: boolean;
-  /** What ×, Cancel and Escape mean. Left out for a wall that stays up until it is answered
+  /** What ×, Cancel and Escape mean. Left out for a wall that stays until it is answered
    *  (RequirementsDialog): no ×, no Cancel, and Escape does nothing. */
   onCancel?: () => void;
   /** What a cancel cuts short first: a stopped run, whose answer is then dropped. */
@@ -116,11 +114,11 @@ interface DialogFrameProps<T extends string> {
   primary?: DialogPrimary;
   /** The first field's text is selected as it takes the focus: a rename's name, typed over. */
   selectField?: boolean;
-  /** What refused the dialog's Save, on the button row's left (`DialogError`): for a card whose
-   *  fields — several, or across tabs — no one of them can be blamed. A field that can writes it
-   *  itself, under the control (`Field`). Shown in `message`'s place while it stands. */
+  /** What refused the dialog's Save, on the button row's left (`DialogError`), in `message`'s
+   *  place: for a card where no single field can be blamed. A field that can writes it itself
+   *  (`Field`). */
   error?: string;
-  /** Beside the buttons, on the row's left: what the dialog says about its unsaved edits as a whole
+  /** On the button row's left: what the dialog says about its unsaved edits as a whole
    *  (`RestartNote`), never a failure — that is `error`. */
   message?: React.ReactNode;
   /** Variants on `.dialog`: `wide`, or the dialog's own class. */
@@ -130,15 +128,15 @@ interface DialogFrameProps<T extends string> {
 
 /**
  * The shell of every dialog — the questions in `Dialog.tsx` and everything under `dialogs/`:
- * overlay, card, header, body, and the button row it draws itself — Cancel, the `actions`, the
- * primary button — so each behaves the same everywhere. A form: Enter runs the primary button. A
- * hint (`dialog-detail`) stands under the fields it explains.
+ * overlay, card, header, body, and the button row: Cancel, the `actions`, the primary button. A
+ * form: Enter runs the primary button. A hint (`dialog-detail`) stands under the fields it explains.
  *
  * What a dialog runs finishes before it goes, unless stopping it leaves nothing behind:
  * - *Held* (the default, `locked`): anything that changes state in steps or is not killed: a Save, a
- *   git command, a store, a sign-out. Cancel and × are disabled, Escape does nothing and the body's
- *   fields are disabled with them.
- * - *Stopped* (`abort`, a prompt's `PromptOptions.abort`): a run a stop leaves as if it never started
+ *   git command, a store, a sign-out. Cancel, × and the body's fields are disabled, and Escape does
+ *   nothing.
+ * - *Stopped* (`abort`, a prompt's `PromptOptions.abort`): a run a stop leaves as if it never
+ *   started
  *   (it changes nothing, or what it changes happens whole or not at all) and that waits on something
  *   outside TET: a browser, an agent, a provider's API. It runs the bar but holds no Cancel: Cancel
  *   kills it where it can, and its answer is dropped.
@@ -146,13 +144,13 @@ interface DialogFrameProps<T extends string> {
  * A new run is held unless it meets both conditions; a dialog's Save is always held.
  *
  * The focus goes to the open tab's first field, on opening and on each tab switch — once one is
- * there, as a body that loads shows its fields later — and failing one to the primary button, so
- * Enter answers; the user's own click or key ends that. While one is up, no tab is on screen
+ * there, as a body that loads shows its fields later — and failing one to the primary button; the
+ * user's own click or key ends that. While a dialog is up, no tab is on screen
  * (`window-covered.ts`).
  *
  * A modal `<dialog>`: the rest of the window is inert, so Tab cannot leave for the terminal or the
- * editor behind, and a question over another dialog is the one on top. `closedby="none"`, since
- * Escape is `onCancel`'s.
+ * editor behind, and a question over another dialog is on top. `closedby="none"`, since Escape is
+ * `onCancel`'s.
  */
 export function DialogFrame<T extends string>({
   header,
@@ -173,8 +171,8 @@ export function DialogFrame<T extends string>({
   const primaryButton = useRef<HTMLButtonElement>(null);
   const cancel = useCancel(() => onCancel?.(), locked || !onCancel, abort);
   useCoversWindow(overlay);
-  // What had focus before the dialog (the terminal, a field of the dialog below), read at the first
-  // render: a child's `autoFocus` takes it before any effect runs. Handed back on unmount.
+  // What had focus before the dialog, handed back on unmount. Read at the first render: a child's
+  // `autoFocus` takes it before any effect runs.
   const [opener] = useState(() => document.activeElement);
   // A layout effect, before a child's effect focuses its field. showModal focuses the first
   // focusable (the close button), so a child focused through `autoFocus` gets it back.
@@ -217,8 +215,8 @@ export function DialogFrame<T extends string>({
       primaryButton.current?.focus();
     }
   });
-  // A held run disables the fields, which drops the focus: handed back to where it was once the
-  // run ends, so a refused Save leaves the user where they typed.
+  // A held run disables the fields, which drops the focus: handed back once the run ends, so a
+  // refused Save leaves the user where they typed.
   const beforeLock = useRef<Element | null>(null);
   useLayoutEffect(() => {
     if (locked) {
@@ -243,7 +241,7 @@ export function DialogFrame<T extends string>({
             primary.run();
           }
         }}
-        // The user acts: the focus stays where they put it.
+        // The focus stays where the user put it.
         onPointerDown={() => (focusPending.current = false)}
         onKeyDown={() => (focusPending.current = false)}
       >

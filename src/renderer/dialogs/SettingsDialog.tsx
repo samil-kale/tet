@@ -28,7 +28,7 @@ import { SuggesterList } from "./SuggesterList";
 import { ChannelSettings } from "./ChannelSettings";
 
 interface SettingsDialogProps {
-  /** The tab it opens on, where a view sends the user to one; the first otherwise. */
+  /** The tab it opens on; the first otherwise. */
   tab?: SettingsTab;
   /** The projects whose agents' homes Save changed (`EnvSaveResult`), once the dialog is closed. */
   onHomesSaved: (changes: EnvProfileChange[]) => void;
@@ -37,7 +37,6 @@ interface SettingsDialogProps {
 
 export type SettingsTab = "general" | "notifications" | "files" | "git" | "accounts" | "prompts" | "environment" | "contacts" | "info";
 
-/** The dialog opens on the first. */
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: "general", label: "General" },
   { id: "notifications", label: "Notifications" },
@@ -72,7 +71,7 @@ const PROMPT_LABELS: Record<PromptId, string> = {
 const MODEL_SELECTION = "modelSelection";
 const MODEL_SELECTION_LABEL = "Model selection";
 
-/** The notices in the window of the project's pull and merge requests (change-requests/watch.ts). */
+/** The window's notices of the project's pull and merge requests (change-requests/watch.ts). */
 const CHANGE_REQUEST_SWITCHES: { key: keyof NotificationSettings; label: string }[] = [
   { key: "changeRequestOpened", label: "New - someone opened one, or marked one ready" },
   { key: "changeRequestFailed", label: "Failed - the checks or pipeline of one of yours failed" },
@@ -138,10 +137,10 @@ const INFO_ROWS: { key: keyof AppInfo; label: string }[] = [
 
 /**
  * Everything TET keeps about itself, not a repository. Not in Dialog.tsx: it asks nothing, edits its
- * own copy and writes on Save; Cancel and Escape drop the edits, but for the Accounts tab, which
- * adds and removes an account at once, and the Contacts tab, which signs in and out of email and links
- * and unlinks WhatsApp at once. A setting reaches an agent through `AgentPaths` at `AgentHost.prepare`,
- * once per agent (HostSetups), as does the color theme. Deliberately not in here: the tab marks.
+ * own copy and writes on Save; Cancel and Escape drop the edits. Only adding and removing an account
+ * (Accounts tab), signing in and out of email and linking and unlinking WhatsApp (Contacts tab) act at
+ * once. A setting reaches an agent through `AgentPaths` at `AgentHost.prepare`, once per agent
+ * (HostSetups), as does the color theme. Deliberately not in here: the tab marks.
  */
 export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: SettingsDialogProps) {
   const [tab, setTab] = useState<SettingsTab>(openedOn ?? TABS[0].id);
@@ -156,11 +155,11 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [promptId, setPromptId] = useState<PromptId | typeof MODEL_SELECTION>(MODEL_SELECTION);
-  /** What Save writes: the keys the dialog touched, and no others. tet-ctl may set another one
-   *  while the dialog stands open, and Save must not take it back (settings.ts's patch). */
+  /** What Save writes: only the keys the dialog touched, as tet-ctl may set another one while the
+   *  dialog is open, and Save must not take it back (settings.ts's patch). */
   const edits = useRef<SettingsEdits>({});
   const [profiles, setProfiles] = useState<ProfileRow[]>([]);
-  /** The Environment tab's shown profile, by its row's id. */
+  /** By its row's id. */
   const [shownProfile, setShownProfile] = useState<string | undefined>(undefined);
   /** Save writes the tab only once it was touched. */
   const profilesEdited = useRef(false);
@@ -235,7 +234,6 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
     }
   };
 
-  /** Edits the shown copy and records the change for Save. */
   const edit = changing((change: SettingsEdits): void => {
     edits.current = withSettings(edits.current, change);
     setSettings((current) => (current ? withSettings(current, change) : current));
@@ -359,8 +357,8 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
               />
             ))}
           </FieldGroup>
-          {/* No restart caveat: hooks report every turn, and the notification reads the settings as they
-              stand on arrival (session-manager's `notification`). */}
+          {/* No restart caveat: hooks report every turn, and the notification reads the settings on
+              arrival (session-manager's `notification`). */}
           <FieldGroup label="Notifications for pull and merge requests">
             {CHANGE_REQUEST_SWITCHES.map(({ key, label }) => (
               <Checkbox

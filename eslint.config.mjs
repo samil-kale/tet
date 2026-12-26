@@ -7,21 +7,20 @@ import tseslint from "typescript-eslint";
 
 const PROCESSES = ["main", "renderer", "preload", "cli"];
 
-/** Each agent's own folder under src/main/agents, read off the disk so a new agent needs nothing here. */
+/** Each agent's own folder, read off the disk so a new agent needs nothing here. */
 const AGENT_FOLDERS = fs
   .readdirSync(new URL("./src/main/agents", import.meta.url), { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
 
-/** Each lane's own folder under src/renderer/lanes, read off the disk like AGENT_FOLDERS. */
+/** Each lane's own folder, read off the disk like AGENT_FOLDERS. */
 const LANE_FOLDERS = fs
   .readdirSync(new URL("./src/renderer/lanes", import.meta.url), { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
 
-/** Every file of src/, for the rules that hold all of it. */
 const SRC_FILES = ["src/**/*.{ts,tsx}"];
-/** The files where IPC's channels are wired: main's wrappers and the window's preload. */
+/** Where IPC's channels are wired: main's wrappers and the window's preload. */
 const IPC_SITES = ["src/main/ipc/channels.ts", "src/preload/preload.ts"];
 
 const IPC_MESSAGE = "Only through the typed wrappers: handle/on/once (ipc/channels.ts), invoke/send/subscribe (preload).";
@@ -88,7 +87,8 @@ const UNSTABLE_PROP = {
   message: "A prop of a memoized view must be stable: useCallback, useMemo or a constant (identity.ts).",
 };
 
-/** What every file of src/ is held to by no-restricted-syntax; the configs below leave out what a file may do. */
+/** What no-restricted-syntax holds every file of src/ to; the configs below leave out what a file may
+ *  do. */
 const SRC_SYNTAX = [IPC_BY_NAME, ...WEB_CONTENTS_SEND, SHELL_OPTION, REDIRECT_MANUAL, ...HOST_PLATFORM, ...PLATFORM_ID, ...AGENT_ID];
 const syntaxWithout = (...allowed) => ["error", ...SRC_SYNTAX.filter((entry) => !allowed.flat().includes(entry))];
 
@@ -119,10 +119,11 @@ const IPC_IMPORT = {
   allowTypeImports: true,
   message: IPC_MESSAGE,
 };
-/** What every file of src/ is held to by @typescript-eslint/no-restricted-imports; the configs below leave out what a file may do. */
+/** What @typescript-eslint/no-restricted-imports holds every file of src/ to; the configs below leave
+ *  out what a file may do. */
 const SRC_IMPORTS = [...SHELL_EXEC, ...SPAWNS, IPC_IMPORT];
 const importsWithout = (...allowed) => ["error", { paths: SRC_IMPORTS.filter((entry) => !allowed.flat().includes(entry)) }];
-/** The files that start a process themselves, each for its reason: a new one is a decision, not a drift. */
+/** The files that start a process themselves, each for its reason: a new one is a decision. */
 const SPAWN_SITES = [
   // resolveCommand itself, and runProcess and killProcessTree on top of it; beside them the OS's
   // terminal window (openExternalTerminal), by its name so a missing one fails as ENOENT.
@@ -163,22 +164,22 @@ const GLOBAL_FETCH = ["globalThis", "window", "self"].map((object) => ({
 /** node's https, beside electron's net; node:http stays for the control channel on localhost. */
 const NODE_HTTPS = { regex: "^(node:)?https$", message: "Use electron's net.fetch (or net.request to read a redirect)." };
 
-/** What every file of src/ is held to by no-restricted-properties; the configs below leave out what a file may do. */
+/** What no-restricted-properties holds every file of src/ to; the configs below leave out what a file
+ *  may do. */
 const SRC_PROPERTIES = [PROCESS_PLATFORM, ...NAVIGATOR_PLATFORM, ...NATIVE_DIALOGS, ...GLOBAL_FETCH];
 const propertiesWithout = (...allowed) => ["error", ...SRC_PROPERTIES.filter((entry) => !allowed.flat().includes(entry))];
 
 /**
  * The way up out of a folder of `process`, and back down into it past its own name (`../../main/x`
- * from main, `../../../src/main/x`): an area is the same whichever way it is reached. The name is
- * always passed, never read as an area itself (main's `main.ts`).
+ * from main, `../../../src/main/x`). The name is always passed, never read as an area itself
+ * (main's `main.ts`).
  */
 const upInto = (process) => `^(\\.{1,2}/)+((src/)?${process}/|(?!(src/)?${process}/))`;
 
 /**
  * `upInto` from a file `depth` folders below the process's own (1 in an area's folder, 2 in a
- * folder of it): exactly that many `../` reach the process's folder, fewer stay within the area —
- * `./issues` beside a provider's own files is no area — and the detour past the process's name is
- * the same from anywhere.
+ * folder of it): exactly that many `../` reach the process's folder, fewer stay within the area;
+ * the detour past the process's name is the same from anywhere.
  */
 const upFrom = (process, depth) => `^((\\.\\./){${depth}}(?!\\.\\./)|(\\.{1,2}/)+(src/)?${process}/)`;
 
@@ -197,7 +198,7 @@ const agentFolder = (area) => ({
 /**
  * A lane imports no other lane: what two of them share lies below them (`git/run-action.ts`). The
  * other lane lies beside the importer's own (`../files`), or is reached through lanes/
- * (`../../lanes/files`); `../../git` is the shared git/, not a lane.
+ * (`../../lanes/files`); `../../git` is no lane.
  */
 const LANE_FOLDER = {
   regex: `^(\\.\\./|(\\.\\./)+((src/)?renderer/)?lanes/)(${LANE_FOLDERS.join("|")})(/|$)`,
@@ -211,9 +212,9 @@ const processBorder = (folder) => ({
 });
 
 /**
- * A process's layers, bottom first (AGENTS.md, "Where things live"): each area imports its own
- * layer's areas it lists beside it ("*" for all), and every layer below — never one above. An area
- * is a folder, or a flat file named without its extension.
+ * A process's layers, bottom first (AGENTS.md, "Where things live"): each area imports the areas
+ * of its own layer listed beside it ("*" for all), and every layer below — never one above. An
+ * area is a folder, or a flat file named without its extension.
  */
 const MAIN_LAYERS = [
   { util: [] },
@@ -249,8 +250,8 @@ const RENDERER_LAYERS = [
 ];
 
 /**
- * Every folder and flat file of a process holding code is an area of its layers: one left out would
- * be held to nothing but the process border.
+ * A folder or flat file left out of a process's layers would be held to nothing but the process
+ * border.
  */
 function assertLayered(process, layers) {
   const listed = new Set(layers.flatMap((layer) => Object.keys(layer)));
@@ -271,7 +272,7 @@ function assertLayered(process, layers) {
 assertLayered("main", MAIN_LAYERS);
 assertLayered("renderer", RENDERER_LAYERS);
 
-/** An area's process border and every area of its process it may not reach, from a file `depth`
+/** Every area of its process an area may not reach, and its process border, from a file `depth`
  *  folders below the process's own (`upFrom`), or a flat area's own file without one. */
 function layerPatterns(process, layers, area, depth) {
   const index = layers.findIndex((layer) => area in layer);
@@ -355,9 +356,9 @@ export default tseslint.config(
       "@typescript-eslint/no-import-type-side-effects": "error",
     },
   },
-  // The renderer's views are memoized and the terminals live outside React (AGENTS.md, "UI rules"),
-  // so a stale closure or a dependency too many is a wrong screen, not a slow one — and every
-  // "read it from a ref instead" here is deliberate. The rules keep those decisions honest.
+  // The views are memoized and the terminals live outside React (AGENTS.md, "UI rules"), so a stale
+  // closure or a dependency too many is a wrong screen, and every "read it from a ref instead" here
+  // is deliberate.
   {
     files: ["src/renderer/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
@@ -366,10 +367,9 @@ export default tseslint.config(
       "react-hooks/exhaustive-deps": "error",
     },
   },
-  // The process borders, as lint rules rather than prose (see "Where things live" in AGENTS.md):
-  // each folder under src/ is one process, and `shared/` the only thing they may import from one
-  // another. main's and the renderer's are in each of their areas' configs below, cli's and
-  // shared's in the config of what runs without electron, which refuses every other folder.
+  // The process borders (AGENTS.md, "Where things live"): `shared/` is the only thing the processes
+  // may import from one another. main's and the renderer's are in each of their areas' configs
+  // below, cli's and shared's in the config of what runs without electron.
   {
     files: ["src/preload/**"],
     rules: {
@@ -381,8 +381,8 @@ export default tseslint.config(
       ],
     },
   },
-  // The layers of src/main and src/renderer, each area's config repeating the process border: a
-  // later config's rule replaces an earlier one's for the same file.
+  // Each area's config repeats the process border: a later config's rule replaces an earlier one's
+  // for the same file.
   ...layerConfigs("main", MAIN_LAYERS, (area) => [agentFolder(area), NODE_HTTPS]),
   // The registry is the one file naming the agents' folders.
   {
@@ -391,10 +391,10 @@ export default tseslint.config(
   },
   ...layerConfigs("renderer", RENDERER_LAYERS, (area) => [NODE_BUILTIN, ...(area === "lanes" ? [LANE_FOLDER] : [])]),
   {
-    // The utility processes (git-host.ts, explorer-host.ts, contacts-host.ts) and the CLI run without electron;
-    // `shared/` runs in every process. None of them may import it, and the utility processes may
-    // import nothing from the rest of main either but the util/ files listed here, each held to the
-    // same — util/utility-client.ts is the main-process side of that boundary.
+    // The utility processes and the CLI run without electron, `shared/` in every process: none of them
+    // may import it. The utility processes may import nothing from the rest of main but the util/ files
+    // listed here, each held to the same — util/utility-client.ts is the main-process side of that
+    // boundary.
     files: [
       "src/main/git/git.ts",
       "src/main/git/askpass.ts",
@@ -428,8 +428,8 @@ export default tseslint.config(
         {
           paths: [{ name: "electron", message: "Runs outside electron's main process." }],
           patterns: [
-            // A regex, since glob negation does not take a `..` segment: anything one or two
-            // levels up that is not `shared`, or one of the util/ files above.
+            // A regex, since glob negation does not take a `..` segment: anything one or two levels
+            // up that is not `shared`, or one of the util/ files above.
             {
               regex:
                 "^\\.\\./(?!shared(/|$))(?!\\.\\./shared(/|$))(?!util/(linked-git-dir|host-platform|path-inside|utility-host|json-file|error-log|async)$)(?!main/util/host-platform$)",
@@ -454,19 +454,18 @@ export default tseslint.config(
       ],
     },
   },
-  // Every spawn goes through resolveCommand (AGENTS.md, "Cross-platform"): the files starting a
-  // process are listed, and none runs a shell. typescript-eslint's rule, not the layers' own, so an
-  // allowed spawn site keeps its layer's imports and a type import passes.
+  // Every spawn goes through resolveCommand (AGENTS.md, "Cross-platform"), and none runs a shell.
+  // typescript-eslint's rule, not the layers' own, so an allowed spawn site keeps its layer's
+  // imports and a type import passes.
   {
     files: SRC_FILES,
     rules: { "@typescript-eslint/no-restricted-imports": importsWithout() },
   },
   { files: SPAWN_SITES, rules: { "@typescript-eslint/no-restricted-imports": importsWithout(SPAWNS) } },
-  // Every IPC channel goes through its typed wrappers (AGENTS.md, "Where things live"): a bare call
-  // with a string would leave main and the preload free to drift apart unnoticed. The platform's id
-  // is compared only where the Platform is picked, an agent's only in agents/ (AGENTS.md,
-  // "Cross-platform", "Where things live"), and the renderer's colors come from the themes alone
-  // (AGENTS.md, "Look").
+  // A bare IPC call with a string would let main and the preload drift apart unnoticed. The
+  // platform's id is compared only where the Platform is picked, an agent's only in agents/
+  // (AGENTS.md, "Cross-platform", "Where things live"), and the renderer's colors come from the
+  // themes alone (AGENTS.md, "Look").
   {
     files: IPC_SITES,
     rules: { "@typescript-eslint/no-restricted-imports": importsWithout(IPC_IMPORT) },
@@ -481,15 +480,14 @@ export default tseslint.config(
   { files: ["src/renderer/themes/**"], rules: { "no-restricted-syntax": syntaxWithout() } },
   // The views under App are memoized (AGENTS.md, "UI rules"): App hands them stable props alone.
   { files: ["src/renderer/App.tsx"], rules: { "no-restricted-syntax": [...syntaxWithout(), ...COLOR_LITERAL, UNSTABLE_PROP] } },
-  // What differs between the OSes is a Platform member; only the two files naming the platform ask
-  // which one it is (AGENTS.md, "Cross-platform"). No native message boxes (AGENTS.md, "UI rules").
-  // The fetch off a global object is main's alone to refuse, as the global itself (below).
+  // Only the two files naming the platform ask which one it is (AGENTS.md, "Cross-platform"). The
+  // fetch off a global object is main's alone to refuse, as the global itself (below).
   { files: SRC_FILES, rules: { "no-restricted-properties": propertiesWithout(GLOBAL_FETCH) } },
   { files: ["src/main/**/*.{ts,tsx}"], rules: { "no-restricted-properties": propertiesWithout() } },
   { files: ["src/main/util/host-platform.ts"], rules: { "no-restricted-properties": propertiesWithout(PROCESS_PLATFORM) } },
   { files: ["src/renderer/platform.ts"], rules: { "no-restricted-properties": propertiesWithout(NAVIGATOR_PLATFORM, GLOBAL_FETCH) } },
-  // The tests ask the same Platform members; testing each OS's own installer, install.test.ts alone
-  // branches on the id.
+  // The tests ask the same Platform members; install.test.ts alone, testing each OS's own
+  // installer, branches on the id.
   {
     files: ["test/**/*.ts"],
     ignores: ["test/e2e/install.test.ts"],
@@ -498,8 +496,8 @@ export default tseslint.config(
       "no-restricted-syntax": ["error", ...HOST_PLATFORM, ...PLATFORM_ID],
     },
   },
-  // Only Chromium's stack applies the machine's proxy and certificate store (AGENTS.md,
-  // "Cross-platform"); node's https is refused among main's layers.
+  // As GLOBAL_FETCH, for the global itself (AGENTS.md, "Cross-platform"); node's https is refused
+  // among main's layers.
   {
     files: ["src/main/**"],
     rules: {

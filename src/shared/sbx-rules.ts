@@ -19,7 +19,7 @@ import type {
   SbxProjectSettings,
 } from "./types/sbx";
 
-/** Every kind of skills, in the Skills tab's order. */
+/** In the Skills tab's order. */
 export const SBX_SKILLS_KINDS: SbxSkillsKind[] = ["skills", "instructions"];
 
 /** What `sbx ports --publish` and `sbx run -p` take: a whole number from 1 to 65535. */
@@ -36,7 +36,7 @@ export function sbxPortRefusal({ host, container }: SbxPort): string | undefined
 /**
  * Why an environment row cannot be saved beside the `others`, or undefined: it needs a name no
  * other row holds (compared ignoring case where `ignoreCase`, the machine's) and not one of TET's
- * own (isReservedName), whose value is set on `sbx run` itself (sbx.ts's sandboxEnv).
+ * own (isReservedName), which are set on `sbx run` itself (sbx.ts's sandboxEnv).
  */
 export function sbxVariableRefusal(env: string, others: string[], ignoreCase: boolean): string | undefined {
   const same = (name: string): string => envNameKey(name, ignoreCase);
@@ -49,9 +49,9 @@ export function sbxVariableRefusal(env: string, others: string[], ignoreCase: bo
 const MCP_IMAGE_PREFIX = "dhi.io/";
 
 /**
- * A server's row: one per name, and a URL sbx can register it from — an http(s) one or an image of
- * sbx's own registry; none for a server it has registered already. What sbx then makes of the URL is
- * its own answer at Save.
+ * Why a server's row cannot be saved, or undefined: one per name, and a URL sbx can register it
+ * from — an http(s) one or an image of sbx's own registry; none for a server it has registered
+ * already. What sbx then makes of the URL is its own answer at Save.
  */
 export function sbxMcpRefusal({ name, url }: SbxMcpServer, others: SbxMcpServer[]): string | undefined {
   if (others.some((other) => other.name.trim() === name.trim())) {
@@ -63,17 +63,18 @@ export function sbxMcpRefusal({ name, url }: SbxMcpServer, others: SbxMcpServer[
     : "Needs a URL starting with https:// or http://";
 }
 
-/** Whether two URLs are one server's, as sbx stores a registration: apart from a trailing slash. */
+/** Whether two URLs are one server's, as sbx stores a registration: a trailing slash makes no
+ *  difference. */
 export function sameMcpUrl(first: string, second: string): boolean {
   const bare = (url: string): string => url.trim().replace(/\/+$/, "");
   return bare(first) === bare(second);
 }
 
 /**
- * Whether going from `loaded` and `stored` to `settings` and `local` reaches a running tab only
- * once it restarts: a mount is added at a tab's start (a removed one goes at Save), and `sbx run -e`
- * sets a variable and the account only there (sbx.ts's prepareSbxRun), as a changed setup script runs
- * there. Ports and hosts apply at Save; an emptied setup script applies to nothing.
+ * Whether going from `loaded` and `stored` to `settings` and `local` reaches a running tab only once
+ * it restarts: a mount is added at a tab's start (a removed one goes at Save), and variables, the
+ * account and a changed setup script apply only there (sbx.ts's prepareSbxRun). Ports and hosts
+ * apply at Save; an emptied setup script applies to nothing.
  */
 export function sbxNeedsRestart(
   loaded: SbxProjectSettings,
@@ -154,27 +155,26 @@ export function sbxProblemNotices(problems: SbxProblems): string[] {
   });
 }
 
-/** What is wrong with `row` of `option`, undefined where nothing is. */
+/** Undefined where nothing is wrong with `row`. */
 export function problemOf(problems: SbxProblems, option: SbxOption, row: string): string | undefined {
   return ownValue(problems[option] ?? {}, row);
 }
 
-/** Adds `rows` (by row, with their reason) to `problems` under `option`. */
+/** Adds `rows` (by row, with their reason) under `option`. */
 export function addProblems(problems: SbxProblems, option: SbxOption, rows: Record<string, string>): void {
   if (Object.keys(rows).length > 0) {
     problems[option] = { ...problems[option], ...rows };
   }
 }
 
-/** Adds every option's rows of `from` to `problems` (addProblems). */
 export function mergeProblems(problems: SbxProblems, from: SbxProblems): void {
   for (const [option, rows] of Object.entries(from) as [SbxOption, Record<string, string>][]) {
     addProblems(problems, option, rows);
   }
 }
 
-/** A list's edits that type no value and keep each row's stored one (SbxLocalEdits): a Save that
- *  changes no value, of rows under their stored names. */
+/** A list's edits that type no value and keep each row's stored one (SbxLocalEdits), for rows under
+ *  their stored names. */
 export function keptValues(names: string[]): SbxLocalEdits {
   return { values: {}, from: Object.fromEntries(names.map((env) => [env, env])) };
 }

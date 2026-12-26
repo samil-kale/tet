@@ -16,10 +16,9 @@ import { NoAccountError } from "../providers/tracker";
 import { readSeen } from "../store/tracked-seen";
 import type { IpcDeps } from "./deps";
 
-/** The Issues section: read from the project's tracker, by project, since the repository and its
- *  worktrees share one. Each answers its failure for the section to notify; `setSource` for the
- *  question still up to show it at its field. What an issue's tab does as a change request's does is
- *  tracked.ts's. */
+/** The Issues section, by project, since the repository and its worktrees share one tracker. Each
+ *  answers its failure for the section to notify; `setSource` for the question still up to show it
+ *  at its field. What an issue's tab does as a change request's does is tracked.ts's. */
 export function registerIssuesIpc({
   issues,
   trackedDeps,
@@ -109,7 +108,7 @@ export function registerIssuesIpc({
     try {
       return (await issues.tracker(projectId)).provider !== null;
     } catch {
-      // A repository without a remote on a host has none; whatever else keeps the tracker from being
+      // A repository without a remote on a host has no tracker; whatever else keeps it from being
       // read, the Issues section tells.
       return false;
     }

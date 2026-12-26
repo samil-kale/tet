@@ -17,8 +17,7 @@ function linkKeyOf(tab: PaneTab): string | undefined {
 
 /**
  * The tabs as the Tabs section groups them: a session's tab with the open tabs of what it is linked to
- * behind it, by `LINK_KINDS`, at the session's place in `tabs`; every other tab alone. A session leads,
- * since it has one of each kind at most and each of those one session.
+ * behind it, by `LINK_KINDS`, at the session's place in `tabs`; every other tab alone.
  */
 export function groupTabs(tabs: readonly PaneTab[]): PaneTab[][] {
   const linkable = new Map<string, PaneTab>();

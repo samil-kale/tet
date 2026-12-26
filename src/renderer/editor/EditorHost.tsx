@@ -93,9 +93,9 @@ export function useTrackedLabel(tabId: string): string | undefined {
 }
 
 /**
- * Any editor tab among `tabs` reading, building or saving — shown by the progress bar of the
- * Tabs section. One subscription for the repository or worktree: its tabs come and go, and
- * hooks can't follow them.
+ * Whether any editor tab among `tabs` reads, builds or saves, for the Tabs section's progress bar.
+ * One subscription for the repository or worktree: its tabs come and go, and hooks can't follow
+ * them.
  */
 export function useEditorBusy(ref: ProjectRef, tabs: readonly { tabId: string }[]): boolean {
   const subscribe = useCallback((listener: () => void) => subscribeRefEditors(ref, listener), [ref]);
@@ -320,7 +320,7 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
         {kind === "tooLarge" && <div className="placeholder">File too large to edit.</div>}
         {/* Hidden, not unmounted, so the editor stays attached. */}
         <div ref={split} className={`editor-split${ready ? "" : " hidden"}`}>
-          {/* Behind the preview when it is alone, not unmounted, so the editor stays attached. */}
+          {/* As above, behind the preview when it is alone. */}
           <div ref={frame} className={`editor-frame${markdownPreviewOnly ? " hidden" : ""}`} />
           {markdownPreviewShown && (
             <>
@@ -334,7 +334,7 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
                   onResize={resizeMarkdownPreview}
                 />
               )}
-              {/* As the editor's frame: the Markdown preview lives in `editor-views.ts`. */}
+              {/* The Markdown preview lives in `editor-views.ts`, as the editor. */}
               <div
                 ref={markdownPreviewFrame}
                 className={`markdown-frame${markdownPreviewOnly ? " alone" : ""}`}

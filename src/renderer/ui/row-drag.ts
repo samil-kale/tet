@@ -6,16 +6,15 @@ export const PATH_DRAG_TYPE = "application/x-tet-path";
 /** What the row names, a `DragName` as JSON. */
 export const NAME_DRAG_TYPE = "application/x-tet-name";
 
-/** What a row names, for a tab to be told which one is meant. */
 export interface DragName {
-  /** What `name` is, as typed before it where the tab's agent reads prose (AgentInfo.labelsDrops):
-   *  "branch", "commit", "tet project". */
+  /** Typed before `name` where the tab's agent reads prose (AgentInfo.labelsDrops): "branch",
+   *  "commit", "tet project". */
   kind: string;
   /** As git or TET knows it: a branch with its remote, a commit's full hash, a stash's ref. */
   name: string;
 }
 
-/** Carried beside whatever else the row's drag holds, a list's own type to reorder it by. */
+/** Carried beside whatever else the row's drag holds, e.g. a list's own type to reorder it by. */
 export function setDragName(transfer: DataTransfer, name: DragName): void {
   transfer.setData(NAME_DRAG_TYPE, JSON.stringify(name));
 }

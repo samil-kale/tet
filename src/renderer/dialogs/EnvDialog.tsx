@@ -17,7 +17,7 @@ interface EnvDialogProps {
  * agent tells the user to restart it (`restartRequired`), never the dialog.
  */
 export function EnvDialog({ request, onClose }: EnvDialogProps) {
-  // Keyed by name: the agent's names are unique (the verb dedupes them).
+  // The agent's names are unique (the verb dedupes them).
   const [rows, setRows] = useState(() => request.variables.map((variable) => ({ ...variable, id: variable.name, value: "" })));
 
   const complete = rows.every((row) => row.value !== "");
@@ -54,14 +54,13 @@ export function EnvDialog({ request, onClose }: EnvDialogProps) {
       busy={busy}
       error={refused}
       onCancel={cancel}
-      // Plain to see why it waits: a value left empty.
       primary={{ label: "Save", disabled: !complete, run: () => void save() }}
     >
       <RowSection
         label="Environment variables"
         rows={rows}
         renderRow={(row) => (
-          // The Settings' Environment rows, the name fixed: it is the agent's.
+          // The name is the agent's, so fixed.
           <EditRow key={row.id}>
             <RowInput value={row.name} readOnly />
             {row.overridesMachine && <OverridesMachine name={row.name} />}

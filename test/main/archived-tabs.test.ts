@@ -20,7 +20,7 @@ import { deferred, tempDir } from "../helpers";
 
 const REF = { projectId: "p" };
 
-/** What a result refused, in its words; undefined where it was done. */
+/** Undefined where it was done. */
 function refused(result: ActionResult): string | undefined {
   return result.ok ? undefined : result.error;
 }
@@ -78,7 +78,7 @@ function archive(options: { filesOf?: (id: string) => string[]; refusal?: string
   );
   const open: TabState[] = [];
   const posted: TabDescriptor[][] = [];
-  /** What the next tab taken out of the open ones stops on; none: it has no process. */
+  /** What the next tab taken out of the open ones stops on; undefined: it has no process. */
   let stopping: Promise<void> | undefined;
   const archived = new ArchivedTabs(dataRoot, REF, {
     agentOf: () => agent,

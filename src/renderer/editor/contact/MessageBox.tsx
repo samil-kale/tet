@@ -23,26 +23,25 @@ import { sendDraft, type MessageDraft } from "./send-message";
 /** The box's tabs: the channels, and the note, which goes to nobody. */
 const BOX_KINDS: readonly TimelineKind[] = [...CHANNELS, "note"];
 
-/** What each tab's box says. */
 const KIND_WORDS: Record<TimelineKind, { label: string; placeholder: string; send: string }> = {
   whatsapp: { label: "WhatsApp", placeholder: "Write a WhatsApp message", send: "Send Message" },
   mail: { label: "Email", placeholder: "Write an email", send: "Send Email" },
   note: { label: "Note", placeholder: "Write an internal note, which the contact never sees", send: "Add Note" },
 };
 
-/** A channel's draft as the box holds it, from its first change on: until then the box shows the one it
- *  starts with, which follows the newest messages (`startAddress`, `startReply`), and from then on a
- *  message arriving meanwhile redirects nothing. */
+/** A channel's draft, from its first change on. Until then the box shows the one it starts with, which
+ *  follows the newest messages (`startAddress`, `startReply`); from then on a message arriving
+ *  redirects nothing. */
 interface BoxDraft extends MessageDraft {
   addressId?: number;
 }
 
-/** The file under a name: a pasted image comes without one of its own. */
+/** A pasted image comes without a name. */
 function namedFile(file: File): File {
   return file.name ? file : new File([file], `pasted-${Date.now()}.${file.type.split("/")[1] ?? "bin"}`, { type: file.type });
 }
 
-/** The subject a mail starts with: the reply's to the mail it answers, none for a new one. */
+/** The reply's subject to the mail it answers; none for a new one. */
 function startSubject(replyTo: MailMessage | undefined): string {
   return replyTo ? replySubject(replyTo.subject) : "";
 }
@@ -59,8 +58,9 @@ function written(draft: BoxDraft | undefined): boolean {
 /**
  * The box a message to the contact is written in, at the end of its timeline as an issue's comment box
  * stands (`CommentBox`): over WhatsApp or email, picked on its tabs, to the address picked beside them
- * where the contact has several there, or a note kept among the messages and sent to nobody. It stands on the channel of the contact's newest message, but on
- * the one picked or written on until a newer comes, never leaving what is written. An email answers the
+ * where the contact has several there, or a note kept among the messages and sent to nobody. It stands
+ * on the channel of the contact's newest message, but on the one picked or written on until a newer
+ * comes, never leaving what is written. An email answers the
  * contact's newest mail, at the address it came by, unless its checkbox turns it to a new one. Each
  * channel keeps what was written for it until it is sent. `refusals` names why a channel cannot be sent
  * on; `messages` is the timeline the box starts from.
@@ -101,7 +101,7 @@ export function MessageBox({
   const words = KIND_WORDS[channel];
 
   const put = (of: TimelineKind, next: BoxDraft | undefined): void => setDrafts((current) => ({ ...current, [of]: next }));
-  /** A change of what is shown, which holds its channel, address and the mail it answers from then on. */
+  /** A change holds the channel, address and mail it answers from then on. */
   const change = (edit: Partial<BoxDraft>): void => {
     setPicked({ channel, lastAt });
     put(channel, { ...draft, addressId: address?.id, ...edit });
@@ -135,7 +135,6 @@ export function MessageBox({
     setBusy(false);
   };
 
-  /** Ctrl+Enter (Cmd+Enter) sends, as the button does. */
   const onKeyDown = (event: React.KeyboardEvent): void => {
     if (event.key === "Enter" && isModifierHeld(event)) {
       event.preventDefault();

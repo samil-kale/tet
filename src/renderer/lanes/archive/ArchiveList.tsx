@@ -17,7 +17,6 @@ import { ARCHIVED_TAB_DRAG_TYPE, SESSION_TAB_DRAG_TYPE } from "../../tabs/pane-l
 import { useArchive } from "./use-archive";
 
 interface ArchiveListProps {
-  /** The active repository or worktree. */
   resolved: ResolvedRef;
   /** False while another lane stands in its place; hidden, not unmounted, to keep its state. */
   shown: boolean;
@@ -37,10 +36,10 @@ function lastActive({ updatedAt, createdAt }: TabDescriptor) {
 }
 
 /**
- * The tabs taken out of the Tabs section with their sessions kept (`tabs.archive`). A row
- * reopens its tab at the end of it, or deletes its session for good. A row drags to reorder the list,
- * newest archived on top otherwise; disabled while filtering. A row dragged onto a pane reopens its tab
- * there, and a tab dropped on the lane is archived. Keyed by repository or worktree by the app.
+ * The tabs taken out of the Tabs section with their sessions kept (`tabs.archive`). A row reopens its
+ * tab at the end of it, or deletes its session for good. Rows drag to reorder, newest archived on top
+ * otherwise. A row dragged onto a pane reopens its tab there, and a tab dropped on the lane is
+ * archived. Keyed by repository or worktree by the app.
  */
 export const ArchiveList = memo(function ArchiveList({ resolved, shown, onOpenTab }: ArchiveListProps) {
   const agents = useAgents();
@@ -50,7 +49,6 @@ export const ArchiveList = memo(function ArchiveList({ resolved, shown, onOpenTa
   const query = filter.trim().toLowerCase();
   const shownTabs = tabs.map((tab, index) => ({ tab, index })).filter(({ tab }) => labelOf(tab).toLowerCase().includes(query));
   const menu = useContextMenu<TabDescriptor>();
-  // A tab with a session dropped on the lane is archived, as the tab menu's Archive does.
   const archiveDrop = useDropTarget(SESSION_TAB_DRAG_TYPE, (tabId) => void window.tet.tabs.archive(resolved.ref, [tabId]));
 
   const reorderTabs = async (next: TabDescriptor[]): Promise<void> => {
@@ -63,8 +61,8 @@ export const ArchiveList = memo(function ArchiveList({ resolved, shown, onOpenTa
     }
   };
 
-  // Dropping on a row is disabled while filtering: a drag's index is the full list's, and a
-  // filtered-out row no longer sits there. A row still drags out, to a pane (`TabArea`).
+  // Off while filtering: a drag's index is the full list's, and a filtered-out row no longer sits
+  // there. A row still drags out, to a pane (`TabArea`).
   const reorderable = query === "";
   const { rowProps, handleProps, listProps, rowClasses } = useDragReorder({
     dragType: ARCHIVED_TAB_DRAG_TYPE,

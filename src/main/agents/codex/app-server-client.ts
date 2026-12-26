@@ -6,8 +6,8 @@ import type { AskModel } from "../../../shared/types/agents";
 /**
  * `codex app-server` speaks JSONL JSON-RPC 2.0 (without `jsonrpc`) over stdio. TET starts one per
  * request and tears it down, never a persistent one: the shared `$CODEX_HOME` SQLite state has a
- * write-lock race between instances and does not tolerate concurrent cold starts. The startup cost
- * is fine for rare renames; a delete is `codex delete` (sessions.ts).
+ * write-lock race between instances and does not tolerate concurrent cold starts. A delete is
+ * `codex delete` (sessions.ts).
  */
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -16,7 +16,7 @@ interface RpcRequest {
   params?: unknown;
 }
 
-/** One call at a time, across every project — two at once hit the cold-start race above. */
+/** One call at a time, across every project: two at once hit the cold-start race above. */
 let queue: Promise<unknown> = Promise.resolve();
 
 function callAppServer(executable: string, cwd: string, env: NodeJS.ProcessEnv, request: RpcRequest): Promise<unknown> {
@@ -26,8 +26,8 @@ function callAppServer(executable: string, cwd: string, env: NodeJS.ProcessEnv, 
 }
 
 /**
- * Starts an app-server, runs `initialize`, sends one request and returns its result; rejects on a
- * JSON-RPC error, spawn failure or timeout. Always kills the process.
+ * Sends one request after `initialize` and returns its result; rejects on a JSON-RPC error, spawn
+ * failure or timeout. Always kills the process.
  */
 async function callAppServerNow(executable: string, cwd: string, env: NodeJS.ProcessEnv, request: RpcRequest): Promise<unknown> {
   const resolved = resolveCommand(executable, ["app-server", "--stdio"]);
@@ -67,8 +67,8 @@ async function callAppServerNow(executable: string, cwd: string, env: NodeJS.Pro
     };
 
     child.on("error", (error) => finish(() => reject(error)));
-    // A server that died early fails the write asynchronously; unhandled, that stream error
-    // raises Electron's modal crash dialog.
+    // A server that died early fails the write asynchronously; unhandled, that stream error raises
+    // Electron's modal crash dialog.
     child.stdin.on("error", () => undefined);
     child.stderr.on("data", (chunk: Buffer) => {
       stderr += chunk.toString();
@@ -115,7 +115,7 @@ async function callAppServerNow(executable: string, cwd: string, env: NodeJS.Pro
   });
 }
 
-/** `model/list`'s rows, as far as TET reads them: `model` is what `--model` takes. */
+/** As far as TET reads `model/list`: `model` is what `--model` takes. */
 interface ModelPage {
   data?: { model?: unknown }[];
   nextCursor?: unknown;

@@ -5,7 +5,7 @@ import { LINK_KINDS, type LinkKind, type LinkChange } from "../../shared/types/t
 import { hasStrings, isRecord, logFailure, readJson, writeJson } from "../util/json-file";
 import { entryKeyOf, refOfEntryKey, sessionLinksFile } from "./project-dirs";
 
-/** A session linked to an issue, change request or contact: where it lives (`entryKeyOf`), and its id. */
+/** Where the linked session lives (`entryKeyOf`), and its id. */
 interface StoredLink {
   at: string;
   sessionId: string;
@@ -15,19 +15,18 @@ function isLink(value: unknown): value is StoredLink {
   return hasStrings(value, "at", "sessionId");
 }
 
-/** Whether the link names this session of the repository or worktree. */
 function names(link: StoredLink, ref: ProjectRef, sessionId: string): boolean {
   return link.at === entryKeyOf(ref) && link.sessionId === sessionId;
 }
 
 /**
- * Each file as last read or written, by its path: every tab list a repository or worktree sends reads
- * its links. Only TET writes the files, each through `write`; a project's folder going takes its
- * entries with it (`dropCachedLinks`).
+ * Each file as last read or written, by its path, as every tab list sent reads its links. Only TET
+ * writes the files, each through `write`; a project's folder going takes its entries with it
+ * (`dropCachedLinks`).
  */
 const cached = new Map<string, Readonly<Record<string, StoredLink>>>();
 
-/** The file as stored: the link per number, anything else dropped. */
+/** The link per number, anything else in the file dropped. */
 function read(dataRoot: string, projectId: string, kind: LinkKind): Readonly<Record<string, StoredLink>> {
   const file = sessionLinksFile(dataRoot, projectId, kind);
   const known = cached.get(file);
@@ -50,7 +49,7 @@ function read(dataRoot: string, projectId: string, kind: LinkKind): Readonly<Rec
   return stored;
 }
 
-/** Writes the file, and removes it once no link is left. Throws when it cannot. */
+/** Removes the file once no link is left. Throws when it cannot. */
 function write(dataRoot: string, projectId: string, kind: LinkKind, stored: Record<string, StoredLink>): void {
   const file = sessionLinksFile(dataRoot, projectId, kind);
   if (Object.keys(stored).length === 0) {
@@ -62,14 +61,14 @@ function write(dataRoot: string, projectId: string, kind: LinkKind, stored: Reco
   cached.set(file, stored);
 }
 
-/** The project's files as read before, its folder deleted. */
+/** For a project whose folder is deleted. */
 export function dropCachedLinks(dataRoot: string, projectId: string): void {
   for (const kind of LINK_KINDS) {
     cached.delete(sessionLinksFile(dataRoot, projectId, kind));
   }
 }
 
-/** Every link kept but those `drop` names; written only when one goes. */
+/** Drops the links `drop` names; written only when one goes. */
 function dropLinks(dataRoot: string, projectId: string, kind: LinkKind, drop: (number: string, link: StoredLink) => boolean): void {
   const stored = read(dataRoot, projectId, kind);
   const kept = Object.fromEntries(Object.entries(stored).filter(([number, link]) => !drop(number, link)));
@@ -79,9 +78,8 @@ function dropLinks(dataRoot: string, projectId: string, kind: LinkKind, drop: (n
 }
 
 /**
- * The session linked to each of the project's issues, change requests or contacts: kept by the agent,
- * shown in the tab of what it is linked to by what the repository's or worktree's tabs say of it. One
- * file per project and kind, since its repository and worktrees share the host.
+ * The session linked to each of the project's issues, change requests or contacts. One file per
+ * project and kind, since its repository and worktrees share the host.
  */
 export function sessionLinks(dataRoot: string, projectId: string, kind: LinkKind): Record<number, { ref: ProjectRef; sessionId: string }> {
   return Object.fromEntries(
@@ -92,7 +90,6 @@ export function sessionLinks(dataRoot: string, projectId: string, kind: LinkKind
   );
 }
 
-/** The one of the kind the session is linked to. */
 export function linkedOfSession(dataRoot: string, ref: ProjectRef, kind: LinkKind, sessionId: string): number | undefined {
   const entry = Object.entries(read(dataRoot, ref.projectId, kind)).find(([, link]) => names(link, ref, sessionId));
   return entry && Number(entry[0]);
@@ -151,8 +148,8 @@ export function forgetLinkedSession(dataRoot: string, projectId: string, kind: L
   logFailure(`forget the session of a ${kind}`, () => dropLinks(dataRoot, projectId, kind, (entry) => Number(entry) === number));
 }
 
-/** The whole file of a kind: its numbers name other ones once the source changed. Left behind it would
- *  show their sessions on them, so a failure is logged. */
+/** The whole file of a kind, whose numbers name other ones once the source changed. Left behind it
+ *  would show their sessions on them, so a failure is logged. */
 export function forgetAllSessionLinks(dataRoot: string, projectId: string, kind: LinkKind): void {
   logFailure(`forget the sessions of the project's ${kind}s`, () => write(dataRoot, projectId, kind, {}));
 }

@@ -98,7 +98,7 @@ describe("the issue source", () => {
   });
 });
 
-/** tet.json: the user's file, read defensively and written back with nothing of theirs lost. */
+/** tet.json: read defensively and written back with nothing of the user's lost. */
 
 let root: string;
 const file = (): string => path.join(root, "tet.json");
@@ -219,7 +219,7 @@ describe("writeCommands", () => {
 });
 
 describe("writeCommands, entry by entry", () => {
-  /** The file's contents, its line comments left out. */
+  /** Without the file's line comments. */
   const commands = (): unknown => (JSON.parse(text().replace(/\/\/.*$/gm, "")) as { commands: unknown }).commands;
   const theirs = { command: "./run.sh", os: "aix" };
 
@@ -298,7 +298,7 @@ describe("the tree's own edits", () => {
     assert.equal((stored() as { folders: unknown[] }).folders.length, 2, "not twice");
     await removeFolder(root, "src");
     assert.deepEqual(stored(), { commands: ["keep"], folders: [{ path: "." }] });
-    // The tree keys the root as "", the way every repository-relative path is spelled there.
+    // The tree keys the root as "", as every repository-relative path does.
     await removeFolder(root, "");
     assert.deepEqual(stored(), { commands: ["keep"] });
   });
@@ -402,7 +402,7 @@ describe("readSbxSettings", () => {
       paths: [
         { path: "~/data", access: "rw" as const },
         { path: elsewhere, access: "ro" as const },
-        // A single file is a row like any other: sbx mounts files and folders alike.
+        // sbx mounts files and folders alike.
         { path: "~/.npmrc", access: "ro" as const },
       ],
       hosts: ["gitlab.example.com", "*.s3.example.net:443"],

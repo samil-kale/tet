@@ -21,17 +21,15 @@ interface BranchTreeProps {
   resolved: ResolvedRef;
   state: RepositoryState;
   branch: BranchActions;
-  /** Makes a repository or worktree of the project active, by its `refKey` — as a project
-   *  row does. */
+  /** Makes a repository or worktree of the project active, by its `refKey`. */
   onActivateRef: (refKey: string) => void;
   /** The section's pull or merge request (`askChangeRequest`), offered on the checked-out branch's
-   *  row too; undefined while it cannot be opened, as its button is off. */
+   *  row too; undefined while it cannot be opened. */
   onChangeRequest: (() => void) | undefined;
   /** The entry's label (`changeRequestTitle`). */
   changeRequestTitle: string;
 }
 
-/** The row the menu was opened on. */
 type MenuTarget =
   | { kind: "branch"; name: string; remote?: string }
   | { kind: "tag"; name: string }
@@ -96,15 +94,14 @@ export const BranchTree = memo(function BranchTree({
   const query = filter.trim().toLowerCase();
   const matches = (name: string): boolean => name.toLowerCase().includes(query);
 
-  // Plain computations, not memos: `state` is a new object on every push and `query` changes per
-  // keystroke, so a memo would miss whenever it matters, to filter a few hundred strings.
-  // The linked ones alone: the repository itself is not a worktree made from it. A linked
-  // worktree and its branch are one (projects.ts), listed under Worktrees only.
+  // Not memos: `state` is a new object on every push and `query` changes per keystroke, so a memo
+  // would miss whenever it matters. The linked ones alone, as the repository itself is no worktree.
+  // A linked worktree and its branch are one (projects.ts), listed under Worktrees only.
   const linkedWorktrees = state.worktrees.filter((worktree) => !worktree.isRepository);
   const ownBranches = state.localBranches.filter((name) => !linkedWorktrees.some((worktree) => worktree.branch === name));
   const localBranches = ownBranches.filter(matches);
   const remotes = state.remotes.map((remote) => ({ ...remote, branches: remote.branches.filter(matches) }));
-  // The filter reads as "find a ref", so it covers tags and worktrees too.
+  // The filter covers tags and worktrees too.
   const tags = state.tags.filter(matches);
   const worktrees = linkedWorktrees.filter((worktree) => matches(worktreeName(worktree)));
   const inWorktree = inLinkedWorktree(state);
@@ -186,7 +183,7 @@ export const BranchTree = memo(function BranchTree({
   };
 
   /** `git branch -D`: unmerged work goes too, as the question says. The checked-out branch gives way
-   *  to the default branch first. Its upstream is a checkbox where it has one. */
+   *  to the default branch first. Its upstream is a checkbox. */
   const askDeleteBranch = async (name: string): Promise<void> => {
     const upstream = upstreamOf(state, name);
     const answer = await confirm({
@@ -319,11 +316,10 @@ export const BranchTree = memo(function BranchTree({
     return [{ label, run: () => branch.run(`${label}...`, () => repository.abort(at)) }, SEPARATOR];
   };
 
-  /** Merges `target` into HEAD, on the lane's bar. */
   const merge = (target: CheckoutTarget): void => branch.run(`Merging ${refName(target)}...`, () => repository.merge(at, target));
 
-  /** Brings the default branch into HEAD; every fetch moves a local default branch up to its
-   *  upstream. Nothing to bring in while standing on the default branch. */
+  /** Brings the default branch into HEAD, unless standing on it; every fetch moves a local default
+   *  branch up to its upstream. */
   const updateFromDefault = (): ContextMenuEntry => ({
     label: defaultRef ? named`Update from ${defaultRef}` : "Update from the Default Branch",
     run: defaultBranch && !state.detached && state.head !== defaultRef ? () => merge(defaultBranch) : undefined,
@@ -357,7 +353,6 @@ export const BranchTree = memo(function BranchTree({
             { label: "Delete...", run: deletable ? () => void askDeleteBranch(name) : undefined },
           ]),
       SEPARATOR,
-      // On HEAD's row: bring the default branch in instead.
       ...(onHead
         ? [updateFromDefault()]
         : [
@@ -402,12 +397,12 @@ export const BranchTree = memo(function BranchTree({
 
   /**
    * A linked worktree's — its branch's too, which is listed nowhere else: merged into this one's
-   * HEAD, or, on the worktree this lane shows, updated from the default branch as HEAD's row does.
+   * HEAD, or, on the worktree this lane shows, updated from the default branch.
    */
   const worktreeEntries = (worktree: WorktreeInfo): ContextMenuEntry[] => {
     const name = worktreeName(worktree);
     const merged = worktree.branch;
-    // Only one TET made is renamed or deleted here; one made elsewhere is git's to change.
+    // Only one TET made is renamed or deleted here.
     const own = worktree.key === undefined ? undefined : projectRef(projectId, worktree.key);
     const upstream = merged ? upstreamOf(state, merged) : undefined;
     const mergedUpstream = upstream ? upstreamName(upstream) : undefined;

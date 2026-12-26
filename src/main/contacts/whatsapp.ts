@@ -12,17 +12,16 @@ import { Reconnect } from "./reconnect";
 /** How long a new link waits for the phone to say it handed over its chats before it counts as done. */
 const SYNC_TIMEOUT_MS = 2 * 60 * 1000;
 
-/** What the WhatsApp account tells the window. */
 export interface WhatsAppEvents {
   status: (status: WhatsAppStatus) => void;
   notice: (severity: NoticeSeverity, message: string) => void;
 }
 
 /**
- * The linked WhatsApp account, connected in the contacts process (whatsapp-connection.ts), its keys in
- * `authDir`: linking, staying connected, unlinking. Connected at start where a link is kept, and again
- * after every connection lost or a process gone, waiting longer each time; never after the phone
- * unlinked it or another client took its place. What the user is told names no contact and no message.
+ * The linked WhatsApp account, connected in the contacts process (whatsapp-connection.ts), its keys
+ * in `authDir`. Connected at start where a link is kept, and again after every connection lost or a
+ * process gone, waiting longer each time; never after the phone unlinked it or another client took
+ * its place. What the user is told names no contact and no message.
  */
 export class WhatsApp {
   private current: WhatsAppStatus = { state: "unlinked" };
@@ -57,7 +56,7 @@ export class WhatsApp {
     return fs.existsSync(path.join(this.authDir, "creds.json"));
   }
 
-  /** Connects where a link is kept; nothing starts otherwise. */
+  /** Connects where a link is kept. */
   start(): void {
     if (this.keysKept()) {
       this.setStatus({ state: "linked", connected: false });
@@ -154,7 +153,7 @@ export class WhatsApp {
     this.setStatus({ state: "linked", ...(account && { account }), connected: false });
   }
 
-  /** The contacts process ended unasked: connected again where linked. */
+  /** The contacts process ended unasked. */
   onExit(): void {
     if (this.stopped) {
       return;

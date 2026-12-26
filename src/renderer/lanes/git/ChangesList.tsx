@@ -42,7 +42,7 @@ interface ChangesListProps {
   /** Grouped by folder, or every file under the root with its folder after its name. */
   asTree: boolean;
   /** What the header's Commit and Discard act on, reported as it changes: the checked files the
-   *  filter shows — one it hides is never committed or discarded unseen. */
+   *  filter shows, so that a hidden one is never committed or discarded unseen. */
   onChecked: (paths: string[]) => void;
   /** What the header's collapse/expand button does next, reported as it changes: collapse while a
    *  folder under the root is expanded, else expand. */
@@ -70,15 +70,15 @@ function fileCount(count: number): string {
   return `${count} file${count === 1 ? "" : "s"}`;
 }
 
-/** Whether git commits these paths now: some of the changes can't be committed while a merge is
- *  being concluded, all of them can (`askCommit` commits them as all). */
+/** Whether git commits these paths now: while a merge is being concluded it takes only all of the
+ *  changes (`askCommit` commits them as all). */
 export function canCommit(state: RepositoryState, paths: string[]): boolean {
   return paths.length > 0 && (state.operation === undefined || paths.length === state.changes.length);
 }
 
-/** The files go to the trash; where the trash fails, a second question offers to delete them.
- *  Asked although the trash can give them back: a discard is GitHub Desktop's one confirmed
- *  action, and a click on a row's × would otherwise empty the list. */
+/** The files go to the trash; where the trash fails, a second question offers to delete them. Asked
+ *  although the trash can give them back, as GitHub Desktop does: a click on a row's × would
+ *  otherwise empty the list. */
 export async function confirmDiscard(ref: ProjectRef, paths: string[], act: FileAct): Promise<void> {
   if (
     await confirmed({
@@ -118,7 +118,7 @@ export async function confirmDiscard(ref: ProjectRef, paths: string[], act: File
 export async function askCommit(ref: ProjectRef, state: RepositoryState, given: string[], ask: FileAsk): Promise<void> {
   const all = given.length === state.changes.length;
   const paths = all && state.operation !== undefined ? undefined : given;
-  // Told before the question: a message typed for a commit that cannot go is typed for nothing.
+  // Told before a message is typed for nothing.
   const refusal = await window.tet.repository.commitRefusal(ref, paths);
   if (refusal !== undefined) {
     notify("error", refusal);
@@ -128,7 +128,7 @@ export async function askCommit(ref: ProjectRef, state: RepositoryState, given: 
   // No checkbox without a remote or on a detached HEAD. Worded as the push button is (GitLane).
   const pushLabel = canSync && remote ? (state.upstream === undefined ? "Also publish branch" : named`Also push to ${remote}`) : undefined;
   /** What Commit ran, held to tell the push's failure or ask for its login once the commit's
-   *  question is gone — only one question is up at a time. */
+   *  question is gone, as only one question is up at a time. */
   const running: { submitted?: Promise<{ committed: GitCommandResult; pushed?: GitCommandResult }> } = {};
   // No wand where no agent on this machine can answer (a machine with only sbx).
   const canSuggest = (await window.tet.agents.askable()).length > 0;
@@ -170,7 +170,7 @@ export async function askCommit(ref: ProjectRef, state: RepositoryState, given: 
     ),
     abort: window.tet.repository.cancelSuggestion,
     // What git refused — an empty commit, a hook's veto — at the message it was typed for. Not the
-    // push: the commit stands, so the question is done, and a Commit again would commit twice.
+    // push: the commit stands, and a Commit again would commit twice.
     submit: ({ message, push }) => {
       running.submitted = commitAndPush(message.trim(), push);
       return ask(async () => (await running.submitted!).committed);
@@ -189,8 +189,8 @@ export async function askCommit(ref: ProjectRef, state: RepositoryState, given: 
 /**
  * Local Changes: the changed files under one "Changes" row, grouped by folder or flat, each with a
  * checkbox — IntelliJ's commit view. The checked files are what the header's Commit and Discard
- * take, and nothing else does: a row's menu holds what they don't cover. Shaped as the Explorer,
- * so its class carries the styles they share.
+ * take; a row's menu holds what they don't cover. Shaped as the Explorer, so its class carries the
+ * styles they share.
  */
 export const ChangesList = memo(function ChangesList({
   resolved,
@@ -233,7 +233,7 @@ export const ChangesList = memo(function ChangesList({
       return;
     }
     void window.tet.settings.get().then(({ git }) => {
-      // Only what is still listed: a refresh may have dropped a file meanwhile.
+      // A refresh may have dropped a file meanwhile.
       const stillListed = fresh.filter((path) => listed.current.has(path));
       if (git.checkNewChanges && stillListed.length > 0) {
         setChecked((current) => new Set([...current, ...stillListed]));

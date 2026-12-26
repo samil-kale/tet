@@ -20,12 +20,11 @@ import { readRegisteredMcp, signInMcp } from "./sbx-mcp";
 import { readProjectSbxProblems, saveProjectSbx } from "./sbx-settings";
 import { readSbxReading, readSbxSignedIn, type SandboxChannel, type SbxReading } from "./sbx-status";
 
-/** The SBX Settings dialog's reads and Save (ipc/sbx.ts, sbx-settings.ts), as tet-ctl's verbs take
- *  them (ControlDeps.sbx). */
+/** The SBX Settings dialog's reads and Save, as tet-ctl's verbs take them (ControlDeps.sbx). */
 export interface SbxOperations {
   /** sbx-status.ts's readSbxReading: the status, and what the verb's problems check reuses of it. */
   status(project: Project): Promise<SbxReading>;
-  /** Whether an agent runs on this machine at all: without one, SBX cannot be disabled. */
+  /** Without any agent on this machine, SBX cannot be disabled. */
   anyAgentInstalled(): Promise<boolean>;
   settings(project: Project): Promise<SbxProjectSettings>;
   stored(projectId: string): Promise<SbxStoredLocal>;
@@ -56,7 +55,6 @@ export interface SbxOperations {
   mcpSignIn(name: string): Promise<ActionResult>;
 }
 
-/** What sbxOperations reads from and stores into. */
 export interface SbxOperationsDeps {
   sbxLocal: SbxLocalStore;
   sbxAccounts: SbxAccountStore;
@@ -68,7 +66,6 @@ export interface SbxOperationsDeps {
   projectAccountHost: (projectId: string) => Promise<string | undefined>;
 }
 
-/** The SbxOperations of this machine's sbx. */
 export function sbxOperations({
   sbxLocal,
   sbxAccounts,

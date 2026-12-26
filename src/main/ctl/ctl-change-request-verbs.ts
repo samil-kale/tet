@@ -24,16 +24,13 @@ import {
   type RefFrom,
 } from "./ctl-verb";
 
-/** The section's filter as `change-requests-list` words it: an issue's (trackedFilter), and the reviewer. */
+/** `change-requests-list`'s filter: an issue's (trackedFilter), and the reviewer. */
 function changeRequestFilter(args: Record<string, unknown>): ChangeRequestFilter {
   const reviewer = optionalText(args, "reviewer");
   return { ...trackedFilter(args, CHANGE_REQUEST_STATE_FILTERS), ...(reviewer === undefined ? {} : { reviewer }) };
 }
 
-/**
- * The change request verbs: those an issue has too (`trackedVerbs`), and the host's own, as the issue
- * verbs (ctl-issue-verbs.ts).
- */
+/** The change request verbs: those an issue has too (`trackedVerbs`), and the host's own. */
 export function changeRequestVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: OwnedTab): HandlersOf<"change-requests-"> {
   const shared = trackedVerbs("change-request", deps, refFrom, ownedTab);
   const lists = listVerbs(
@@ -63,13 +60,13 @@ export function changeRequestVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab
     "change-requests-filter-options": lists["filter-options"],
     "change-requests-unread": lists.unread,
 
-    // As the dialog opens one (askChangeRequest in the renderer's git/ChangeRequest.tsx): what is left out
-    // is what it starts with.
+    // What is left out is what the dialog starts with (askChangeRequest in the renderer's
+    // git/ChangeRequest.tsx).
     "change-requests-create": async (args, caller) => {
       const { ref } = refFrom(args, caller);
       const title = text(args, "title", "title").trim();
       const asked = optionalText(args, "from");
-      // Read now: what the caller just committed is pushed by this state.
+      // Read now: this state pushes what the caller just committed.
       const { head } = await repositoryOf(deps, ref).refresh();
       const from = asked ?? head;
       const target = deps.changeRequestTarget(ref, asked);

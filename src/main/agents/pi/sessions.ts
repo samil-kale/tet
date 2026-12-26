@@ -103,8 +103,8 @@ function listIn(root: string, cwd: string, paths = path): Promise<AgentSessionIn
   );
 }
 
-/** A missing session directory or transcript resolves (SessionStore.remove): already gone.
- *  Nothing outside `within` is removed. */
+/** A missing session directory or transcript resolves (SessionStore.remove). Nothing outside
+ *  `within` is removed. */
 async function removeIn(root: string, cwd: string, sessionId: string, paths = path, within = root): Promise<void> {
   const dir = await findSessionDir(root, cwd, paths);
   if (!dir) {
@@ -121,7 +121,7 @@ async function removeIn(root: string, cwd: string, sessionId: string, paths = pa
 }
 
 /**
- * Mirrors pi's `/name` (appendSessionInfo): a `session_info` entry parented to the last entry. Safe
+ * As pi's `/name` (appendSessionInfo): a `session_info` entry parented to the last entry. Safe
  * while pi runs on the file; a running pi shows the name only after a restart.
  */
 async function renameIn(root: string, cwd: string, sessionId: string, title: string, paths = path, within = root): Promise<void> {
@@ -136,7 +136,7 @@ async function renameIn(root: string, cwd: string, sessionId: string, title: str
   }
   const handle = await openInside(within, filePath, fs.constants.O_RDWR | fs.constants.O_APPEND);
   try {
-    // The whole file: the new id must be unique across it (pi keys its tree by id); renames are rare.
+    // The whole file: the new id must be unique across it (pi keys its tree by id).
     const text = await handle.readFile("utf8");
     const lines = text.split("\n").filter((line) => line.trim() !== "");
     const last = parseLine(lines[lines.length - 1] ?? "");
@@ -158,9 +158,9 @@ async function renameIn(root: string, cwd: string, sessionId: string, title: str
 }
 
 /**
- * pi's agent dir, where its sessions and skills live. `PI_CODING_AGENT_DIR` is the documented override
- * (the tests set it). `PI_CODING_AGENT_SESSION_DIR` and settings.json's `sessionDir` are not honoured:
- * the latter means reading the user's config.
+ * pi's agent dir, where its sessions and skills live. `PI_CODING_AGENT_DIR` is the documented
+ * override (the tests set it). `PI_CODING_AGENT_SESSION_DIR` and settings.json's `sessionDir` are not
+ * honoured: the latter means reading the user's config.
  */
 export function piAgentDir(homes: AgentHomes): string {
   return agentHome(homes, HOME_ENV, ".pi", "agent");
@@ -268,21 +268,21 @@ function messageText(content: unknown): string | undefined {
 interface TranscriptTail {
   /** The last session_info's name, trimmed; "" clears it (pi reads `entry.name?.trim() || undefined`). */
   name?: string;
-  /** The last assistant message's time, however its turn ended (an Escape-abort is one with
-   *  `stopReason: "aborted"`), bar one calling a tool. Its ms timestamp, else the entry's ISO one, as pi's
+  /** The last assistant message's time, however its turn ended (an Escape-abort is one with `stopReason:
+   *  "aborted"`), bar one calling a tool. Its ms timestamp, else the entry's ISO one, as pi's
    *  getMessageActivityTime reads it. */
   turnEndedAt?: number;
 }
 
-/** Only lines naming one of these are parsed — most of a transcript is tool output. */
+/** Only lines naming one of these are parsed: most of a transcript is tool output. */
 const TAIL_ENTRY_TYPES = ['"session_info"', '"assistant"'];
 
 /** The last scan per path; only a growing transcript is read again, from where that scan ended. */
 const scanCache = new Map<string, { size: number; tail: TranscriptTail }>();
 
 /**
- * Reads backwards for the two entries whose *last* occurrence counts, to the file's start if needed
- * — an old rename is still the name.
+ * Reads backwards for the two entries whose *last* occurrence counts, to the file's start if
+ * needed: an old rename is still the name.
  */
 function scanTail(filePath: string): Promise<ScannedTail<TranscriptTail>> {
   return scanTranscriptTail(filePath, scanCache, {

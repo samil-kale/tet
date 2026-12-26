@@ -2,7 +2,7 @@ import { useRef, useState, type PointerEvent } from "react";
 
 /**
  * The floor every lane and section shares, one per direction: about a section header plus three rows
- * high, and as wide as the widest such header needs with its actions. Kept in step with `styles.css`'s
+ * high, and as wide as the widest such header needs. Kept in step with `styles.css`'s
  * `--area-min-width`/`--area-min-height`: a sash bounds only a drag, a shrinking window bypasses it.
  */
 export const MIN_AREA_WIDTH = 230;
@@ -14,13 +14,13 @@ export const MIN_CONTENT_WIDTH = 320;
 export const LANES_CHROME_WIDTH = 44 + 3 * 6;
 
 interface SashProps {
-  /** A vertical sash is dragged left and right, a horizontal one up and down. */
+  /** A vertical sash is dragged left and right. */
   orientation: "vertical" | "horizontal";
   /** Current size of the area it resizes. */
   size: number;
   /** How small that area may be dragged, in pixels. */
   min: number;
-  /** How much of the container must be left for the area on the other side. */
+  /** What must be left of the container for the area on the other side. */
   minOther: number;
   /** Sizes the area *behind* it rather than in front, e.g. the commands list. */
   reverse?: boolean;
@@ -28,8 +28,8 @@ interface SashProps {
 }
 
 /**
- * The draggable line between two areas. It sizes the area in front of it and the rest of the
- * container absorbs the difference, so only one side carries a size.
+ * The draggable line between two areas. It sizes the area in front of it and the other takes what
+ * is left, so only one side carries a size.
  */
 export function Sash({ orientation, size, min, minOther, reverse, onResize }: SashProps) {
   const vertical = orientation === "vertical";
@@ -51,7 +51,7 @@ export function Sash({ orientation, size, min, minOther, reverse, onResize }: Sa
       origin: vertical ? event.clientX : event.clientY,
       size,
       // Negative margins take the sash out of the layout, so the container's size is what the two
-      // areas share. Measured once per drag: it cannot change during one.
+      // areas share. It cannot change during a drag.
       total: vertical ? container.clientWidth : container.clientHeight,
     };
     setDragging(true);
@@ -62,13 +62,11 @@ export function Sash({ orientation, size, min, minOther, reverse, onResize }: Sa
     if (!start) {
       return;
     }
-    // Clamped here, not only in the layout, so dragging back from an edge responds at once
-    // instead of first working off an unseen overshoot.
+    // Clamped here, not only in the layout, so dragging back from an edge responds at once.
     const moved = (vertical ? event.clientX : event.clientY) - start.origin;
     const next = reverse ? start.size - moved : start.size + moved;
     pending.current = Math.round(Math.max(min, Math.min(next, start.total - minOther)));
-    // One resize per frame, not per pointer event. The last position wins;
-    // `end` flushes what no frame has taken yet.
+    // One resize per frame, not per pointer event; `end` flushes what no frame has taken yet.
     frame.current ??= requestAnimationFrame(flush);
   };
 

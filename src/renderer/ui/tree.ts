@@ -20,7 +20,6 @@ export interface TreeNode {
  *  whole repository. */
 const NAME_COLLATOR = new Intl.Collator(undefined, { sensitivity: "base" });
 
-/** Case-insensitive, locale-aware. */
 export function compareNames(a: TreeNode, b: TreeNode): number {
   return NAME_COLLATOR.compare(a.name, b.name);
 }
@@ -124,7 +123,7 @@ export function filterTree(nodes: TreeNode[], query: string): TreeNode[] {
   return result;
 }
 
-/** Whether a folder is expanded: a root starts expanded, everything else collapsed. */
+/** A root starts expanded, everything else collapsed. */
 export function isExpanded(node: TreeNode, expanded: Record<string, boolean>): boolean {
   return ownValue(expanded, node.id) ?? node.root === true;
 }
@@ -140,7 +139,7 @@ export function foldersIn(nodes: TreeNode[], ids: string[] = []): string[] {
   return ids;
 }
 
-/** Each node's id to the paths of the files at and below it, in one walk. */
+/** Each node's id to the paths of the files at and below it. */
 export function filesByNode(nodes: TreeNode[]): Map<string, string[]> {
   const files = new Map<string, string[]>();
   const walk = (node: TreeNode): string[] => {
@@ -152,7 +151,7 @@ export function filesByNode(nodes: TreeNode[]): Map<string, string[]> {
   return files;
 }
 
-/** A row on screen: the tree flattened to what expanded folders show, as VS Code's list renders it. */
+/** A row on screen: the tree flattened to what expanded folders show. */
 export interface VisibleRow {
   node: TreeNode;
   depth: number;

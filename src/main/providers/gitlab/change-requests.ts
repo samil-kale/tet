@@ -53,8 +53,8 @@ export const gitlabChangeRequests: GitProviderChangeRequests = {
   enabled: ({ host, token, path }) => projectHas(sender(host, token), path, "mergeRequestsEnabled"),
 
   async find({ host, token, path }, head) {
-    // A project's merge requests are those into it; one from a fork names its own source project. Paged
-    // whole, as forks' of that branch name may come first.
+    // A project's merge requests are those into it, forks' included. Paged whole, as forks' of that
+    // branch name may come first.
     const query = `query($path: ID!, $head: [String!], $cursor: String) {
       project(fullPath: $path) {
         mergeRequests(sourceBranches: $head, state: opened, first: 100, after: $cursor) {
@@ -93,7 +93,7 @@ export const gitlabChangeRequests: GitProviderChangeRequests = {
 
   async approve({ host, token, path }, number) {
     // Asked first: REST refuses an author the project or its policies keep from approving with a bare
-    // 401, which says nothing of why.
+    // 401, giving no reason.
     const { userPermissions } = await readMergeRequest<{ userPermissions: { canApprove: boolean } }>(
       sender(host, token),
       path,
@@ -109,7 +109,7 @@ export const gitlabChangeRequests: GitProviderChangeRequests = {
 
   async autoMerge({ host, token, path }, number, squash) {
     const send = sender(host, token);
-    // The commit it merges, which the mutation takes to refuse a branch pushed meanwhile.
+    // The mutation takes the commit it merges, to refuse a branch pushed meanwhile.
     const { diffHeadSha } = await readMergeRequest<{ diffHeadSha: string | null }>(send, path, number, "diffHeadSha");
     await mutate(send, {
       mutation: "mergeRequestAccept",
@@ -232,7 +232,7 @@ export const gitlabChangeRequests: GitProviderChangeRequests = {
 
   async merge({ host, token, path }, number, whenChecksPass) {
     const send = sender(host, token);
-    // What the merge request is set to do itself: GraphQL takes the squash as off where left out.
+    // Read first: GraphQL takes the squash as off where left out.
     const found = await readMergeRequest<{ diffHeadSha: string | null; squashOnMerge: boolean; forceRemoveSourceBranch: boolean | null }>(
       send,
       path,

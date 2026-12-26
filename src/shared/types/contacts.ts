@@ -1,6 +1,5 @@
 import type { ActionDone, ActionRefused } from "./action";
 
-/** The channels a contact writes on: WhatsApp, and email. */
 export const CHANNELS = ["whatsapp", "mail"] as const;
 
 export type Channel = (typeof CHANNELS)[number];
@@ -8,11 +7,11 @@ export type Channel = (typeof CHANNELS)[number];
 /** What a contact's timeline holds: messages of a channel, and the user's notes among them. */
 export type TimelineKind = Channel | "note";
 
-/** What a WhatsApp message carries besides text: a voice message is a recorded audio, apart from a sent file. */
+/** A voice message is a recorded audio, apart from a sent file. */
 export type MediaKind = "image" | "video" | "audio" | "voice" | "document" | "sticker";
 
-/** A WhatsApp message's media, as WhatsApp describes it: fetched once asked for (`contacts.media`), a
- *  project's contact's recent one by TET itself (`whatsappConnection`'s `fetchMediaSoon`). */
+/** A WhatsApp message's media: fetched once asked for (`contacts.media`), a project's contact's
+ *  recent one by TET itself (`whatsappConnection`'s `fetchMediaSoon`). */
 export interface MessageMedia {
   kind: MediaKind;
   mimetype?: string;
@@ -23,8 +22,8 @@ export interface MessageMedia {
   size?: number;
 }
 
-/** A mail's attachment, as its structure names it: fetched only once opened (`contacts.openMedia`). Or a
- *  note's file, which TET keeps from the start. */
+/** A mail's attachment, fetched only once opened (`contacts.openMedia`), or a note's file, which TET
+ *  keeps from the start. */
 export interface MailAttachment {
   /** Its part of the mail, as IMAP numbers them ("2", "1.2"); a note's file by its place, from "1". */
   part: string;
@@ -34,14 +33,14 @@ export interface MailAttachment {
   size?: number;
 }
 
-/** Someone a mail names: their name as written there, "" for none, and their address. */
+/** `name` as the mail writes it, "" for none. */
 export interface MailPerson {
   name: string;
   email: string;
 }
 
-/** What every message and note has: TET's id of it, unique within its contact (`<address id>:<the
- *  channel's own id>`, a note's `note:<uuid>`), when it was sent in ms, and whether the user wrote it. */
+/** TET's id of it, unique within its contact (`<address id>:<the channel's own id>`, a note's
+ *  `note:<uuid>`), when it was sent in ms, and whether the user wrote it. */
 interface MessageBase {
   id: string;
   at: number;
@@ -57,19 +56,19 @@ interface ChannelMessageBase extends MessageBase {
   addressId: number;
 }
 
-/** The emoji each side reacted to a WhatsApp message with; a side without a reaction is left out. */
+/** The emoji each side reacted to a WhatsApp message with; left out for none. */
 export interface MessageReactions {
   own?: string;
   contact?: string;
 }
 
-/** One WhatsApp message: the contact's, or the user's own, written on the phone. */
+/** The contact's message, or the user's own. */
 export interface WhatsAppMessage extends ChannelMessageBase {
   channel: "whatsapp";
   /** Something TET shows no other way (a location, a contact card, a poll) is a word in brackets in
    *  `text`. */
   media?: MessageMedia;
-  /** Its media can be fetched no more: WhatsApp's copy expired and the phone no longer has it. */
+  /** WhatsApp's copy expired and the phone no longer has it. */
   mediaGone?: true;
   edited?: true;
   reactions?: MessageReactions;
@@ -77,7 +76,7 @@ export interface WhatsAppMessage extends ChannelMessageBase {
   deleted?: true;
 }
 
-/** One mail of the contact's, or the user's own to them: its text alone, any HTML read as text. */
+/** The contact's mail, or the user's own to them: its text alone, any HTML read as text. */
 export interface MailMessage extends ChannelMessageBase {
   channel: "mail";
   subject: string;
@@ -87,7 +86,9 @@ export interface MailMessage extends ChannelMessageBase {
   attachments: MailAttachment[];
 }
 
-/** A note the user posted among the contact's messages: kept in TET alone, never sent to the contact. */
+/** A note the user posted among the contact's messages: kept in TET alone, never sent, and never the
+ *  contact's newest message. It goes to an agent as a message does, and marks the contact's row until
+ *  it is done. */
 export interface NoteMessage extends MessageBase {
   channel: "note";
   fromMe: true;
@@ -105,18 +106,18 @@ export interface MessagePreview {
   media?: MediaKind;
 }
 
-/** A WhatsApp address's profile picture in either size: the small one its contact's row shows, and the
- *  large one shown while the pointer rests on it. */
+/** A WhatsApp address's profile picture: the small one its contact's row shows, and the large one
+ *  shown while the pointer rests on it. */
 export const PICTURE_SIZES = ["small", "large"] as const;
 
 export type PictureSize = (typeof PICTURE_SIZES)[number];
 
 /**
  * One way a contact writes: a WhatsApp number (none where WhatsApp hides it) or an email address,
- * with the name the channel gives it — the phone's address book, a mail's sender — "" for none. Its id
- * is TET's own and stays with it when it moves to another contact. A WhatsApp address's `picture` is
- * when its small profile picture was fetched and kept (`contacts.picture`), "none" where there is none
- * to show, and unset until it was asked for.
+ * with the name the channel gives it — the phone's address book, a mail's sender — "" for none. Its
+ * id is TET's own and stays with it when it moves to another contact. A WhatsApp address's `picture`
+ * is when its small profile picture was fetched and kept (`contacts.picture`), "none" where there is
+ * none to show, and unset until it was asked for.
  */
 export type ContactAddress =
   | { id: number; channel: "whatsapp"; phone?: string; label: string; picture?: number | "none" }
@@ -129,9 +130,8 @@ export interface ContactField {
 }
 
 /**
- * A person writing to the user, on one channel or several: their addresses, and what TET keeps of
- * them. Its id is TET's own, given at its first sight and kept, so a project's files hold a number,
- * never an address or a name.
+ * A person writing to the user, on one channel or several. Its id is TET's own, given at its first
+ * sight and kept, so a project's files hold a number, never an address or a name.
  */
 export interface Contact {
   id: number;
@@ -146,15 +146,15 @@ export interface Contact {
   addresses: ContactAddress[];
   /** Never a note. */
   last?: MessagePreview;
-  /** Whether a message of the contact came after the user last saw it. */
+  /** Whether a message came after the user last saw the contact. */
   unread: boolean;
-  /** How many of its notes (`NoteMessage`) are not marked done; unset for none. */
+  /** How many of its notes are not marked done; unset for none. */
   openNotes?: number;
 }
 
 /** A contact the user creates before they wrote (New Contact): TET's name for it, "" for the one its
- *  channels give, its mail address and its WhatsApp number as typed, "" for none and one of them at
- *  least, and the projects it is assigned to. */
+ *  channels give, its mail address and its WhatsApp number as typed, "" for none but one of them at
+ *  least, and its projects. */
 export interface NewContact {
   name: string;
   email: string;
@@ -162,14 +162,12 @@ export interface NewContact {
   projects: string[];
 }
 
-/** The field of New Contact a refusal is about. */
 export type NewContactField = "email" | "phone";
 
-/** What creating a contact came to: the contact made, or refused, at the field to blame where there is
- *  one. */
+/** The contact made, or refused, at the field to blame where there is one. */
 export type ContactCreated = (ActionDone & { contactId: number }) | (ActionRefused & { field?: NewContactField });
 
-/** What the user changes of a contact; a field left out stays. */
+/** A field left out stays. */
 export interface ContactChange {
   /** "" gives the channel's name back. */
   name?: string;
@@ -179,17 +177,17 @@ export interface ContactChange {
   projects?: string[];
 }
 
-/** An address typed in Edit Contact: the text typed over the contact's address `id`, or, without one,
- *  the first on its channel. */
+/** An address typed in Edit Contact: over the contact's address `id`, or, without one, the first on
+ *  its channel. */
 export interface AddressEdit {
   id?: number;
   channel: Channel;
   text: string;
 }
 
-/** What Edit Contact changes of a contact at once: TET's name for it, "" for the one its channels give,
- *  its company, its notes, and the addresses typed anew. Such an address takes the place of the one it
- *  was typed over where that has no message, else joins the contact beside it. */
+/** What Edit Contact changes at once: TET's name for the contact, "" for the one its channels give, its
+ *  company, its notes, and the addresses typed anew. Such an address takes the place of the one it was
+ *  typed over where that has no message, else joins the contact beside it. */
 export interface ContactEdit {
   name: string;
   company: string;
@@ -197,23 +195,23 @@ export interface ContactEdit {
   addresses: AddressEdit[];
 }
 
-/** What editing a contact came to: done, or refused with nothing changed, naming the address to blame
- *  by its place in `ContactEdit.addresses` where there is one. */
+/** Done, or refused with nothing changed, naming the address to blame by its place in
+ *  `ContactEdit.addresses` where there is one. */
 export type ContactEdited = ActionDone | (ActionRefused & { address?: number });
 
-/** Where a page of a contact's messages ends: before this message, as they are ordered. */
+/** Where a page of a contact's messages ends: before this message. */
 export interface MessageCursor {
   at: number;
   id: string;
 }
 
-/** A page of a contact's messages, oldest first, and whether older ones are kept. */
+/** Oldest first, and whether older ones are kept. */
 export interface ContactMessages {
   messages: ContactMessage[];
   more: boolean;
 }
 
-/** A file the user sends with a message, its content base64-encoded. */
+/** A file the user sends with a message. */
 export interface OutgoingFile {
   name: string;
   /** "" where the system knows no type for it. */
@@ -222,33 +220,31 @@ export interface OutgoingFile {
 }
 
 /**
- * A message the user writes to one of the contact's addresses in its tab, its text "" for a file
- * alone: a WhatsApp message carries one file at most, its text the caption; a mail any number and its
+ * A message the user writes to one of the contact's addresses, its text "" for a file alone: a
+ * WhatsApp message carries one file at most, its text the caption; a mail any number and its
  * `subject`, a new one, or the answer to the contact's mail with the id `replyTo`.
  */
 export type OutgoingMessage =
   | { channel: "whatsapp"; addressId: number; text: string; file?: OutgoingFile }
   | { channel: "mail"; addressId: number; text: string; files: OutgoingFile[]; subject: string; replyTo?: string };
 
-/** A note the user posts among the contact's messages, its text "" for files alone. */
+/** `text` is "" for files alone. */
 export interface NewNote {
   text: string;
   files: OutgoingFile[];
 }
 
-/** A WhatsApp message's media, fetched: shown from its data URL, or too large for one and opened by
- *  the system's own app (`contacts.openMedia`). */
+/** A WhatsApp message's media: shown from its data URL, or too large for one and opened by the
+ *  system's own app (`contacts.openMedia`). */
 export type MediaResult = (ActionDone & ({ dataUrl: string } | { tooLarge: true })) | ActionRefused;
 
-/** What saving a copy of a message's media or a mail's attachment came to: saved under the file name
- *  `saved`, none where the user cancelled the dialog, or refused. */
+/** Saved under the file name `saved`, none where the user cancelled the dialog, or refused. */
 export type MediaSaveResult = (ActionDone & { saved?: string }) | ActionRefused;
 
-/** What adding a mail address to a contact came to: done, naming the contact merged in where the address
- *  was another's (its tabs to close), or refused. */
+/** Done, naming the contact merged in where the address was another's (its tabs to close), or refused. */
 export type AddressAdded = (ActionDone & { merged?: number }) | ActionRefused;
 
-/** The linked WhatsApp account: its number, the name it shows, the device TET is linked as on the phone. */
+/** The linked WhatsApp account: its number, its name, and the device TET is linked as on the phone. */
 export interface WhatsAppAccount {
   phone: string;
   name: string;
@@ -256,8 +252,8 @@ export interface WhatsAppAccount {
 }
 
 /**
- * Where linking WhatsApp stands: nothing linked; linking, showing the phone a code that expires
- * (a new one asked for by linking again); linked and loading the chats the phone hands over; linked,
+ * Where linking WhatsApp stands: nothing linked; linking, showing the phone a code that expires (a
+ * new one asked for by linking again); linked and loading the chats the phone hands over; linked,
  * connected or reconnecting (its account known once connected).
  */
 export type WhatsAppStatus =
@@ -266,7 +262,7 @@ export type WhatsAppStatus =
   | { state: "syncing"; account: WhatsAppAccount }
   | { state: "linked"; account?: WhatsAppAccount; connected: boolean };
 
-/** Whether WhatsApp is linked: its chats are there, loaded or loading. */
+/** Its chats are there, loaded or loading. */
 export function isLinked(status: WhatsAppStatus): boolean {
   return status.state === "linked" || status.state === "syncing";
 }
@@ -280,15 +276,15 @@ export interface MailAccount {
   smtpPort: number;
 }
 
-/** What signing in takes: the account and its password, an app password where the host asks for one. */
+/** `password` is an app password where the host asks for one. */
 export interface MailSignIn extends MailAccount {
   password: string;
 }
 
 /**
  * Where the mail account stands: none signed in; signed in, connected or reconnecting, reading the
- * folders named once connected; or refused, the server no longer taking the password, until the user
- * signs in again.
+ * folders named once connected; or refused, the server no longer taking the password, until the
+ * user signs in again.
  */
 export type MailStatus =
   { state: "signedOut" } | { state: "signedIn"; account: MailAccount; connected: boolean; folders: string[]; refused?: true };
@@ -300,14 +296,13 @@ export function contactFileName(contactId: number): string {
   return `contact-${contactId}.md`;
 }
 
-/** Whether the text is an email address, as far as TET checks one before the server: a name, an @,
- *  a domain, no space. */
+/** As far as TET checks an address before the server: a name, an @, a domain, no space. */
 export function isEmailAddress(text: string): boolean {
   return /^[^\s@]+@[^\s@]+$/.test(text);
 }
 
-/** A WhatsApp number as typed with its country code — after a plus or 00, written with spaces, dashes,
- *  dots, slashes or brackets — as its digits alone, as `ContactAddress.phone` holds them; undefined for
+/** A WhatsApp number as typed with its country code — after a plus or 00, with spaces, dashes, dots,
+ *  slashes or brackets — as its digits alone, as `ContactAddress.phone` holds them; undefined for
  *  anything else, a number without its country code too. */
 export function whatsappNumberOf(text: string): string | undefined {
   const typed = text.replace(/[\s\-./()]/g, "");
@@ -324,8 +319,7 @@ export function addressWords(address: ContactAddress): string {
   return address.phone ? `+${address.phone}` : "Hidden number";
 }
 
-/** The name a contact is shown by: TET's, else the one its first named address gives, else its first
- *  address. */
+/** TET's name for the contact, else the one its first named address gives, else its first address. */
 export function contactName(contact: Pick<Contact, "name" | "addresses">): string {
   if (contact.name) {
     return contact.name;
@@ -337,12 +331,11 @@ export function contactName(contact: Pick<Contact, "name" | "addresses">): strin
   return contact.addresses.length > 0 ? addressWords(contact.addresses[0]) : "Unknown";
 }
 
-/** Whether the contact writes on the channel. */
 export function reaches(contact: Pick<Contact, "addresses">, channel: Channel): boolean {
   return contact.addresses.some((address) => address.channel === channel);
 }
 
-/** A WhatsApp message's media in words, where it is not shown itself: "[Image]", "[Voice message 0:12]". */
+/** A WhatsApp message's media in words: "[Image]", "[Voice message 0:12]". */
 export function mediaWords(media: Pick<MessageMedia, "kind" | "fileName" | "seconds">): string {
   const length = media.seconds ? ` ${Math.floor(media.seconds / 60)}:${String(media.seconds % 60).padStart(2, "0")}` : "";
   switch (media.kind) {

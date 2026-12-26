@@ -10,7 +10,6 @@ import type { CollapseExpandAll } from "../../ui/CollapseExpandAllButton";
 import { IconButton } from "../../ui/IconButton";
 import { CaseSensitiveIcon, type IconProps, RegexIcon, WholeWordIcon } from "../../ui/icons";
 
-/** An empty search field: nothing typed, every toggle off. */
 const EMPTY_SEARCH: FileSearchQuery = { text: "", matchCase: false, wholeWord: false, regex: false };
 
 /** VS Code's three toggles inside the search box, in its order and under its titles. */
@@ -53,10 +52,9 @@ interface FileSearchProps {
 }
 
 /**
- * The Search section: VS Code's search box, its own query, over what that query finds in the files'
- * lines. Listed as VS Code's search view does: a row per file, collapsed until it is expanded, and
- * under it a row per match with the match marked; the summary is the section's header. Rows of the
- * Explorer's shape, so its class carries the styles they share.
+ * The Search section: VS Code's search box and results: a row per file, collapsed until it is
+ * expanded, and under it a row per match with the match marked; the summary is the section's
+ * header. Rows of the Explorer's shape, so its class carries the styles they share.
  */
 export const FileSearch = memo(function FileSearch({ resolved, result, runSearch, onOpenMatch, onExpanded, ref }: FileSearchProps) {
   const [search, setSearch] = useState<FileSearchQuery>(EMPTY_SEARCH);
@@ -65,7 +63,7 @@ export const FileSearch = memo(function FileSearch({ resolved, result, runSearch
   useEffect(() => runSearch(asked), [asked, runSearch]);
 
   const [expandedFiles, setExpandedFiles] = useState<Record<string, boolean>>({});
-  // Every search lists its files collapsed again; the previous one's expanded ones are gone.
+  // Every search lists its files collapsed again.
   const [listed, setListed] = useState(result);
   if (listed !== result) {
     setListed(result);

@@ -12,7 +12,7 @@ import { CheckIcon, ChevronIcon, CloseIcon } from "../../ui/icons";
 import { named } from "../../ui/named";
 import type { TrackedActions } from "./tracked-actions";
 
-/** The question merging a change request asks: it is not taken back. */
+/** Asked because a merge is not taken back. */
 export function confirmMerge(request: ChangeRequestDetail, whenChecksPass: boolean): Promise<boolean> {
   const { kind, status } = request;
   return confirmed({
@@ -25,7 +25,7 @@ export function confirmMerge(request: ChangeRequestDetail, whenChecksPass: boole
   });
 }
 
-/** A change request is approved from its status line where its host lets the viewer: GitHub never its author. */
+/** Whether the host lets the viewer approve it: GitHub never its author. */
 export function approvable(request: ChangeRequestDetail, viewer: string | undefined): boolean {
   return request.state === "open" && (request.kind.selfApproval || request.author !== viewer);
 }
@@ -59,8 +59,8 @@ export function Meter({ passed = 0, running = 0, failed = 0 }: { passed?: number
   );
 }
 
-/** One of the three things a change request waits for, as GitHub's merge box draws them: its title and
- *  where it stands over a meter. One with a list under it (`onToggle`) opens it on a click. */
+/** One of the three things a change request waits for, as GitHub's merge box draws them. With a list
+ *  under it (`onToggle`), a click opens it. */
 export function Segment({
   title,
   summary,
@@ -93,7 +93,7 @@ export function Segment({
   );
 }
 
-/** A count and its word, for those counted: "8 passed, 2 running". */
+/** Those counted, with their words: "8 passed, 2 running". */
 export function counted(counts: [number, string][]): string {
   return counts
     .filter(([count]) => count > 0)
@@ -102,13 +102,11 @@ export function counted(counts: [number, string][]): string {
 }
 
 /**
- * A change request's card atop its thread. Its title is what merges into what, its commits and lines.
- * While it is open, its body is as GitHub's merge box: what keeps it from merging, then its checks,
- * its review threads and its approvals as three meters, the checks opening into each one, and the
- * buttons: a link to the host's page of its checks, its approval and the merge itself. Merge takes the
- * repository's own method; where the host would set it to auto-merge, it has the host merge once
- * nothing is outstanding, and stands disabled where it cannot go through. Approve and Auto-Merge, once
- * done, stand disabled with a check.
+ * A change request's card atop its thread. While it is open, its body is as GitHub's merge box: what
+ * keeps it from merging, then its checks, review threads and approvals as three meters, and the
+ * buttons. Merge takes the repository's own method; where the host would set it to auto-merge, it has
+ * the host merge once nothing is outstanding, and stands disabled where it cannot go through. Approve
+ * and Auto-Merge, once done, stand disabled with a check.
  */
 export function ChangeRequestCard({
   request,

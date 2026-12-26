@@ -2,7 +2,7 @@
  * sbx's filesystem policy, evaluated in TET: sbx has `policy check network` but no filesystem
  * counterpart. This only predicts sbx's own enforcement, for the dialog's marks and what a Save or
  * a spawn leaves out (sbx.ts's readSbxProblems); a mount sbx refuses all the same is left out and
- * told too (prepareSbxRun). Pure, so testable.
+ * told too (prepareSbxRun).
  *
  * Grammar: `*` within one segment, `**` any depth, `~` home on every platform, `*:` any Windows
  * drive, a pattern matches only its own path format, no env expansion. Where sbx leaves it open,
@@ -17,7 +17,7 @@ import { isRecord } from "../util/json-file";
 type FilesystemAction = "read" | "write";
 
 /**
- * The organization of `sbx policy ls --json` on a governed account (`organization`;
+ * The organization of `sbx policy ls --json` on a governed account (`organization`, or
  * `organization_unavailable` when sbx could not look it up). An ungoverned account has neither.
  */
 export function parseGovernance(json: string): string | undefined {
@@ -31,9 +31,9 @@ export function parseGovernance(json: string): string | undefined {
   return parsed.organization_unavailable === true ? "unknown organization (lookup failed)" : undefined;
 }
 
-/** The first of sbx's setup steps still missing, as the user is told it (a tab's notice, tet-ctl's
- *  answer: ctl-sbx-verbs.ts may not import sbx.ts), each caller adding its own suffix; undefined
- *  once sbx is installed, signed in and has a network policy. */
+/** The first of sbx's setup steps still missing, as the user is told it, each caller adding its own
+ *  suffix; undefined once sbx is installed, signed in and has a network policy. Here since
+ *  ctl-sbx-verbs.ts may not import sbx.ts. */
 export function sbxNotReady(status: SbxStatus): string | undefined {
   if (!status.installed) {
     return "SBX is not installed, too old or no longer on PATH";
@@ -50,8 +50,8 @@ export function sbxNotReady(status: SbxStatus): string | undefined {
   return undefined;
 }
 
-/** What sbx's policy does not allow a sandboxed tab (readSbxBlockers), said once for the spawn and
- *  the control verbs alike; undefined where it allows all. */
+/** What sbx's policy does not allow a sandboxed tab (readSbxBlockers), for the spawn and the
+ *  control verbs alike; undefined where it allows all. */
 export function sbxBlocked(blockers: SbxBlocker[], organization: string | undefined): string | undefined {
   if (blockers.length === 0) {
     return undefined;
@@ -67,9 +67,8 @@ export interface FilesystemRule {
 }
 
 /**
- * A `--json` stdout parsed, undefined when it holds none: sbx appends notices (an update banner) to
- * stdout after the JSON, so what is read is the value from the first `{` or `[` to the last
- * closing one.
+ * A `--json` stdout parsed, undefined when it holds none: sbx appends notices (an update banner)
+ * after the JSON, so the value is read from the first `{` or `[` to the last closing one.
  */
 export function parseSbxJson(stdout: string): unknown {
   try {
@@ -86,10 +85,9 @@ export function parseSbxJson(stdout: string): unknown {
 }
 
 /**
- * The active rules of `sbx policy ls --type filesystem --json` (`rules[]`: `resource_type`
- * "filesystem:read" | "filesystem:write" | "filesystem", `decision`, `resources`, `status`
- * "inactive" for a local rule an organization overrides). Unreadable is no rules, all denied: not
- * "sbx cannot say" (a failed run is that, readPolicy), as sbx's format is trusted.
+ * The active rules of `sbx policy ls --type filesystem --json`; `status` is "inactive" for a local
+ * rule an organization overrides. Unreadable is no rules, all denied, not "sbx cannot say" (a
+ * failed run is that, readPolicy), as sbx's format is trusted.
  */
 export function parseFilesystemRules(json: string): FilesystemRule[] {
   const parsed = parseSbxJson(json);
@@ -122,7 +120,7 @@ export interface PathFlavor {
   home: string;
 }
 
-/** `/` separators, no trailing one — the form patterns and paths are compared in. */
+/** The form patterns and paths are compared in: `/` separators, no trailing one. */
 function normalize(value: string, flavor: PathFlavor): string {
   const slashed = flavor.platform.pathSeparator === "\\" ? value.replace(/\\/g, "/") : value;
   return slashed.length > 1 ? slashed.replace(/\/+$/, "") : slashed;
@@ -161,8 +159,7 @@ function patternRegExp(pattern: string, flavor: PathFlavor): RegExp {
 
 /**
  * Whether sbx would mount `hostPath` with `access`. A matching deny wins; else an allow must match
- * (default deny): read-write needs a write allow, read-only a read *or* write allow — a write-only
- * grant allows both.
+ * (default deny): read-write needs a write allow, read-only a read *or* write allow.
  */
 export function isMountAllowed(rules: FilesystemRule[], hostPath: string, access: SbxAccess, flavor: PathFlavor): boolean {
   const target = normalize(hostPath, flavor);

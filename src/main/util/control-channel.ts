@@ -1,5 +1,5 @@
-/** The control channel as a start needs it: prepared before the first spawn (prepareControl), and
- *  none where that failed. */
+/** The control channel as a start needs it: prepared before the first spawn (prepareControl), none
+ *  where that failed. */
 export interface ControlChannel {
   token: string;
   port: number;

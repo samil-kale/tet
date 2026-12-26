@@ -1,9 +1,9 @@
 import type { HTMLAttributes, ReactNode } from "react";
 
 /**
- * An action as an icon (`.icon-button`), its `title` the words. `active` marks a toggle that is on;
- * `isolated` keeps the click from the row it sits in, which acts on a click of its own (selects,
- * activates). Anything else, a drag's handlers say, goes onto the button as it is.
+ * An action as an icon (`.icon-button`), its `title` the words. `active` marks a toggle that is
+ * on; `isolated` keeps the click from the row it sits in, which acts on a click of its own.
+ * Anything else, e.g. a drag's handlers, goes onto the button as it is.
  */
 export function IconButton({
   title,

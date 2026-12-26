@@ -3,7 +3,6 @@ import { mediaWords, type MessageMedia, type WhatsAppMessage } from "../../../sh
 import { notify } from "../../ui/Notices";
 import { MediaButton, MessageCard, openMedia, react, type CardProps, type MediaRef } from "./MessageCard";
 
-/** A message's media as its card holds it: its words until asked for, then fetched and shown. */
 type MediaState = { kind: "idle" } | { kind: "loading" } | { kind: "shown"; dataUrl: string };
 
 /**
@@ -81,8 +80,8 @@ function MediaView({
   );
 }
 
-/** One WhatsApp message: its media, its text and the reactions to it, the user's own taken back by a
- *  press, in a card of its own (`MessageCard`). */
+/** One WhatsApp message in a `MessageCard`: its media, its text and the reactions to it, the user's
+ *  own taken back by a press. */
 export const WhatsAppCard = memo(function WhatsAppCard({ onMediaMenu, ...card }: CardProps<WhatsAppMessage>) {
   const { contactId, message } = card;
   return (

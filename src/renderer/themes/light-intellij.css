@@ -1,8 +1,8 @@
 /*
  * "Light IntelliJ": IntelliJ's own Islands Light (`ManyIslandsLight.theme.json`, Apache-2.0,
- * JetBrains): its layers, accents and selections. Token colors come from light-intellij.json beside
- * this file, the Light variant of compassak.intellij-idea-new-ui (MIT, Ananda Bibek Ray) as it
- * ships, renamed and stripped of its comments and its semantic* keys. See THEMES.md for the layer.
+ * JetBrains): its layers, accents and selections. Token colors come from light-intellij.json
+ * beside this file, the Light variant of compassak.intellij-idea-new-ui (MIT, Ananda Bibek Ray),
+ * renamed and stripped of its comments and its semantic* keys. See THEMES.md for the layer.
  */
 :root[data-theme="light-intellij"] {
   color-scheme: light;
@@ -34,7 +34,7 @@
   --tet-tab-activeForeground: #000000;
   --tet-tab-inactiveForeground: #5f6269;
 
-  /* As Dark Modern's — see the note there. */
+  /* As in dark-modern.css. */
   --tet-toolbar-hoverBackground: #0000001f;
 
   --tet-list-activeSelectionBackground: #d0dffe;
@@ -57,8 +57,8 @@
   --tet-button-hoverBackground: #2f5eb9;
   --tet-button-secondaryBackground: #e9eaee;
   --tet-button-secondaryForeground: #000000;
-  /* Not the theme's white with a border: TET's secondary button has no border, so it takes the
-     ground's color, its hover the step beyond. */
+  /* Not the theme's white with a border: TET's secondary button has none, so it takes the ground's
+     color, its hover the step beyond. */
   --tet-button-secondaryHoverBackground: #dddfe4;
 
   --tet-popup-background: #f7f8f9;

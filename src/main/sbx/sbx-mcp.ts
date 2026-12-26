@@ -15,23 +15,22 @@ interface InspectedMcp {
   url?: string;
 }
 
-/** What sbx has registered, from one `mcp ls --json` (`[]` when none). Undefined when sbx does not
- *  answer: read as none, every server would be registered a second time. */
+/** What sbx has registered (`[]` when none). Undefined when sbx does not answer: read as none,
+ *  every server would be registered a second time. */
 export async function listMcp(): Promise<ListedMcp[] | undefined> {
   const listed = await sbxJson<ListedMcp[]>(["mcp", "ls", "--json"]);
   return Array.isArray(listed) ? listed : undefined;
 }
 
-/** listMcp's names. */
 export function mcpNamesOf(listed: readonly ListedMcp[]): Set<string> {
   return new Set(listed.flatMap((entry) => (entry.name ? [entry.name] : [])));
 }
 
 /**
- * The servers sbx has registered, each with the URL it was registered under (empty for a local
- * command), for the MCP tab's picker and the check of a typed row against its registration. Only
- * `only`'s when given, as each is an `inspect`; `known` is listMcp's where the caller has it.
- * Undefined when sbx does not answer.
+ * The servers sbx has registered, each with its URL (empty for a local command), for the MCP tab's
+ * picker and the check of a typed row against its registration. Only `only`'s when given, as each
+ * is an `inspect`; `known` is listMcp's where the caller has it. Undefined when sbx does not
+ * answer.
  */
 export async function readRegisteredMcp(only?: readonly string[], known?: ListedMcp[]): Promise<SbxRegisteredMcp[] | undefined> {
   const listed = known ?? (await listMcp());
@@ -48,9 +47,9 @@ export async function readRegisteredMcp(only?: readonly string[], known?: Listed
 }
 
 /**
- * Registers each row sbx does not have yet, from its URL, and returns what sbx refused (or could not
- * be asked) by name. An existing registration is never replaced: it may be another's. `--skip-auth`:
- * the OAuth flow would open a browser in the middle of a Save or a tab's start.
+ * Registers each row sbx does not have yet and returns what sbx refused (or could not be asked) by
+ * name. An existing registration is never replaced: it may be another's. `--skip-auth`: the OAuth
+ * flow would open a browser in the middle of a Save or a tab's start.
  */
 async function registerMcp(
   servers: readonly SbxMcpServer[],
@@ -72,11 +71,9 @@ async function registerMcp(
 }
 
 /**
- * Loads each server into a running sandbox: its MCP gateway is up only while it runs, a stopped one
- * answers 409 "no MCP gateway is running", so the callers hold a running one (a tab's start, a Save
- * for the sandboxes `sbx ls` lists as running). sbx keeps a load across a stop, and loading one that
- * is loaded is no error. All at once: sbx takes concurrent loads into one sandbox. Returns what sbx
- * refused, by name.
+ * Loads each server into a sandbox, which must be running: its MCP gateway is up only then, else
+ * 409. sbx keeps a load across a stop, loading a loaded one is no error, and it takes concurrent
+ * loads into one sandbox. Returns what sbx refused, by name.
  */
 export async function loadMcp(sandbox: string, names: readonly string[], onData?: OnData): Promise<Record<string, string>> {
   const results = await Promise.all(names.map((name) => runSbx(["mcp", "load", name, "--sandbox", sandbox], { onData })));
@@ -86,8 +83,7 @@ export async function loadMcp(sandbox: string, names: readonly string[], onData?
 /**
  * Unloads each server from a running sandbox (as loadMcp), ending its tools *now*, as a revoked
  * mount does. Unloading one that is not loaded answers 404 with exit 1 and no code of its own, so
- * that answer is told by its words: it is what the row was removed for. The registration stays. All
- * at once, as loadMcp.
+ * that answer is told by its words and is no refusal. The registration stays.
  */
 export async function unloadMcp(sandbox: string, names: readonly string[], onData?: OnData): Promise<Record<string, string>> {
   const results = await Promise.all(names.map((name) => runSbx(["mcp", "unload", name, "--sandbox", sandbox], { onData })));
@@ -106,20 +102,20 @@ export async function signInMcp(name: string): Promise<ActionResult> {
   return result.ok ? { ok: true } : { ok: false, error: sbxFailure(result, "sbx mcp auth") };
 }
 
-/** What the project's MCP rows ask of a sandbox, once its servers are registered (planMcp). */
+/** What the project's MCP rows ask of a sandbox (planMcp). */
 export interface McpPlan {
   /** What sbx would not register, or could not be asked, by name. */
   refused: Record<string, string>;
   load: string[];
-  /** Every other server sbx has registered: sbx lists none of a sandbox's loads, so whatever is not
-   *  a row is unloaded, one loaded by hand too, as a host allowed by hand goes (readSandboxHosts). */
+  /** Every other server sbx has registered: sbx lists none of a sandbox's loads, so whatever is not a
+   *  row is unloaded, one loaded by hand too, as a host allowed by hand goes (readSandboxHosts). */
   unload: string[];
 }
 
 /**
- * Registers the rows sbx does not have (registerMcp) and says what a sandbox is then to load and
- * unload, for a tab's start and a Save alike. A row sbx would not register is not loaded. With
- * `registered` undefined, sbx could not list its servers: every row is refused and nothing unloaded.
+ * Registers the rows sbx does not have and says what a sandbox is then to load and unload, for a
+ * tab's start and a Save alike. A row sbx would not register is not loaded. With `registered`
+ * undefined, sbx could not list its servers: every row is refused and nothing unloaded.
  */
 export async function planMcp(
   servers: readonly SbxMcpServer[],

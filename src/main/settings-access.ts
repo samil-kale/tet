@@ -7,7 +7,6 @@ import type { SessionManagerRegistry } from "./terminals/session-registry";
 import type { KeepAwake } from "./util/keep-awake";
 import type { AppWindow } from "./window";
 
-/** What a settings change is handed on to. */
 export interface SettingsAccessDeps {
   settings: SettingsStore;
   window: Pick<AppWindow, "shownTheme" | "showTheme" | "showBackgroundGradient">;
@@ -30,16 +29,15 @@ function applyTheme({ settings, window, tabManagers }: SettingsAccessDeps): bool
   const { kind } = shown;
   window.showTheme(resolveTheme(settings.get().general[themeKey(kind)], kind));
   const saved = currentTheme(settings);
-  // Agents get the saved theme (AgentPaths.theme), so only once it is on screen: a kind awaiting its
-  // restart is not handed to them.
+  // Agents get the saved theme (AgentPaths.theme), so only once it is on screen, not while a kind
+  // awaits its restart.
   if (saved.id === window.shownTheme()?.id) {
     tabManagers.themeChanged();
   }
   return saved.kind !== kind;
 }
 
-/** Every settings change, from the window or tet-ctl: stored, then handed on at once to what shows
- *  or reads it. */
+/** Every settings change, from the window or tet-ctl: stored, then handed on at once. */
 export function settingsAccessOf(deps: SettingsAccessDeps): SettingsAccess {
   const { settings, tabManagers, repositories } = deps;
   return {

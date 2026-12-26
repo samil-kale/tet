@@ -5,10 +5,10 @@ import { confirmed, refusal } from "../ui/Dialog";
 import { DialogError, FieldColumn, FieldGroup, FieldRow, TextField } from "../ui/Field";
 import { useBusy, useReported } from "../ui/use-busy";
 
-/** The port IMAP takes over TLS, which TET signs in on unless told otherwise. */
+/** The port of IMAP over TLS, the default offered. */
 const IMAP_PORT = 993;
 
-/** The port SMTP takes over TLS, offered alike. */
+/** The port of SMTP over TLS, offered alike. */
 const SMTP_PORT = 465;
 
 interface MailSettingsProps {
@@ -16,9 +16,9 @@ interface MailSettingsProps {
   /** How far back a new sender makes a contact, as the dialog holds it until Save. */
   newSenderDays: number;
   onNewSenderDays: (days: number) => void;
-  /** What the typed days are refused for, for the dialog's tab and Save; undefined once they are taken. */
+  /** What refuses the typed days, for the dialog's tab and Save; undefined once they are taken. */
   onMark: (mark: string | undefined) => void;
-  /** Signing in or out runs: the dialog holds its tabs and Cancel until it is done. */
+  /** Signing in or out runs: the dialog holds its tabs and Cancel meanwhile. */
   onBusy: (busy: boolean) => void;
 }
 

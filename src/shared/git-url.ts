@@ -1,9 +1,9 @@
-/** What TET reads off a remote's url for a login: the host it is for, the user it names, and the
- *  url as it may be shown. An scp-style `git@host:path` is no url at all here, and gets nothing. */
+/** What TET reads off a remote's url for a login. An scp-style `git@host:path` is no url here, and
+ *  gets nothing. */
 
-/** "https://host[:port]" for an http(s) url, username and path dropped; "" for anything else — an
- *  ssh remote or a local path has no login to type, and neither has a url carrying its own
- *  password, which git uses in place of asking. askpass never answers for "". */
+/** "https://host[:port]" for an http(s) url, username and path dropped; "" for anything else: an
+ *  ssh remote or a local path has no login to type, nor has a url carrying its own password, which
+ *  git uses in place of asking. askpass never answers for "". */
 export function urlOrigin(url: string): string {
   const parsed = URL.parse(url);
   return parsed && (parsed.protocol === "https:" || parsed.protocol === "http:") && parsed.password === "" ? parsed.origin : "";

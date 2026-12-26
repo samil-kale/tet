@@ -8,15 +8,15 @@ import { logError } from "../util/error-log";
 
 /**
  * Puts the directories agents are installed in on `process.env.PATH`, at startup and on every
- * requirements re-check: the `<agent> --version` check, every terminal's env (buildEnv) and the git
- * process, which inherits it at the fork (main.ts waits for it), read it. A concurrent call joins the
- * running one. TET may be started by a desktop launcher whose PATH the login shell never extended
- * (nvm, Homebrew, `~/.local/bin` live in `.zshrc`/`.bashrc`).
+ * requirements re-check: a desktop launcher may start TET with a PATH the login shell never extended
+ * (nvm, Homebrew, `~/.local/bin` live in `.zshrc`/`.bashrc`). Read by the `<agent> --version` check,
+ * every terminal's env (buildEnv) and the git process, which inherits it at the fork (main.ts waits
+ * for it). A concurrent call joins the running one.
  *
  * On macOS/Linux the login shell's PATH *replaces* the inherited one (leftovers go last): an npm
- * agent is a `#!/usr/bin/env node` shim, and with the shell's entries merely appended a distro's
- * old `/usr/bin/node` would win over the nvm node and kill it on start. On win32 the manager
- * directories are *appended*: they are only guesses, and a guess must not shadow what was found.
+ * agent is a `#!/usr/bin/env node` shim, and a distro's old `/usr/bin/node` ahead of the nvm node
+ * would kill it on start. On win32 the manager directories are *appended*: they are guesses, and
+ * must not shadow what was found.
  */
 export function augmentAgentPath(): Promise<void> {
   pending ??= augment().finally(() => {
@@ -77,8 +77,8 @@ export function win32AgentDirs(env: NodeJS.ProcessEnv, npmPrefix: string | undef
 
 /**
  * A global prefix moved with `npm config set prefix`, read as npm reads it: env before `~/.npmrc`,
- * `${VAR}` expanded. Never by asking npm: `npm config get prefix` through cmd.exe slows every start,
- * for what is nearly always the `%APPDATA%\npm` default. win32 only.
+ * `${VAR}` expanded. Never by asking npm: `npm config get prefix` through cmd.exe slows every
+ * start. win32 only.
  */
 export function npmGlobalPrefix(env: NodeJS.ProcessEnv, npmrc: string | undefined = readUserNpmrc()): string | undefined {
   const fromEnv = env.NPM_CONFIG_PREFIX ?? env.npm_config_prefix;
@@ -108,8 +108,8 @@ const END = "__TET_PATH_END__";
 
 /**
  * Makes `shell` source its profile and run one line: `-ilc` for the Bourne family (`-l` login
- * files, `-i` the rc); csh/tcsh take `-l` only alone and lack `command`, so `-ic` and a bare printf.
- * `command` sidesteps an alias shadowing printf.
+ * files, `-i` the rc); csh/tcsh take `-l` only alone and lack `command`, so `-ic` and a bare
+ * printf. `command` sidesteps an alias shadowing printf.
  */
 export function shellInvocation(shell: string): string[] {
   const csh = ["csh", "tcsh"].includes(path.basename(shell));
@@ -118,12 +118,12 @@ export function shellInvocation(shell: string): string[] {
 }
 
 /**
- * The login shell's PATH (`$SHELL`, else the account's) — the only way to know version-managed
- * directories like nvm's `node/<v>/bin`. Timeout-bounded so a hanging profile cannot hold startup;
+ * The login shell's PATH (`$SHELL`, else the account's), the only way to know version-managed
+ * directories like nvm's. Timeout-bounded so a hanging profile cannot hold startup;
  * `TET_RESOLVING_ENVIRONMENT` lets a profile skip its slow part.
  *
  * SIGKILL, because an interactive shell ignores SIGTERM. The timeout settles the call even with a
- * profile's background process holding stdout, so no process-group kill, which would take down what
+ * profile's background process holding stdout; no process-group kill, which would take down what
  * the profile deliberately started.
  */
 function loginShellPath(): Promise<string[]> {
@@ -155,8 +155,8 @@ export function parseShellPath(output: string): string | undefined {
   return output.slice(start + START.length, end);
 }
 
-/** `base` plus the `additions` not already in it, in order, blanks dropped. Which list is the base
- *  differs per platform (augmentAgentPath). Case-sensitive: a win32 duplicate is only cosmetic. */
+/** `base` plus the `additions` not already in it, in order, blanks dropped. Case-sensitive: a win32
+ *  duplicate is only cosmetic. */
 export function mergePath(base: string, additions: string[], delimiter: string): string {
   const seen = new Set(base.split(delimiter).filter(Boolean));
   const added = additions.filter((dir) => dir && !seen.has(dir));

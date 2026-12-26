@@ -21,7 +21,7 @@ const DISMISS_MS: Record<NoticeSeverity, number> = { info: 10_000, warning: 12_0
 /** Notices due together enter, and leave, this far apart. */
 const STAGGER_MS = 150;
 
-/** The notification center keeps this many, the oldest dropped first. */
+/** The oldest are dropped first. */
 const CENTER_MAX = 100;
 
 /** How long a notice takes to enter or leave; the stylesheet's `.notice-item` transition. */
@@ -29,13 +29,13 @@ const LEAVE_MS = 350;
 
 export interface ShownNotice extends Omit<Notice, "toast"> {
   id: number;
-  /** Whether its toast still stands; the entry stays in the notification center without it. */
+  /** Whether its toast still stands; the notification center lists the entry without it. */
   toast: boolean;
   /** Seen in the notification center. */
   read: boolean;
   /** Fading out of the notification center, removed once it has. */
   leaving?: true;
-  /** Its toast fading out; the entry stays in the notification center. */
+  /** Its toast fading out; the entry stays. */
   dismissing?: true;
   /** A progress notice's (`showProgress`). */
   progress?: { key: string; fraction: number | null };
@@ -43,25 +43,25 @@ export interface ShownNotice extends Omit<Notice, "toast"> {
 
 /**
  * How the user is told something, unless a dialog on screen says it (`DialogFrame`, `Field`); no
- * other view keeps a message of its own. A plain function, not a hook or prop, so anything anywhere
- * can report without a threaded callback, modelled on VS Code's `window.showErrorMessage`. The main
- * process says things through `app:notice`. Every notice stays listed in the notification center
- * (the Notifications lane, `NoticeList`) until removed there; the toast is only its first showing.
+ * other view keeps a message of its own. A plain function, not a hook or prop, so anything can
+ * report without a threaded callback. The main process says things through `app:notice`. Every
+ * notice stays listed in the notification center (the Notifications lane, `NoticeList`) until
+ * removed there; the toast is only its first showing.
  */
 const shown = createStore<ShownNotice[]>([]);
-/** Whether the notification center is on screen: a notice arriving then is seen there, read and
- *  without a toast. */
+/** Whether the notification center is on screen: a notice arriving then counts as read and gets no
+ *  toast. */
 let centerShown = false;
 let nextId = 0;
 /** The newest notice when the notification center last opened: a later one enters it with its transition. */
 let newestAtOpen = 0;
-/** The notice under the pointer, kept while hovered. */
+/** Kept while hovered. */
 let hovered: number | undefined;
 /** When the next toast may enter, and the next may leave (`STAGGER_MS`). */
 let nextEnterAt = 0;
 let nextLeaveAt = 0;
 
-/** The wait until a slot of `next` is free, which it takes the next `STAGGER_MS` of. */
+/** The wait until a slot of `next` is free, which it takes for `STAGGER_MS`. */
 function takeSlot(next: "enter" | "leave"): number {
   const now = Date.now();
   const wait = Math.max(0, (next === "enter" ? nextEnterAt : nextLeaveAt) - now);
@@ -77,7 +77,7 @@ export function useNoticeList(): ShownNotice[] {
   return useStore(shown);
 }
 
-/** The notices standing, read outside a component. */
+/** For outside a component. */
 export function listNotices(): ShownNotice[] {
   return shown.get();
 }
@@ -87,7 +87,7 @@ export function enteredOpenCenter(notice: ShownNotice): boolean {
   return notice.id > newestAtOpen;
 }
 
-/** Showing the center reads everything in it and ends the toasts, which it lists from now on. */
+/** Showing the center reads everything in it and ends the toasts. */
 export function setCenterShown(next: boolean): void {
   if (next === centerShown) {
     return;
@@ -103,7 +103,6 @@ export function setCenterShown(next: boolean): void {
   );
 }
 
-/** What a notice may carry beside its words. */
 type NoticeOptions = Pick<Notice, "title" | "toast" | "target" | "mark" | "agentId" | "link" | "opens" | "conflicts">;
 
 export function notify(severity: NoticeSeverity, message: string, options: NoticeOptions = {}): void {
@@ -127,7 +126,7 @@ function add(severity: NoticeSeverity, message: string, options: NoticeOptions):
         targetKey(notice.target) === targetKey(target) &&
         conflictsKey(notice.conflicts) === conflictsKey(conflicts),
     );
-  // An identical notice's toast already standing is not stacked.
+  // An identical notice's standing toast is not stacked.
   if (same?.toast && toast !== false) {
     return;
   }
@@ -153,8 +152,8 @@ function add(severity: NoticeSeverity, message: string, options: NoticeOptions):
   report(severity, message, title);
 }
 
-/** A runner with its failure notified rather than handed back: what a change with no question up (a
- *  reorder, a remove, a field set) calls. */
+/** A runner with its failure notified rather than handed back, for a change with no question up (a
+ *  reorder, a remove, a field set). */
 export function notifying<A extends unknown[]>(ask: (...args: A) => Promise<string | undefined>): (...args: A) => void {
   return (...args) =>
     void ask(...args).then((refused) => {
@@ -180,8 +179,8 @@ function report(severity: NoticeSeverity, message: string, title?: string): void
 /**
  * A download's progress, one notice per `key` updated in place: it stands, with a bar along its
  * bottom edge as VS Code's, until the progress ends, the X dismisses its toast or the notification
- * center opens. Ended on `done`, it stays in its place as a plain info with its toast anew; ended
- * otherwise, it goes.
+ * center opens. Ended on `done`, it stays as a plain info with its toast anew; ended otherwise, it
+ * goes.
  */
 export function showProgress({ key, message, fraction, done }: NoticeProgress): void {
   const standing = shown.get().find((notice) => notice.progress?.key === key);
@@ -218,7 +217,7 @@ export function showProgress({ key, message, fraction, done }: NoticeProgress): 
 
 /**
  * As in VS Code: a notice due while hovered gets its full time again; one due while the window is
- * unfocused waits for focus, then gets its full time.
+ * unfocused gets it once focused.
  */
 function scheduleDismiss(id: number, severity: NoticeSeverity): void {
   setTimeout(() => {
@@ -240,7 +239,7 @@ function scheduleDismiss(id: number, severity: NoticeSeverity): void {
   }, DISMISS_MS[severity]);
 }
 
-/** Takes the toast down with its leaving transition; the notice stays in the notification center. */
+/** Takes the toast down with its transition; the notice stays in the notification center. */
 function dismissNotice(id: number): void {
   // A removed element never reports the pointer leaving it.
   if (hovered === id) {
@@ -259,7 +258,7 @@ export function removeNotice(id: number): void {
   shown.set(shown.get().filter((notice) => notice.id !== id));
 }
 
-/** Removes a notice with its leaving transition. */
+/** Removes a notice with its transition. */
 export function leaveNotice(id: number): void {
   shown.set(shown.get().map((notice) => (notice.id === id ? { ...notice, leaving: true } : notice)));
   setTimeout(() => removeNotice(id), LEAVE_MS);
@@ -302,7 +301,6 @@ export function removable(notice: ShownNotice): boolean {
   return !notice.mark;
 }
 
-/** The marks top to bottom in the notification center. */
 const MARK_ORDER: readonly NoticeMark[] = ["waiting", "finished"];
 
 /**
@@ -320,18 +318,17 @@ export function clearNotices(): void {
   }
 }
 
-/** What a click on a notice or its button opens, in a toast and in the notification center alike. */
+/** What a click on a notice or its button opens. */
 export interface NoticeOpeners {
-  /** Shows the tab a notice is about. */
   onShowTab: (ref: ProjectRef, tabId: string) => void;
   /** Opens the issue or change request a notice is about in its tab (`Notice.opens`). */
   onOpenTracked: (projectId: string, tracked: TrackedRef) => void;
-  /** Opens a tab of the agent on the conflicts a notice is about (`Notice.conflicts`). */
+  /** Opens a tab of the agent on the conflicts of `Notice.conflicts`. */
   onSendConflicts: (ref: ProjectRef, agentId: AgentId) => void;
 }
 
-/** A click on `notice`: the tab it is about shown, else its issue or change request opened; none for
- *  a notice about neither. */
+/** A click on `notice`: its tab shown, else its issue or change request opened; undefined for a
+ *  notice about neither. */
 export function noticeOpen(
   notice: ShownNotice,
   { onShowTab, onOpenTracked }: Pick<NoticeOpeners, "onShowTab" | "onOpenTracked">,
@@ -340,16 +337,15 @@ export function noticeOpen(
   return target ? () => onShowTab(target.ref, target.tabId) : opens ? () => onOpenTracked(opens.projectId, opens.tracked) : undefined;
 }
 
-/** A notice's box, in a toast and in the notification center alike: its severity and, for a turn's
- *  notice (`agentId`), `session`. */
+/** The classes of a notice's box: its severity and, for a turn's notice (`agentId`), `session`. */
 export function noticeClass(notice: ShownNotice): string {
   return `notice ${notice.severity}${notice.agentId ? " session" : ""}`;
 }
 
 /**
  * A notice's icon, title, message, buttons (`children`) and progress bar, in a toast and in the
- * notification center alike. A turn's notice (`agentId`) is one line there: its mark, the message and,
- * at the right edge, the agent's icon in a button's place, the mark saying what the title would.
+ * notification center alike. A turn's notice (`agentId`) is one line there: its mark, which says what
+ * the title would, the message and, at the right edge, the agent's icon in a button's place.
  */
 export function NoticeBody({ notice, children }: { notice: ShownNotice; children?: ReactNode }) {
   return (
@@ -386,11 +382,10 @@ export function NoticeBody({ notice, children }: { notice: ShownNotice; children
   );
 }
 
-/** The urls a notice's message links: only those written out with what `shell:open-url` opens, http,
- *  https and mailto, so a file name or `git@host` stays words. */
+/** The urls a notice's message links: only those written out with what `shell:open-url` opens (http,
+ *  https, mailto), so a file name or `git@host` stays words. */
 const urls = new LinkifyIt({ fuzzyLink: false, fuzzyEmail: false }).add("ftp:", null).add("//", null);
 
-/** `message` with each url in it opening its page in the browser. */
 function LinkedMessage({ message }: { message: string }) {
   const matches = urls.match(message);
   if (!matches) {
@@ -416,10 +411,9 @@ function LinkedMessage({ message }: { message: string }) {
 }
 
 /**
- * Stacked in the bottom right corner, newest at the bottom, removed by their X. A click on one opens
- * what it is about as in the notification center (`noticeOpen`) and takes its toast down, the entry
- * staying in the center. Inside the dialog on top while one is up (`useTopDialog`): outside it they
- * would lie under its dim, inert.
+ * Stacked in the bottom right corner, newest at the bottom. A click opens what the notice is about
+ * (`noticeOpen`) and takes its toast down, the entry staying in the center. Inside the dialog on
+ * top while one is up (`useTopDialog`): outside it they would lie under its dim, inert.
  */
 export const Notices = memo(function Notices(openers: NoticeOpeners) {
   const notices = useStore(shown).filter((notice) => notice.toast);

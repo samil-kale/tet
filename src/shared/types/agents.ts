@@ -1,4 +1,4 @@
-/** An agent's id, as its definition names it (src/main/agents/): the registry is the one list of
+/** An agent's id, as its definition names it: the registry (src/main/agents/) is the one list of
  *  them, handed to the window and `tet-ctl` (`agents:list`, `agents-list`). */
 export type AgentId = string;
 
@@ -41,7 +41,7 @@ export interface AgentInfo {
 export interface Requirement {
   /** Its download name — "Git", "Claude Code". */
   name: string;
-  /** The executable looked for, for the user to try in their own terminal. */
+  /** For the user to try in their own terminal. */
   command: string;
   installed: boolean;
 }
@@ -65,7 +65,7 @@ export interface SuggestionResult {
   error?: string;
 }
 
-/** A model an agent can be asked with: `id` is what its CLI takes, and what the user reads. */
+/** `id` is what its CLI takes, and what the user reads. */
 export interface AskModel {
   id: string;
 }
@@ -83,7 +83,7 @@ export interface Suggester {
   model: string;
 }
 
-/** A suggester as the settings keep it: switched off, it keeps its place and is not asked. */
+/** Switched off, a suggester keeps its place and is not asked. */
 export interface SuggesterEntry extends Suggester {
   enabled: boolean;
 }

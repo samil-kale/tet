@@ -35,9 +35,9 @@ function whatsappDetail(status: WhatsAppStatus | undefined): string {
 }
 
 /**
- * Settings' Contacts tab: the channels the contacts write on in a list, Email and WhatsApp, and beside
- * it the one picked (`MailSettings`, `WhatsAppSettings`). Signing in and linking act at once; the days
- * a new sender counts are written on Save.
+ * Settings' Contacts tab: the channels in a list, Email and WhatsApp, and beside it the one picked
+ * (`MailSettings`, `WhatsAppSettings`). Signing in and linking act at once; the days a new sender
+ * counts are written on Save.
  */
 export function ChannelSettings({ newSenderDays, onNewSenderDays, onMark, onBusy, onWaiting }: ChannelSettingsProps) {
   const [shown, setShown] = useState<Channel>("mail");

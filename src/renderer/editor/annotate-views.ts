@@ -56,7 +56,7 @@ interface Session {
   shown?: {
     path: string;
     model: MonacoEditor.ITextModel;
-    /** The marks in the model, by their annotations' ids. */
+    /** By their annotations' ids. */
     decorations: Map<number, string>;
     stop: () => void;
   };
@@ -251,7 +251,7 @@ function follow(session: Session, event: MonacoEditor.IModelContentChangedEvent)
   }
 }
 
-/** The annotations standing in the tab's file, each with the number it has among them all. */
+/** The annotations standing in the tab's file, each with its number among them all. */
 function standing(session: Session): { annotation: FileAnnotation; number: number }[] {
   return annotationsOf(session.ref)
     .map((annotation, index) => ({ annotation, number: index + 1 }))
@@ -366,7 +366,6 @@ export function setHover(tabId: string, hover: AnnotateHover | undefined): void 
   }
 }
 
-/** What an annotation is made of. */
 type SelectedText = Pick<FileAnnotation, "path" | "range" | "text" | "removed">;
 
 /** The text of the tab's file in `range`; undefined for nothing but whitespace. */
@@ -415,8 +414,8 @@ function activeEditor(session: Session): MonacoEditor.IStandaloneCodeEditor | un
   return session.editors.find(({ isActive }) => isActive())?.editor;
 }
 
-/** Asks for the comment on what is selected in the tab. The selection goes with it made, for its mark
- *  to show. */
+/** Asks for the comment on the tab's selection, which is cleared once it is made, for its mark to
+ *  show. */
 export async function commentOnSelection(tabId: string): Promise<void> {
   const session = sessions.get(tabId);
   const selected = session && readSelection(session);
@@ -455,7 +454,7 @@ export async function editComment(tabId: string, annotationId: number): Promise<
   }
 }
 
-/** Asks for the comment, and gives the focus to the editor again: a menu's entry or a pill has it. */
+/** Asks for the comment, then focuses the editor again: a menu's entry or a pill has the focus. */
 async function askIn(session: Session, current?: string): Promise<string | null> {
   const comment = await askComment(current);
   activeEditor(session)?.focus();
@@ -474,7 +473,6 @@ export function removeAnnotation(tabId: string, annotationId: number): void {
   }
 }
 
-/** Every annotation of the repository or worktree goes. */
 export function clearAnnotations(ref: ProjectRef): void {
   change(ref, NO_ANNOTATIONS);
 }
@@ -484,7 +482,7 @@ export interface AnnotateTarget {
   tabId: string;
   agentId: AgentId;
   label: string;
-  /** Its agent stands on a question: what is typed would land in a list of answers, so nothing is
+  /** Its agent stands on a question: typed text would land in a list of answers, so nothing is
    *  sent. */
   waiting: boolean;
 }
@@ -507,7 +505,6 @@ export function setAnnotateTargets(handler: AnnotateTargets): () => void {
   };
 }
 
-/** The files the annotations are on. */
 export function annotatedPaths(ref: ProjectRef): string[] {
   return [...new Set(annotationsOf(ref).map(({ path }) => path))];
 }

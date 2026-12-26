@@ -1,9 +1,8 @@
 /*
  * "Dark IntelliJ": the Dark variant of compassak.intellij-idea-new-ui (MIT, Ananda Bibek Ray).
  * Values, token colors included, come from dark-intellij.json beside this file: the extension's
- * theme file as it ships, renamed and without its semantic* keys, plus its last token rule: a
- * command's options (`constant.other.option`) in the theme's constant color, which the file leaves
- * to the string around them. See THEMES.md for the layer.
+ * theme file, renamed and without its semantic* keys, plus its last token rule: a command's
+ * options (`constant.other.option`) in the theme's constant color. See THEMES.md for the layer.
  */
 :root[data-theme="dark-intellij"] {
   color-scheme: dark;
@@ -28,9 +27,8 @@
   --tet-titleBar-activeForeground: #cccccc;
 
   --tet-app-background: #2b2d30;
-  /* Not the theme's #1e1f22, which is also the tabs' and the terminal's ground, so the line under
-     the tabs vanishes: its editorGroupHeader.tabsBorder and editorGroup.border, what VS Code
-     draws under tabs and between split editors. */
+  /* Not the theme's #1e1f22, which is also the tabs' and the terminal's ground: its
+     editorGroupHeader.tabsBorder and editorGroup.border. */
   --tet-app-border: #393b40;
 
   /* TET outlines the active tab in the accent, not in the theme's tab.activeBorder. */
@@ -38,7 +36,7 @@
   --tet-tab-activeForeground: #dfe1e5;
   --tet-tab-inactiveForeground: #bbbdc0;
 
-  /* As Dark Modern's — see the note there. */
+  /* As in dark-modern.css. */
   --tet-toolbar-hoverBackground: #cccccc33;
 
   --tet-list-activeSelectionBackground: #2e436e;

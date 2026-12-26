@@ -56,9 +56,9 @@ const TABS: { id: SbxSettingsTab; label: string }[] = [
 ];
 
 /**
- * Why a tab cannot be chosen, or `undefined`: nothing but General applies while signed out, and
- * nothing but the switch while SBX is disabled. A tab is disabled rather than dropped, so the
- * dialog keeps its shape and says what is missing.
+ * Why a tab cannot be chosen, or `undefined`: only General applies while signed out, and only the
+ * switch while SBX is disabled. Disabled rather than dropped, so the dialog keeps its shape and
+ * says what is missing.
  */
 function tabBlocked(id: SbxSettingsTab, signedIn: boolean, enabled: boolean): string | undefined {
   if (id === "general") {
@@ -72,21 +72,17 @@ function tabBlocked(id: SbxSettingsTab, signedIn: boolean, enabled: boolean): st
 
 /**
  * The one dialog for sbx setup and configuration. On mount it checks: installed, then loads the
- * saved settings and the access tokens, then signed in — if not, General waits for a sign-in, with a
- * token or the browser, the other tabs disabled — then the machine-wide network policy, set to
+ * saved settings and the access tokens, then signed in (if not, General waits for a sign-in, with a
+ * token or the browser, the other tabs disabled), then the machine-wide network policy, set to
  * "balanced" if needed (sbx-cli.ts's initSbxPolicy); each step shows in the `busy` bar. Installs
- * nothing: no command works on all three platforms. A policy not allowing what a sandboxed tab
- * needs (sbx-status.ts's readSbxBlockers) gets a wall instead of the fields — under an organization's
- * governance only the organization can change that — with the account under it, as another
- * account may be allowed.
- *
- * The fields' state lives here, since Save builds `sbx:save-settings` from it. Each sandboxed agent
- * authenticates inside the sandbox.
+ * nothing: no command works on all three platforms. A policy not allowing what a sandboxed tab needs
+ * (sbx-status.ts's readSbxBlockers) gets a wall instead of the fields, as under governance only the
+ * organization can change that, with the account under it, as another account may be allowed.
+ * The fields' state lives here, since Save builds `sbx:save-settings` from it.
  */
 export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) {
   const [enabled, setEnabled] = useState(false);
-  /** No agent on this machine, so SBX cannot be disabled. Derived on every open, not
-   *  stored. */
+  /** No agent on this machine, so SBX cannot be disabled. Derived on every open. */
   const [locked, setLocked] = useState(false);
   const [state, setState] = useState<FieldsState>(() => fromSettings(EMPTY_SBX_SETTINGS, EMPTY_STORED));
   /** As opened, for whether the edits wait for a restart (needsRestart). */
@@ -105,7 +101,7 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
   /** `sbx logout` running: it is not killed, so Cancel waits for it (`holding`). */
   const { busy: signingOut, run: runSignOut } = useBusy();
   /** An MCP server's browser sign-in running: it waits on the user and kills cleanly, so Cancel
-   *  stops it (`abort`) rather than waiting for it. */
+   *  stops it (`abort`). */
   const { busy: signingInMcp, run: runMcpSignIn } = useBusy();
   /** Why the browser's sign-in or the sign-out failed: no row to mark, so the button row says it. */
   const [accountError, setAccountError] = useState<string | undefined>(undefined);
@@ -114,8 +110,7 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
   /** A Save registered a server that wants a sign-in: the dialog stays, on the MCP tab, for its link
    *  (`useSubmit`'s `onDone`). */
   const staysOpen = useRef(false);
-  /** What sbx has registered, for the MCP tab's rows and its mark; `null` until asked, `undefined`
-   *  when sbx could not say. */
+  /** As `SbxMcpSection`'s `registered`: `null` until asked, `undefined` when sbx could not say. */
   const [mcpRegistered, setMcpRegistered] = useState<SbxRegisteredMcp[] | undefined | null>(null);
   const askMcp = (): void => void window.tet.sbx.mcpRegistered().then(setMcpRegistered);
   /** The saved settings and tokens are read once: a check after signing in keeps the edits. */
@@ -223,7 +218,6 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
         return refused;
       }
       const registered = await window.tet.sbx.mcpRegistered();
-      // What the Save registered, for the MCP tab's rows and its mark.
       setMcpRegistered(registered);
       const fresh = (registered ?? []).filter(
         (server) =>
@@ -249,9 +243,8 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
       }
     },
   );
-  // Its setup (the browser's sign-in, `policy init`, an MCP server's sign-in) is aborted with Cancel
-  // (`cancelSetup`), a no-op when none runs; a Save, a token's sign-in or a sign-out is not, so it
-  // finishes first.
+  // Cancel aborts the setup (the browser's sign-in, `policy init`, an MCP server's sign-in;
+  // `cancelSetup`, a no-op when none runs); a Save, a token's sign-in or a sign-out finishes first.
   const holding = saving || signingIn || signingOut;
   const editState = changing(setState);
   const editEnabled = changing(setEnabled);
@@ -268,8 +261,8 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
       await run?.();
       await setup();
     });
-  /** At once, not on Save: sbx has taken the token, so the row is kept (sbx:sign-in). What sbx
-   *  said on refusing marks the row. */
+  /** At once, not on Save: sbx has taken the token, so the row is kept (sbx:sign-in). A refusal
+   *  marks the row. */
   const signIn = (row: AccountRow): void =>
     void recheck(async () => {
       const result = await runSignIn(() => window.tet.sbx.signIn(row.user, row.token, row.account));
@@ -318,8 +311,8 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
   const accountRowMarks = useMemo(() => accountMarks(accounts), [accounts]);
   const blocked = firstMark(accountRowMarks.values()) ?? (phase.kind === "ready" ? saveBlocked(state) : undefined);
   const organization = phase.kind === "ready" ? phase.organization : undefined;
-  // Asked from the moment the rows are loaded, not when their tab is opened; not while SBX is disabled,
-  // which applies none of them.
+  // Asked once the rows are loaded, not when their tab is opened; not while SBX is disabled, which
+  // applies none of them.
   const problems = useSbxProblems(project.id, state, stored, phase.kind === "ready" && enabled, organization);
   // Asked once ready, not when the MCP tab is opened: its mark is on the tab. Only for a project
   // with servers, as each registered one is an sbx process; the picker asks on opening.
@@ -334,7 +327,7 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
     () =>
       TABS.map((entry) => {
         const disabled = tabBlocked(entry.id, signedIn, enabled);
-        // A tab that cannot be chosen says why, not what is inside.
+        // A disabled tab says why, not what is inside.
         const mark = disabled || entry.id === "general" ? undefined : marks[entry.id];
         return { ...entry, disabled, mark };
       }),

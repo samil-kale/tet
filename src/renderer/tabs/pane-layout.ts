@@ -13,11 +13,11 @@ export type PaneId = "a" | "b" | "c" | "d";
 export const PANE_IDS: readonly PaneId[] = ["a", "b", "c", "d"];
 
 /**
- * Single, two columns, two columns with the right one split, 2×2. No layout picker: a preset is
- * reached only by a snap (`SNAP_TRANSITIONS`) and left only by a collapse (`COLLAPSE_TRANSITIONS`).
+ * Single, two columns, two columns with the right one split, 2×2. A preset is reached only by a
+ * snap (`SNAP_TRANSITIONS`) and left only by a collapse (`COLLAPSE_TRANSITIONS`).
  */
 export type SplitPreset = "single" | "cols2" | "split-right" | "grid2x2";
-/** Every preset — what a persisted layout is checked against. */
+/** What a persisted layout is checked against. */
 const PRESETS: readonly SplitPreset[] = ["single", "cols2", "split-right", "grid2x2"];
 
 function isPaneId(value: unknown): value is PaneId {
@@ -37,14 +37,14 @@ export const TAB_DRAG_TYPE = "application/x-tet-tab";
 export const SESSION_TAB_DRAG_TYPE = "application/x-tet-tab-session";
 
 /** The drag of an archived tab's row, carrying the tab's id: it reorders the Archive lane, and a pane
- *  takes it to reopen the tab there. */
+ *  reopens the tab there. */
 export const ARCHIVED_TAB_DRAG_TYPE = "application/x-tet-tab-archived";
 
-/** The drag of an issue's or change request's row, carrying its `TrackedRef` as JSON: a pane takes it
- *  to open its tab there. */
+/** The drag of an issue's or change request's row, carrying its `TrackedRef` as JSON: a pane opens
+ *  its tab there. */
 export const TRACKED_DRAG_TYPE = "application/x-tet-tracked";
 
-/** Which panes exist for a preset, in reading order — also the "move to" menu's order. */
+/** In reading order, also the "move to" menu's. */
 export const PRESET_PANES: Record<SplitPreset, PaneId[]> = {
   single: ["a"],
   cols2: ["a", "b"],
@@ -67,8 +67,8 @@ export const PANE_LABELS: Record<SplitPreset, Partial<Record<PaneId, string>>> =
  */
 export type LayoutTab = Pick<TabDescriptor, "tabId" | "sessionId" | "command" | "updatedAt"> & Partial<Pick<TabDescriptor, "agentId">>;
 
-/** A shell of its own, no saved command: what the window brings back after a restart under its id
- *  (`use-tab-restore.ts`), as VS Code its terminals — a command is never run again unasked. */
+/** A shell with no saved command: what the window brings back after a restart under its id
+ *  (`use-tab-restore.ts`). A command is never run again unasked. */
 export function isPlainShell(tab: LayoutTab): boolean {
   return tab.agentId === "shell" && tab.command === undefined;
 }
@@ -79,32 +79,29 @@ export interface ProjectLayout {
   /** Where a new tab lands and what the tab shortcuts act on; keyboard focus follows it. */
   focusedPane: PaneId;
   /**
-   * Which pane an open tab belongs to, by tab id — exactly one, since a tab has one xterm. Assigned
-   * lazily — see `normalizeLayout`.
+   * Which pane an open tab belongs to, by tab id: exactly one, since a tab has one xterm. Assigned
+   * lazily (`normalizeLayout`).
    */
   tabPane: Record<string, PaneId>;
-  /** Each pane's own active tab. */
   activeTab: Partial<Record<PaneId, string | null>>;
   /**
    * Every tab's place in the Tabs section, by tab id, all panes in one list (`inOrder`): moved by a
-   * drag (`reorderTabs`), a new tab placed beside its pane's active one as VS Code does (`normalizeLayout`).
+   * drag (`reorderTabs`), a new tab placed beside its pane's active one (`normalizeLayout`).
    */
   order: string[];
   /**
    * The tabs last made active, the most recent first, all panes in one list: a pane whose active
-   * tab closes or moves away shows its most recent other one, as VS Code does
-   * (`workbench.editor.focusRecentEditorAfterClose`).
+   * tab closes or moves away shows its most recent other one, as VS Code does.
    */
   recent: string[];
   /**
-   * Where each saved command's tab last lay, by command line — written on close (`normalizeLayout`),
+   * Where each saved command's tab last lay, by command line: written on close (`normalizeLayout`),
    * read on rerun (`placeCommandTab`), persisted with the open ones merged (`serializeLayout`).
-   * With the preset: a pane is a position only within its preset.
    */
   commandPane: Record<string, CommandPosition>;
 }
 
-/** A pane of a preset — the two together name a position on screen. */
+/** A pane is a position on screen only within its preset. */
 interface CommandPosition {
   preset: SplitPreset;
   pane: PaneId;
@@ -117,7 +114,7 @@ export function defaultLayout(): ProjectLayout {
   return { preset: "single", focusedPane: "a", tabPane: {}, activeTab: {}, order: NO_IDS, recent: NO_IDS, commandPane: {} };
 }
 
-/** `tabs` as the Tabs section lists them, by `order`; one it does not hold yet keeps its place behind. */
+/** `tabs` by `order`; one it does not hold yet keeps its place behind. */
 export function inOrder<T extends { tabId: string }>(order: readonly string[], tabs: T[]): T[] {
   const rank = new Map(order.map((tabId, index) => [tabId, index]));
   const rankOf = (tab: T): number => rank.get(tab.tabId) ?? order.length;
@@ -197,8 +194,8 @@ function pickActive(list: LayoutTab[], previousList: LayoutTab[], wanted: string
     // The pane's first: the session last worked in.
     return [...list].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0].tabId;
   }
-  // Closed: the pane's most recently active other tab, as VS Code picks it; where none was ever
-  // active, the neighbour on the right, else the left.
+  // Closed: the pane's most recently active other tab; where none was ever active, the neighbour on
+  // the right, else the left.
   const mostRecent = recent.find((tabId) => list.some((tab) => tab.tabId === tabId));
   if (mostRecent !== undefined) {
     return mostRecent;
@@ -209,9 +206,9 @@ function pickActive(list: LayoutTab[], previousList: LayoutTab[], wanted: string
 
 /**
  * The one place a layout is reconciled with the tab list: a tab seen for the first time goes to
- * the focused pane, each pane's active tab still exists, moves to the pane's most recent other
- * one, or becomes null. `tabPane` entries of closed tabs are dropped; `previousTabs` tells
- * "closed" from "not created yet" (`pickActive`).
+ * the focused pane; a pane's active tab that is gone gives way to the pane's most recent other
+ * one, or null. `tabPane` entries of closed tabs are dropped; `previousTabs` tells "closed" from
+ * "not created yet" (`pickActive`).
  *
  * An entry for a tab in neither list is kept: sessions arrive agent by agent at startup. One that
  * never comes lasts until the next `serializeLayout`, which writes only what exists.
@@ -227,18 +224,18 @@ export function normalizeLayout(layout: ProjectLayout, tabs: LayoutTab[], previo
   const currentIds = new Set(tabs.map((tab) => tab.tabId));
   const tabPane: Record<string, PaneId> = {};
   for (const [tabId, paneId] of Object.entries(layout.tabPane)) {
-    // Still open, or not confirmed closed — see above.
+    // Still open, or not confirmed closed.
     if (panes.includes(paneId) && (currentIds.has(tabId) || !previousIds.has(tabId))) {
       tabPane[tabId] = paneId;
     }
   }
   // Before the new tabs settle: a restored focus can name a pane the preset lacks (`loadLayout`).
   const focusedPane = panes.includes(layout.focusedPane) ? layout.focusedPane : panes[0];
-  // A new tab settles in the focused pane — written now, so it does not follow the focus later.
+  // Written now, so a new tab does not follow the focus later.
   for (const tab of tabs) {
     tabPane[tab.tabId] ??= focusedPane;
   }
-  // Kept as `tabPane` is: still open, or not confirmed closed.
+  // As `tabPane`'s.
   const kept = (tabId: string): boolean => currentIds.has(tabId) || !previousIds.has(tabId);
   let order = layout.order.filter(kept);
   let recent = layout.recent.filter(kept);
@@ -260,8 +257,8 @@ export function normalizeLayout(layout: ProjectLayout, tabs: LayoutTab[], previo
     }
     placed.add(tab.tabId);
   }
-  // Each list in `inOrder`'s order, the previous one by the previous order and assignment: a closed
-  // tab's is dropped above.
+  // In `inOrder`'s order, the previous list by the previous order and assignment: a closed tab's is
+  // dropped above.
   const listOf = (source: LayoutTab[], assignment: Record<string, PaneId>, sequence: string[], paneId: PaneId): LayoutTab[] =>
     inOrder(
       sequence,
@@ -325,7 +322,7 @@ type PaneRemap = Partial<Record<PaneId, PaneId>>;
 
 /**
  * The one way a preset changes under existing tabs: tabs, active tab and focus follow `remap`; a
- * pane the new preset lacks and `remap` omits hands everything to "a". Re-normalized at once.
+ * pane the new preset lacks and `remap` omits hands everything to "a".
  */
 function retarget(layout: ProjectLayout, preset: SplitPreset, remap: PaneRemap, tabs: LayoutTab[]): ProjectLayout {
   const panes = PRESET_PANES[preset];
@@ -359,11 +356,10 @@ function retarget(layout: ProjectLayout, preset: SplitPreset, remap: PaneRemap, 
 }
 
 /**
- * A tab becomes `target`'s active one — a click, a move, a new tab — written whether or not it has
- * arrived in `tabs` (`normalizeLayout` leaves a pending one alone), and its most recent. Focus
- * follows. The source pane falls back as on a close (`pickActive`). A tab new to `order`, or moved
- * to another pane, goes right of `target`'s active one, as VS Code opens one (`normalizeLayout`
- * places one arriving first).
+ * A tab becomes `target`'s active one, written whether or not it has arrived in `tabs`
+ * (`normalizeLayout` leaves a pending one alone), and its most recent. Focus follows. The source
+ * pane falls back as on a close (`pickActive`). A tab new to `order`, or moved to another pane,
+ * goes right of `target`'s active one (`normalizeLayout` places one arriving first).
  */
 export function moveTab(layout: ProjectLayout, tabId: string, target: PaneId, tabs: LayoutTab[]): ProjectLayout {
   const source = paneOf(layout, tabId);
@@ -403,8 +399,8 @@ export function appendTab(layout: ProjectLayout, tabId: string, paneId: PaneId, 
   return { ...shown, order: sameIds(shown.order, insertBefore(shown.order, tabId, undefined)) };
 }
 
-/** The tabs put in the order of `tabIds` by a drag in the Tabs section, which shows none of them
- *  for it; one `tabIds` does not name yet keeps its place behind. */
+/** The tabs put in the order of `tabIds` by a drag in the Tabs section, which activates none of
+ *  them; one `tabIds` does not name yet keeps its place behind. */
 export function reorderTabs(layout: ProjectLayout, tabIds: readonly string[]): ProjectLayout {
   const named = new Set(tabIds);
   return { ...layout, order: sameIds(layout.order, [...tabIds, ...layout.order.filter((tabId) => !named.has(tabId))]) };
@@ -419,7 +415,7 @@ function occupiedPanes(layout: ProjectLayout, tabs: LayoutTab[]): PaneId[] {
 /**
  * What a preset falls to once a pane is *emptied* (last tab moved out or closed): that pane goes,
  * every other keeps its place, empty or not. Two panes left is cols2, however arranged; grid2x2
- * with b or d emptied has no "split-left" and stays. A never-filled pane is not emptied, so a
+ * with b or d emptied has no preset to fall to and stays. A never-filled pane is not emptied, so a
  * snap's empty panes stay. Not by occupied count: moving c into an empty d would collapse b.
  */
 const COLLAPSE_TRANSITIONS: Record<SplitPreset, Partial<Record<PaneId, { preset: SplitPreset; remap: PaneRemap }>>> = {
@@ -437,10 +433,10 @@ const COLLAPSE_TRANSITIONS: Record<SplitPreset, Partial<Record<PaneId, { preset:
 };
 
 /**
- * What goes along with a collapse: every empty pane at the *end* of the reading order, the
- * occupied ones taking the room. An empty pane *before* an occupied one stays, so a tab moved
- * bottom right stays there. Repeated after each removal: taking bottom left out of the grid is
- * what brings the right column into a split-right.
+ * What goes along with a collapse: every empty pane at the *end* of the reading order. An empty
+ * pane *before* an occupied one stays, so a tab moved bottom right stays there. Repeated after
+ * each removal: taking bottom left out of the grid is what brings the right column into a
+ * split-right.
  */
 function collapseTrailing(layout: ProjectLayout, tabs: LayoutTab[]): ProjectLayout {
   let next = layout;
@@ -454,7 +450,7 @@ function collapseTrailing(layout: ProjectLayout, tabs: LayoutTab[]): ProjectLayo
   }
 }
 
-/** The whole collapse for one emptied pane: its own transition, then whatever trails. */
+/** One emptied pane's own transition, then whatever trails. */
 export function collapseEmptied(layout: ProjectLayout, emptied: PaneId, tabs: LayoutTab[]): ProjectLayout {
   const transition = COLLAPSE_TRANSITIONS[layout.preset][emptied];
   return transition ? collapseTrailing(retarget(layout, transition.preset, transition.remap, tabs), tabs) : layout;
@@ -463,7 +459,6 @@ export function collapseEmptied(layout: ProjectLayout, emptied: PaneId, tabs: La
 /**
  * `moveTab`, plus the collapse when it emptied the source pane. Judged against `tabs`: a tab
  * activated ahead of its push resolves (`paneOf`) to the focused pane, which may already be empty.
- * `snapTab` is the same move without the collapse.
  */
 export function activateTab(layout: ProjectLayout, tabId: string, target: PaneId, tabs: LayoutTab[]): ProjectLayout {
   const source = paneOf(layout, tabId);
@@ -485,7 +480,8 @@ export function collapseClosed(layout: ProjectLayout, tabs: LayoutTab[], previou
 /**
  * The collapse once a repository's or worktree's bootstrap has listed every session: every empty
  * pane counts as emptied, a snap's included. What the transitions cannot take (the grid's b or d)
- * stays. First a restored active tab that never came gives way to the pane's most recently used one.
+ * stays. First a restored active tab that never came gives way to the pane's most recently used
+ * one.
  */
 export function collapseEmpty(layout: ProjectLayout, tabs: LayoutTab[]): ProjectLayout {
   const open = new Set(tabs.map((tab) => tab.tabId));
@@ -522,7 +518,7 @@ function collapsePanes(layout: ProjectLayout, emptied: PaneId[], tabs: LayoutTab
   return next === layout ? layout : collapseTrailing(next, tabs);
 }
 
-/** A box as fractions of `.panes-grid` — the unit of the snap zones and the snap preview. */
+/** A box as fractions of `.panes-grid`. */
 export interface FractionBox {
   left: number;
   top: number;
@@ -531,10 +527,9 @@ export interface FractionBox {
 }
 
 /**
- * Where a dragged tab asks for a pane at that position. The same for every preset: the right
- * quarter in thirds, the lower half of the left quarter; top left is "a", never a zone. Without a
- * `SNAP_TRANSITIONS` entry it is a plain drop. A quarter, not a half: in cols2 a half would cover
- * all of b.
+ * Where a dragged tab asks for a pane at that position, the same for every preset; top left is
+ * "a", never a zone. Without a `SNAP_TRANSITIONS` entry it is a plain drop. A quarter, not a half:
+ * in cols2 a half would cover all of b.
  */
 export type SnapZone = "right" | "top-right" | "bottom-right" | "bottom-left";
 const SNAP_ZONES: Record<SnapZone, FractionBox> = {
@@ -547,8 +542,8 @@ const SNAP_ZONES: Record<SnapZone, FractionBox> = {
 /**
  * What a zone does: the tab lands in `target`, `remap` renames panes, the rest keep their letter.
  * The preset is the smallest with a pane there; panes it adds beyond the target stay empty. Unlike
- * a plain drop, which *moves* (`collapseEmptied`), a zone drop *places* (`snapTab` never
- * collapses). cols2's top-right is the one zone moving existing tabs: b goes below.
+ * a plain drop, a zone drop never collapses (`snapTab`). cols2's top-right is the one zone moving
+ * existing tabs: b goes below.
  */
 export interface SnapTransition {
   preset: SplitPreset;
@@ -582,8 +577,8 @@ export const SNAP_TRANSITIONS: Record<SplitPreset, Partial<Record<SnapZone, Snap
 };
 
 /**
- * The three sashes as shares of `.panes-grid`. Per *sash*, not per preset, so a preset
- * switch moves none.
+ * The three sashes as shares of `.panes-grid`. Per *sash*, not per preset, so a preset switch
+ * moves none.
  */
 interface SashShares {
   col: number;
@@ -591,7 +586,7 @@ interface SashShares {
   rowRight: number;
 }
 
-/** Each pane's box given the sashes — the snap preview of the pane a drop would add. */
+/** Each pane's box given the sashes, for the snap preview. */
 const PANE_BOXES: Record<SplitPreset, Partial<Record<PaneId, (shares: SashShares) => FractionBox>>> = {
   single: { a: () => ({ left: 0, top: 0, width: 1, height: 1 }) },
   cols2: {
@@ -616,8 +611,8 @@ export function paneBox(preset: SplitPreset, paneId: PaneId, shares: SashShares)
 }
 
 /**
- * A tab dropped on a snap zone: preset switch and move in one state write, so the tab never renders
- * in the focused pane between. No collapse, unlike `activateTab`: the user asked for this layout.
+ * Preset switch and move in one state write, so the tab never renders in the focused pane between.
+ * No collapse, unlike `activateTab`: the user asked for this layout.
  */
 export function snapTab(layout: ProjectLayout, tabId: string, transition: SnapTransition, tabs: LayoutTab[]): ProjectLayout {
   return moveTab(retarget(layout, transition.preset, transition.remap, tabs), tabId, transition.target, tabs);
@@ -641,8 +636,8 @@ function paneAt(preset: SplitPreset, position: PanePosition | undefined): PaneId
 
 /**
  * A saved command's new tab goes beside an open tab of the same command, else to the recorded
- * place — the same position in the current preset, or the recorded preset restored like a snap.
- * Placed, so nothing collapses. A command never run goes to the focused pane.
+ * place: the same position in the current preset, or the recorded preset restored like a snap.
+ * Nothing collapses. A command never run goes to the focused pane.
  */
 export function placeCommandTab(layout: ProjectLayout, tabId: string, command: string, tabs: LayoutTab[]): ProjectLayout {
   const open = tabs.find((tab) => tab.command === command && tab.tabId !== tabId);
@@ -665,14 +660,12 @@ export function placeCommandTab(layout: ProjectLayout, tabId: string, command: s
   return snapTab(layout, tabId, { preset: place.preset, target: place.pane, remap }, tabs);
 }
 
-/**
- * How far past its zone the pointer may stray; stops the snap preview flickering between two zones.
- */
+/** How far past its zone the pointer may stray, against flickering between two zones. */
 const SNAP_STICKY = 0.03;
 
 /**
- * The snap zone under `point` (grid fractions), `active` keeping its margin — only zones the
- * preset has an entry for. Not asked over what a terminal takes.
+ * The snap zone under `point` (grid fractions), `active` keeping its margin; only zones the preset
+ * has an entry for.
  */
 export function snapZoneAt(
   preset: SplitPreset,
@@ -698,20 +691,20 @@ export function snapZoneAt(
 
 /**
  * `localStorage` under `layout-storage.ts`'s namespace: layout describes the window, not the
- * repository. Per repository or worktree (its `refKey`), unlike `useStoredSize`/`useStoredToggle`'s
- * fixed keys. `suffix` tells the layout from `TabArea`'s sash positions.
+ * repository. Per repository or worktree (its `refKey`). `suffix` tells the layout from
+ * `TabArea`'s sash positions.
  */
 export function layoutStorageKey(refKey: string, suffix: string): string {
   return layoutKey(`terminals.${refKey}.${suffix}`);
 }
 
 /**
- * What survives a restart, the one record of a repository or worktree, as VS Code keeps its
- * editors': preset, focused pane, and every tab that comes back (`PersistedTab`) in the layout's
- * order. An agent's tab is keyed by its *session id* — a new one returns, if at all, under it — an
- * editor tab and a plain shell by their own ids, which they keep (`use-tab-restore.ts`); what cannot
- * return (a saved command, an agent's tab with no session yet) is left out. A shell's output is kept
- * beside it (`use-tab-restore.ts`), as are the sash shares (`useSashFraction`).
+ * What survives a restart, the one record of a repository or worktree: preset, focused pane, and
+ * every tab that comes back (`PersistedTab`) in the layout's order. An agent's tab is keyed by its
+ * *session id*, under which it returns if at all, an editor tab and a plain shell by their own ids,
+ * which they keep; what cannot return (a saved command, an agent's tab with no session yet) is left
+ * out. A shell's output is kept beside it (`use-tab-restore.ts`), as are the sash shares
+ * (`useSashFraction`).
  */
 interface PersistedLayout {
   preset: SplitPreset;
@@ -722,9 +715,9 @@ interface PersistedLayout {
    * stale one (session deleted between runs) gives way once they are (`collapseEmpty`).
    */
   activeTab: Partial<Record<PaneId, string>>;
-  /** The tabs last made active, by the same ids. */
+  /** By the same ids. */
   recent: string[];
-  /** Where each saved command last lay — the closed ones as recorded, the open ones as they are. */
+  /** The closed ones as recorded, the open ones as they are. */
   commandPane: Record<string, CommandPosition>;
 }
 
@@ -777,10 +770,9 @@ function readEditorEntry(value: unknown): EditorEntry | undefined {
 }
 
 /**
- * The stored record, read defensively: a bad shape — or one without `tabs` — is no record. Gives the
- * layout (`loadLayout`) and the tabs to bring back (`use-tab-restore.ts`); an entry of the wrong
- * shape is dropped, one of a vanished session stays (`normalizeLayout`). Session ids come back as tab
- * ids, hence the editor tab's unlike id.
+ * The stored record, read defensively: a bad shape, or one without `tabs`, is no record; an entry of
+ * the wrong shape is dropped, one of a vanished session stays (`normalizeLayout`). Session ids come
+ * back as tab ids, hence the editor tab's unlike id.
  */
 export function loadPersisted(refKey: string): { layout: ProjectLayout; tabs: PersistedTab[] } {
   const fallback = { layout: defaultLayout(), tabs: [] };
@@ -841,7 +833,7 @@ export function loadLayout(refKey: string): ProjectLayout {
   return loadPersisted(refKey).layout;
 }
 
-/** How a tab comes back next run, under which id (`PersistedTab`); none for one that does not. */
+/** How a tab comes back next run (`PersistedTab`); none for one that does not. */
 function persistedOf(tab: LayoutTab, editorEntry: (tabId: string) => EditorEntry | undefined): Omit<PersistedTab, "pane"> | undefined {
   if (tab.sessionId !== undefined) {
     return { id: tab.sessionId, kind: "session" };
@@ -856,9 +848,8 @@ function persistedOf(tab: LayoutTab, editorEntry: (tabId: string) => EditorEntry
 /**
  * Only tabs that come back are written, under their persisted id (`persistedOf`), so disk never
  * names an id the next run could hand to another tab. `editorEntry` reads an editor tab's file and
- * editor, which the layout does not hold. The preset is the one the returning tabs alone need: a
- * pane holding only tabs that do not return (a saved command) is collapsed here, so the next start
- * never shows it only to collapse it.
+ * editor, which the layout does not hold. A pane holding only tabs that do not return (a saved
+ * command) is collapsed here, so the next start never shows it only to collapse it.
  */
 export function serializeLayout(layout: ProjectLayout, tabs: LayoutTab[], editorEntry: (tabId: string) => EditorEntry | undefined): string {
   // The open command tabs' panes over the recorded ones.
@@ -899,8 +890,7 @@ export function saveLayout(refKey: string, serialized: string): void {
   localStorage.setItem(layoutStorageKey(refKey, "layout"), serialized);
 }
 
-/** Drops everything stored under a repository's or worktree's refKey: removed, it never comes back
- *  under it. */
+/** Drops everything stored under a removed repository's or worktree's refKey. */
 export function dropStoredLayout(refKey: string): void {
   const prefix = layoutStorageKey(refKey, "");
   const stored = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index));

@@ -10,7 +10,7 @@ type Action = () => Promise<GitActionResult>;
 /** Lets the promise callbacks `runWithFollowUp` leaves running finish. */
 const settled = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
-/** What `start` was handed, in order. */
+/** In order. */
 function runner(): { started: Action[]; start: (action: Action) => void } {
   const started: Action[] = [];
   return { started, start: (action) => void started.push(action) };

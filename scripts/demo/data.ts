@@ -1,3 +1,4 @@
+// What the demo shows: only made-up projects, people and addresses, never the user's.
 import { EMPTY_REPOSITORY_STATE, type GraphCommit, type RepositoryState } from "../../src/shared/types/git";
 import type { Project, ProjectCommand } from "../../src/shared/types/project";
 import type { ChangeRequestDetail, TrackedDetail, TrackedField } from "../../src/shared/types/providers";

@@ -1,29 +1,26 @@
 import { CONTROL_VERBS, EXIT_CODES } from "./ctl";
 import type { ControlVerb } from "./ctl";
 
-/** How far a verb reaches from a caller: any repository or worktree it names, the caller's own
- *  project's, or only the caller's own repository or worktree. */
+/** How far a verb reaches from a caller: any repository or worktree, those of the caller's own
+ *  project, or only the caller's own. */
 export type ControlReach = "any" | "ownProject" | "ownRef";
 
 /**
  * Where a control caller runs — this machine or an sbx sandbox — and everything the control
- * channel grants and says differently because of it: which verbs answer, how far they reach, and
- * the words of `tet-ctl help` and of the system prompt. Shared by the server, `tet-ctl` and the
+ * channel grants and says differently because of it. Shared by the server, `tet-ctl` and the
  * agents' setup; nothing else asks which side a caller is on. The main process's extension is
  * ctl/caller-side.ts.
  */
 export interface ControlSide {
-  /** Written into the tab's control token (ctl-token.ts), which is how the server tells the
-   *  sides apart. */
+  /** Written into the tab's control token (ctl-token.ts), by which the server tells the sides
+   *  apart. */
   readonly key: "host" | "sandbox";
   /** Whether the verb answers at all; one refused is left out of `tet-ctl help` too. */
   admits(entry: ControlVerb): boolean;
   /** How a refused verb is answered: `<verb> <refusal>`. */
   readonly refusal: string;
-  /** How far an admitted verb reaches. */
   reach(entry: ControlVerb): ControlReach;
-  /** What `tet-ctl help` closes with: the rules the verb list does not carry, each side told only
-   *  its own. */
+  /** What `tet-ctl help` closes with: the rules the verb list does not carry, for this side alone. */
   readonly limits: readonly string[];
   /** What the system prompt closes with for this side alone; empty where it adds nothing. */
   readonly promptNote: string;
@@ -58,8 +55,8 @@ export const HOST_SIDE: ControlSide = {
     " If none is set, the host has no account in TET: point the user to Accounts in Settings.",
 };
 
-/** A tab in an sbx sandbox: only the verbs that say how far it may reach (ControlVerb.sandbox) —
- *  the sandbox is the organization's policy, and a verb acting on this machine would walk around it. */
+/** A tab in an sbx sandbox: only the verbs that say how far it may reach (ControlVerb.sandbox) — the
+ *  sandbox is the organization's policy, and a verb acting on this machine would walk around it. */
 export const SANDBOX_SIDE: ControlSide = {
   key: "sandbox",
   admits: (entry) => entry.sandbox !== undefined,
@@ -73,9 +70,8 @@ export const SANDBOX_SIDE: ControlSide = {
     "every worktree's; a tab they open runs in a sandbox too. The rest answers for this repository or",
     "worktree only (exit 2, the reason on stderr).",
   ],
-  // The sandbox holds of this machine only what TET brings in: a question about something missing
-  // names neither TET nor the sandbox, and tet-ctl help there lists no verb that brings it in, so the
-  // agent is told where the user does.
+  // A question about something missing names neither TET nor the sandbox, and tet-ctl help there
+  // lists no verb that brings it in, so the agent is told where the user does.
   promptNote:
     " You run in an sbx sandbox TET set up, holding only what TET brings in from the user's machine. " +
     "When something is missing, point the user to TET's SBX Settings: Skills for your skills and CLAUDE.md or AGENTS.md, " +
@@ -86,7 +82,7 @@ export const SANDBOX_SIDE: ControlSide = {
     " If it is not set, point the user to Environment in the SBX Settings.",
 };
 
-/** Whether the side admits the verb named; what the help and the system prompt mention follows it. */
+/** What the help and the system prompt mention follows it. */
 export function admitsVerb(side: ControlSide, verb: string): boolean {
   const entry = CONTROL_VERBS.find((candidate) => candidate.verb === verb);
   return entry !== undefined && side.admits(entry);

@@ -7,9 +7,8 @@ import { askName, confirm, confirmedFollowUp } from "../ui/Dialog";
 import { named } from "../ui/named";
 
 /**
- * The worktree questions, asked alike from a project row and from the branch tree's
- * Worktrees: each view hands in how it runs a command (`GitRun`: its progress bar, and the failure
- * either notified or handed back to the field it was typed in).
+ * The worktree questions, asked alike from a project row and from the branch tree's Worktrees;
+ * each view hands in how it runs a command (`GitRun`).
  *
  * A worktree and its branch are one (projects.ts): made together, named by the branch, deleted
  * together.
@@ -29,7 +28,7 @@ export async function askNewWorktree(projectId: string, run: GitRun, base: strin
     title: "Add Worktree",
     detail: named`A new worktree starting at ${base}, in its own folder under ~/.tet/projects.`,
     confirmLabel: "Add Worktree",
-    // The name is the branch's, so git refuses the same names here; shown at the field.
+    // The name is the branch's, so git refuses the same names here.
     submit: (name) =>
       run.ask(`Adding worktree ${name}...`, async () => {
         const added = await window.tet.projects.addWorktree(projectId, name);
@@ -53,7 +52,7 @@ export async function askRenameWorktree(projectId: string, branch: string, run: 
 /**
  * GitHub Desktop's two questions: whether to delete, then — once the main process found changes,
  * before closing anything — whether to delete them too. The branch goes along; its upstream is a
- * checkbox, as on a branch's own delete. Its unsaved editor edits get a say, as on a close.
+ * checkbox. Its unsaved editor edits are asked about too, as on a close.
  */
 export async function askDeleteWorktree(worktree: ProjectRef, branch: string, upstream: string | undefined, run: GitRun): Promise<void> {
   const answer = await confirm({

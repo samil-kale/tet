@@ -35,7 +35,7 @@ import { answersQuestion, type TabState } from "../../src/main/terminals/tab-sta
 isolateGitConfig("tet-terminals-noglobal");
 
 describe("a turn's notification", () => {
-  // A shell tab stands in for an agent: no version check and no sessions, so the manager starts
+  // A shell tab stands in for an agent: without a version check or sessions, the manager starts
   // nothing.
   it("is left out for a tab on screen, and only while it is", async () => {
     const root = tempDir("tet-notification-");
@@ -98,7 +98,7 @@ describe("a tab's reported session", () => {
       const { tabId } = manager.createTab("claude");
       const at = Date.now();
       manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at, HOST_CALLER);
-      // `/clear`: the new session starts, while the old one's stop hook is still on its way.
+      // `/clear`: the new session starts while the old one's stop hook is still on its way.
       manager.hookEvent(tabId, "session-start", '{"session_id":"s2"}', at + 2000, HOST_CALLER);
       manager.hookEvent(tabId, "stop", '{"session_id":"s1"}', at + 1000, HOST_CALLER);
       assert.equal(manager.inspect().find((tab) => tab.tabId === tabId)?.reportedSessionId, "s2");
@@ -107,7 +107,7 @@ describe("a tab's reported session", () => {
 });
 
 describe("a tab linked to an issue", () => {
-  /** What a result refused, in its words; "" where it was done. */
+  /** "" where it was done. */
   const refusal = (result: { ok: boolean; error?: string }): string => result.error ?? "";
 
   it("before it has a session links none yet, shows the issue, and is taken off again before it does", async () => {
@@ -164,7 +164,7 @@ describe("the links of a project's issues", () => {
     ...(sessionId !== undefined && { sessionId }),
   });
 
-  /** What each tab shows linked of the issues, as `TrackedLinks.linksOf` answers it. */
+  /** As `TrackedLinks.linksOf` answers it. */
   const linksOfIssue = (links: TrackedLinks, ref: ProjectRef, tabs: TabState[]): [string, number | undefined][] =>
     [...links.linksOf(ref, tabs)].map(([tabId, linked]) => [tabId, linked.issue]);
 
@@ -537,7 +537,8 @@ describe("a Claude Code turn leaving background work running", () => {
       manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 2000, HOST_CALLER);
       manager.hookEvent(tabId, "stop", stop([shell]), at + 3000, HOST_CALLER);
       assert.equal(inTurn(), true, "a background shell runs on");
-      // A monitor watches without end: its Stop finishes the turn, each of its events a turn of its own.
+      // A monitor watches without end: its Stop finishes the turn, and each of its events is a turn of
+      // its own.
       manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 4000, HOST_CALLER);
       assert.notEqual(manager.hookEvent(tabId, "stop", stop([monitor]), at + 5000, HOST_CALLER).notification, undefined);
       assert.equal(inTurn(), false, "a monitor does not keep it working");
@@ -583,7 +584,7 @@ describe("a tab of a missing agent", () => {
       onStatus: (_projectId, _tabId, status) => statuses.push(status),
       onNotice: (_severity, message) => notices.push(message),
     };
-    // The start ends in sbx's notice, sbx being missing too.
+    // Ends in sbx's notice, sbx being missing too.
     await withEmptyPath(callbacks, async (manager, project) => {
       const { tabId } = manager.createTab("pi");
       manager.handleResize(tabId, 80, 24);
@@ -608,13 +609,12 @@ describe("a sandboxed tab's control token", () => {
     const host = tabControlToken("run-token", { projectId: "p" }, "tab-1", HOST_SIDE);
     const sandboxed = tabControlToken("run-token", { projectId: "p" }, "tab-1", SANDBOX_SIDE);
     assert.notEqual(host, sandboxed);
-    // Nothing is kept per tab: the control server reads the side back off whichever of the two
-    // matches, so a process left in the sandbox is answered by the rules its tab started under
-    // even once the tab and its project are closed.
+    // Nothing is kept per tab: the control server reads the side off whichever of the two matches,
+    // so a process left in the sandbox is answered by the rules its tab started under even once the
+    // tab and its project are closed.
   });
 });
 
-/** A terminal's environment under a control channel with `env` and `binDir`. */
 function terminalWith(env: Record<string, string>, binDir?: string): TerminalEnv {
   return { ...NO_TERMINAL_ENV, control: () => ({ token: "", port: 0, cliPath: "", binDir, env }) };
 }
@@ -673,7 +673,7 @@ describe("a terminal's environment", () => {
     assert.deepEqual(storedEnvOf(SANDBOX_CALLER, stored, account), {}, "a sandbox gets none");
   });
 
-  /** A command session whose processes leave on Ctrl+C, counting what each was sent. */
+  /** Its processes leave on Ctrl+C. */
   function restartable(): { session: TerminalSession; spawned: (Record<string, string> | undefined)[]; writes: string[] } {
     const spawned: (Record<string, string> | undefined)[] = [];
     const writes: string[] = [];
@@ -782,7 +782,7 @@ describe("a terminal's environment", () => {
 
   it("lets a saved command's PATH replace one spelled Path, where names ignore case", { skip: !PLATFORM.envNamesIgnoreCase }, () => {
     const terminal = NO_TERMINAL_ENV;
-    // A TET started from the desktop inherits `Path`; the spelling a tet.json uses is its own.
+    // A TET started from the desktop inherits `Path`, whatever spelling a tet.json uses.
     const env = buildEnv(terminal, { own: { Path: "inherited" }, envOverride: { PATH: "command" } });
     const names = Object.keys(env).filter((name) => name.toUpperCase() === "PATH");
     assert.deepEqual(
@@ -805,8 +805,8 @@ describe("what a host tab gets of its project's account", () => {
     TET_ASKPASS_USER: "mira",
     TET_ASKPASS_TOKEN: "glpat",
   };
-  // The tests may run in a TET tab, which has some of these from the TET it runs in, named in its
-  // TET_KEPT_ENV, which machineSets reads.
+  // The tests may run in a TET tab, which has some of these from its TET, named in TET_KEPT_ENV,
+  // which machineSets reads.
   const NONE = { ...Object.fromEntries(Object.keys(FULL).map((name) => [name, undefined])), TET_KEPT_ENV: undefined };
 
   it("names the token for the host's CLI and hands it to git for that host alone, after the user's helper", () => {
@@ -860,7 +860,7 @@ describe("what a sandboxed tab gets of the account passed on", () => {
 });
 
 describe("when an agent's sessions are listed again", () => {
-  /** A scheduler whose listings are counted, on the test's mocked clock. */
+  /** Its listings are counted, on the test's mocked clock. */
   const scheduler = (
     t: TestContext,
     unsettled = false,
@@ -934,8 +934,8 @@ describe("when an agent's sessions are listed again", () => {
 });
 
 describe("whether a tab works a turn", () => {
-  // Shell tabs stand in for agents, as for a turn's notification; an empty PATH keeps the managers'
-  // install checks from starting anything.
+  // Shell tabs stand in for agents; an empty PATH keeps the managers' install checks from starting
+  // anything.
   it("is told on each change across the open repository and worktrees, and ends with one closed", async () => {
     const root = tempDir("tet-working-");
     const worktreeDir = path.join(root, "worktree");
@@ -974,7 +974,7 @@ describe("whether a tab works a turn", () => {
 });
 
 describe("which of two turn reports counts", () => {
-  // Get this comparison backwards and a finished turn goes back to working.
+  // The wrong way round, a finished turn would go back to working.
   it("drops the one that lost the race, and takes one whose clock jumped backwards", () => {
     const now = Date.now();
     assert.equal(reportApplies(undefined, now), true, "nothing has been applied here yet");

@@ -1,3 +1,4 @@
+// The demo's made-up `TETApi`: a change of `TETApi` is made here too.
 import type { TETApi } from "../../src/shared/api";
 import type { AgentInfo } from "../../src/shared/types/agents";
 import { refKeyOf, type ProjectRef } from "../../src/shared/types/project";

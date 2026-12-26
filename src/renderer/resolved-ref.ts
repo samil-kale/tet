@@ -3,9 +3,9 @@ import type { Project, ProjectRef, ProjectWorktree } from "../shared/types/proje
 import { stableRecord } from "./identity";
 
 /**
- * A project's repository or one of the worktrees TET made, as the window holds it.
- * Views take this, keep their records by `refKey` and hand `ref` to main — never a ref built inline,
- * which would be a new prop on every render.
+ * A project's repository or one of the worktrees TET made, as the window holds it. Views take this,
+ * keep their records by `refKey` and hand `ref` to main — never a ref built inline, which would be
+ * a new prop on every render.
  */
 export interface ResolvedRef {
   /** `refKeyOf(ref)`: what every record of the window is keyed by. */
@@ -13,7 +13,6 @@ export interface ResolvedRef {
   ref: ProjectRef;
   /** Absent for the repository. */
   worktree?: ProjectWorktree;
-  /** Its folder. */
   path: string;
   /** What a row, a dialog or a notice calls it (projectRefName). */
   name: string;
@@ -30,8 +29,7 @@ function resolveEntry(project: Project, ref: ProjectRef): ResolvedRef {
   };
 }
 
-/** Unchanged where what it shows is: every `projects:changed` brings new objects, so all is
- *  compared by value — the ref by its `refKey`. */
+/** Compared by value, the ref by its `refKey`: every `projects:changed` brings new objects. */
 function sameResolved(previous: ResolvedRef, entry: ResolvedRef): boolean {
   return (
     previous.refKey === entry.refKey &&

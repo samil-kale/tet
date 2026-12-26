@@ -3,11 +3,11 @@ import { describe, it } from "node:test";
 import { compareRound, probeKey } from "../../src/main/change-requests/watch";
 import type { ChangeRequestRow } from "../../src/shared/types/providers";
 
-/** watch.ts's rounds: what one round tells of the open change requests against what the last kept. */
+/** watch.ts's rounds: what one tells of the open change requests against what the last kept. */
 
 const VIEWER = "me";
 
-/** An open change request of `author`, ready unless `draft`. */
+/** Ready unless `draft`. */
 function row(number: number, author: string, extra: Partial<ChangeRequestRow> = {}): ChangeRequestRow {
   return {
     number,
@@ -25,7 +25,6 @@ function row(number: number, author: string, extra: Partial<ChangeRequestRow> = 
   };
 }
 
-/** The numbers of what a round told. */
 function told(rows: ChangeRequestRow[]): number[] {
   return rows.map((entry) => entry.number);
 }

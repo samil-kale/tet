@@ -61,18 +61,17 @@ const DEFAULTS: AppSettings = {
   },
 };
 
-/** Reading and editing the settings, all either transport does with them: both take this rather
- *  than the store, so a change from `settings-set` reaches everything a change from the window's
- *  `settings:patch` does (settings-access.ts). `patch` returns whether a restart is still needed. */
+/** All either transport does with the settings: both take this rather than the store, so a change
+ *  from `settings-set` reaches everything one from the window's `settings:patch` does
+ *  (settings-access.ts). `patch` returns whether a restart is still needed. */
 export interface SettingsAccess {
   get(): AppSettings;
   patch(edits: SettingsEdits): boolean;
 }
 
 /**
- * The settings dialog's values in TET's data folder (data-root.ts). Written whole, read back
- * defensively: a key of the wrong type falls back to its default rather than reaching an agent as
- * `undefined`.
+ * The settings dialog's values. Written whole, read back defensively: a key of the wrong type
+ * falls back to its default rather than reaching an agent as `undefined`.
  */
 export class SettingsStore {
   private readonly file: string;
@@ -89,8 +88,8 @@ export class SettingsStore {
 
   /**
    * Writes the settings `edits` names and leaves the rest as stored. The single place the merge
-   * happens: a caller that read, changed and wrote the whole thing would take back whatever was
-   * set between its read and its write. Throws when the file cannot be written, nothing changed.
+   * happens: a caller that wrote the whole thing would take back whatever was set between its read
+   * and its write. Throws when the file cannot be written, nothing changed.
    */
   patch(edits: SettingsEdits): void {
     this.save(withSettings(this.settings, edits));
@@ -111,8 +110,7 @@ export class SettingsStore {
   }
 }
 
-/** Every key as the store holds it, from the dialog or the file; a tab's object that isn't one
- *  takes its defaults whole. */
+/** Every key as the store holds it; a tab's object that isn't one takes its defaults whole. */
 function normalize(stored: unknown): AppSettings {
   const value = recordOf(stored);
   return {
@@ -143,7 +141,7 @@ function general(value: Record<string, unknown>): GeneralSettings {
   };
 }
 
-/** A switch that isn't a boolean in the file takes its default. */
+/** A value that isn't a boolean takes its default. */
 function switches<T extends object>(value: Record<string, unknown>, defaults: T): T {
   return Object.fromEntries(
     Object.entries(defaults).map(([id, fallback]) => [id, typeof value[id] === "boolean" ? value[id] : fallback]),
@@ -163,13 +161,13 @@ function files(value: Record<string, unknown>): FilesSettings {
   };
 }
 
-/** A non-string is the default; an unknown id is kept — the renderer falls back to VS Code's
+/** A non-string is the default; an unknown id is kept, as the renderer falls back to VS Code's
  *  bindings for it. */
 function presetId(value: unknown): string {
   return typeof value === "string" && value ? value : DEFAULTS.files.editorKeybindingPreset;
 }
 
-/** Likewise for a kind's theme: an unknown id is kept, and `currentTheme` falls back. */
+/** An unknown id is kept, as `currentTheme` falls back. */
 function themeId(value: unknown, kind: ThemeKind): string {
   return typeof value === "string" && value ? value : DEFAULT_THEME_IDS[kind];
 }
@@ -178,8 +176,8 @@ function prompts(value: Record<string, unknown>): PromptSettings {
   return { texts: promptTexts(recordOf(value.texts)), commitSuggesters: suggesters(value.commitSuggesters) };
 }
 
-/** An entry without an agent and a model, or naming an agent twice, is none; an agent or model no
- *  longer offered is left out or replaced where it is used (`suggestersFor`, `SuggesterList`). */
+/** An entry without an agent and a model, or naming an agent twice, is dropped; one no longer
+ *  offered is left out or replaced where it is used (`suggestersFor`, `SuggesterList`). */
 function suggesters(value: unknown): SuggesterEntry[] {
   const entries: SuggesterEntry[] = [];
   for (const entry of Array.isArray(value) ? value : []) {

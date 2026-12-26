@@ -9,9 +9,9 @@
 #   Linux  ~/.local/share/tet, `tet` in ~/.local/bin and a desktop entry
 # The app updates itself from then on (src/main/update/auto-update.ts), in the same places.
 #
-# Fetched with curl, which marks nothing it saves as quarantined: that is what lets macOS start
-# the ad-hoc signed bundle without Gatekeeper asking. TET_RELEASES_URL stands in for GitHub's
-# releases in test/e2e/install.test.ts.
+# Must fetch with curl, which marks nothing as quarantined: macOS then starts the ad-hoc signed bundle
+# without Gatekeeper asking. TET_RELEASES_URL stands in for GitHub's releases in
+# test/e2e/install.test.ts.
 
 set -eu
 
@@ -22,9 +22,9 @@ fail() {
   exit 1
 }
 
-# Puts the unpacked app `$1` in the installed one's place `$2`. The installed one steps aside until
-# the new one stands there, and comes back if the move fails: the temporary folder is often another
-# filesystem, where a move is a copy that can stop halfway.
+# Puts the unpacked app `$1` in the installed one's place `$2`, which steps aside until the new one
+# stands there and comes back if the move fails: from another filesystem a move is a copy that can
+# stop halfway.
 replace() {
   rm -rf "$2.old"
   [ ! -e "$2" ] || mv "$2" "$2.old" || fail "could not replace $2"
@@ -93,9 +93,9 @@ else
   dest="$HOME/.local/share/tet"
   mkdir -p "$HOME/.local/share"
   replace "$(dirname "$binary")" "$dest"
-  # --no-sandbox: nothing unpacked without root can give electron's chrome-sandbox the setuid root
-  # bit it wants, and Ubuntu's AppArmor blocks the unprivileged fallback, so electron would abort at
-  # launch. What the renderer then runs without is Chromium's own process sandbox.
+  # --no-sandbox: without root electron's chrome-sandbox cannot get its setuid bit, and Ubuntu's
+  # AppArmor blocks the unprivileged fallback, so electron would abort at launch. The renderer then
+  # runs without Chromium's process sandbox.
   cat >"$bin_dir/tet" <<'EOF'
 #!/bin/sh
 nohup "$HOME/.local/share/tet/tet" --no-sandbox "$@" >/dev/null 2>&1 &

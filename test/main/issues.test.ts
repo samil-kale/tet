@@ -16,8 +16,7 @@ type Deps = Pick<TrackedDeps, "accounts" | "dataRoot" | "repositories">;
 
 const ACCOUNT: ProviderAccount = { id: "a", provider: "github", host: "github.com", user: "a" };
 
-/** The project "p1", whose repository lies in `root` with a remote on github.com; `accounts` hold
- *  the host's account. */
+/** Its repository lies in `root` with a remote on github.com; `accounts` hold the host's account. */
 function depsAt(dataRoot: string, root: string, accounts: ProviderAccount[] = [ACCOUNT]): Deps {
   const repository: TrackerRepository = {
     at: { path: root },

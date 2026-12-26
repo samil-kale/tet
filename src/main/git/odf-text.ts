@@ -22,8 +22,8 @@ function decode(text: string): string {
   );
 }
 
-/** One line per paragraph, heading and list item, tabs between a table's cells; formatting and
- *  images are not in it. */
+/** One line per paragraph, heading and list item, tabs between a table's cells; no formatting or
+ *  images. */
 function contentToText(xml: string): string {
   const body = xml.slice(xml.indexOf("<office:text"));
   return decode(
@@ -40,8 +40,8 @@ function contentToText(xml: string): string {
     .replace(/\n{3,}/g, "\n\n");
 }
 
-/** The text of an ODF document, for a diff; undefined for any other file, and for one that is not
- *  a readable ODF or whose `content.xml` unpacks past `maxBytes`. */
+/** The text of an ODF document, for a diff; undefined for any other file, an unreadable one, and
+ *  one whose `content.xml` unpacks past `maxBytes`. */
 export function odfText(filePath: string, content: Buffer, maxBytes: number): string | undefined {
   if (!isOdf(filePath)) {
     return undefined;

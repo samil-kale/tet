@@ -27,7 +27,7 @@ import type { TabDescriptor } from "../../src/shared/types/terminals";
 import { nextEditorTabId, workingTreePathOf, type EditorEntry, type EditorTab } from "../../src/renderer/editor/editor-tab";
 import { fakeLocalStorage, keepGlobals } from "../helpers";
 
-/** The split view's rules — pure functions, needing no window. */
+/** Pure functions, needing no window. */
 
 function tab(tabId: string, updatedAt?: number, sessionId?: string): TabDescriptor {
   return { tabId, agentId: "claude", title: "", status: "running", updatedAt, sessionId };
@@ -35,10 +35,9 @@ function tab(tabId: string, updatedAt?: number, sessionId?: string): TabDescript
 
 const NONE: TabDescriptor[] = [];
 
-/** No editor tab here to describe. */
 const NO_EDITOR = (): undefined => undefined;
 
-/** A layout of `preset` as the first push of `tabs` settles it. */
+/** As the first push of `tabs` settles it. */
 function layoutOf(
   preset: ProjectLayout["preset"],
   focusedPane: ProjectLayout["focusedPane"],
@@ -127,7 +126,7 @@ describe("normalizeLayout", () => {
 
 describe("the most recent tab", () => {
   const tabs = [tab("t1"), tab("t2"), tab("t3"), tab("t4")];
-  /** t2 shown last, after t4: the order VS Code's MRU would hold. */
+  /** t2 shown last, after t4: the order of VS Code's MRU. */
   const used = (): ProjectLayout => {
     let layout = layoutOf("single", "a", {}, tabs, { a: "t1" });
     for (const tabId of ["t4", "t2"]) {
@@ -302,7 +301,7 @@ describe("collapseEmptied", () => {
   });
 
   it("keeps an empty pane the user did not touch", () => {
-    // a and c occupied, b and d empty; c's tab moved into d, so c is what was emptied.
+    // a and c occupied, b and d empty; c's tab moved into d, so c was emptied.
     const moved = layoutOf("grid2x2", "d", { t1: "a", t2: "d" }, tabs.slice(0, 2));
     const next = collapseEmptied(moved, "c", tabs.slice(0, 2));
     assert.equal(next.preset, "split-right");
@@ -311,7 +310,8 @@ describe("collapseEmptied", () => {
   });
 
   it("takes the empty panes at the end of the reading order along, never one before an occupied", () => {
-    // All but bottom right occupied; bottom left's tab moved up into top right, so bottom left is what was emptied.
+    // All but bottom right occupied; bottom left's tab moved up into top right, so bottom left was
+    // emptied.
     const moved = layoutOf("grid2x2", "b", { t1: "a", t2: "b", t3: "b" }, tabs);
     const next = collapseEmptied(moved, "c", tabs);
     assert.equal(next.preset, "cols2", "the empty bottom right under the occupied top right went too");
@@ -321,7 +321,7 @@ describe("collapseEmptied", () => {
     const single = collapseEmptied(up, "c", tabs);
     assert.equal(single.preset, "single");
     assert.deepEqual(single.tabPane, { t1: "a", t2: "a", t3: "a" });
-    // The same grid with the tab moved down into bottom right instead: the empty top right before it stays.
+    // The tab moved down into bottom right instead: the empty top right before it stays.
     const down = layoutOf("grid2x2", "d", { t1: "a", t2: "d", t3: "d" }, tabs);
     const kept = collapseEmptied(down, "c", tabs);
     assert.equal(kept.preset, "split-right");

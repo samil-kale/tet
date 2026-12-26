@@ -33,7 +33,7 @@ import {
 } from "./contact-rows";
 
 /** Assigns the contact to the active project or takes it off; a notice when main refuses. Taken off,
- *  its tabs in the project close, as its session there is no longer linked to it. */
+ *  its tabs in the project close and its session there is no longer linked to it. */
 async function assign(contact: Contact, projectId: string, assigned: boolean): Promise<void> {
   const result = await window.tet.contacts.update(contact.id, { projects: withProject(contact, projectId, assigned) });
   if (!result.ok) {
@@ -107,12 +107,12 @@ function ContactRowView({
 }
 
 /**
- * The contacts, of every channel: those assigned to the active project ("Contacts"), which open here as
- * a file does — a click in the preview tab, a double click kept — or those not in it ("Other Contacts"), to
- * assign them and merge one into another, narrowed to a channel where one is picked. A contact can be
- * in several projects; its session is the project's own. A row shows a dot of its own colour while a note
- * of the contact is not marked done, beside the unread one. While WhatsApp hands over the chats after
- * linking, the bar runs.
+ * The contacts, of every channel or the one picked: those assigned to the active project ("Contacts"),
+ * which open here as a file does — a click in the preview tab, a double click kept — or those not in it
+ * ("Other Contacts"), to assign them and merge one into another. A contact can be in several projects;
+ * its session is the project's own. A row shows a dot of its own colour while a note of the contact is
+ * not marked done, beside the unread one. While WhatsApp hands over the chats after linking, the bar
+ * runs.
  */
 export const ContactList = memo(function ContactList({
   resolved,
@@ -171,8 +171,8 @@ export const ContactList = memo(function ContactList({
     openContactTab(onOpenFile, resolved.ref, contact.id, how);
   };
 
-  /** The question creating a contact who has not written yet: in the project's list it joins the
-   *  project and opens, in Other Contacts it joins none. */
+  /** Creates a contact who has not written yet: in the project's list it joins the project and
+   *  opens, in Other Contacts it joins none. */
   const askNewContact = async (): Promise<void> => {
     const inProject = view === "contacts";
     let created: number | undefined;

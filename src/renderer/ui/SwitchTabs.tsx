@@ -3,16 +3,15 @@ import { CircleAlertIcon } from "./icons";
 export interface SwitchTab<T extends string> {
   id: T;
   label: string;
-  /** Given, the tab cannot be chosen and says why on hover. */
+  /** Why the tab cannot be chosen, as its tooltip. */
   disabled?: string;
-  /** Given, something on the tab needs a look: an error mark beside the label, saying what. */
+  /** What on the tab needs a look: an error mark beside the label, this its tooltip. */
   mark?: string;
 }
 
 /**
- * The tabs that switch what a view shows (`.switch-tab`): the caller's header or bar holds
- * them, since they carry no background of their own beside the active one's.
- * `locked` holds them all, as a disabled one is.
+ * The tabs that switch what a view shows (`.switch-tab`), held by the caller's header or bar, as
+ * only the active one has a background. `locked` holds them all, as a disabled one is.
  */
 export function SwitchTabs<T extends string>({
   tabs,
@@ -29,8 +28,8 @@ export function SwitchTabs<T extends string>({
     <button
       key={entry.id}
       type="button"
-      // The context menu's disabled entry, not the attribute: chromium swallows a disabled
-      // control's tooltip, and the reason is the point.
+      // By class, not the attribute: chromium swallows a disabled control's tooltip, which gives
+      // the reason.
       className={`switch-tab${active === entry.id ? " active" : ""}${entry.disabled || locked ? " disabled" : ""}`}
       title={entry.disabled ?? entry.mark}
       onClick={() => {

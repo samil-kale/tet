@@ -5,12 +5,12 @@ import { readRows, writeJson } from "../util/json-file";
 import { seal, unseal } from "../util/sealed";
 import { PROVIDERS } from "./index";
 
-/** What the file holds: the account plus its token, encrypted by the OS and base64-wrapped. */
+/** The account plus its token, encrypted by the OS and base64-wrapped. */
 interface StoredAccount extends ProviderAccount {
   token: string;
 }
 
-/** The account as the renderer may see it — every field but the token. */
+/** Every field but the token, as the renderer may see it. */
 function toAccount(entry: StoredAccount): ProviderAccount {
   return {
     id: entry.id,
@@ -52,7 +52,7 @@ export class AccountStore {
     return toAccount(stored);
   }
 
-  /** Remembers the group the remote tab was narrowed to, so it opens there the next time. */
+  /** The group the remote tab was narrowed to, so it opens there the next time. */
   setNamespace(accountId: string, namespace: string): void {
     const entry = this.find(accountId);
     if (entry) {

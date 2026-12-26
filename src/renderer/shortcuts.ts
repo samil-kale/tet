@@ -2,13 +2,12 @@ import { isModifierHeld, type Platform } from "../shared/platform";
 import { PLATFORM } from "./platform";
 
 /**
- * The window's shortcuts, all on combinations xterm never turns into bytes. See "The keyboard
- * belongs to the terminal" in AGENTS.md.
+ * The window's shortcuts, all on combinations xterm never turns into bytes ("The keyboard belongs
+ * to the terminal" in AGENTS.md).
  *
  * For the next shortcut: `Ctrl+<letter>` is a control byte, `Ctrl+Shift+<letter>` sends nothing.
- * `Alt+1…9` is taken (readline's digit argument). `Ctrl+Tab`/`Ctrl+Shift+Tab` equal Tab/Shift+Tab —
- * the latter Claude Code's mode toggle. `Ctrl+Shift+.`/`Ctrl+Shift+,` send nothing.
- * None of these close a tab.
+ * `Alt+1…9` is taken (readline's digit argument), as are `Ctrl+Tab`/`Ctrl+Shift+Tab`, which equal
+ * Tab/Shift+Tab. `Ctrl+Shift+.`/`Ctrl+Shift+,` send nothing. None of these close a tab.
  */
 export type ShortcutId =
   | "settings"
@@ -70,13 +69,12 @@ export interface ShortcutKey {
 }
 
 /**
- * The shortcut a key press is, if any. A key whose `code` a shortcut names is matched by `code`
- * alone: on French AZERTY the `Comma` key reports `.` under Shift, which by `key` would be "next
- * tab" and leave "previous tab" on no key.
+ * A key whose `code` a shortcut names is matched by `code` alone: on French AZERTY the `Comma` key
+ * reports `.` under Shift, which by `key` would be "next tab" and leave "previous tab" on no key.
  */
 export function shortcutOf(event: ShortcutKey, platform: Platform): ShortcutId | undefined {
-  // No shortcut takes Alt, and on Windows AltGr arrives as Ctrl+Alt: AltGr+Shift+Comma types "Ç"
-  // on US International, which `code` alone would read as "previous tab".
+  // No shortcut takes Alt, and on Windows AltGr arrives as Ctrl+Alt: AltGr+Shift+Comma types "Ç" on
+  // US International, not "previous tab".
   if (!isModifierHeld(event, platform) || event.altKey) {
     return undefined;
   }
@@ -84,7 +82,6 @@ export function shortcutOf(event: ShortcutKey, platform: Platform): ShortcutId |
   return (candidates.find((def) => def.code === event.code) ?? candidates.find((def) => event.key.toLowerCase() === def.key))?.id;
 }
 
-/** The window's shortcut a key press is, if any. */
 export function shortcutOfEvent(event: KeyboardEvent): ShortcutId | undefined {
   return shortcutOf(event, PLATFORM);
 }

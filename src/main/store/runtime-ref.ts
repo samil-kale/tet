@@ -5,8 +5,8 @@ import { projectRefPath } from "./project-dirs";
 
 /**
  * A project's repository or one of its worktrees as the runtime holds it (Repository, the session
- * manager): its address, its folder, and what a notice calls it — asked each time, since a
- * worktree's branch may be renamed meanwhile.
+ * manager): its address, its folder, and what a notice calls it, asked each time, since a
+ * worktree's branch may be renamed.
  */
 export interface RuntimeRef {
   ref: ProjectRef;
@@ -14,17 +14,14 @@ export interface RuntimeRef {
   name(): string;
 }
 
-/** What a verb answers for a project id the store does not hold. */
 export const PROJECT_NOT_FOUND = "Project not found";
 
-/** What a verb answers for a repository or worktree that is not open: its name, or that its project
- *  is unknown. */
+/** What a verb answers for a repository or worktree that is not open. */
 export function notOpenMessage(projects: ProjectLookup, ref: ProjectRef): string {
   const project = projects.get(ref.projectId);
   return project ? `${projectRefName(project, ref)} is not open` : PROJECT_NOT_FOUND;
 }
 
-/** The repository or worktree `ref` names, of a project the store holds. */
 export function resolveProjectRef(dataRoot: string, projects: ProjectLookup, ref: ProjectRef): RuntimeRef {
   const project = projects.get(ref.projectId);
   if (!project) {

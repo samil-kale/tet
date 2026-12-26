@@ -76,8 +76,8 @@ const ExplorerRow = memo(function ExplorerRow({
       // VS Code: held over a file, a drop goes into the folder the file lies in.
       onDragOver={(event) => onDragOver(event, isFolder ? node.path : parentOf(node.path))}
       onClick={() => (isFolder ? toggle(node) : onOpen(node.path))}
-      // VS Code: a single click previews, a double click keeps. The clicks before it
-      // already opened the file, so this only keeps.
+      // VS Code: a single click previews, a double click keeps. The clicks before it already opened
+      // the file.
       onDoubleClick={() => !isFolder && onOpen(node.path, { keep: true })}
       onContextMenu={(event) => onContextMenu(event, node)}
       icon={isFolder ? <ChevronBox expanded={expanded} /> : <FileIconView name={node.name} />}
@@ -95,7 +95,7 @@ interface ExplorerProps {
   /** The file of the focused pane's active tab — revealed and highlighted. */
   selected: string | null;
   /** In the preview tab, or kept (`editor-tab.ts`); a Markdown file with its preview if asked.
-   *  The repository or worktree is named: the same handler serves every view that opens a file. */
+   *  `ref` is named: the same handler serves every view that opens a file. */
   onOpenFile: (ref: ProjectRef, path: string, how?: OpenEditor) => void;
   /** What a question runs, shown on the question's own bar and refused at its field. */
   ask: FileAsk;
@@ -106,7 +106,7 @@ interface ExplorerProps {
    *  else triggers a re-read. */
   onExplorerChanged: () => void;
   /** What the header's collapse/expand button does next, reported as it changes: collapse while a
-   *  folder at the top is expanded — any expanded folder shows under one — else expand. */
+   *  folder at the top is expanded, else expand. */
   onExpanded: (expanded: boolean) => void;
   ref?: React.Ref<ExplorerHandle>;
 }
@@ -119,9 +119,9 @@ export interface ExplorerHandle extends CollapseExpandAll {
 
 /**
  * The files lane's tree of every repository file. No ↑/↓ of its own. Shaped by tet.json via the
- * listing: `folders` make it multi-root (overlap allowed); `exclude`/`excludeGitIgnore` are already
- * applied; `sortOrder`/`compactFolders` are applied here. Its field filters it by name; what a
- * search finds in the files' lines is the section under it (`FileSearch`).
+ * listing: `folders` make it multi-root (overlap allowed); `exclude`/`excludeGitIgnore` are
+ * already applied; `sortOrder`/`compactFolders` are applied here. Its field filters by name;
+ * `FileSearch` under it searches the files' lines.
  */
 export const Explorer = memo(function Explorer({
   resolved,
@@ -139,12 +139,11 @@ export const Explorer = memo(function Explorer({
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const menu = useContextMenu<TreeNode | null>();
   const rows = useRef(new Map<string, HTMLButtonElement>());
-  /** The repository or worktree is this view's; the rows say only which file and how. */
   const onOpen = useCallback((path: string, how?: OpenEditor) => onOpenFile(resolved.ref, path, how), [onOpenFile, resolved.ref]);
 
   const tree = useMemo(() => (files ? buildForest(files) : []), [files]);
-  // Deferred: a short query keeps most of the tree, all of it expanded — too much to render on
-  // every keystroke.
+  // Deferred: a short query keeps most of the tree, all of it expanded, too much to render on every
+  // keystroke.
   const query = useDeferredValue(filter.trim().toLowerCase());
   const filtering = query.length > 0;
   // Compacted after filtering: a folder pruned to one subfolder is compacted with it.
@@ -192,7 +191,7 @@ export const Explorer = memo(function Explorer({
   }, [selected, roots]);
   // The scroll, once the row exists: re-run on `expanded` (a collapsed folder's rows aren't in the
   // DOM yet) and `shown` (the listing arrives after the view opens). The pending ref keeps an expand
-  // or collapse from yanking back to an old selection; it stays pending while the lane is hidden.
+  // or collapse from scrolling back to an old selection; it stays pending while the lane is hidden.
   useEffect(() => {
     if (visible && pendingReveal.current) {
       const row = rows.current.get(pendingReveal.current);
@@ -210,16 +209,16 @@ export const Explorer = memo(function Explorer({
     }
   }, [selected, expanded, shown, visible, flat, windowed, scrollToRow]);
 
-  /** The path of the row being dragged, while a drag that began in this tree lasts: what a drop
-   *  moves. A root is a view onto a folder and is never moved. */
+  /** The path of the row being dragged, while a drag that began in this tree lasts. A root is a
+   *  view onto a folder and is never moved. */
   const dragged = useRef<string | null>(null);
   /** The folder a drop would move it into now; its rows are marked. */
   const [dropDir, setDropDir] = useState<string | null>(null);
   const onDragStart = useCallback((node: TreeNode): void => {
     dragged.current = node.root ? null : node.path;
   }, []);
-  /** `dir` null where a drop moves nothing. Nor does one into the folder it lies in, or a folder's
-   *  into itself. */
+  /** `dir` null where a drop moves nothing, as into the folder it lies in, or a folder's into
+   *  itself. */
   const onDragOver = useCallback((event: React.DragEvent, dir: string | null): void => {
     const from = dragged.current;
     // Read off the drag too: a row gone mid-drag never ends it here, and what it left behind must
@@ -264,7 +263,6 @@ export const Explorer = memo(function Explorer({
   const collapseAll = (): void =>
     setAll(roots && hasExpandedRootChild(tree, expanded) ? tree.flatMap((root) => foldersIn(root.children!)) : foldersIn(tree), false);
 
-  /** The action, then a listing re-read on success. */
   const reread = (action: () => Promise<GitActionResult>) => () =>
     action().then((result) => {
       if (result.ok) {
@@ -272,9 +270,9 @@ export const Explorer = memo(function Explorer({
       }
       return result;
     });
-  /** The lane's `ask`, re-reading: for the questions that stay up to show what refused them. */
+  /** The lane's `ask`, then a listing re-read on success. */
   const runAsked: FileAsk = (action) => ask(reread(action));
-  /** The lane's `act`, likewise, for a menu entry that asks nothing. */
+  /** The lane's `act`, likewise. */
   const run: FileAct = (action) => act(reread(action));
 
   const under = (dir: string, name: string): string => (dir ? `${dir}/${name}` : name);
@@ -291,7 +289,7 @@ export const Explorer = memo(function Explorer({
 
   const askRename = async (node: TreeNode): Promise<void> => {
     // A compacted row (`a/b/c`) renames its innermost folder, as F2 does in VS Code: renaming the
-    // chain would move only that folder and leave the outer ones behind, empty.
+    // chain would leave the outer ones behind, empty.
     await askName({
       title: "Rename",
       current: baseName(node.path),
@@ -300,8 +298,8 @@ export const Explorer = memo(function Explorer({
     });
   };
 
-  // Asked although the trash can give it back: VS Code's Explorer asks too, and a slip on the
-  // menu would otherwise take a folder out from under a running agent.
+  // Asked although the trash can give it back, as in VS Code: a slip on the menu would otherwise
+  // take a folder out from under a running agent.
   const askDelete = async (node: TreeNode): Promise<void> => {
     const isFolder = node.children !== undefined;
     const answer = await confirmed({
@@ -323,12 +321,12 @@ export const Explorer = memo(function Explorer({
     collapseAll,
   }));
 
-  /** Unasked, as a move is taken back by moving again; what refuses it is told in a notice. */
+  /** Unasked, as a move is taken back by moving again; a refusal is a notice. */
   const drop = (event: React.DragEvent): void => {
     const from = dragged.current;
     endDrag();
-    // The drop carries the row's own path, or it is another view's row, or a file's (main.tsx lets
-    // every file's drop land).
+    // Without the row's own path the drop is another view's row, or a file's (main.tsx lets every
+    // file's drop land).
     if (from === null || dropDir === null || event.dataTransfer.getData(PATH_DRAG_TYPE) !== absolutePath(resolved.path, from)) {
       return;
     }
@@ -443,9 +441,10 @@ const REFRESH_DELAY_MS = 200;
 
 /**
  * The Explorer's listing, carrying the view settings. Re-read, as VS Code's, on what the filesystem
- * reports and never on git status: on `onFilesChanged` (a path came or went, an ignore file changed,
- * or a setting of the listing was saved), on tet.json writes, on window focus for what the watcher
- * missed (a network share watches nothing), and via `refreshExplorer` after the tree's own edits.
+ * reports and never on git status: on `onFilesChanged` (a path came or went, an ignore file
+ * changed, or a setting of the listing was saved), on tet.json writes, on window focus for what the
+ * watcher missed (a network share watches nothing), and via `refreshExplorer` after the tree's own
+ * edits.
  *
  * Held with its repository or worktree: one files lane serves all, and a switch must not show the
  * previous tree.
@@ -539,8 +538,8 @@ export function useExplorerListing(
   return { explorerListing: held?.refKey === resolved.refKey ? held.listing : undefined, listing, refreshExplorer };
 }
 
-/** The previous listing where nothing in it changed: most re-reads (window focus) find the same
- *  tree, which would otherwise be built and drawn again row by row. */
+/** The previous listing where nothing in it changed, as after most re-reads (window focus), so that
+ *  the tree is not built and drawn again. */
 function keepListing(previous: ExplorerListing | undefined, next: ExplorerListing): ExplorerListing {
   if (previous && sameListing(previous, next)) {
     return previous;
@@ -563,7 +562,7 @@ function sameListing(a: ExplorerListing, b: ExplorerListing): boolean {
 }
 
 /** The listing with the previous `roots` where unchanged: the reveal effect depends on it, and a
- *  new array per re-read would scroll back to the selection on every change of the tree. */
+ *  new array per re-read would scroll back to the selection. */
 function keepRoots(previous: ExplorerListing | undefined, next: ExplorerListing): ExplorerListing {
   const before = previous?.roots;
   const after = next.roots;

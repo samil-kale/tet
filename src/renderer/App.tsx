@@ -72,7 +72,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
    *  kept under. Identity-stable where unchanged. */
   const refsHeld = useRef<Record<string, ResolvedRef>>({});
   const resolvedRefs = useMemo(() => resolvedByRefKey(refsHeld, projects), [projects]);
-  /** The active repository or worktree, by `refKey`. */
+  /** By `refKey`. */
   const [activeRefKey, setActiveRefKey] = useState<string | null>(null);
   /** For callbacks the project list gets, read on a click: depending on `activeRefKey` would remake
    *  them, and every row's props, on every switch. */
@@ -82,8 +82,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     setProjects(stored);
     setActiveRefKey((current) => current ?? activeAtStart(stored));
   }, []);
-  /** Each repository's or worktree's git state, tabs and starting flag (use-ref-feeds.ts);
-   *  everything below is by `refKey` too. */
+  /** Each repository's or worktree's git state, tabs and starting flag, by `refKey`. */
   const { states, tabs, starting, loaded } = useRefFeeds(projectsRef, loadedProjects);
   useWindowDrawn(loaded);
   /**
@@ -102,7 +101,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     paneTabsRef.current = next;
     return next;
   }, [tabs, editorTabs]);
-  /** The editor tabs and plain shells a restart brings back (use-tab-restore.ts). */
+  /** The editor tabs and plain shells a restart brings back. */
   useTabRestore(resolvedRefs, states, tabs, editorTabs, setEditorTabs);
   /**
    * Split state lives here, not in `TabArea`: shortcuts and marks/seen need what is on screen
@@ -110,11 +109,10 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
    * through `onActivateTab`. See "Split view" in AGENTS.md.
    */
   const { layouts, activateTab, snapTab, appendTab, reorderTabs, focusPane, placeTab } = useProjectLayouts(paneTabs, starting);
-  /** The editors kept in step with the tabs, the layout and the states (use-editor-sync.ts). */
+  /** Keeps the editors in step with the tabs, the layout and the states. */
   useEditorSync(editorTabs, layouts, states);
-  /** The branch commands' gate, and the git lane's and project list's ways in (run-action.ts). */
+  /** The branch commands' gate, and the git lane's and project list's ways in. */
   const { activeBranch, projectListBusy, runIn } = useBranchActions(activeRefKey);
-  // Section defaults and limits.
   const [branchTreeHeight, setBranchTreeHeight] = useStoredSize("branch-tree", 260, MIN_AREA_HEIGHT);
   const [fileSearchHeight, setFileSearchHeight] = useStoredSize("file-search", 260, MIN_AREA_HEIGHT);
   const [projectsHeight, setProjectsHeight] = useStoredSize("projects-height", 260, MIN_AREA_HEIGHT);
@@ -124,7 +122,6 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
   const [sbxSettingsProject, setSbxSettingsProject] = useState<Project | null>(null);
   /** What an agent asked for with `tet-ctl env-request`; main sends one at a time. */
   const [envRequest, setEnvRequest] = useState<EnvRequest | null>(null);
-  /** The environment profiles, and what changes a project's (use-env-profiles.ts). */
   const { envProfiles, setEnvProfile, applyHomes } = useEnvProfiles(resolvedRefs, tabs);
 
   // Before onNotice, whose subscription tells main the window listens.
@@ -137,7 +134,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     [],
   );
 
-  /** Makes a repository or worktree active, by its `refKey`, as a row or the git lane picks it. */
+  /** Makes a repository or worktree active, as a row or the git lane picks it. */
   const activateRef: (refKey: string) => void = setActiveRefKey;
 
   /** The project row's remove, once the row asked about its worktrees; the list follows through
@@ -214,7 +211,6 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     window.tet.tabs.reportOnScreen(activeRef, onScreenTabIds);
   }, [activeRef, onScreenTabIds]);
 
-  /** Finished, waiting, starting and working tabs, and the ways to them (use-tab-marks.ts). */
   const { marks, showWorking, showFinished, showWaiting, jumpToWaiting } = useTabMarks(
     tabs,
     activeRefKey,
@@ -225,10 +221,10 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
 
   useEffect(() => onRefClosed((ref) => setEditorTabs((current) => forget(current, refKeyOf(ref)))), []);
 
-  // The one way the list changes, whoever asked — the dialog, a row's close, the git lane's
-  // worktrees or the control channel (projects.ts): main announces, this follows. A project
-  // opened where no agent is installed can only run sandboxed, so its SBX Settings open at once,
-  // locked (SbxSettingsDialog); not a worktree, which has none.
+  // The one way the list changes, whoever asked (the dialog, a row's close, the git lane's
+  // worktrees, the control channel): main announces, this follows. A project opened where no agent
+  // is installed can only run sandboxed, so its SBX Settings open at once, locked
+  // (SbxSettingsDialog); not a worktree, which has none.
   useEffect(
     () =>
       window.tet.projects.onChanged(({ projects: list, added, removed, show }) => {
@@ -251,13 +247,13 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     [],
   );
 
-  /** The project rows' HEAD, remote and dirty flag (use-ref-heads.ts). */
+  /** The project rows' HEAD, remote and dirty flag. */
   const heads = useRefHeads(states);
-  /** A repository's or worktree's first read is underway: until it is in, its state is missing or
-   *  the empty one, without a head or an error. */
+  /** A first read is underway: until it is in, a state is missing or the empty one, without a head
+   *  or an error. */
   const readingStates = Object.keys(resolvedRefs).some((refKey) => !states[refKey]?.head && !states[refKey]?.error);
 
-  /** The title bar's project and branch: the active repository's or worktree's. */
+  /** The title bar's project and branch. */
   const activeProject = activeResolved ? projects.find((project) => project.id === activeResolved.ref.projectId) : undefined;
   const activeBranchName = activeResolved
     ? activeResolved.worktree
@@ -284,7 +280,6 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     [activeResolvedRef, focusedPaneRef, appendTab],
   );
 
-  /** A shell tab in that repository or worktree. */
   const openShellTab = useCallback(
     (ref: ProjectRef) => {
       void window.tet.tabs.create(ref, "shell").then((tab) => showTab(refKeyOf(ref), tab.tabId));
@@ -312,15 +307,14 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     [activeRefKey, paneTabs, layouts, activateTab],
   );
 
-  /** The `newShellTab` shortcut. */
   const newShellTab = useCallback(() => {
     if (activeRef) {
       openShellTab(activeRef);
     }
   }, [activeRef, openShellTab]);
 
-  /** The `annotate` shortcut: the focused pane's active tab, where it is a terminal of an agent with
-   *  a prompt and shown; an editor's has its selection commented on, no mode to put it in. */
+  /** The `annotate` shortcut, for the focused pane's active tab: a shown terminal of an agent with a
+   *  prompt; an editor has its selection commented on, having no mode. */
   const annotate = useCallback(() => {
     const tab = activeResolved && activeTabId ? activePaneTabs?.find((candidate) => candidate.tabId === activeTabId) : undefined;
     const kinded = tab && kindOf(tab);
@@ -357,8 +351,8 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     return () => window.removeEventListener("focus", onFocus);
   }, [activeRef]);
 
-  /** The Contacts lane is there only once a channel is set up, WhatsApp linked or the mail account
-   *  signed in, with or without a contact yet. */
+  /** The Contacts lane is there only once WhatsApp is linked or the mail account signed in, with or
+   *  without a contact yet. */
   const whatsapp = useWhatsAppStatus();
   const mail = useMailStatus();
   const channelSetUp = (whatsapp !== undefined && isLinked(whatsapp)) || mail?.state === "signedIn";
@@ -373,7 +367,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     };
     return LANES.right.filter((lane) => lane !== "notifications" && (!hasProject || has[lane] === false));
   }, [hasProject, offered, channelSetUp]);
-  /** The lane each side shows, its width and slide (use-lanes.ts). */
+  /** The lane each side shows, its width and slide. */
   const lanes = useLanes(hiddenLanes, activeRefKeyRef, setActiveRefKey);
   const { toggleLane, showChanges } = lanes;
 
@@ -410,9 +404,8 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
     [projects],
   );
   const closeSbxSettings = useCallback(() => setSbxSettingsProject(null), []);
-  /** Opening and closing editor tabs (use-editor-opening.ts). */
   const { openEditor, openActiveDiff, closeEditors } = useEditorOpening(editorTabsRef, setEditorTabs, activateTab, activateRef, activeRef);
-  /** The agents' tabs an editor's annotations can be sent to (use-annotate-targets.ts). */
+  /** The agents' tabs an editor's annotations can be sent to. */
   useAnnotateTargets(useLatest(tabs), useLatest(agents), activateTab);
   /** A notice's issue or change request, in its tab in the project's repository. */
   const openNoticeTracked = useCallback(
@@ -542,7 +535,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
               />
             )}
             {lane === "change-requests" && activeResolved && (
-              // Keyed by project: the repository and its worktrees read one remote.
+              // As the issues.
               <ChangeRequestList
                 key={activeResolved.ref.projectId}
                 resolved={activeResolved}

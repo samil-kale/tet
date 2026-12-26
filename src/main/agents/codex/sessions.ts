@@ -27,7 +27,6 @@ import { appendInside, removeInside, samePath } from "../../util/path-inside";
 
 const HOME_ENV = "CODEX_HOME";
 
-/** Codex's config root. */
 export function codexHome(homes: AgentHomes): string {
   return agentHome(homes, HOME_ENV, ".codex");
 }
@@ -45,13 +44,13 @@ interface SessionMeta {
   sessionId: string;
   cwd: string;
   source: string;
-  /** The line's own timestamp — steadier than mtime. */
+  /** The line's own timestamp, steadier than mtime. */
   createdAt?: number;
 }
 
 /**
  * `session_meta` never changes, and a listing reads every rollout on the machine. Failed reads are
- * not cached — a just-created rollout can still be empty.
+ * not cached: a just-created rollout can still be empty.
  */
 const metaCache = new Map<string, SessionMeta>();
 
@@ -85,8 +84,8 @@ async function parseSessionMeta(filePath: string): Promise<SessionMeta | undefin
 }
 
 /**
- * A listing's needs from a rollout body's end: the last turn end — `task_complete` or
- * `turn_aborted` (interrupted), the net under the Stop and Interrupt hooks. Cached by path and size.
+ * From a rollout body's end: the last turn end, `task_complete` or `turn_aborted` (interrupted),
+ * for where the Stop and Interrupt hooks did not report it. Cached by path and size.
  */
 interface TailInfo {
   turnEndedAt?: number;
@@ -94,8 +93,8 @@ interface TailInfo {
 
 const tailCache = new Map<string, { size: number; tail: TailInfo }>();
 
-/** And from its head: the first prompt, which stands in for a title (Codex assigns none). Keyed by
- *  how much of the window the file fills, like the other agents' head caches. */
+/** From its head: the first prompt, which stands in for a title (Codex assigns none). Keyed by how
+ *  much of the window the file fills, like the other agents' head caches. */
 interface HeadInfo {
   firstPrompt?: string;
 }
@@ -105,7 +104,6 @@ const headCache = new Map<string, { size: number; head: HeadInfo }>();
 const TURN_END_TYPES = ['"task_complete"', '"turn_aborted"'];
 const PROMPT_TYPES = ['"user_message"', '"role":"user"'];
 
-/** The last turn boundary in `lines`, if any. */
 function readTurnEnd(lines: string[]): number | undefined {
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i];
@@ -177,7 +175,7 @@ function scanTail(filePath: string): Promise<ScannedTail<TailInfo>> {
   });
 }
 
-/** `{id -> name}` from `session_index.jsonl` — small, read whole each time. */
+/** `{id -> name}` from `session_index.jsonl`, small and read whole each time. */
 async function readSessionNames(home: string): Promise<Map<string, string>> {
   const names = new Map<string, string>();
   let text: string;
@@ -210,8 +208,8 @@ async function readSessionNames(home: string): Promise<Map<string, string>> {
   return names;
 }
 
-/** Every `.jsonl` rollout under `sessions/`, three levels deep (`YYYY/MM/DD`). Each level's
- *  folders read at once: one after another, a long history is a readdir per day in sequence. */
+/** Every `.jsonl` rollout under `sessions/`, three levels deep (`YYYY/MM/DD`). Each level's folders
+ *  are read at once: a long history has one per day. */
 async function listRolloutFiles(home: string): Promise<string[]> {
   const subdirs = async (dirs: string[]): Promise<string[]> =>
     (await Promise.all(dirs.map(async (dir) => (await safeReaddir(dir)).map((name) => path.join(dir, name))))).flat();
@@ -227,8 +225,8 @@ async function safeReaddir(dir: string): Promise<string[]> {
   }
 }
 
-/** As generous as the app-server call for the same one-offs (app-server-client.ts). Unlike the
- *  app-server, parallel runs of `codex delete` are fine. */
+/** As the app-server call's (app-server-client.ts). Unlike the app-server, parallel runs of `codex
+ *  delete` are fine. */
 const DELETE_TIMEOUT_MS = 15_000;
 
 export const codexSessionProvider: SessionProvider = {
@@ -238,7 +236,7 @@ export const codexSessionProvider: SessionProvider = {
   at: (home, cwd, executable) => ({
     list: () => listIn(home, cwd),
     remove: (sessionId) => deleteThread(executable, home, cwd, sessionId),
-    // Only the app-server RPC writes a thread's name — no CLI command, no rollout entry.
+    // Only the app-server RPC writes a thread's name: no CLI command, no rollout entry.
     rename: async (sessionId, title) => renameThread(executable, cwd, homeProcessEnv(home), sessionId, requireTitle(title)),
     // Every rollout of the thread: a resumed one may continue in a file of its own.
     files: (sessionId) => rolloutFilesOf(home, sessionId),
@@ -252,9 +250,9 @@ function homeProcessEnv(home: string): NodeJS.ProcessEnv {
 }
 
 /** `codex delete` drops the rollout, the index lines and the db rows; `--force` asks nothing,
- *  taking only a UUID. An unknown id fails like any other failure, so the rollout files say
- *  whether it is gone: a thread without a rollout resolves (SessionStore.remove). Run from
- *  the home folder where `cwd` is gone: the id alone names the thread. */
+ *  taking only a UUID. An unknown id fails like any other failure, so the rollout files say whether
+ *  it is gone: a thread without a rollout resolves (SessionStore.remove). Run from the home folder
+ *  where `cwd` is gone: the id alone names the thread. */
 async function deleteThread(executable: string, home: string, cwd: string, sessionId: string): Promise<void> {
   const from = fs.existsSync(cwd) ? cwd : os.homedir();
   try {
@@ -267,10 +265,10 @@ async function deleteThread(executable: string, home: string, cwd: string, sessi
 }
 
 /**
- * Watches today's rollout folder and the name index. Its ancestors are watched too, since the
- * day's folder may not exist yet and `fs.watch` throws on one. The folders are the home's,
- * not the repository's: a write to a rollout already read for another cwd is dropped — every
- * open project's listing would read the whole tree again.
+ * Watches today's rollout folder and the name index, and its ancestors, since the day's folder may
+ * not exist yet and `fs.watch` throws on one. The folders are the home's, not the repository's, so
+ * a write to a rollout already read for another cwd is dropped: every open project's listing would
+ * read the whole tree again.
  */
 function watchIn(home: string, cwd: string, onChange: () => void): SessionWatch {
   let stopped = false;
@@ -290,12 +288,13 @@ function watchIn(home: string, cwd: string, onChange: () => void): SessionWatch 
       return;
     }
     try {
-      // Its deletion may come as an error instead (EPERM on Windows), which unheard would throw.
+      // A watched folder's deletion may come as an error instead (EPERM on Windows), which unheard
+      // would throw.
       const watcher = fs.watch(dir, (_type, filename) => onEvent(filename)).on("error", () => rearm());
       watchers.push(watcher);
       armed.add(dir);
     } catch {
-      // Doesn't exist yet — the parent's watch re-arms once it does.
+      // Doesn't exist yet: the parent's watch re-arms once it does.
     }
   };
 
@@ -387,8 +386,8 @@ function listIn(home: string, cwd: string): Promise<AgentSessionInfo[]> {
 }
 
 /**
- * `codex delete` on the files alone: the rollout goes, and Codex inside the sandbox no longer lists
- * or resumes the thread; an unknown id resolves (SessionStore.remove). The index lines stay:
+ * `codex delete` on the files alone: the rollout goes, and Codex inside the sandbox no longer
+ * lists or resumes the thread; an unknown id resolves (SessionStore.remove). The index lines stay:
  * listIn names only rollouts it finds, and rewriting the index while Codex inside appends to it
  * through the mount loses lines.
  */
@@ -401,7 +400,6 @@ async function removeInHome(home: string, sessionId: string, within: string): Pr
   }
 }
 
-/** The rollouts holding one session. */
 async function rolloutFilesOf(home: string, sessionId: string): Promise<string[]> {
   const files = await listRolloutFiles(home);
   const metas = await mapLimited(files, READ_CONCURRENCY, readSessionMeta);

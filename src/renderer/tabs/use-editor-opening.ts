@@ -27,8 +27,7 @@ import type { PaneId } from "./pane-layout";
 
 /**
  * Opening and closing editor tabs. The tabs themselves (`editorTabs`) are the caller's, since its
- * layout reads them before this can run; `activateTab` is that layout's, `activateRef` makes a
- * repository or worktree active, `activeRef` is the active one.
+ * layout, whose `activateTab` this takes, reads them before this can run.
  */
 export function useEditorOpening(
   editorTabsRef: RefObject<Record<string, EditorTab[]>>,
@@ -41,14 +40,13 @@ export function useEditorOpening(
    * Shows a file in an editor tab (the preview rule: `editor-tab.ts`), the way `how` asks for
    * (`OpenEditor`). A path already open is brought to front, kept if asked; else the preview tab
    * takes it, unless `keep`; else a new tab. The editor is told before the tab draws, since the tab
-   * attaches what it made; the tab is activated before it appears in the list, as a new terminal tab
-   * is — both in one handler, so the layout and the list agree on the first render.
+   * attaches what it made; the tab is activated before it appears in the list, both in one handler,
+   * so the layout and the list agree on the first render.
    *
    * A tab already open only ever has its diff switched on, never off, so opening a file again
    * leaves what the user chose there (`showDiff`).
    *
-   * Handed as is to every way in but the changes list (`openActiveDiff`): the file itself, in the
-   * repository or worktree the view names. Answers the tab, for a way in that places it itself.
+   * Answers the tab, for a way in that places it itself.
    */
   const openEditor = useCallback(
     (ref: ProjectRef, path: string, how: OpenEditor = {}) => {

@@ -4,7 +4,7 @@ import type { TrackedOptions } from "../../editor/tracked/use-tracked-list";
 
 const STATES = { Open: "open", Closed: "closed" } as const;
 
-/** The filter's row under the Issues section's field: what the host narrows the list to. */
+/** What the host narrows the Issues section's list to, under its field. */
 export function IssueFilterBar({
   filter,
   options,

@@ -10,8 +10,8 @@ let errorLog: string | undefined;
 /** errors.log's size as this process counts it: read at open, then what it appended. */
 let logBytes = 0;
 
-/** Where logError writes from now on; one of `MAX_LOG_BYTES` or more is moved to `<file>.1`,
- *  replacing the one there — first, and again whenever the appends reach it. */
+/** Where logError writes from now on. One of `MAX_LOG_BYTES` or more is moved to `<file>.1`,
+ *  replacing the one there: now, and whenever the appends reach it. */
 export function openErrorLog(file: string): void {
   errorLog = file;
   try {
@@ -40,8 +40,8 @@ function rotateFull(file: string): void {
   logBytes = 0;
 }
 
-/** Logs a failure that would go unseen — a caught exception with its stack, or none (e.g. a refused
- *  notification); never throws. The console gets it too, for tests driving the app. */
+/** Logs a failure that would go unseen, with its stack where there is an exception; never throws.
+ *  The console gets it too, for tests driving the app. */
 export function logError(line: string, error?: unknown): void {
   const detail =
     error === undefined
@@ -52,7 +52,6 @@ export function logError(line: string, error?: unknown): void {
 
 /** Writes an entry as it stands, to the console and errors.log; never throws. */
 export function appendLog(entry: string): void {
-  // console.error ends the line itself.
   console.error(entry.trimEnd());
   if (!errorLog) {
     return;

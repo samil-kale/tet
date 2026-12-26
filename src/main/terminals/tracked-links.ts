@@ -10,10 +10,12 @@ function isTab(tab: TabRef, ref: ProjectRef, tabId: string): boolean {
 
 /**
  * Every link between the project's issues, change requests and contacts and its sessions, in the
- * repository and its worktrees alike: each has one session, a session one of each kind. A session's link is kept by
- * the store (session-links.ts); a tab that has no session yet, or waits to claim another, holds its
- * link here, per project and kind, until it claims one (`claimed`), and meanwhile stands in for the
- * linked session. What changes a link says so (`changed`), for every tab of the project to show it.
+ * repository and its worktrees alike: each has one session, a session one of each kind: once linked,
+ * the window offers "Open Session" in place of "Send to Agent", and a contact's message goes into the
+ * session. A session's link is kept by the store (session-links.ts). A tab that has no session yet, or
+ * waits to claim another, holds its link here until it claims one (`claimed`), standing in for the
+ * linked session meanwhile. What changes a link calls `changed`, for every tab of the project to show
+ * it.
  */
 export class TrackedLinks {
   /** Per kind and project, each one's tab that links its session once it has one. */
@@ -81,9 +83,9 @@ export class TrackedLinks {
   }
 
   /**
-   * Links the tab to one of the kind in place of its own session, taking it off any other of the kind:
-   * its session where it has one, else the one it claims, waiting meanwhile. Answers what that changed
-   * beside the link. Throws when the store cannot be written, nothing changed.
+   * Links the tab to one of the kind, taking it off any other of the kind: by its session where it
+   * has one, else by the one it claims, waiting meanwhile. Answers what that changed beside the link.
+   * Throws when the store cannot be written, nothing changed.
    */
   link(ref: ProjectRef, tabId: string, sessionId: string | undefined, { kind, number }: LinkRef): LinkChange {
     const waiting = this.waitingOf(ref.projectId, kind);

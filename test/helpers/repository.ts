@@ -4,7 +4,7 @@ import { GitLoginStore } from "../../src/main/git/git-logins";
 import { Repository } from "../../src/main/git/repository";
 import { tempDir } from ".";
 
-/** The Repositories to dispose after the file. */
+/** Disposed after the file. */
 export const opened: Repository[] = [];
 
 /** A started Repository on `dir`, disposed after the file. `worktreeKeyOf` stands in for

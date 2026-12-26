@@ -24,20 +24,18 @@ import { jsonOf, readSbxVersion, runSbx, SBX_PROBE_TIMEOUT_MS, sbxFailure, sbxVe
 /** The `tet-ctl` bundle (ensureSandboxLauncher) and control port (isControlChannelAllowed). */
 export type SandboxControl = Pick<ControlChannel, "cliPath" | "port">;
 
-/** What a sandboxed tab's checks and start read of TET. */
 export interface SandboxChannel {
-  /** None without a control channel, and then nothing of it reaches a sandbox. */
+  /** Without a control channel, nothing of it reaches a sandbox. */
   control?: SandboxControl;
   /** TET's data folder, holding its mounted folders (readSbxBlockers, project-dirs.ts). */
   dataRoot?: string;
 }
 
-/** Whether sbx is signed in to Docker, as probeSbx tells it: its sandbox listing answers. */
+/** Whether sbx is signed in to Docker: its sandbox listing answers. */
 export async function readSbxSignedIn(): Promise<boolean> {
   return (await listSandboxes()) !== undefined;
 }
 
-/** One sandbox of `sbx ls --json`: its workspaces, and whether it runs now. */
 export interface ListedSandbox {
   workspaces: string[];
   running: boolean;
@@ -48,10 +46,9 @@ export type SandboxList = Map<string, ListedSandbox>;
 
 /**
  * Before every sandboxed spawn (`resolvePlace`): the first unmet precondition as a notice, or the
- * sandbox listing the sign-in probe's `sbx ls` produced and the filesystem rules the policy check
- * read, for `prepareSbxRun`. The policy check (readSbxBlockers) repeats the dialog's: a policy
- * changes outside TET, and an agent whose hooks cannot reach TET or whose folders are unmounted
- * runs with no turn marks and no reason given.
+ * sandbox listing and filesystem rules read on the way, for `prepareSbxRun`. The policy check
+ * (readSbxBlockers) repeats the dialog's: a policy changes outside TET, and an agent whose hooks
+ * cannot reach TET or whose folders are unmounted runs with no turn marks and no reason given.
  */
 export async function checkSbxReady(
   projectRefPath: string,
@@ -76,8 +73,8 @@ export async function checkSbxReady(
   return { sandboxes, organization: status.organization, rules };
 }
 
-/** A status with what was read on the way to it: the sandboxes (signed in) and the filesystem
- *  rules (the policy read), for a caller asking more of sbx at once (tet-ctl's sbx verbs). */
+/** A status with what was read on the way to it: the sandboxes (signed in) and the filesystem rules
+ *  (the policy read), for a caller asking more of sbx at once (tet-ctl's sbx verbs). */
 export interface SbxReading {
   status: SbxStatus;
   sandboxes?: SandboxList;
@@ -86,7 +83,7 @@ export interface SbxReading {
 
 /**
  * What the sbx-settings dialog asks before showing its fields. PATH is re-read: "Check Again"
- * follows an install. Nothing cached — sbx changes from outside TET at any time.
+ * follows an install. Nothing cached, as sbx changes outside TET.
  */
 export async function readSbxStatus(projectRefPath: string, ref: ProjectRef, channel: SandboxChannel): Promise<SbxStatus> {
   return (await readSbxReading(projectRefPath, ref, true, channel)).status;
@@ -110,7 +107,7 @@ export async function readSbxReading(
   return { status, sandboxes, rules };
 }
 
-/** A rule covering a folder and below: under home as `~`, in this platform's separators — a rule
+/** A rule covering a folder and below: under home as `~`, in this platform's separators, as a rule
  *  matches only its own path format. */
 function folderRule(folder: string): string {
   const relative = relativeInside(os.homedir(), folder);
@@ -119,13 +116,11 @@ function folderRule(folder: string): string {
 
 /**
  * What sbx's policy must still allow for a sandboxed tab: the control channel
- * (isControlChannelAllowed), the repository or worktree as workspace, and TET's mounted folders —
- * each agent's sandbox folder rw (fixedMountSpecs). Checked as mounted, asked for as one rule over
- * projectsDir, which covers a worktree TET made as well, read and write. `rules` are the probe's
- * (probeSbx), evaluated in sbx-policy.ts. The user's Allowed paths and skills are not asked
- * for — a tab starts without them. The rules are returned too, for a spawn's readSbxProblems.
- * Either unanswered is a `failure`, never a blocker: could-not-say is no refusal, and the rules it
- * would ask for may well be there.
+ * (isControlChannelAllowed), the repository or worktree as workspace, and each agent's sandbox
+ * folder rw (fixedMountSpecs). Checked as mounted, asked for as one rule over projectsDir, which
+ * covers a worktree TET made as well. The user's Allowed paths and skills are not asked for: a tab
+ * starts without them. The rules are returned too, for a spawn's readSbxProblems. Either
+ * unanswered is a `failure`, never a blocker: the rules it would ask for may well be there.
  */
 async function readSbxBlockers(
   projectRefPath: string,
@@ -163,13 +158,12 @@ async function readSbxBlockers(
   return { blockers, rules };
 }
 
-/** This machine's paths, as sbx-policy.ts compares them. */
 function hostFlavor(): PathFlavor {
   return { platform: PLATFORM, home: os.homedir() };
 }
 
-/** What one `sbx policy ls --type filesystem --json` says: the filesystem rules, evaluated in TET
- *  (sbx-policy.ts: sbx has no `policy check` for them), and the organization managing the policy. */
+/** What sbx's filesystem policy says: its rules, evaluated in TET (sbx-policy.ts), and the
+ *  organization managing it. */
 export interface SbxPolicy {
   rules: FilesystemRule[];
   organization?: string;
@@ -184,15 +178,14 @@ export async function readPolicy(): Promise<SbxPolicy | undefined> {
   return policyOf(await runSbx(["policy", "ls", "--type", "filesystem", "--json"]));
 }
 
-/** Whether the rules let a path of this machine be mounted with that access. */
 export function mountableBy(rules: FilesystemRule[]): (hostPath: string, access: SbxAccess) => boolean {
   return (hostPath, access) => isMountAllowed(rules, normalizeHostPath(hostPath), access, hostFlavor());
 }
 
 /**
- * Whether sbx's network policy lets a sandbox reach the host, asked as isNetworkAllowed does
- * (readSbxProblems). True for a wildcard, which `policy check` would take as a literal name. One
- * host per call, all asked at once: sbx queues them on its own lock, so a cap gains nothing.
+ * Whether sbx's network policy lets a sandbox reach the host. True for a wildcard, which `policy
+ * check` would take as a literal name. One host per call, all asked at once: sbx queues them on
+ * its own lock.
  */
 export async function readHostAllowed(host: string): Promise<boolean> {
   if (host.includes("*")) {
@@ -206,20 +199,18 @@ export async function readHostAllowed(host: string): Promise<boolean> {
 }
 
 /**
- * What readSbxReading and checkSbxReady read. Three processes, always, `ls` first (it starts the
+ * What readSbxReading and checkSbxReady read, always three processes, `ls` first (it starts the
  * daemon) and the others together: `version` says installed and whether old enough
  * (sbxVersionSupported, else a failure), `policy ls`'s exit code says initialized, its output
  * governed. The answers are read in order, so the first "no" is the one reported: `sbx policy ls`
  * fails when signed out too.
  *
  * `sbx ls` is the sign-in probe: side-effect-free, exits 1 with "Not authenticated to Docker" when
- * signed out, and `prepareSbxRun` needs its listing. Not `sbx policy ls`, which also exits 1 signed
- * in without a policy. Only that text reads as signed out; any other error is reported as sbx's
- * own.
+ * signed out, and `prepareSbxRun` needs its listing. Not `sbx policy ls`, which also exits 1
+ * signed in without a policy. Any other error is reported as sbx's own.
  *
- * A governed account's `sbx policy ls --json` names its organization (parseGovernance).
- * Governance words a blocker and hides the dialog's Allowed hosts; what is allowed is asked of the
- * policy (readSbxBlockers).
+ * Governance (parseGovernance) words a blocker and hides the dialog's Allowed hosts; what is
+ * allowed is asked of the policy (readSbxBlockers).
  */
 async function probeSbx(refreshPath: boolean): Promise<SbxProbe> {
   if (refreshPath) {
@@ -227,15 +218,15 @@ async function probeSbx(refreshPath: boolean): Promise<SbxProbe> {
     return readProbe(listForProbe());
   }
   const { status, ...read } = await sharedProbe().probe;
-  // Each caller's own status: readSbxReading sets the blockers of its repository on it.
+  // Copied per caller: readSbxReading sets the blockers of its repository on it.
   return { ...read, status: { ...status, blockers: [...status.blockers] } };
 }
 
 /**
- * Once the `sbx ls` of the probe underway (one begun if none is) has answered, whatever it said: the
- * daemon is started by then. Every sbx process overlapping the readiness check waits on this (a
- * spawn's `ensureRunning`): sbx starts its daemon on whichever process comes first, and two doing so
- * at once fail on its state lock ("another daemon is already running"), leaving the start in error.
+ * Once the `sbx ls` of the probe underway (one begun if none is) has answered, whatever it said:
+ * the daemon is started by then. Every sbx process overlapping the readiness check waits on this (a
+ * spawn's `ensureRunning`): sbx starts its daemon on whichever process comes first, and two doing
+ * so at once fail on its state lock, leaving the start in error.
  */
 export async function sbxListed(): Promise<void> {
   await sharedProbe().listed;
@@ -247,9 +238,9 @@ interface SbxProbe {
   policy?: SbxPolicy;
 }
 
-/** The probe underway without a PATH re-read, with its `sbx ls` (sbxListed), joined by every
- *  caller meanwhile: a project's sandboxed tabs start together. Let go of once answered, so
- *  nothing is cached. */
+/** The probe underway without a PATH re-read, with its `sbx ls` (sbxListed), joined by every caller
+ *  meanwhile, as a project's sandboxed tabs start together. Let go of once answered, so nothing is
+ *  cached. */
 let probing: { listed: Promise<RunResult>; probe: Promise<SbxProbe> } | undefined;
 
 function sharedProbe(): { listed: Promise<RunResult>; probe: Promise<SbxProbe> } {
@@ -304,9 +295,9 @@ async function readProbe(listed: Promise<RunResult>): Promise<SbxProbe> {
 let controlAllowed: Promise<boolean | undefined> | undefined;
 
 /**
- * `sbx policy check` asks the same authorizer the sandbox's proxy does, so no matching is
- * reproduced. A denial exits 1 with `"allowed": false`, JSON on stdout either way — so the exit
- * code says nothing, and no answer on stdout is sbx that cannot say (undefined).
+ * `sbx policy check` asks the same authorizer the sandbox's proxy does. A denial exits 1 with
+ * `"allowed": false`, JSON on stdout either way, so the exit code says nothing, and no answer on
+ * stdout is undefined: sbx cannot say.
  */
 async function isNetworkAllowed(target: string): Promise<boolean | undefined> {
   const checked = await runSbx(["policy", "check", "network", "--json", target]);
@@ -315,11 +306,12 @@ async function isNetworkAllowed(target: string): Promise<boolean | undefined> {
 }
 
 /**
- * Whether the sandbox reaches the control channel, allowing it first if not: as `localhost:<port>`,
- * since sbx's proxy rewrites `host.docker.internal` to `localhost` before the policy. Rechecked
- * after the allow, which a deny rule outranks. On a governed account every local `policy allow`
- * fails, so only the organization can allow it — without a port, as the port is probed per run
- * (findControlPort). True without a control channel; undefined where sbx could not say.
+ * Whether the sandbox reaches the control channel, allowing it first if not: as
+ * `localhost:<port>`, since sbx's proxy rewrites `host.docker.internal` to `localhost` before the
+ * policy. Rechecked after the allow, which a deny rule outranks. On a governed account every local
+ * `policy allow` fails, so only the organization can allow it, without a port, as the port is
+ * probed per run (findControlPort). True without a control channel; undefined where sbx could not
+ * say.
  */
 async function isControlChannelAllowed(control: SandboxControl | undefined): Promise<boolean | undefined> {
   if (!control) {
@@ -340,7 +332,7 @@ async function isControlChannelAllowed(control: SandboxControl | undefined): Pro
   return allowed;
 }
 
-/** Undefined when `sbx ls` fails, as it does signed out (probeSbx). One process for all sandboxes. */
+/** Undefined when `sbx ls` fails, as it does signed out. One process for all sandboxes. */
 export async function listSandboxes(): Promise<SandboxList | undefined> {
   return parseSandboxes(await runSbx(["ls", "--json"]));
 }

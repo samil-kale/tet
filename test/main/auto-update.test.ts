@@ -7,8 +7,6 @@ import { PLATFORM } from "../../src/main/util/host-platform";
 import { rootExecutable, rootIn } from "../../src/shared/release";
 import { tempDir } from "../helpers";
 
-/** update/auto-update.ts: where an unpacked update's install root lies. */
-
 describe("the install root inside an unpacked archive", () => {
   /** An archive's entry holding the root executable, as the platform lays it out. */
   function installAt(entry: string): string {

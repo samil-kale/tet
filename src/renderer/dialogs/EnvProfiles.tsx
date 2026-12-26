@@ -73,8 +73,8 @@ export function profileRows(profiles: EnvProfile[]): ProfileRow[] {
   );
 }
 
-/** A row as Save sends it; undefined for one added and left empty, which is no row. A stored one
- *  left empty keeps its value. */
+/** A row as Save sends it; undefined for one added and left empty. A stored one left empty keeps
+ *  its value. */
 function envEdit(row: EnvRow): EnvEdit | undefined {
   if (row.from === undefined && row.name.trim() === "" && row.value === "") {
     return undefined;
@@ -82,7 +82,6 @@ function envEdit(row: EnvRow): EnvEdit | undefined {
   return { name: row.name.trim(), from: row.from, fromProfile: row.fromProfile, value: row.value === "" ? undefined : row.value };
 }
 
-/** The profiles as Save sends them. */
 export function profileEdits(profiles: ProfileRow[]): EnvProfileEdit[] {
   return profiles.map(({ profileId, name, color, isDefault, variables }) => ({
     id: profileId,
@@ -158,7 +157,7 @@ interface EnvProfilesProps {
 }
 
 /** The Settings' Environment tab: the environment profiles beside the variables of the one picked. A
- *  profile removed here is deleted on Save, like a row. */
+ *  profile removed here is deleted on Save. */
 export function EnvProfiles({ profiles, marks, shownId, onShow, onChange, encryptValues, onEncryptValues }: EnvProfilesProps) {
   const shown = profiles.find((profile) => profile.id === shownId) ?? profiles.find((profile) => profile.isDefault);
 

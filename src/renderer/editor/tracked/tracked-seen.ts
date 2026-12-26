@@ -3,7 +3,7 @@ import { notify } from "../../ui/Notices";
 import { createStore, useStore } from "../../ui/store";
 
 /** What the tabs showed of each project's issues and change requests, by kind and project: what the
- *  file held when the list was read, since then what `keepSeen` and `keepAllSeen` kept. */
+ *  file held when the list was read, then what `keepSeen` and `keepAllSeen` kept. */
 const seenByProject = createStore<Record<string, TrackedSeen>>({});
 
 function keyOf(kind: TrackedKind, projectId: string): string {
@@ -15,8 +15,8 @@ export function setSeen(kind: TrackedKind, projectId: string, seen: TrackedSeen)
   seenByProject.set({ ...seenByProject.get(), [keyOf(kind, projectId)]: seen });
 }
 
-/** A tab shows one as last changed at `updatedAt`, its checks `failed` or not: kept, and its section
- *  stops marking it. What is already kept is not sent again. */
+/** A tab shows one as last changed at `updatedAt`, its checks `failed` or not: kept, so that its
+ *  section stops marking it. What is already kept is not sent again. */
 export function keepSeen(projectId: string, tracked: TrackedRef, updatedAt: string, failed = false): void {
   const seen = seenByProject.get()[keyOf(tracked.kind, projectId)];
   if (seen && holdsSeen(seen, tracked.number, updatedAt, failed)) {
@@ -28,13 +28,13 @@ export function keepSeen(projectId: string, tracked: TrackedRef, updatedAt: stri
   void window.tet.tracked.markSeen(projectId, tracked, updatedAt, failed);
 }
 
-/** It counts as unread again: kept as shown just before its `updatedAt`, so that `isUnread` holds
+/** Counts it as unread again: kept as shown just before its `updatedAt`, so that `isUnread` holds
  *  until its tab shows it. */
 export function keepUnread(projectId: string, tracked: TrackedRef, updatedAt: string): void {
   keepSeen(projectId, tracked, new Date(Date.parse(updatedAt) - 1).toISOString());
 }
 
-/** Every one of the kind read, from now on; a notice when that cannot be kept. */
+/** Counts every one of the kind as read from now on; a notice when that cannot be kept. */
 export async function keepAllSeen(kind: TrackedKind, projectId: string): Promise<void> {
   const result = await window.tet.tracked.markAllSeen(projectId, kind);
   if (result.ok) {

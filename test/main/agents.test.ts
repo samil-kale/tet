@@ -38,8 +38,8 @@ import { piModelsFrom } from "../../src/main/agents/pi/models";
 /** The agents' own pieces: hooks, readiness, the version check, PATH, the system prompt, asking. */
 
 /**
- * A stand-in control server plus a tab's environment, for pi's generated extension to report
- * to. Reports are fire-and-forget, so a test waits for them rather than awaiting the call.
+ * A stand-in control server plus a tab's environment, for pi's generated extension to report to.
+ * Reports are fire-and-forget, so a test waits for them.
  */
 async function controlChannel(): Promise<{ reports: ControlRequest[]; close: () => Promise<void> }> {
   const reports: ControlRequest[] = [];
@@ -70,8 +70,6 @@ async function controlChannel(): Promise<{ reports: ControlRequest[]; close: () 
 function reported(reports: ControlRequest[]): string[] {
   return reports.map((report) => String(report.args.event));
 }
-
-/** The small pieces, each one edit away from silently wrong. */
 
 describe("Claude Code's hooks", () => {
   const hooksOf = (idleReminder: boolean): Record<string, { matcher?: string; hooks: { command: string }[] }[]> => {
@@ -121,7 +119,8 @@ describe("Codex's hook trust", () => {
       "sha256:dea00f0554ef543a061c8aa314c4ffa0ab80a87ea327479fb17378136dcebb24",
     );
     assert.notEqual(hookTrustedHash("stop", "sh /tet/stop.sh"), hookTrustedHash("stop", "sh /tet/stop.sh", "x"));
-    // Interrupt's default timeout is not the others': the hook states its own, hashed with it.
+    // Interrupt's default timeout differs from the others': the hook states its own, hashed with
+    // it.
     assert.equal(
       hookTrustedHash("interrupt", "sh /tet/stop.sh", undefined, 3),
       "sha256:e5abbe3f986637852b1ffbb9549f35e3781c3b7b09ac2dc6948e91244c569fa3",
@@ -173,17 +172,17 @@ describe("session readiness checks", () => {
  * spawns. Each case hangs forever on the stdio Node gives a spawn by default.
  */
 describe("an agent's version check", () => {
-  /** node standing in for the agent, running `script` as its `--version`. */
+  /** node standing in for the agent, `script` its `--version`. */
   const check = (script: string): Promise<boolean> => checkAgentInstalled(process.execPath, ["-e", script], os.tmpdir());
 
   it("answers for a program that reads stdin, rather than waiting for input nobody sends", async () => {
     // An interactive shim, a login prompt, cmd.exe's "Terminate batch job (Y/N)?": with stdin left
-    // open it reads forever. Closed, it sees EOF at once.
+    // open it reads forever; closed, it sees EOF at once.
     assert.equal(await check('process.stdin.on("end", () => process.exit(0)); process.stdin.resume();'), true);
   });
 
   it("answers for a program that prints more than a pipe holds", async () => {
-    // Nothing reads the child's output, so a piped stdout fills and blocks it mid-write.
+    // Nothing reads the output, so a piped stdout fills and blocks the child mid-write.
     assert.equal(await check(`process.stdout.write("x".repeat(${4 * 1024 * 1024})); process.exit(0);`), true);
   });
 
@@ -290,7 +289,7 @@ describe("pi's extension", () => {
       assert.equal(piStopCutShort(String(channel.reports[1].args.payload)), false, "a run that settled on its own");
       assert.equal(piStopCutShort(String(channel.reports[4].args.payload)), true, "the one the user cut short");
       assert.equal(channel.reports[0].verb, "hook");
-      // Reports are not awaited and race; TET orders them by the time each carries.
+      // Reports race; TET orders them by the time each carries.
       assert.ok(
         channel.reports.every((report) => typeof report.at === "number" && report.at > 0),
         "every report says when it was made",
@@ -306,7 +305,7 @@ describe("pi's extension", () => {
     }
   });
 
-  // Written on the host, read inside a container too: nothing in it may depend on where it runs.
+  // Written on the host, read inside a container too, so nothing in it may depend on where it runs.
   it("writes one file that reads the channel from its environment", () => {
     const agentDir = tempDir("tet-pi-sbx-");
     const file = writePiExtension(agentDir);
@@ -324,7 +323,7 @@ describe("the agent PATH", () => {
     assert.equal(mergePath("/a:/b", ["/b", "/a"], ":"), "/a:/b", "all present — the very same string");
     assert.equal(mergePath("", ["/a"], ":"), "/a", "an empty PATH takes the addition alone, no leading delimiter");
     assert.equal(mergePath("/a", [], ":"), "/a", "nothing to add");
-    // The unix call: the shell's PATH is the base, so its node comes before the distro's.
+    // On unix the shell's PATH is the base, so its node comes before the distro's.
     assert.equal(mergePath("/nvm/bin:/usr/bin", "/usr/bin:/usr/local/bin".split(":"), ":"), "/nvm/bin:/usr/bin:/usr/local/bin");
   });
 
@@ -384,15 +383,15 @@ describe("the agent PATH", () => {
     assert.deepEqual(win32AgentDirs({}, undefined), []);
   });
 
-  // The login shell is asked to be interactive, and an interactive shell ignores SIGTERM: the
-  // timeout must not rely on it, or the requirements check waits forever and the app never opens.
+  // The login shell is interactive, and such a shell ignores SIGTERM: the timeout must not rely on
+  // it, or the requirements check waits forever and the app never opens.
   it(
     "gives up on a login shell that ignores being asked to stop",
     { skip: PLATFORM.agentDirsKnown && "posix only", timeout: 30_000 },
     async () => {
       const dir = tempDir("tet-shell-");
       const shell = path.join(dir, "hanging-shell");
-      // Ignores SIGTERM and blocks in the shell itself, with no child to kill in its place.
+      // Blocks in the shell itself, with no child to kill in its place.
       fs.writeFileSync(shell, ["#!/bin/sh", 'trap "" TERM', "read ignored", ""].join("\n"), { mode: 0o755 });
       const pathBefore = process.env.PATH;
       const started = Date.now();

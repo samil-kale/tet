@@ -1,8 +1,8 @@
 /*
  * "Light GitHub": the Light Default variant of GitHub.github-vscode-theme. Values, token colors
- * included, come from the theme file as shiki ships it (@shikijs/themes/github-light-default).
- * See THEMES.md for the layer. Exceptions: a few translucent greys that vanish on white are made
- * opaque or stronger, marked where they stand.
+ * included, come from the theme file as shiki ships it (@shikijs/themes/github-light-default). See
+ * THEMES.md for the layer. Exceptions, marked where they stand: a few translucent greys that
+ * vanish on white are made opaque or stronger.
  */
 :root[data-theme="light-github"] {
   color-scheme: light;
@@ -36,7 +36,7 @@
   /* TET's own: the working, waiting and finished marks in the progress bar's blue. */
   --tet-tabMark-foreground: #0969da;
 
-  /* As Dark Modern's — see the note there. */
+  /* As in dark-modern.css. */
   --tet-toolbar-hoverBackground: #1f23281f;
 
   /* Not the theme's #afb8c133: github.com's own, Primer's control.transparent.bgColor.selected. */
@@ -61,8 +61,8 @@
   --tet-button-hoverBackground: #1a7f37;
   --tet-button-secondaryBackground: #ebecf0;
   --tet-button-secondaryForeground: #24292f;
-  /* Not the theme's #f3f4f6, which lightens the button into the white dialog behind it: the
-     theme's secondaryBackground darkened by the same step. */
+  /* Not the theme's #f3f4f6, which lightens the button into the white dialog behind it: its
+     secondaryBackground darkened by the same step. */
   --tet-button-secondaryHoverBackground: #dfe1e6;
 
   --tet-popup-background: #ffffff;
@@ -108,7 +108,7 @@
   --tet-editorCursor-foreground: #0969da;
   --tet-editor-selectionBackground: #add6ff;
   --tet-editor-inactiveSelectionBackground: #e5ebf1;
-  /* The theme's lineHighlightBackground made opaque, as the border TET draws it with: at half
+  /* The theme's lineHighlightBackground, as the border TET draws it with, made opaque: at half
      alpha a 1px line on white does not show. */
   --tet-editor-lineHighlightBorder: #eaeef2;
   --tet-editor-findMatchBackground: #0969da;

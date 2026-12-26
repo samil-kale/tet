@@ -1,7 +1,7 @@
 /* The Markdown preview, inside its shadow root (`markdown.ts`): nothing of the page's stylesheet
    reaches the file's HTML, nothing here reaches the page; the --tet-* variables inherit through.
-   VS Code's (markdown-language-features' markdown.css over the webview's defaults), sizes and colors
-   alike — but the separators, fixed values per theme kind there, are the app border here. */
+   Sizes and colors are VS Code's (markdown-language-features' markdown.css over the webview's
+   defaults), but the separators, which are the app border here. */
 .markdown-body {
   padding: 1em 26px 0;
   font-size: 14px;
@@ -34,9 +34,9 @@
   height: auto;
 }
 
-/* An image on its way (`renderHtmlInto`), which without a source would be its alt text or nothing:
-   a surface of the size it declares, else the browser's default. `inline-block`, as an inline one
-   without a source drops what it declares. */
+/* An image on its way (`renderHtmlInto`): a surface of the size it declares, else the browser's
+   default, instead of its alt text or nothing. `inline-block`, as an inline one without a source
+   drops what it declares. */
 .markdown-body img[data-tet-pending] {
   display: inline-block;
   content: linear-gradient(var(--tet-textCodeBlock-background), var(--tet-textCodeBlock-background));

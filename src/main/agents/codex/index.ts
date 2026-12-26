@@ -11,7 +11,7 @@ import { codexHome, codexSandboxSessions, codexSessionProvider } from "./session
 
 /**
  * `-c` overrides need Codex's embedded app server, not its shared background one: asked for
- * outright, it starts embedded without a startup warning.
+ * outright, it starts without a startup warning.
  */
 const BASE_ARGS = ["--no-daemon"];
 
@@ -42,7 +42,6 @@ export const codexAgent: SandboxedAgent = {
     modelArgs: (model) => ["--model", model],
   },
   sessions: codexSessionProvider,
-  // See AgentTurns.questionOutlivesTurn and AgentTurns.stopCutShort.
   turns: {
     sessionIdOf: hookSessionId,
     toolCallOf: codexToolCall,

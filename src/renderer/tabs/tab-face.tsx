@@ -19,8 +19,8 @@ function formatIso(ms: number): string {
   );
 }
 
-/** What an editor tab on an issue, change request or contact shows as its icon, and a linked tab's menu
- *  offers to open it as. */
+/** What an editor tab on an issue, change request or contact shows as its icon, and what a linked tab's
+ *  menu calls opening it. */
 export const LINK_FACES: Record<LinkKind, { Icon: (props: IconProps) => React.ReactNode; open: string }> = {
   issue: { Icon: IssuesIcon, open: "Open Issue" },
   "change-request": { Icon: ChangeRequestIcon, open: "Open Pull/Merge Request" },
@@ -34,20 +34,18 @@ interface TabFace {
   icon: React.ReactNode;
   /** Runs in an sbx sandbox: the shield badge. */
   sandboxed: boolean;
-  /** A stopped terminal, drawn dimmed. */
   inactive: boolean;
   closeTitle: string;
 }
 
-/** An editor's label, in italics while it is the preview — the editor's own state. */
+/** In italics while it is the preview. */
 const EditorTabLabel = memo(function EditorTabLabel({ tabId, label }: { tabId: string; label: string }) {
   const preview = useEditorPreview(tabId);
   const tracked = useTrackedLabel(tabId);
   return <span className={`list-label${preview ? " preview" : ""}`}>{tracked ?? label}</span>;
 });
 
-/** A contact's label: the name it is shown by as the contacts now read, in italics while it is the
- *  preview. */
+/** The name a contact is shown by as the contacts now read, in italics while it is the preview. */
 const ContactTabLabel = memo(function ContactTabLabel({ tabId, contactId }: { tabId: string; contactId: number }) {
   const preview = useEditorPreview(tabId);
   useContacts();
@@ -56,8 +54,8 @@ const ContactTabLabel = memo(function ContactTabLabel({ tabId, contactId }: { ta
 });
 
 /**
- * What a row of the Tabs section and a terminal's bar draw of a tab, by its kind. Its mark is the row's
- * alone (`tabMarkOf`).
+ * What a row of the Tabs section and a terminal's bar draw of a tab. Its mark is the row's alone
+ * (`tabMarkOf`).
  */
 export function tabFace(tab: PaneTab, agents: AgentInfo[]): TabFace {
   const kinded = kindOf(tab);
@@ -94,7 +92,6 @@ export function tabFace(tab: PaneTab, agents: AgentInfo[]): TabFace {
         tooltip.push(`Updated: ${formatIso(terminal.updatedAt)}`);
       }
       return {
-        // The session title; a session-less agent's name.
         label: <span className="list-label">{terminalLabel(terminal, agents)}</span>,
         tooltip: tooltip.join("\n"),
         icon: <AgentIcon agentId={terminal.agentId} className="line-icon" />,
@@ -121,7 +118,7 @@ export function TabIcon({ face }: { face: TabFace }) {
   );
 }
 
-/** What a drag of a tab carries, from its row or its bar: the panes and snap zones take it. */
+/** What a drag of a tab carries, from its row or its bar. */
 export function setTabDrag(data: DataTransfer, tab: PaneTab): void {
   data.setData(TAB_DRAG_TYPE, tab.tabId);
   // Only a session to keep or link: archiving any other tab would close it (closeKeepingSessions).

@@ -10,18 +10,17 @@ const CHOICES: Record<LaneSide, readonly (Lane | "none")[]> = {
   right: [...LANES.right, "none"],
 };
 
-/** The one lane a side shows, and the ways it opens, closes and swaps. */
 interface SideLanes {
   /** The lane shown, or none; the side's first one in place of a hidden one, none where that is hidden too. */
   shownLane: Lane | null;
   width: number;
   setWidth: (size: number) => void;
   /** The lane whose width transitions now (`.lane.sliding`): opening from closed or closing to
-   *  closed, never on a swap between two different lanes, which takes neither transition. */
+   *  closed, never on a swap between two lanes. */
   slidingLanes: ReadonlySet<Lane>;
   stopSliding: (lane: Lane) => void;
-  /** Opens that lane from closed, closes it back if it is already shown, or swaps it in for the
-   *  one shown — without either's slide. Nothing for a hidden one. */
+  /** Opens that lane from closed, closes it if it is already shown, or swaps it in for the one
+   *  shown. Nothing for a hidden one. */
   toggleLane: (lane: Lane) => void;
 }
 
@@ -31,8 +30,8 @@ interface Lanes extends Record<LaneSide, SideLanes> {
   showChanges: (refKey: string) => void;
 }
 
-/** One side's lanes. Which is shown and its width are the window's layout storage, under
- *  `shownKey` and `widthKey`. */
+/** Which lane is shown and its width are the window's layout storage, under `shownKey` and
+ *  `widthKey`. */
 function useSideLanes(side: LaneSide, hiddenLanes: readonly Lane[], shownKey: string, widthKey: string, initial: Lane | "none"): SideLanes {
   const [choice, setChoice] = useStoredChoice(shownKey, CHOICES[side], initial);
   const wanted = choice !== "none" && hiddenLanes.includes(choice) ? LANES[side][0] : choice;
@@ -62,8 +61,7 @@ function useSideLanes(side: LaneSide, hiddenLanes: readonly Lane[], shownKey: st
         return;
       }
       setChoice(shown === lane ? "none" : lane);
-      // Opening from closed, or closing the one shown: slide. Swapping to a different lane: no
-      // transition.
+      // Opening from closed, or closing the one shown: slide. A swap has no transition.
       if (shown === null || shown === lane) {
         setSlidingLanes((current) => new Set([...current, lane]));
       }

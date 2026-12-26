@@ -1,10 +1,10 @@
 import { allNodes, type GraphqlPage, type GraphqlSend, type NamedId, reached, sendGraphql, sendMutation, type Write } from "../provider";
 
-// GraphQL for all that it answers in structure and out of experiment. REST for the rest: the label,
-// state and milestone events of an issue or merge request, which GraphQL words only as text, and the
-// issues a merge request closes; deleting an issue and uploading a file, whose mutations are
-// experiments; reading an upload's bytes, which GraphQL cannot carry; and approving a merge request,
-// which it has no mutation for.
+// GraphQL for all that it answers in structure and out of experiment. REST for the rest: label,
+// state and milestone events, which GraphQL words only as text, and the issues a merge request
+// closes; deleting an issue and uploading a file, whose mutations are experiments; reading an
+// upload's bytes, which GraphQL cannot carry; and approving a merge request, which it has no
+// mutation for.
 
 export function apiBase(host: string): string {
   return `https://${host}/api/v4`;
@@ -36,14 +36,14 @@ export function mutate<T>(send: GraphqlSend, write: Write, selection = ""): Prom
   return sendMutation<T>(send, write, `${selection} errors`);
 }
 
-/** Whether the project has what `field` says is switched on; null where the token may not tell. */
+/** Whether the project has `field` switched on; null where the token may not tell. */
 export async function projectHas(send: GraphqlSend, path: string, field: "issuesEnabled" | "mergeRequestsEnabled"): Promise<boolean> {
   const query = `query($path: ID!) { project(fullPath: $path) { ${field} } }`;
   const { project } = (await send(query, { path })) as { project: Record<string, boolean | null> | null };
   return reached(project, path)[field] !== false;
 }
 
-/** Every node of one of a project's connections, up to the cap; `args` beyond the paging. */
+/** Every node of one of a project's connections, up to the cap; `args` are those beyond the paging. */
 export function projectNodes<T>(send: GraphqlSend, path: string, connection: string, selection: string, args: string): Promise<T[]> {
   const query = `query($path: ID!, $cursor: String) {
     project(fullPath: $path) {
@@ -59,12 +59,12 @@ export function projectNodes<T>(send: GraphqlSend, path: string, connection: str
   });
 }
 
-/** A project's labels by name, with their ids, those of its groups included. */
+/** A project's labels, those of its groups included. */
 export function allLabels(send: GraphqlSend, path: string): Promise<NamedId[]> {
   return projectNodes(send, path, "labels", "id name: title", "includeAncestorGroups: true");
 }
 
-/** Who can be assigned, by login, with their ids and full names. */
+/** Who can be assigned, by login. */
 export async function allPeople(send: GraphqlSend, path: string): Promise<NamedId[]> {
   // relations: the default leaves out who reaches the project through a group shared with it.
   const members = await projectNodes<{ user: NamedId | null }>(
@@ -77,13 +77,13 @@ export async function allPeople(send: GraphqlSend, path: string): Promise<NamedI
   return members.flatMap((member) => (member.user ? [member.user] : []));
 }
 
-/** A project's API path takes its whole path as one segment. */
+/** The API takes the whole path as one segment. */
 export function projectUrl(host: string, path: string): string {
   return `${apiBase(host)}/projects/${encodeURIComponent(path)}`;
 }
 
-/** The secret and file name of an upload in an issue's text, as the uploads API takes them: linked
- *  relative to the project, or whole on this host, the only one its token goes to. */
+/** The secret and file name of an upload in an issue's text: linked relative to the project, or
+ *  whole on this host, the only one its token goes to. */
 export function uploadOf(host: string, source: string): { secret: string; file: string } | undefined {
   let pathname = source;
   if (/^[a-z][a-z0-9+.-]*:/i.test(source)) {

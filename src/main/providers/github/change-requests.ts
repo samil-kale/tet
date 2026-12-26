@@ -51,7 +51,7 @@ export const githubChangeRequests: GitProviderChangeRequests = {
 
   async find({ host, token, path }, head) {
     // `headRefName` matches a fork's branch of that name too, so its repository is read alongside.
-    // Paged whole, as forks' pull requests of that branch name may come first.
+    // Paged whole, as forks' pull requests may come first.
     const query = `query($owner: String!, $name: String!, $head: String!, $cursor: String) {
       repository(owner: $owner, name: $name) {
         pullRequests(headRefName: $head, states: OPEN, first: 100, after: $cursor) {
@@ -208,12 +208,12 @@ export const githubChangeRequests: GitProviderChangeRequests = {
         checks: checkListOf(rollup),
         checksUrl: rollup ? `${found.url}/checks` : undefined,
         blockers: blockersOf(found),
-        // GitHub says that approvals are due, not how many: that is the branch protection's, which only an admin reads.
+        // GitHub says that approvals are due, not how many: only an admin reads the branch protection.
         approvalsOutstanding: found.reviewDecision === "REVIEW_REQUIRED" ? {} : undefined,
         conflicts: found.mergeable === "CONFLICTING",
         autoMerge: found.autoMergeRequest !== null,
         // GitHub refuses auto-merge for one that can merge at once, which `viewerCanEnableAutoMerge`
-        // leaves out: that is `MERGEABLE` and neither blocked nor behind its base.
+        // does not tell: that is `MERGEABLE` and neither blocked nor behind its base.
         autoMergeable:
           found.viewerCanEnableAutoMerge &&
           (found.mergeable !== "MERGEABLE" || found.mergeStateStatus === "BLOCKED" || found.mergeStateStatus === "BEHIND"),

@@ -28,10 +28,9 @@ export interface NoticeReport extends Notice {
   at: number;
 }
 
-/** An editor tab's state, reported by the renderer (where the editor alone lives) on every
- *  snapshot change, for `tet-ctl editor-get` and `editor-list`. Without the text, which may be
- *  large and changes several times per write on disk. Which tab is active is reported apart, by
- *  the window's layout. */
+/** An editor tab's state, reported by the renderer (where the editor alone lives) on every snapshot
+ *  change, for `tet-ctl editor-get` and `editor-list`. Without the text, which may be large and
+ *  changes several times per write on disk. Which tab is active is reported apart. */
 export interface EditorReport {
   path: string;
   /** The read of `path` still in flight. */
@@ -44,7 +43,7 @@ export interface EditorReport {
   preview: boolean;
 }
 
-/** `editor-list`'s entry: the report plus whether it is the repository's or worktree's active editor tab. */
+/** `active`: the repository's or worktree's active editor tab. */
 export interface EditorListing extends EditorReport {
   active: boolean;
 }
@@ -59,14 +58,14 @@ export interface Notice {
   toast?: false;
   /** The tab a click on its entry shows. */
   target?: TabRef;
-  /** The issue or change request a click on its entry opens in its tab, in the project's repository. */
+  /** The issue or change request a click on its entry opens in its tab. */
   opens?: { projectId: string; tracked: TrackedRef };
   mark?: NoticeMark;
   /** A turn's notice: the notification center shows this agent's icon and `message` alone, without `title`. */
   agentId?: AgentId;
   /** The url of a page the notice is about: a button beside the close copies it. */
   link?: string;
-  /** The repository or worktree the notice says has conflicts: a button beside the close sends them to an agent. */
+  /** The repository or worktree with conflicts: a button beside the close sends them to an agent. */
   conflicts?: ProjectRef;
 }
 

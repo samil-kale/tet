@@ -17,7 +17,6 @@ export interface HookNotification {
 
 export type NotificationKind = "finished" | "failed" | "permission" | "question" | "idle";
 
-/** What a report did to its tab: whether the marks changed, and what the user is to be told. */
 export interface TurnReportOutcome {
   changed: boolean;
   notify?: NotificationKind;
@@ -75,8 +74,8 @@ export function applyTurnReport(tab: TabState, event: HookEvent, payload: string
       }
       // Not through setTurn: the turn is still open, `inTurn` is untouched.
       tab.turnReportAt = at;
-      // One question can report twice (Claude Code's AskUserQuestion fires `question` and then
-      // `permission`): the mark and the notification are the first one's.
+      // One question can report twice (Claude Code's AskUserQuestion fires `question`, then
+      // `permission`): only the first marks and notifies.
       if (tab.waitingAt !== undefined) {
         return UNCHANGED;
       }
@@ -97,8 +96,8 @@ export function applyTurnReport(tab: TabState, event: HookEvent, payload: string
       tab.turnReportAt = at;
       return { changed: true };
     case "idle":
-      // About a turn already ended — nothing to mark. Its hook exists only while the switch is on
-      // (AgentPaths.idleReminder), rather than a process per idle prompt answered with nothing.
+      // About a turn already ended, so nothing to mark. Its hook exists only while the switch is on
+      // (AgentPaths.idleReminder), sparing a process per idle prompt.
       return fresh ? { changed: false, notify: "idle" } : UNCHANGED;
   }
 }
@@ -131,7 +130,6 @@ export function bindReportedSession(tab: TabState, reported: string, at: number)
   return true;
 }
 
-/** Each kind's title, the mark it stands for and the setting that switches it. */
 const NOTIFICATIONS: Record<NotificationKind, { title: string; mark: NoticeMark; setting: keyof NotificationSettings }> = {
   finished: { title: "Finished", mark: "finished", setting: "finished" },
   failed: { title: "Failed", mark: "finished", setting: "finished" },
@@ -140,8 +138,7 @@ const NOTIFICATIONS: Record<NotificationKind, { title: string; mark: NoticeMark;
   idle: { title: "Idle", mark: "finished", setting: "idleReminder" },
 };
 
-/** Where a turn's notice says its tab is: the repository or worktree, then the tab's title, which
- *  tells two tabs of one agent apart. */
+/** Where a turn's notice says its tab is; the tab's title tells two tabs of one agent apart. */
 function noticePlace(placeName: string, tabTitle: string): string {
   return tabTitle ? `${placeName} - ${tabTitle}` : placeName;
 }

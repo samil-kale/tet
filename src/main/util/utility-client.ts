@@ -10,7 +10,7 @@ export type UtilityApi<Module> = {
 export interface UtilityClient<Module> {
   /** Forwards every property as a call to the process, so a new function of the module needs no line here. */
   api: UtilityApi<Module>;
-  /** Starts the process up front, so the first call doesn't wait for it to boot. */
+  /** Starts the process up front, so the first call doesn't wait for it. */
   start: () => void;
   stop: () => void;
 }
@@ -33,10 +33,10 @@ interface Pending {
  * The module `<name>-host.js` serves (a bundle beside this one, esbuild.js's `hostConfig`, run
  * through utility-host.ts's `serveModule`) in a `utilityProcess` of its own, `tet-<name>`: off the
  * main process, which relays pty output, so work there would lag typing. Started on the first call.
- * A process that dies rejects every call in flight and is restarted on the next one, not supervised:
- * the calls are independent, so no state is lost. A module holding state of its own (a connection)
- * is supervised by its caller, told of the exit (`onExit`). An AbortSignal among a call's arguments
- * reaches the function as one of the host's own.
+ * A process that dies rejects every call in flight and is restarted on the next one: the calls are
+ * independent, so no state is lost. A module holding state (a connection) is supervised by its
+ * caller (`onExit`). An AbortSignal among a call's arguments reaches the function as one of the
+ * host's own.
  */
 export function utilityClient<Module, Event = never>(name: string, options: UtilityOptions<Event> = {}): UtilityClient<Module> {
   let child: UtilityProcess | undefined;

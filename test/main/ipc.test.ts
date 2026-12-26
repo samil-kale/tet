@@ -57,7 +57,7 @@ describe("the startup gate", () => {
   }
 
   /** A fresh check finds the programs without starting the machine's agents or login shell: each
-   *  agent a stand-in on PATH, where the gate looks it up. */
+   *  agent is a stand-in on PATH. */
   function installedPrograms(t: TestContext) {
     forkUtilitiesInProcess();
     t.after(stopGitProcess);
@@ -118,7 +118,7 @@ describe("the startup gate", () => {
     assert.equal(gate.opened(), 1);
     assert.equal(programs.mock.callCount(), 0);
     if (!PLATFORM.agentDirsKnown) {
-      // git.ts runs through execFile too, for the requirements' own git version.
+      // git.ts runs through execFile too, for the requirements' git version.
       assert.equal(paths.mock.calls.filter((call) => call.arguments[0] !== "git").length, 1);
     }
   });
@@ -134,10 +134,7 @@ describe("the startup gate", () => {
   });
 });
 
-/**
- * The compiler holds a handler to its channel's types, but cannot tell one is missing: that channel
- * only fails once the window calls it.
- */
+/** The compiler holds a handler to its channel's types, but cannot tell that one is missing. */
 describe("the channels of shared/ipc.ts", () => {
   const mainSources = fs
     .readdirSync(path.join(ROOT, "src", "main"), { withFileTypes: true, recursive: true })

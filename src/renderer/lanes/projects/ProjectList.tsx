@@ -33,7 +33,6 @@ function rowButton(title: string, run: () => void, icon: ReactNode) {
   );
 }
 
-/** A row's repository facts: HEAD, first remote, dirty. */
 export interface RefHead {
   head?: string;
   /** `head` is a commit, not a branch. */
@@ -46,7 +45,6 @@ export interface RefHead {
   baseAt?: string;
   /** Where a new worktree starts, e.g. "origin/main". */
   defaultBranch?: string;
-  /** The first remote, by what the row shows of it. */
   remoteName?: string;
   remoteUrl?: string;
   dirty?: boolean;
@@ -63,9 +61,8 @@ interface ProjectListProps {
   /** The full list in the new order. */
   onReorder: (projects: Project[]) => void;
   onAdd: () => void;
-  /** By `refKey`, with a new identity only where the answer changed (`App` ensures it).
-   *  Records, not lookup callbacks: a callback closing over every repository's and worktree's state
-   *  changes on every push and breaks the memo. */
+  /** By `refKey`, with a new identity only where the answer changed (`App` ensures it). Records,
+   *  not lookup callbacks, which would change on every push and break the memo. */
   heads: Record<string, RefHead>;
   marks: Record<string, RefMarks>;
   /** Opens the next working session, one per press. */
@@ -76,14 +73,12 @@ interface ProjectListProps {
   onShowWaiting: (refKey: string) => void;
   /** Shows the repository or worktree, toggling the git lane when it is already active. */
   onShowChanges: (refKey: string) => void;
-  /** Opens the sbx-settings dialog, which runs every check itself. */
   onSbxSettings: (projectId: string) => void;
   envProfiles: EnvProfile[];
   /** Runs the project in another profile (use-env-profiles.ts). */
   onSetEnvProfile: (project: Project, profile: EnvProfile) => void;
   /** `useBranchActions`'s `runIn`: how a command runs in one of these repositories and worktrees,
-   *  `run` on this list's bar and failing as a notice, `ask` on the bar of the question that asked
-   *  for it. */
+   *  `run` on this list's bar and failing as a notice, `ask` on its question's bar. */
   runIn: (refKey: string) => GitRun;
   /** A command started here runs, or the first git state is still read, in any repository or worktree. */
   busy: boolean;
@@ -150,7 +145,8 @@ export const ProjectList = memo(function ProjectList({
   const shownProjects = projects
     .map((project, index) => ({ project, index }))
     .filter(({ project }) => matches(project.name) || project.worktrees.some((worktree) => matches(worktreeName(worktree))));
-  // Disabled while filtering: a drag's index is the full list's, and a filtered-out group no longer sits there.
+  // Off while filtering: a drag's index is the full list's, and a filtered-out group no longer sits
+  // there.
   const reorderable = query === "";
 
   // A project's group moves as one: its worktrees never leave it.
@@ -199,7 +195,7 @@ export const ProjectList = memo(function ProjectList({
     void onRemove(project.id);
   };
 
-  /** A row's close: a repository is removed, a worktree deleted — asked first (askDeleteWorktree). */
+  /** A repository is removed, a worktree deleted, asked first (askDeleteWorktree). */
   const close = (resolved: ResolvedRef): void => {
     if (resolved.worktree === undefined) {
       const project = projectOf(resolved.ref.projectId);
@@ -226,16 +222,15 @@ export const ProjectList = memo(function ProjectList({
     }));
   };
 
-  /** What a row's label is drawn in: a repository's in the color of the profile its project runs in, a
-   *  sandboxed one's in none. */
+  /** A repository's in the color of the profile its project runs in, a sandboxed one's in none. */
   const labelColor = ({ ref, worktree }: ResolvedRef): string | undefined => {
     const project = worktree ? undefined : projectOf(ref.projectId);
     return project && !project.sandboxed ? labelColorVariable(profileOf(envProfiles, project.envProfile)?.color) : undefined;
   };
 
-  /** Repository-wide actions. Nothing here touches the working tree; that belongs to the git
-   *  lane, where its target is on screen — but for a worktree's own row, which is that tree, and
-   *  its merge into the base, run where the base is checked out. */
+  /** Repository-wide actions. Nothing here touches the working tree, which belongs to the git lane
+   *  — but for a worktree's own row, which is that tree, and its merge into the base, run where the
+   *  base is checked out. */
   const refEntries = (resolved: ResolvedRef): ContextMenuEntry[] => {
     const { worktree } = resolved;
     const { projectId } = resolved.ref;
@@ -268,7 +263,6 @@ export const ProjectList = memo(function ProjectList({
           ),
         ]
       : [];
-    // The repository's, offered on its own row only.
     const repository: ContextMenuEntry[] = worktree
       ? []
       : [
@@ -336,8 +330,8 @@ export const ProjectList = memo(function ProjectList({
           </span>
           {extra && <span className="list-extra">{extra}</span>}
         </span>
-        {/* All three session states can hold at once, each a button to a session. No ranking as
-            on a tab, which is one session. */}
+        {/* All three session states can hold at once, each a button to a session: no ranking as on
+            a tab, which is one session. */}
         {marks[refKey]?.working && rowButton("Open the tab that is working", () => onShowWorking(refKey), <TabMark kind="working" />)}
         {(marks[refKey]?.waiting.length ?? 0) > 0 &&
           rowButton("Open the tab waiting for an answer", () => onShowWaiting(refKey), <TabMark kind="waiting" />)}
@@ -347,7 +341,7 @@ export const ProjectList = memo(function ProjectList({
         {/* From the status every refresh loads — no extra git call. */}
         {heads[refKey]?.dirty && rowButton("Uncommitted changes", () => onShowChanges(refKey), <ChangesIcon />)}
         {/* The switch is on, not that a tab got a sandbox: when sbx is unavailable a tab stays in
-            error rather than running on the host (resolvePlace). */}
+            error (resolvePlace). */}
         {projectOf(projectId)?.sandboxed &&
           (worktree ? (
             // A worktree's are its project's, set there: a mark, no button.

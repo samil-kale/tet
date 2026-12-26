@@ -12,9 +12,9 @@ import { logError } from "./util/error-log";
 import { PLATFORM } from "./util/host-platform";
 import { isOpenableUrl } from "./util/shell-open";
 
-/** Output arrives in small chunks; batch them rather than one IPC message each. */
+/** Output arrives in small chunks: batched rather than one IPC message each. */
 const OUTPUT_FLUSH_MS = 8;
-/** The same while the window is out of the user's sight: nobody watches the lines scroll. */
+/** The same while the window is out of the user's sight. */
 const BACKGROUND_OUTPUT_FLUSH_MS = 64;
 /** The most one tab hands the window per timed flush; the rest follows on the next. */
 const MAX_FLUSH_CHARS = 64 * 1024;
@@ -83,8 +83,7 @@ export class AppWindow {
   private readonly inFlight = new Map<string, FlowState>();
   /** The theme on screen: the window's initial one or the last `showTheme` took. */
   private theme: ThemeDefinition | undefined;
-  /** `GeneralSettings.backgroundGradient` on screen: the window's initial one or the last
-   *  `showBackgroundGradient` took. */
+  /** `GeneralSettings.backgroundGradient` on screen, as `theme`. */
   private backgroundGradient = true;
 
   constructor(private readonly deps: AppWindowDeps) {
@@ -98,13 +97,13 @@ export class AppWindow {
     });
   }
 
-  /** The window while it stands; undefined before it exists, once closed, or while destroyed. */
+  /** Undefined before the window exists, once closed, or while destroyed. */
   private liveWindow(): BrowserWindow | undefined {
     return this.window?.isDestroyed() === false ? this.window : undefined;
   }
 
-  /** Shows the window the first time only: a reloaded page reports again, and `show` would take
-   *  the focus back from whatever the user is in. */
+  /** Shows the window the first time only: a reloaded page reports again, and `show` would steal
+   *  the focus. */
   private showOnce(window: BrowserWindow | undefined): void {
     if (!this.deps.hidden && window && !window.isDestroyed() && !window.isVisible()) {
       window.show();
@@ -141,7 +140,7 @@ export class AppWindow {
     return this.noticesHeard && this.liveWindow() !== undefined;
   }
 
-  /** Calls `listener` whenever the window comes back into sight: focused, shown or restored. */
+  /** Calls `listener` whenever the window is focused, shown or restored. */
   onForeground(listener: () => void): void {
     this.foregroundListeners.push(listener);
   }
@@ -153,8 +152,8 @@ export class AppWindow {
     return window !== undefined && (!window.isFocused() || window.isMinimized());
   }
 
-  /** Nowhere on screen: minimized or hidden. A window merely unfocused still shows beside others;
-   *  one drawn for tests never shows and counts as in sight. */
+  /** Nowhere on screen: minimized or hidden. One merely unfocused still shows beside others; one
+   *  drawn for tests never shows and counts as in sight. */
   outOfSight(): boolean {
     const window = this.liveWindow();
     return !this.deps.hidden && window !== undefined && (window.isMinimized() || !window.isVisible());
@@ -209,7 +208,7 @@ export class AppWindow {
 
   /**
    * The terminal parsed `length` characters of the tab's output. Below the low-water mark a paused
-   * process runs again; a process is never left paused without an ack due: see `OUTPUT_PAUSE_LIMIT_MS`.
+   * process runs again; it is never left paused without an ack due (`OUTPUT_PAUSE_LIMIT_MS`).
    */
   ackOutput(ref: ProjectRef, tabId: string, length: number): void {
     const key = flowKey(ref, tabId);
@@ -295,11 +294,11 @@ export class AppWindow {
   }
 
   /**
-   * One message for all tabs: see TerminalOutput. Output whose tab closed while it was batched is
-   * dropped here: the renderer has disposed that view by now, and a late batch would look to it
-   * like output for a tab not yet attached (terminal-views.ts's earlyOutput). Called early by a
-   * status change, which must not overtake the output before it. Handing over everything (`all`) is
-   * the default; the timer hands over at most MAX_FLUSH_CHARS per tab and keeps the rest.
+   * One message for all tabs (TerminalOutput). Output whose tab closed while it was batched is
+   * dropped here: the renderer has disposed that view, and would take a late batch for output of a
+   * tab not yet attached (terminal-views.ts's earlyOutput). Called early by a status change, which
+   * must not overtake the output before it. The timer hands over at most MAX_FLUSH_CHARS per tab
+   * and keeps the rest; `all` hands over everything.
    */
   flushOutput(all = true): void {
     if (this.flushTimer) {
@@ -371,7 +370,7 @@ export class AppWindow {
     return this.liveWindow() ? this.theme : undefined;
   }
 
-  /** Puts `theme` on screen live; within one `kind` only, which the caller keeps to. */
+  /** Puts `theme` on screen live; the caller must stay within one `kind`. */
   showTheme(theme: ThemeDefinition): void {
     const window = this.liveWindow();
     if (!window || theme.id === this.theme?.id) {
@@ -415,15 +414,15 @@ export class AppWindow {
       // Our own title bar; the platform's window controls stay via the overlay.
       titleBarStyle: PLATFORM.titleBarOverlay ? "hidden" : "hiddenInset",
       titleBarOverlay:
-        // Height must match the renderer's .titlebar rule, or controls and drag region disagree.
+        // Must match the renderer's .titlebar height, or controls and drag region disagree.
         PLATFORM.titleBarOverlay ? { color: theme.windowBackground, symbolColor: theme.titleBarSymbolColor, height: 40 } : undefined,
       webPreferences: {
         preload: path.join(__dirname, "preload.js"),
         contextIsolation: true,
         nodeIntegration: false,
         spellcheck: false,
-        // The preload reads the theme off process.argv synchronously, so the first frame is right;
-        // an IPC round trip would paint it in the defaults.
+        // The preload reads the theme off process.argv synchronously: an IPC round trip would paint
+        // the first frame in the defaults.
         additionalArguments: [
           `${WINDOW_ARGS.theme}${theme.id}`,
           ...(isWaylandSession() ? [WINDOW_ARGS.wayland] : []),
@@ -447,8 +446,8 @@ export class AppWindow {
       }
       this.send("app:background-gradient", this.backgroundGradient);
     });
-    // Shown once the page reports what the user waits for (`app:drawn`), so neither an empty window
-    // nor a half-built workspace shows first; the timer shows it anyway if the page never reports.
+    // Shown once the page reports `app:drawn`, so neither an empty window nor a half-built
+    // workspace shows first; the timer shows it anyway if the page never reports.
     if (!this.deps.hidden) {
       const showTimer = setTimeout(() => this.showOnce(window), SHOW_FALLBACK_MS);
       window.once("closed", () => clearTimeout(showTimer));
@@ -482,8 +481,8 @@ export class AppWindow {
       logError(`renderer gone (${details.reason}); rebuilding the window`);
       // Every pty lives in this process and keeps running, so reloading brings the sessions back;
       // only the renderer-held scrollback is lost. Rate-limited, or a renderer failing on load
-      // would reload forever — but held back, not dropped: a dead page has no way to reload itself,
-      // and closing the window would end every session.
+      // would reload forever; held back, not dropped, as a dead page cannot reload itself and
+      // closing the window would end every session.
       const rebuild = (): void => {
         this.rendererRebuildTimer = undefined;
         if (window.isDestroyed()) {
@@ -515,11 +514,11 @@ export class AppWindow {
       }
     });
 
-    // Nothing in the page takes the window away from TET or opens another: a link or form in a
-    // Markdown preview, a stray drop. A new window is what monaco's ctrl-clicked link asks for, so
-    // its web and mail links reach the browser as `shell:open-url`'s do; nothing else leaves. A
-    // navigation to `about:blank` reaches neither event, so only the page's own script could blank
-    // the window, and there is none but TET's.
+    // Nothing in the page (a link or form in a Markdown preview, a stray drop) navigates the window
+    // or opens another. Monaco's ctrl-clicked link asks for a new window, so web and mail links
+    // reach the browser as `shell:open-url`'s do; nothing else leaves. A navigation to
+    // `about:blank` reaches neither event, but only the page's own script could do that, and there
+    // is none but TET's.
     window.webContents.on("will-navigate", (event) => event.preventDefault());
     window.webContents.setWindowOpenHandler(({ url }) => {
       if (isOpenableUrl(url)) {

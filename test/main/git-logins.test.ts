@@ -21,12 +21,13 @@ import {
 } from "../helpers";
 import { openRepository } from "../helpers/repository";
 
-/** git/git-logins.ts: the login of a remote over http, asked for, kept and forgotten, against the real git. */
+/** git/git-logins.ts against the real git: the login of a remote over http, asked for, kept and
+ *  forgotten. */
 
 isolateGitConfig("tet-git-logins-noglobal");
 forkUtilitiesInProcess();
 
-/** The login a refusal asks for; none for a command that went through. */
+/** None for a command that went through. */
 function loginUrlOf(result: GitCommandResult): string | undefined {
   return result.ok ? undefined : result.loginUrl;
 }
@@ -35,8 +36,8 @@ describe("a remote over http that wants a login", () => {
   const login = { username: "saka", password: "right" };
   before(() => fakeSafeStorage());
 
-  /** A repository whose origin is served over http, opened with its own login store. git runs
-   *  against the remote only asynchronously here: a sync spawn would stop the server answering it. */
+  /** A repository whose origin is served over http, opened with its own login store. Run git against
+   *  the remote only asynchronously: a sync spawn would stop the server answering it. */
   async function openWithHttpRemote(): Promise<{
     dir: string;
     bare: string;
@@ -205,7 +206,7 @@ describe("the git logins kept in TET", () => {
     assert.equal(loginUrlOf(result), "https://saka@git.example.com/app.git");
     assert.equal(await store.get("https://git.example.com/app.git"), undefined);
 
-    // A url with a password of its own: git uses that one, so nothing is offered or asked.
+    // git uses the url's own password, so nothing is offered or asked.
     await store.set("https://git.example.com/app.git", { username: "saka", password: "kept" });
     offered = "untouched";
     const withPassword = await store.run("/nowhere", "https://saka:wrong@git.example.com/app.git", undefined, refusing);

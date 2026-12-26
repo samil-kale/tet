@@ -13,7 +13,7 @@ export const NOTE_PAGE = `pageInfo { hasNextPage endCursor }
 export const MERGE_REQUEST_NOTE_PAGE = `pageInfo { hasNextPage endCursor }
   nodes { ${NOTE_FIELDS} position { filePath newLine oldLine } discussion { id resolved } }`;
 
-/** What a filter asks for (`issuesVariables`), as the queries of a list and of its latest change take it. */
+/** What a filter asks for (`issuesVariables`), for the queries of a list and of its latest change. */
 export const FILTER_VARIABLES =
   "$state: IssuableState, $authorUsername: String, $assigneeUsernames: [String!], $labelName: [String], $search: String, $in: [IssuableSearchableField!]";
 
@@ -38,8 +38,7 @@ export const LATEST_QUERY = `query($path: ID!, ${FILTER_VARIABLES}) {
   }
 }`;
 
-/** The widgets of a work item every GitLab has, by the fields each holds; `type` tells which one a
- *  node is. */
+/** The widgets every GitLab has; `type` tells which one a node is. */
 export const WIDGETS = `confidential
   widgets {
     type
@@ -84,7 +83,7 @@ export const NOTES_QUERY = `query($path: ID!, $iid: String!, $cursor: String) {
   project(fullPath: $path) { issue(iid: $iid) { notes(first: 100, after: $cursor) { ${NOTE_PAGE} } } }
 }`;
 
-/** What a filter asks for, in the words of `FILTER_VARIABLES`. */
+/** The values of `FILTER_VARIABLES`. */
 export function issuesVariables(path: string, filter: IssueFilter): Record<string, unknown> {
   return {
     path,
@@ -96,15 +95,16 @@ export function issuesVariables(path: string, filter: IssueFilter): Record<strin
   };
 }
 
-/** A filter's text in the words of `FILTER_VARIABLES` and `MERGE_REQUEST_FILTER_VARIABLES`, searched in
- *  titles alone; neither is sent without text, as `in` is refused without a `search`. */
+/** A filter's text, searched in titles alone; neither variable is sent without text, as `in` is refused
+ *  without a `search`. */
 export function titleSearch(text: string | undefined): Record<string, unknown> {
   return text ? { search: text, in: ["TITLE"] } : {};
 }
 
 export const MERGE_REQUEST_ROW = `${ISSUE_ROW} draft sourceProject { fullPath } diffHeadSha headPipeline { status }`;
 
-/** What a filter asks for (`mergeRequestsVariables`), as the queries of a list and of its latest change take it. */
+/** What a filter asks for (`mergeRequestsVariables`), for the queries of a list and of its latest
+ *  change. */
 export const MERGE_REQUEST_FILTER_VARIABLES =
   "$state: MergeRequestState, $authorUsername: String, $assigneeUsername: String, $reviewerUsername: String, $labels: [String!], $search: String, $in: [IssuableSearchableField!]";
 
@@ -152,7 +152,7 @@ export const MERGE_REQUEST_NOTES_QUERY = `query($path: ID!, $iid: String!, $curs
   project(fullPath: $path) { mergeRequest(iid: $iid) { notes(first: 100, after: $cursor) { ${MERGE_REQUEST_NOTE_PAGE} } } }
 }`;
 
-/** What a filter asks for, in the words of `MERGE_REQUEST_FILTER_VARIABLES`. */
+/** The values of `MERGE_REQUEST_FILTER_VARIABLES`. */
 export function mergeRequestsVariables(path: string, filter: ChangeRequestFilter): Record<string, unknown> {
   return {
     path,

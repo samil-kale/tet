@@ -25,8 +25,8 @@ const refKey = (ref: Pick<GraphRef, "kind" | "name">): string => `${ref.kind}:${
 
 /**
  * The colors of the refs VS Code colors — the current branch, its upstream and the default branch,
- * which stands for the branch it was made from — by `refKey`. Any other ref has none and lets its
- * lane keep the color it has.
+ * which stands for the branch it was made from — by `refKey`. Any other ref lets its lane keep the
+ * color it has.
  */
 export function graphRefColors(state: RepositoryState): Map<string, GraphColor> {
   const colors = new Map<string, GraphColor>();
@@ -48,9 +48,9 @@ export function graphRefColors(state: RepositoryState): Map<string, GraphColor> 
  * Lanes for commits in topological order, a child before its parents (`readLog`), as VS Code's
  * graph lays them out: each row's `input` is the row above's `output`. A commit takes the first
  * lane waiting for it, which continues with its first parent; the other lanes waiting for it end
- * here, and every further parent opens a lane at the right. A lane ending shifts the ones right of
- * it left. A lane takes the color of the ref at the commit starting it (`graphRefColors`), else the
- * next of `FOREGROUNDS`.
+ * here, shifting the ones right of them left, and every further parent opens a lane at the right.
+ * A lane takes the color of the ref at the commit starting it (`graphRefColors`), else the next of
+ * `FOREGROUNDS`.
  */
 export function layoutGraph(commits: GraphCommit[], refColors: Map<string, GraphColor>): GraphRow[] {
   const bySha = new Map(commits.map((commit) => [commit.sha, commit]));

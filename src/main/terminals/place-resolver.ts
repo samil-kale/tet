@@ -11,24 +11,22 @@ import type { TerminalEnv } from "./pty";
 import { CommandPlace, type HostPlace, type PlaceContext, type SandboxPlace, type StartingPlace } from "./tab-place";
 import { isSavedCommandTab, type TabState } from "./tab-state";
 
-/** Where one agent's tabs of a repository or worktree can run, as its runtime in the session
- *  manager holds it. */
+/** Where one agent's tabs of a repository or worktree can run. */
 export interface AgentPlaces {
   agent: AgentDefinition;
   executable: string;
   /**
-   * No host executable — startable only through the repository's or worktree's sandbox, with
-   * nothing to fall back to. Decided with the project's SBX settings; whether the sandbox is *reachable*
-   * is resolvePlace's question, per spawn.
+   * No host executable: startable only through the sandbox, with nothing to fall back to. Decided with
+   * the project's SBX settings; whether the sandbox is *reachable* is resolvePlace's question, per
+   * spawn.
    */
   sbxOnly: boolean;
-  /** Where its tabs run on this machine (HostPlace). */
   host: HostPlace;
-  /** Its sandbox of this repository or worktree; only for an agent that runs in one. */
+  /** Only for an agent that runs in one. */
   sandbox?: SandboxPlace;
 }
 
-/** What resolvePlace asks of tet.json and sbx: a parameter, so the tests run it without sbx. */
+/** A parameter, so the tests run resolvePlace without sbx. */
 export interface PlaceReads {
   readSbxSettings: typeof readSbxSettings;
   checkSbxReady: typeof checkSbxReady;
@@ -38,12 +36,10 @@ export interface PlaceReads {
 
 const SBX_READS: PlaceReads = { readSbxSettings, checkSbxReady, sbxListed, ensureRunning };
 
-/** What a resolver runs on, handed in by the session manager. */
 export interface PlaceTarget {
-  /** What a place of this agent's tabs is built from. */
   placeContext(agent: AgentDefinition, executable: string): PlaceContext;
   onNotice(severity: NoticeSeverity, message: string): void;
-  /** What a sandboxed tab's checks and start read of TET, at this start. */
+  /** Asked at each start. */
   sandboxChannel(): SandboxChannel;
   sandboxAccount: TerminalEnv["sandboxAccount"];
 }
@@ -51,7 +47,7 @@ export interface PlaceTarget {
 /** Decides at each start where a tab of one repository or worktree runs, and says so where it
  *  cannot run. */
 export class PlaceResolver {
-  /** Said once per repository or worktree — see resolvePlace's host-session branch. */
+  /** Said once per repository or worktree (resolvePlace's host-session branch). */
   private sbxPreexistingSaid = false;
 
   constructor(
@@ -70,10 +66,10 @@ export class PlaceResolver {
    * A session runs where it lives: a host session fails to resume in a sandbox. A tab with no
    * `sessionId` yet is sandboxed.
    *
-   * Sbx not ready starts nothing and says so, leaving `error` for Restart: a project with SBX enabled
-   * never runs an agent on this machine behind the user's back (past an organization's policy).
-   * Nor is `enabled: false` written back: `sbx ls` fails the same way while the daemon restarts.
-   * And never `sbx run` regardless: it prints its interactive sign-in and policy setup.
+   * Sbx not ready starts nothing and says so, leaving `error` for Restart: a project with SBX
+   * enabled never runs an agent on this machine behind the user's back (past an organization's
+   * policy). Nor is `enabled: false` written back: `sbx ls` fails the same way while the daemon
+   * restarts. And never `sbx run` regardless: it prints its interactive sign-in and policy setup.
    *
    * "stranded" runs it nowhere, its notice already said.
    */
@@ -96,9 +92,9 @@ export class PlaceResolver {
       return this.sbxStranded(tab, places, "SBX is disabled for the project") ? "stranded" : onHost;
     }
     // Started before it is known whether it may be used, as the slowest step (why that is safe:
-    // ensureRunning), but only once the check's `sbx ls` has answered (sbxListed), or the two would
-    // each start sbx's daemon and one fail on its lock. Not for a tab about to run on this machine,
-    // which would start a sandbox nobody asked for.
+    // ensureRunning), but only once the check's `sbx ls` has answered (sbxListed), or both would
+    // start sbx's daemon and one fail on its lock. Not for a tab about to run on this machine:
+    // nobody asked for its sandbox.
     const warm = tab.sessionId && !tab.sandbox ? undefined : this.reads.sbxListed().then(() => this.reads.ensureRunning(sandbox.name));
     const channel = this.target.sandboxChannel();
     const ready = await this.reads.checkSbxReady(this.at.path, this.at.ref, channel);
@@ -150,9 +146,9 @@ export class PlaceResolver {
   }
 
   /**
-   * The notice for a tab that cannot run on this machine — its session lives in the sandbox, or
-   * the agent is sbx-only (AgentPlaces.sbxOnly). Returns whether it applied, so the caller skips
-   * its own. Per tab, not per project: it is about the tab just opened.
+   * The notice for a tab that cannot run on this machine: its session lives in the sandbox, or the
+   * agent is sbx-only (AgentPlaces.sbxOnly). Returns whether it applied, so the caller skips its
+   * own. Per tab, not per project: it is about the tab just opened.
    */
   private sbxStranded(tab: TabState, { agent, sbxOnly }: AgentPlaces, reason: string): boolean {
     if (!tab.sandbox && !sbxOnly && !tab.sandboxOnly) {

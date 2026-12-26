@@ -14,10 +14,7 @@ import {
   type RefFrom,
 } from "./ctl-verb";
 
-/**
- * The worktree verbs: add, delete, and the merge an agent runs. `refFrom` is the server's lookup of
- * the repository or worktree a verb acts on (resolveCallerRef).
- */
+/** The worktree verbs: add, delete, and the merge an agent runs. */
 export function worktreeVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"worktrees-"> {
   const project = (args: Record<string, unknown>, caller: ControlRequest["caller"]): Project => refFrom(args, caller).project;
   const repository = (ref: ProjectRef) => repositoryOf(deps, ref);
@@ -36,9 +33,8 @@ export function worktreeVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"
       return { result: { projectId: added.project.id, worktree: worktree.key, branch: worktree.branch ?? branch, path: worktree.path } };
     },
 
-    // Named by its branch within the project, as worktrees-add names it, so a worktree of another
-    // repository cannot be reached. Not the caller's own: it would end the caller's tab before the
-    // folder can go.
+    // Named by its branch within the project, so a worktree of another repository cannot be
+    // reached. Not the caller's own: it would end the caller's tab before the folder can go.
     "worktrees-delete": async (args, caller) => {
       const found = project(args, caller);
       const branch = text(args, "branch", "branch");
@@ -57,7 +53,7 @@ export function worktreeVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"
       return { result: { deleted: branch } };
     },
 
-    // Not from the worktree merged: it goes at the end, which would end a caller inside it.
+    // Not from the worktree merged: it is deleted at the end, which would end a caller inside it.
     // Every step before the fast-forward leaves nothing to undo, so each refusal says what to do
     // and that running it again picks up where it stopped.
     "worktrees-agent-merge": async (args, caller) => {

@@ -7,7 +7,7 @@ import { DEFAULT_THEME_IDS } from "../src/shared/themes";
 import { ROOT } from "./helpers";
 
 /** eslint.config.mjs: the layers, the process borders and the rules AGENTS.md states, each held by
- *  one import or call it lets through and one it refuses. */
+ *  an import or call it lets through and one it refuses. */
 
 const RESTRICTING = [
   "no-restricted-imports",
@@ -35,7 +35,7 @@ const IMPORTS: Probe[] = [
   ["src/main/terminals/x.ts", 'import "../ctl/ctl-verb";', "no-restricted-imports"],
   ["src/main/ctl/x.ts", 'import "../window";', "no-restricted-imports"],
   ["src/main/window.ts", 'import "./projects";', null],
-  // The services beneath the wiring, each reaching only the ones it lists beside it.
+  // The services beneath the wiring, each reaching only the ones it lists.
   ["src/main/change-requests/x.ts", 'import "../issues";', null],
   ["src/main/change-requests/x.ts", 'import "../window";', "no-restricted-imports"],
   ["src/main/projects.ts", 'import "./ipc";', "no-restricted-imports"],
@@ -74,7 +74,7 @@ const IMPORTS: Probe[] = [
   ["src/renderer/git/x.ts", 'import "../lanes/files/explorer-tree";', "no-restricted-imports"],
   ["src/renderer/lanes/files/x.ts", 'import "../../git/run-action";', null],
   ["src/renderer/lanes/files/x.ts", 'import "./explorer-tree";', null],
-  // A lane imports no other lane, whichever way it is reached.
+  // Whichever way it is reached.
   ["src/renderer/lanes/files/x.ts", 'import "../projects/ProjectList";', "no-restricted-imports"],
   ["src/renderer/lanes/git/x.ts", 'import "../../lanes/files/explorer-tree";', "no-restricted-imports"],
   ["src/renderer/dialogs/x.ts", 'import "../lanes/projects/ProjectList";', "no-restricted-imports"],
@@ -125,12 +125,12 @@ const CALLS: Probe[] = [
   // Every spawn through resolveCommand.
   ["src/main/x/x.ts", 'import { spawn } from "node:child_process";\nspawn("a", [], { shell: true });', "no-restricted-syntax"],
   ["src/preload/x.ts", "export const api = { shell: { open: () => 1 } };", null],
-  // The platform asked in two places only.
+  // The platform is asked in two places only.
   ["src/main/util/x.ts", "export const p = process.platform;", "no-restricted-properties"],
   ["src/main/util/host-platform.ts", "export const p = process.platform;", null],
   ["src/renderer/ui/x.ts", "export const p = navigator.platform;", "no-restricted-properties"],
   ["test/main/x.test.ts", "export const p = process.platform;", "no-restricted-properties"],
-  // The platform's id is data, compared only where the Platform is picked and by the installer's test.
+  // The platform's id is compared only where the Platform is picked and by the installer's test.
   ["src/main/util/x.ts", 'export const a = (id: string) => id === "win32";', "no-restricted-syntax"],
   [
     "src/main/util/x.ts",
@@ -180,7 +180,7 @@ const CALLS: Probe[] = [
   ["src/renderer/ui/x.tsx", "export const a = <Foo onX={() => 1} />;", null],
 ];
 
-/** Every probe's restricting rules, in one ESLint run: the config loads once. */
+/** In one ESLint run: the config loads once. */
 function lint(probes: Probe[]): string[][] {
   const script = `
     const { ESLint } = require(${JSON.stringify(path.join(ROOT, "node_modules", "eslint"))});
@@ -209,7 +209,6 @@ function lint(probes: Probe[]): string[][] {
 
 describe("the lint rules", () => {
   let found: Map<Probe, string[]>;
-  // Both tests' probes in one ESLint run.
   before(() => {
     const probes = [...IMPORTS, ...CALLS];
     const rules = lint(probes);
@@ -240,10 +239,9 @@ const CSS_COLOR = /#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b|\b(rgba?|
 /** The dialog overlay's fixed dim, the one color no theme sets. */
 const OVERLAY_DIM = { selector: ".dialog-overlay", declaration: "background: rgb(0 0 0 / 40%)" };
 
-/** A stylesheet without its comments. */
 const readCss = (file: string): string => fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
-/** The renderer's stylesheets but the themes, which ESLint does not read. */
+/** The renderer's stylesheets, which ESLint does not read, but the themes. */
 function stylesheets(): { file: string; css: string }[] {
   const renderer = path.join(ROOT, "src", "renderer");
   return fs
@@ -252,11 +250,10 @@ function stylesheets(): { file: string; css: string }[] {
     .map((file) => ({ file, css: readCss(path.join(renderer, file)) }));
 }
 
-/** The `--tet-*` variables a stylesheet declares. */
 const declaredIn = (css: string): string[] => [...css.matchAll(/(--tet-[\w-]+)\s*:/g)].map((m) => m[1]);
 
-/** What every theme declares — the bare `:root`'s theme's variables, and the fonts styles.css declares
- *  itself — and what only some do: an optional variable. */
+/** `required`: what every theme declares, the bare `:root`'s theme's variables and the fonts
+ *  styles.css declares itself. `optional`: what only some do. */
 function themeVariables(): { required: Set<string>; optional: Set<string> } {
   const themes = path.join(ROOT, "src", "renderer", "themes");
   const sheets = new Map(

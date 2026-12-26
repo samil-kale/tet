@@ -7,14 +7,14 @@ import { keepEditor } from "../editor/editor-views";
 import { baseName } from "../paths";
 import { agentInfo, agentName } from "../ui/use-agents";
 
-/** What the Tabs section lists: a repository's or worktree's terminals and its editor tabs. Told apart
+/** What the Tabs section lists: a repository's or worktree's terminals and its editor tabs, told apart
  *  by their ids (paneTabKind). */
 export type PaneTab = TabDescriptor | EditorTab;
 
-/** A terminal is an agent's, a shell's or a saved command's — the tabs main runs a process for. */
+/** A terminal is a tab main runs a process for: an agent's, a shell's or a saved command's. */
 export type PaneTabKind = "terminal" | "editor";
 
-/** A tab with its kind, which a `switch` on `kind` narrows. */
+/** Narrowed by a `switch` on `kind`. */
 export type KindedTab = { kind: "terminal"; tab: TabDescriptor } | { kind: "editor"; tab: EditorTab };
 
 /** By the editor's id prefix, which a terminal's id never has: it is its session's, or main's own

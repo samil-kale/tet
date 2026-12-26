@@ -12,13 +12,14 @@ import { relativeInside } from "../util/path-inside";
 import { logError } from "../util/error-log";
 
 /**
- * The Explorer's listing and its search: filesystem walks off `Repository`'s git state machine
- * (they take no index lock and share nothing with `runAction`), per repository root.
+ * The Explorer's listing and its search, per repository root: filesystem walks beside
+ * `Repository`'s git state machine, since they take no index lock.
  */
 
-/** Every file, plus empty directories — see `ExplorerListing` — walked in the Explorer's process
- *  (explorer-read.ts's `walkExplorer`). Git's ignore list is one `ls-files` per change (ignored.ts), never on
- *  the refresh path. A process that died walks here instead: the Explorer waits on an answer. */
+/** Every file, plus empty directories (`ExplorerListing`), walked in the Explorer's process
+ *  (explorer-read.ts's `walkExplorer`). Git's ignore list is one `ls-files` per change (ignored.ts),
+ *  never on the refresh path. If that process died this walks here instead: the Explorer waits on an
+ *  answer. */
 export async function listExplorer(root: string, settings: ExplorerSettings): Promise<ExplorerListing> {
   const view = await readExplorerView(root);
   const wantMtimes = settings.sortOrder === "modified";
@@ -37,12 +38,12 @@ export async function listExplorer(root: string, settings: ExplorerSettings): Pr
   };
 }
 
-/** The Search section's matches (explorer-read.ts's `searchFiles`), in the Explorer's process. A
- *  process that died answers as a failed search. */
+/** The Search section's matches (explorer-read.ts's `searchFiles`). A process that died answers as
+ *  a failed search. */
 export async function searchFiles(root: string, query: FileSearchQuery, signal: AbortSignal): Promise<FileSearchResult> {
   const view = await readExplorerView(root);
   const ignored = await listIgnored(root).catch(() => []);
-  // Overtaken while these were read: the walk is no use any more.
+  // Overtaken while these were read.
   if (signal.aborted) {
     return { files: [], truncated: false };
   }
@@ -51,11 +52,10 @@ export async function searchFiles(root: string, query: FileSearchQuery, signal: 
     .catch((error: unknown) => ({ files: [], truncated: false, error: errorMessage(error) }));
 }
 
-/** What every path check answers for a path that escapes the repository root. */
 export const OUTSIDE_REPOSITORY = { ok: false, error: "Path is outside the repository" } as const;
 
-/** Whether two paths name one entry, e.g. differing in case on a case-insensitive filesystem. By
- *  file id, as bigints: a win32 file id overflows a number. */
+/** Whether two paths name one entry, e.g. differing in case on a case-insensitive filesystem. As
+ *  bigints: a win32 file id overflows a number. */
 function sameEntry(a: string, b: string): boolean {
   try {
     const [first, second] = [fs.statSync(a, { bigint: true }), fs.statSync(b, { bigint: true })];
@@ -66,8 +66,8 @@ function sameEntry(a: string, b: string): boolean {
 }
 
 /** A repository-relative path for a new entry, resolved, or the failure if outside or taken.
- *  `renaming` is the source: on a case-insensitive filesystem `Readme.md` → `README.md` finds the
- *  source at the target, which is no conflict. */
+ *  `renaming` is the source: on a case-insensitive filesystem `Readme.md` → `README.md` finds it at
+ *  the target, which is no conflict. */
 function resolveNew(root: string, filePath: string, renaming?: string): { absolute: string } | ActionResult {
   const absolute = resolveInside(root, filePath);
   if (!absolute) {
@@ -91,7 +91,6 @@ export async function createFile(root: string, filePath: string): Promise<Action
   });
 }
 
-/** The Explorer's "New Folder...". */
 export async function createFolder(root: string, dirPath: string): Promise<ActionResult> {
   const target = resolveNew(root, dirPath);
   if ("ok" in target) {

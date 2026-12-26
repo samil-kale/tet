@@ -9,8 +9,8 @@ import { hasTerminal, typeIntoTerminal } from "./terminal-views";
 
 /**
  * The tabs an editor's annotations can be sent to: those of the repository or worktree whose agent
- * takes a prompt and runs. The feedback is typed into one's prompt and the tab shown. `tabsRef` holds
- * the terminals by `refKey`; `activateTab` is the layout's.
+ * takes a prompt and runs. The feedback is typed into one's prompt and the tab shown. `tabsRef` is
+ * by `refKey`.
  */
 export function useAnnotateTargets(
   tabsRef: RefObject<Record<string, TabDescriptor[]>>,

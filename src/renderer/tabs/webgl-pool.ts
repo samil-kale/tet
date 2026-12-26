@@ -1,12 +1,12 @@
 /**
  * Which terminals may hold a WebGL context, apart from xterm and the DOM so the rules run in node
- * (test/renderer/webgl-pool.test.ts). Contexts live in terminal-views.ts; keys are its view keys.
+ * (test/renderer/webgl-pool.test.ts). Keys are terminal-views.ts's view keys.
  *
- * A terminal on screen always gets one; a hidden one only while among the most recently
- * hidden — each costs GPU memory, and switching back to a warm one shows no DOM frame.
+ * A terminal on screen always gets one; a hidden one only while among the most recently hidden:
+ * each costs GPU memory, and switching back to a warm one shows no DOM frame.
  */
 
-/** How many hidden terminals keep their context: two projects split 2×2 stay warm. */
+/** Two projects split 2×2 stay warm. */
 export const MAX_HIDDEN_WEBGL = 8;
 
 /**
@@ -33,12 +33,11 @@ export class WebglPool {
     this.remove(key);
   }
 
-  /** A hidden terminal lost its context on its own. */
   lost(key: string): void {
     this.remove(key);
   }
 
-  /** Out of sight, holding a context. Nothing is released until `trim`. */
+  /** Nothing is released until `trim`. */
   hide(key: string): void {
     this.remove(key);
     this.hidden.push(key);
@@ -47,7 +46,7 @@ export class WebglPool {
   /**
    * The keys to release to get back under the budget, hidden longest first. Apart from `hide`: a
    * project switch hides one project's panes before showing the other's, which may be among the
-   * hidden — trimmed at hide time, they would be released only to be rebuilt.
+   * hidden and would be released only to be rebuilt.
    */
   trim(): string[] {
     return this.hidden.splice(0, Math.max(0, this.hidden.length - MAX_HIDDEN_WEBGL));

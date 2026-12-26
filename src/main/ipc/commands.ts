@@ -14,8 +14,8 @@ export function registerCommandsIpc({ store, tabManagers }: Pick<IpcDeps, "store
     return project ? readCommands(project.path) : [];
   });
 
-  // The failure is answered, not notified: the dialog that asked for the command is still up and
-  // shows it at its field (`prompt`'s `submit`); a reorder or a remove notifies it itself.
+  // Answered, not notified: the dialog that asked for the command shows the failure at its field
+  // (`prompt`'s `submit`); a reorder or a remove notifies it itself.
   handle("commands:save", async (_event, projectId: string, commands: ProjectCommand[]): Promise<ActionResult> => {
     const project = store.get(projectId);
     if (!project) {
@@ -29,7 +29,6 @@ export function registerCommandsIpc({ store, tabManagers }: Pick<IpcDeps, "store
     }
   });
 
-  /** Opens a tab whose process is the command. */
   handle("commands:run", (_event, ref: ProjectRef, command: ProjectCommand): TabDescriptor | null => {
     return tabManagers.get(ref)?.createCommandTab(command) ?? null;
   });

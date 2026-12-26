@@ -230,7 +230,7 @@ describe("the issues of a tracker", () => {
 
   it("asks each host for the filter in its own words", () => {
     const filter = { state: "closed" as const, author: "mira", assignee: "jonas", labels: ["bug", "ui"] };
-    // As it is sent: what is left out stays out of the request.
+    // As sent: what is left out stays out of the request.
     const hub = (...args: Parameters<typeof gitHubIssuesVariables>): unknown => JSON.parse(JSON.stringify(gitHubIssuesVariables(...args)));
     assert.deepEqual(hub("o/r", filter), {
       owner: "o",
@@ -369,7 +369,7 @@ describe("the issues of a tracker", () => {
 
   it("puts a change in GitLab's words", () => {
     const issue = { projectPath: "g/t", iid: "12" };
-    // As it is sent: what is left out stays out of the request.
+    // As sent: what is left out stays out of the request.
     const sent = (change: Parameters<typeof toIssueInput>[2]): unknown => JSON.parse(JSON.stringify(toIssueInput("g/t", 12, change)));
     assert.deepEqual(sent({ title: "T", description: "B" }), { ...issue, title: "T", description: "B" });
     assert.deepEqual(sent({ state: "closed" }), { ...issue, stateEvent: "CLOSE" });
@@ -386,7 +386,7 @@ describe("the issues of a tracker", () => {
     };
     const write = (fieldId: string, value: TrackedFieldValue, ids: string[] = []) =>
       GITLAB_FIELD_HANDLERS[fieldId].write(target, value, ids);
-    // What `workItemUpdate` is sent, as it is sent: a null stays in, what is left out stays out.
+    // What `workItemUpdate` is sent: a null stays in, what is left out stays out.
     const sent = (fieldId: string, value: TrackedFieldValue, ids: string[] = []): unknown => {
       const { mutation, inputType, input } = JSON.parse(JSON.stringify(write(fieldId, value, ids))) as {
         mutation: string;
@@ -631,7 +631,7 @@ describe("the issues of a tracker", () => {
   });
 
   it("puts a change in GitHub's words", () => {
-    // As it is sent: what is left out stays out of the request.
+    // As sent: what is left out stays out of the request.
     const sent = (change: Parameters<typeof toGitHubInput>[1]): unknown => JSON.parse(JSON.stringify(toGitHubInput("I1", change)));
     assert.deepEqual(sent({ title: "T", description: "B" }), { id: "I1", title: "T", body: "B" });
     assert.deepEqual(sent({ state: "closed" }), { id: "I1", state: "CLOSED" });

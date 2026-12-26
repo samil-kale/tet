@@ -1,8 +1,8 @@
 import { allNodes, type GraphqlPage, type GraphqlSend, type NamedId, reached, sendGraphql, sendMutation, type Write } from "../provider";
 import { ISSUE_VARIABLES } from "./queries";
 
-// All of it GraphQL, but for what it does not carry: a file going up, through the upload's own
-// endpoint, and an image coming down.
+// All of it GraphQL, but for a file going up, through the upload's own endpoint, and an image
+// coming down.
 
 /** GitHub rejects requests without a User-Agent. */
 export function headers(token: string): Record<string, string> {
@@ -34,13 +34,12 @@ export function sender(host: string, token: string): GraphqlSend {
   return (query, variables) => sendGraphql(graphqlUrl(host), headers(token), query, variables);
 }
 
-/** A repository's path as GraphQL asks for it. */
 export function repositoryOf(path: string): { owner: string; name: string } {
   const [owner, name] = path.split("/");
   return { owner, name };
 }
 
-/** An issue of a repository by its number, as far as `selection` reads it beside its node id, the id
+/** An issue of a repository by its number, as `selection` reads it, beside its node id, the id
  *  GraphQL addresses it by. */
 export async function readIssueNode<T extends object = object>(
   send: GraphqlSend,
@@ -63,7 +62,6 @@ export async function repositoryIds(send: GraphqlSend, path: string): Promise<{ 
   return ((await send(query, repositoryOf(path))) as { repository: { id: string; databaseId: number } }).repository;
 }
 
-/** Whether the repository has what `field` says is switched on. */
 export async function repositoryHas(
   send: GraphqlSend,
   path: string,
@@ -92,7 +90,6 @@ export function repositoryNodes<T>(send: GraphqlSend, path: string, connection: 
   );
 }
 
-/** A repository's labels by name, with their ids. */
 export function allLabels(send: GraphqlSend, path: string): Promise<NamedId[]> {
   return repositoryNodes(send, path, "labels", "id name");
 }
@@ -109,7 +106,7 @@ export async function allAssignable(send: GraphqlSend, path: string): Promise<Na
   return users.map(({ fullName, ...user }) => (fullName ? { ...user, fullName } : user));
 }
 
-/** A pull request of a repository by its number, as far as `selection` reads it beside its node id. */
+/** A pull request of a repository by its number, as `selection` reads it, beside its node id. */
 export async function readPullRequestNode<T extends object = object>(
   send: GraphqlSend,
   path: string,

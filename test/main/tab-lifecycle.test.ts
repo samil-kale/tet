@@ -16,25 +16,24 @@ import { deferred, eventually, sleep } from "../helpers";
 import { FakeProcess, withEmptyPath } from "../helpers/session-manager";
 
 /** terminals/tab-runs.ts, through its session manager: a tab's process from its start to its end,
- *  and what happens when the window acts while one of them is underway. Over a pty and a session
- *  store standing in, so any race is held open on purpose. */
+ *  and what happens when the window acts meanwhile. The pty and the session store are stand-ins, so
+ *  any race is held open on purpose. */
 
 /** The tab of the one session listed: a restored tab goes by its session's id. */
 const TAB = "s1";
-/** The tab of the one session listed in another home (`WORK`). */
+/** Listed in another home (`WORK`). */
 const WORK_TAB = "w1";
 const WORK = { CLAUDE_CONFIG_DIR: "work" };
 /** A home without sessions. */
 const EMPTY = { CLAUDE_CONFIG_DIR: "empty" };
-/** Long enough for what a start still has underway to have spawned, were it going to. */
+/** Long enough for a start still underway to have spawned. */
 const SETTLE_MS = 100;
-/** Past TerminalSession's whole stop, which a process that outlives it is waited out for. */
+/** Past TerminalSession's whole stop, which waits for a process that outlives it. */
 const OUTLIVED_STOP_MS = 5000;
 
-/** What a test holds over its manager. */
 interface Lifecycle {
   manager: TabSessionManager;
-  /** Every process spawned, oldest first. */
+  /** Oldest first. */
   processes: FakeProcess[];
   /** What happened to sessions and terminals, in order. */
   log: string[];
@@ -49,21 +48,20 @@ interface Lifecycle {
   heldTab: () => Promise<{ tabId: string; open: () => void }>;
   /** Holds every listing of sessions until `open`. */
   holdLists: () => { open: () => void };
-  /** The open tabs and those archived, by id. */
   ids: () => { open: string[]; archived: string[] };
   /** Waits for the `count`th process. */
   spawned: (count: number, ms?: number) => Promise<void>;
   tab: (tabId: string) => TabDescriptor | undefined;
-  /** How many processes have not exited. */
+  /** Not exited. */
   live: () => number;
-  /** The agent's arguments of each start, oldest first. */
+  /** The agent's arguments, oldest first. */
   starts: string[][];
 }
 
 /**
- * Runs `use` over a manager that brought up `TAB`, a Claude Code tab restored from its session: its
- * real definition for its hooks and quitting, its sessions standing in, nothing of it running (PATH
- * is empty) and no version check or sandbox in the way.
+ * Runs `use` over a manager that brought up `TAB`, a Claude Code tab restored from its session:
+ * its real definition for its hooks and quitting, its sessions stand-ins, nothing of it running
+ * (PATH is empty) and no version check or sandbox in the way.
  */
 async function withLifecycle(use: (lifecycle: Lifecycle) => Promise<void>): Promise<void> {
   const processes: FakeProcess[] = [];
@@ -324,7 +322,7 @@ describe("a file typed into a tab", () => {
   /** Above Claude Code's readiness threshold (createIsCliReady). */
   const FIRST_FRAME = "x".repeat(600);
   const FILE = { name: "contact-7.md", content: "The message", prompt: "Read it:\n\nThe file:" };
-  /** `FILE`'s prompt as typed: its line breaks as Claude Code's Shift+Enter, then its path. */
+  /** `FILE`'s prompt as typed: its line breaks as Claude Code's Shift+Enter. */
   const HEAD = "Read it:\x1b\r\x1b\rThe file: ";
   /** The path typed after `HEAD`, unquoted. */
   const typed = (written: string[]): string | undefined =>
@@ -540,7 +538,7 @@ describe("a turn across a restart", () => {
 });
 
 describe("the project's environment profile changed", () => {
-  /** Applies a profile whose home of Claude Code is the one of `homes`. */
+  /** Applies a profile that sets the home to that of `homes`. */
   const moveTo = (manager: TabSessionManager, homes: AgentHomes): Promise<void> => {
     setAgentHomes("p", homes);
     return manager.profileChanged(["claude"]);

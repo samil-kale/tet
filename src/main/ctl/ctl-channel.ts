@@ -9,8 +9,8 @@ import { findControlPort } from "./ctl-port";
 /**
  * Readies the control channel before the first spawn: its token, its port, the `tet-ctl` launcher
  * on every tab's PATH, and what a sandbox needs to reach it. Each terminal gets only a token made
- * from this one for its own tab (ctl-token.ts); this one lives in this process only — never on
- * disk or a command line. `reuseToken` is the one a TET started from a tab of another hands on.
+ * from this one for its own tab (ctl-token.ts); this one never leaves this process, neither to
+ * disk nor a command line. `reuseToken` is the one a TET started from a tab of another hands on.
  */
 export async function prepareControl(
   dataRoot: string,

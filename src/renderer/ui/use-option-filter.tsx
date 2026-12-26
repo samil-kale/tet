@@ -5,9 +5,9 @@ import { FilterField } from "./FilterField";
 const FILTER_FROM = 10;
 
 /**
- * What a list's filter field leaves of its options: those one of whose `textsOf` holds what was typed
- * (its label, and what else names it). `field` is that field where the list is long enough for one,
- * the header of its menu, `reset` empties it as the list opens. Enter takes the first match and
+ * What a list's filter field leaves of its options: those one of whose `textsOf` holds what was
+ * typed (its label, and what else names it). `field` is that field where the list is long enough for
+ * one, the header of its menu; `reset` empties it as the list opens. Enter takes the first match and
  * empties it, for a list that stays up for the next.
  */
 export function useOptionFilter<T>(

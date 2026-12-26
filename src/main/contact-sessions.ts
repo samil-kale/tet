@@ -33,10 +33,10 @@ import type { InitialFile } from "./terminals/tab-state";
 import { linkedSessions, sendFileToAgent } from "./tracked";
 
 /**
- * What the contacts do beyond reading them: a contact or a message of theirs sent to an agent, as an issue is
- * (`sendFileToAgent`), into the contact's session, or to make an issue of, and the changes that move
- * its session — taken off a project, or merged into another contact, whose session it becomes where
- * that one has none.
+ * What the contacts do beyond reading them: a contact or a message of theirs sent to an agent, as an
+ * issue is (`sendFileToAgent`), into the contact's session, or to make an issue of, and the changes
+ * that move its session: taken off a project, or merged into another contact, whose session it becomes
+ * where that one has none.
  */
 export interface ContactDeps {
   settings: SettingsAccess;
@@ -73,7 +73,6 @@ function clock(at: number): string {
   return `${twoDigits(time.getHours())}:${twoDigits(time.getMinutes())}`;
 }
 
-/** The local date, YYYY-MM-DD. */
 function dateOf(at: number): string {
   const day = new Date(at);
   return `${day.getFullYear()}-${twoDigits(day.getMonth() + 1)}-${twoDigits(day.getDate())}`;
@@ -89,7 +88,7 @@ function filesLine(label: string, files: readonly MailAttachment[], attached: bo
   return names ? [`${label}: ${names}${attached ? " (attached)" : ""}`] : [];
 }
 
-/** One WhatsApp message as the agent reads it: who wrote it when, its media in words, its text quoted. */
+/** One WhatsApp message as the agent reads it. */
 function whatsappMarkdown(message: WhatsAppMessage, sender: string, selected: boolean, attached: boolean): string {
   const head = `**${message.fromMe ? "You" : sender}**, ${clock(message.at)}${selected ? " — the message sent to you" : ""}:`;
   if (message.deleted) {
@@ -99,8 +98,7 @@ function whatsappMarkdown(message: WhatsAppMessage, sender: string, selected: bo
   return [head, ...media.flatMap(quoted), ...quoted(message.text)].join("\n");
 }
 
-/** One mail as the agent reads it: who wrote it when, its subject and attachments, its text quoted.
- *  A person by their name alone, never their address. */
+/** One mail as the agent reads it. A person by their name alone, never their address. */
 function mailMarkdown(message: MailMessage, sender: string, selected: boolean, attached: boolean): string {
   const from = message.fromMe ? "You" : message.from.name || sender;
   const head = `**${from}**, ${dateOf(message.at)} ${clock(message.at)}${selected ? " — the mail sent to you" : ""}:`;
@@ -112,7 +110,7 @@ function mailMarkdown(message: MailMessage, sender: string, selected: boolean, a
   ].join("\n");
 }
 
-/** The user's note as the agent reads it: when it was posted, its files, its text quoted. */
+/** The user's note as the agent reads it. */
 function noteMarkdown(note: NoteMessage, attached: boolean): string {
   return [
     `**Internal note**, ${dateOf(note.at)} ${clock(note.at)} — the note sent to you, which the contact never saw:`,
@@ -121,7 +119,6 @@ function noteMarkdown(note: NoteMessage, attached: boolean): string {
   ].join("\n");
 }
 
-/** What the agent reads a message's channel as. */
 const CHANNEL_WORDS: Record<TimelineKind, string> = { whatsapp: "WhatsApp", mail: "Email", note: "Internal note" };
 
 /** The name the agent reads a contact by: TET's, else the one a channel gives, never an address. */
@@ -129,9 +126,8 @@ function agentName(contact: Contact): string {
   return contact.name || contact.addresses.find((address) => address.label)?.label || "The customer";
 }
 
-/** Who the contact is to the user, as a file's opening parts: the name, the company, the `channel` a
- *  message came over, the fields and the notes. No number and no address: the agent needs nothing of
- *  them. */
+/** Who the contact is to the user, as a file's opening parts; `channel` is the one a message came
+ *  over. No number and no address: the agent needs nothing of them. */
 function contactHead(contact: Contact, channel?: TimelineKind): string[] {
   const fields = contact.fields.map(({ key, value }) => `- ${key}: ${value}`);
   return [
@@ -149,8 +145,9 @@ export function contactMarkdown(contact: Contact): string {
 }
 
 /**
- * The file a tab opened on a contact's message reads: who the contact is (`contactHead`), then the message — a WhatsApp message after that day's before
- * it, a mail after the mails of its thread, a note alone — marked, and whether its files are `attached`.
+ * The file a tab opened on a contact's message reads: who the contact is (`contactHead`), then the
+ * message, marked: a WhatsApp message after that day's before it, a mail after the mails of its thread,
+ * a note alone. `attached`: its files come along.
  */
 export function contactMessageMarkdown(agent: AgentMessage, attached: boolean): string {
   const { contact } = agent;
@@ -181,8 +178,8 @@ export function contactPrompt(text: string, contactId: number, messageId: string
   return `${text}\n\nThe message is marked done with \`tet-ctl contacts-set-done ${contactId} <message-id> on\`, its id quoted for your shell: ${messageId}\n\nThe file:`;
 }
 
-/** `contactPrompt` of a tab making an issue of the message, saying how the issue is made and the tab's
- *  session linked to it before. */
+/** `contactPrompt` of a tab making an issue of the message, with how the issue is made and the tab's
+ *  session linked to it. */
 function contactIssuePrompt(text: string, contactId: number, messageId: string): string {
   return contactPrompt(
     `${text}\n\nThe issue is created with \`tet-ctl issues-create <title> <description>\`, which answers its number, and your session linked to it with \`tet-ctl issues-link-session <number> <tab-id>\`, your tab's id in the environment variable TET_TAB_ID.`,
@@ -194,7 +191,6 @@ function contactIssuePrompt(text: string, contactId: number, messageId: string):
 /** The first prompt of a tab on a contact's message, by the setting whose text it starts with. */
 const CONTACT_PROMPTS = { contactMessage: contactPrompt, contactIssue: contactIssuePrompt };
 
-/** Refuses a contact not in the project. */
 function assertInProject(contact: Contact | undefined, projectId: string): asserts contact is Contact {
   if (!contact?.projects.includes(projectId)) {
     throw new Error("The contact is not in this project");
@@ -238,11 +234,11 @@ async function contactMessageFile(
 }
 
 /**
- * A new tab of the agent in the repository or worktree, the contact's message with what it is read
- * with and what TET keeps of the contact its first prompt (`contactMessageFile`), or without a
- * `messageId` the contact alone (`contactFile`); the tab's session is
- * linked to the contact once it has one. Refused for a contact not in the project, or with a session
- * there already. A notice of the refusal names no contact. `sandboxOnly` as `sendFileToAgent` takes it.
+ * A new tab of the agent in the repository or worktree, its first prompt the contact's message
+ * (`contactMessageFile`), or without a `messageId` the contact alone (`contactFile`); the tab's
+ * session is linked to the contact once it has one. Refused for a contact not in the project, or with
+ * a session there already. A notice of the refusal names no contact. `sandboxOnly` as
+ * `sendFileToAgent` takes it.
  */
 export function sendContactToAgent(
   deps: ContactDeps,
@@ -258,10 +254,10 @@ export function sendContactToAgent(
 }
 
 /**
- * The contact's message typed into the contact's session in the project, without Enter, as
- * `sendContactToAgent` hands it to a new tab (TabSessionManager.typeFile): an archived session reopened
- * first, one not running typed into once it runs. Refused for a contact not in the project or without
- * a session there.
+ * The contact's message typed into the contact's session in the project, without Enter, handed over as
+ * by `sendContactToAgent` (TabSessionManager.typeFile): an archived session is reopened first, one not
+ * running typed into once it runs. Refused for a contact not in the project or without a session
+ * there.
  */
 export async function sendContactToSession(
   deps: ContactDeps,
@@ -292,10 +288,10 @@ export async function sendContactToSession(
 }
 
 /**
- * A new tab of the agent in the repository or worktree that makes an issue of the contact's message on
- * the project's tracker and links its session to the issue, handed the message as `sendContactToAgent`
- * hands it. The contact's session is left alone, so each of its messages can become an issue. Refused
- * for a contact not in the project. `sandboxOnly` as `sendFileToAgent` takes it.
+ * A new tab of the agent in the repository or worktree that makes an issue of the contact's message
+ * on the project's tracker and links its session to the issue, handed the message as by
+ * `sendContactToAgent`. The contact's session is left alone, so each of its messages can become an
+ * issue. Refused for a contact not in the project. `sandboxOnly` as `sendFileToAgent` takes it.
  */
 export function createContactIssue(
   deps: ContactDeps,
@@ -309,8 +305,8 @@ export function createContactIssue(
   return sendFileToAgent(deps, ref, undefined, read, agentId, sandboxOnly);
 }
 
-/** The contact changed as the user asked; taken off a project, its session there is no longer linked to
- *  it, nor a tab waiting to link one. */
+/** Taken off a project, the contact's session there is no longer linked to it, nor a tab waiting to
+ *  link one. */
 export async function updateContact(deps: ContactDeps, contactId: number, change: ContactChange): Promise<void> {
   const before = change.projects && (await deps.contacts.contact(contactId));
   await deps.contacts.updateContact(contactId, change);
@@ -331,14 +327,12 @@ function moveSessions(deps: ContactDeps, from: Contact | undefined, intoId: numb
   }
 }
 
-/** `fromId` merged into `intoId` (`ContactStore.merge`), its sessions moving with it. */
 export async function mergeContacts(deps: ContactDeps, fromId: number, intoId: number): Promise<void> {
   const from = await deps.contacts.contact(fromId);
   await deps.contacts.merge(fromId, intoId);
   moveSessions(deps, from, intoId);
 }
 
-/** What refuses a text that is no mail address, or no WhatsApp number with its country code. */
 const NO_EMAIL = "Enter an email address.";
 const NO_NUMBER = "Enter the number with its country code, after a + or 00.";
 
@@ -406,7 +400,7 @@ export async function saveContactEdit(deps: ContactDeps, contactId: number, edit
   }
 }
 
-/** What `tet-ctl`'s contact verbs do, the same the window's IPC does (ipc/contacts.ts). */
+/** What `tet-ctl`'s contact verbs do, the same as the window's IPC (ipc/contacts.ts). */
 export function contactOps(deps: ContactDeps): ContactOps {
   const { contacts } = deps;
   return {

@@ -10,11 +10,11 @@ export type LinkedSessions = Readonly<Record<number, LinkedSession>>;
 
 const NONE: LinkedSessions = {};
 
-/** What every view watching a project shows of its sessions, by kind and project (`tracked.sessions`). */
+/** By kind and project (`tracked.sessions`), shared by every view watching one. */
 const sessionsByProject = createStore<Record<string, LinkedSessions>>({});
 
 /** A project some view watches for one kind: how many do, what its last read handed out, and whether
- *  a read runs or another is due once it answers. */
+ *  a read runs or another is due after it. */
 interface Watched {
   kind: LinkKind;
   projectId: string;
@@ -43,8 +43,8 @@ function sameSession(previous: LinkedSession, next: LinkedSession): boolean {
   );
 }
 
-/** Reads a watched project's sessions of one kind, one read at a time: asked while one runs, one more
- *  follows it, however often it was asked. So answers land in order. */
+/** Reads a watched project's sessions of one kind, one read at a time, so that answers land in order:
+ *  asked while one runs, one more follows it, however often it was asked. */
 function read(key: string): void {
   const entry = watched.get(key);
   if (!entry) {
@@ -72,8 +72,8 @@ function read(key: string): void {
   });
 }
 
-/** Reads the project's sessions of the kind now and whenever main says they changed, or a worktree's
- *  name did. Answers the unwatch. */
+/** Reads the project's sessions of the kind now and whenever main says they, or a worktree's name,
+ *  changed. Answers the unwatch. */
 function watch(kind: LinkKind, projectId: string): () => void {
   if (watched.size === 0) {
     unsubscribers = [
@@ -117,15 +117,14 @@ export function useWatchedSessions(kind: LinkKind, projectId: string | undefined
   useEffect(() => (projectId === undefined ? undefined : watch(kind, projectId)), [kind, projectId]);
 }
 
-/** What is read of the project's sessions of the kind now, for what asks only on demand, as a menu.
- *  None for no project. */
+/** What is read of the project's sessions of the kind now, for what asks only on demand, as a menu. */
 export function linkedSessionsOf(kind: LinkKind, projectId: string | undefined): LinkedSessions {
   return (projectId !== undefined && sessionsByProject.get()[keyOf(kind, projectId)]) || NONE;
 }
 
 /**
- * The session linked to each of the project's issues, change requests or contacts, as its tab shows it,
- * read once for every view watching the project; a change of another project's renders nothing here.
+ * The project's linked sessions of the kind, read once for every view watching the project; a change
+ * of another project's renders nothing here.
  */
 export function useLinkedSessions(kind: LinkKind, projectId: string | undefined): LinkedSessions {
   useWatchedSessions(kind, projectId);

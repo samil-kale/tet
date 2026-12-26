@@ -20,8 +20,8 @@ import {
 import { ensureAskpass } from "../../src/main/git/askpass";
 import { commitFiles, git, initBare, isolateGitConfig, tempDir } from "../helpers";
 
-/** git.ts against the real git, over a remote: its ssh, a remote shared with another clone, and the login
- *  handed to git for one over http. */
+/** git.ts against the real git, over a remote: its ssh, a remote shared with another clone, and the
+ *  login handed to git over http. */
 
 isolateGitConfig("tet-git-remotes-noglobal");
 
@@ -44,7 +44,7 @@ describe("a network command's ssh", () => {
     run("remote", "add", "origin", bare);
     // Without core.sshCommand, over no ssh at all.
     assert.deepEqual(await fetch(cwd), { ok: true });
-    // Set later, the way a user does in a terminal: the ssh must be theirs, not TET's.
+    // Set later, as a user does in a terminal: the ssh must be theirs, not TET's.
     const marker = path.join(cwd, "ssh-ran").replace(/\\/g, "/");
     const node = process.execPath.replace(/\\/g, "/");
     run("config", "core.sshCommand", `'${node}' -e "require('fs').writeFileSync(process.argv[1], '')" '${marker}'`);
@@ -90,7 +90,7 @@ describe("a remote shared with another clone, as GitHub Desktop handles it", () 
   let bare: string;
   let other: string;
 
-  /** A commit in the other clone, pushed. */
+  /** From the other clone. */
   const pushFromOther = (name: string): void => {
     commitFiles(other, name, { [name]: `${name}\n` });
     git(other, "push", "-q");
@@ -194,7 +194,7 @@ describe("a remote shared with another clone, as GitHub Desktop handles it", () 
 });
 
 describe("the askpass script handing git a login", () => {
-  /** git asking the script for what no helper answers, as a command over https does. */
+  /** git asks the script for what no helper answers, as a command over https does. */
   async function fill(question: string, origin: string, config: string[] = []): Promise<SpawnSyncReturns<string>> {
     const dir = path.join(tempDir("tet-askpass-test-"), "askpass");
     const askpass = await ensureAskpass(dir);
@@ -256,7 +256,7 @@ describe("the askpass script handing git a login", () => {
 });
 
 describe("a login for an http remote", () => {
-  /** An http remote refusing every login, which records the ones it was offered. */
+  /** An http remote refusing every login, recording the ones it was offered. */
   async function refusingRemote(): Promise<{ url: string; offered: string[]; close: () => void }> {
     const offered: string[] = [];
     const server = http.createServer((request, response) => {
@@ -279,7 +279,7 @@ describe("a login for an http remote", () => {
     return repo;
   }
 
-  /** The login TET hands git for `url`, through an askpass script of its own. */
+  /** Through an askpass script of its own. */
   const loginFor = (url: string) => ({
     username: "user",
     password: "token",

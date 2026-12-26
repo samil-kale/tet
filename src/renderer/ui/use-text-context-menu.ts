@@ -14,8 +14,8 @@ async function copy(element: TextInput): Promise<void> {
   }
 }
 
-/** Replaces the selection with `text` as typing it would, through the field's own controlled
- *  value; the cursor follows once that re-render settles. */
+/** Replaces the selection with `text` through the field's own controlled value; the cursor follows
+ *  once that re-render settles. */
 function replaceSelection(element: TextInput, onChange: (value: string) => void, text: string): void {
   const [start, end] = selection(element);
   onChange(element.value.slice(0, start) + text + element.value.slice(end));
@@ -34,10 +34,10 @@ async function paste(element: TextInput, onChange: (value: string) => void): Pro
 }
 
 /**
- * The Cut/Copy/Paste/Select All menu a plain text field or textarea opens on a right click, since
+ * The Cut/Copy/Paste/Select All menu a text field or textarea opens on a right click, since
  * Electron shows none of its own. `onChange` is the field's own, so Cut and Paste go through its
- * controlled value exactly as typing would. `onContextMenu` reads the field off `event.target`, so
- * it also works attached above a third-party textarea (`CodeField`) rather than on it directly.
+ * controlled value as typing would. `onContextMenu` reads the field off `event.target`, so it also
+ * works attached above a third-party textarea (`CodeField`).
  */
 export function useTextContextMenu(onChange: (value: string) => void): {
   onContextMenu: (event: React.MouseEvent) => void;
@@ -46,8 +46,8 @@ export function useTextContextMenu(onChange: (value: string) => void): {
   const context = useContextMenu<TextInput>();
   return {
     onContextMenu: (event) => {
-      // `CodeField` attaches this above a third-party textarea, so a right click elsewhere in it
-      // (its padding) is no field to open the menu on.
+      // Attached above a textarea (`CodeField`), a right click elsewhere in it (its padding) is no
+      // field to open the menu on.
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
         context.open(event, event.target);
       }

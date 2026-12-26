@@ -29,9 +29,9 @@ export function loadMonaco(): Promise<Monaco> {
 }
 
 /**
- * Monaco's language configurations (comments, brackets, auto-closing, folding) per `GRAMMARS` entry:
- * shiki only colors, and without these toggle comment, bracket matching and auto-closing do nothing.
- * One import each for esbuild; a grammar monaco has no definition for gets none.
+ * Monaco's language configurations per `GRAMMARS` entry: shiki only colors, and without these
+ * toggle comment, bracket matching and auto-closing do nothing. One import each for esbuild; a
+ * grammar monaco has no definition for gets none.
  */
 const LANGUAGE_CONFIGURATIONS: Record<string, () => Promise<{ conf: languages.LanguageConfiguration }>> = {
   bat: () => import("monaco-editor/languages/definitions/bat/bat.js"),
@@ -79,9 +79,10 @@ const registered = new Set<string>();
 let chromeApplied = false;
 
 /**
- * Wires a language into monaco through shiki. `shikiToMonaco` sees only languages registered at call
- * time, so it re-runs per grammar and redefines the theme each time — `applyChrome` must follow. It
- * runs even for plaintext (`null`): an unknown theme name falls back to monaco's light theme.
+ * Wires a language into monaco through shiki. `shikiToMonaco` sees only languages registered at
+ * call time, so it re-runs per grammar and redefines the theme each time — `applyChrome` must
+ * follow. It runs even for plaintext (`null`): an unknown theme name falls back to monaco's light
+ * theme.
  */
 export async function ensureLanguage(monaco: Monaco, language: string | null): Promise<void> {
   const shiki = await highlighter();
@@ -105,9 +106,9 @@ export async function ensureLanguage(monaco: Monaco, language: string | null): P
 
 /**
  * Shiki's theme as a monaco one. `defineTheme` inherits only from built-in bases, so shiki's rules
- * are rebuilt through `@shikijs/monaco`'s `textmateThemeToMonacoTheme`. The editor surface is
- * patched by `loadTheme` (`diff-highlight.ts`); `buildMonacoColors` adds the chrome shiki lacks.
- * Must resolve before `monaco.editor.create`, or the editor paints once in monaco's own colors.
+ * are rebuilt through `textmateThemeToMonacoTheme`. The editor surface is patched by `loadTheme`
+ * (`diff-highlight.ts`); `buildMonacoColors` adds the chrome shiki lacks. Must resolve before
+ * `monaco.editor.create`, or the editor paints once in monaco's own colors.
  */
 async function applyChrome(monaco: Monaco, shiki: HighlighterCore): Promise<void> {
   const { textmateThemeToMonacoTheme } = await import("@shikijs/monaco");
@@ -118,9 +119,9 @@ async function applyChrome(monaco: Monaco, shiki: HighlighterCore): Promise<void
 }
 
 /**
- * Switches shiki and monaco to theme `id`, once its stylesheet is applied. `setTheme` is global, so
- * open editors follow. `shikiToMonaco` re-runs if it ran before: its token provider knows only the
- * themes loaded then. A monaco not loaded yet picks the theme up on load.
+ * Switches shiki and monaco to theme `id`, once its stylesheet is applied. `setTheme` is global,
+ * so open editors follow. `shikiToMonaco` re-runs if it ran before: its token provider knows only
+ * the themes loaded then. A monaco not loaded yet picks the theme up on load.
  */
 export async function switchEditorTheme(id: string): Promise<void> {
   await switchHighlightTheme(id);
@@ -136,7 +137,7 @@ export async function switchEditorTheme(id: string): Promise<void> {
   chromeApplied = true;
 }
 
-/** The editor tab's options, stripped of suggestions, minimap and the like. See `diffEditorOptions`. */
+/** The editor tab's options, stripped of suggestions, minimap and the like. */
 export function editorOptions(fontFamily: string): Record<string, unknown> {
   return {
     theme: highlightTheme(),
@@ -159,18 +160,16 @@ export function editorOptions(fontFamily: string): Record<string, unknown> {
 }
 
 /**
- * The diff half. Inline or side by side, the whole file or its unchanged regions collapsed, as the
- * user last chose (`applyDiffOptions`, editor-views.ts); side by side stays two columns in a narrow
- * pane too. The overview ruler beside the scrollbar is how changes are found (a click scrolls).
- * Whitespace-only changes never count; hunk boundaries are monaco's (`advanced`), not git's. TET
- * never diffs: it hands monaco two texts. The modified (right-hand) side is the editable one.
- * Inline shows the modified side's line numbers alone, so an unchanged line's number stands once and
- * a deleted line has none (`hideOriginalLineNumbers`, absent from monaco's typings).
+ * The diff half, laid out as the user last chose (`applyDiffOptions`, editor-views.ts); side by side
+ * stays two columns in a narrow pane too. The overview ruler beside the scrollbar is how changes are
+ * found (a click scrolls). Whitespace-only changes never count; hunk boundaries are monaco's
+ * (`advanced`), not git's. The modified (right-hand) side is the editable one. Inline shows the
+ * modified side's line numbers alone, so an unchanged line's number stands once and a deleted line has
+ * none (`hideOriginalLineNumbers`, absent from monaco's typings).
  *
- * Left at default on purpose: `renderGutterMenu` and `renderMarginRevertIcon` (their reverts edit
- * the buffer, a save away from disk, never a git discard); `maxFileSize` (above main's
- * `MAX_EDIT_BYTES`). Defaults below are spelled out: each is a decision the tab rests on, and a default is
- * no promise across upgrades.
+ * Left at default on purpose: `renderGutterMenu` and `renderMarginRevertIcon` (their reverts edit the
+ * buffer, never a git discard); `maxFileSize` (above main's `MAX_EDIT_BYTES`). Defaults below are
+ * spelled out where the tab rests on them, as an upgrade may change one.
  */
 export function diffEditorOptions(): Record<string, unknown> {
   return {

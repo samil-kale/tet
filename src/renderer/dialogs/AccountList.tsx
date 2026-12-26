@@ -37,7 +37,6 @@ function storedAccount(account: ProviderAccount): AccountEntry {
   return { account, draft: { provider: account.provider, host: account.host, token: "" } };
 }
 
-/** The rows of `AccountList` and what is done to them. */
 export interface AccountRows {
   rows: AccountRow[];
   /** The row whose account is shown beside the list: the one picked, else the first. */
@@ -53,9 +52,9 @@ export interface AccountRows {
 
 /**
  * The accounts as the Settings' Accounts tab and Add Repository's Remote tab list them, acting at
- * once: a new account is stored as its host accepts the token, a stored one deleted with its token
- * as it is removed. Either holds the dialog (`onBusy`) until the answer lands beside the row.
- * `onSignedIn` follows a sign-in; a fresh token of a stored account answers with that account.
+ * once: a new account is stored as its host accepts the token, a removed one deleted with its
+ * token. Either holds the dialog (`onBusy`) until the answer lands beside the row. `onSignedIn`
+ * follows a sign-in; a fresh token of a stored account answers with that account.
  */
 export function useAccountRows(onBusy: (busy: boolean) => void, onSignedIn?: (account: ProviderAccount) => void): AccountRows {
   const [rows, setRows] = useState<AccountRow[]>([]);

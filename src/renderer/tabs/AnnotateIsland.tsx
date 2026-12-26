@@ -13,16 +13,13 @@ interface AnnotateIslandProps {
   /** The agent stands on a question: what is typed would land in a list of answers, so nothing is
    *  sent. */
   waiting: boolean;
-  /** The mode has ended: the island slides out. */
   closing: boolean;
-  /** The tab is on screen; hidden while it is not. */
   shown: boolean;
 }
 
 /**
- * The annotate mode's island, hanging from the terminal's bar at its right end, below the bar's own
- * buttons (`AnnotateOverlay` draws it): what marks the selection, what sends the annotations and what
- * cancels the mode (every annotation goes with it).
+ * The annotate mode's island, hanging from the terminal's bar (`AnnotateOverlay` draws it): what
+ * marks the selection, sends the annotations and cancels the mode (every annotation goes with it).
  * Its props hold still while the pointer hovers or the menu opens, which it need not draw for.
  */
 export const AnnotateIsland = memo(function AnnotateIsland({ viewKey, selected, count, waiting, closing, shown }: AnnotateIslandProps) {

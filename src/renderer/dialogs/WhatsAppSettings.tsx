@@ -9,16 +9,16 @@ import { QrCode } from "../ui/QrCode";
 import { useBusy, useReported } from "../ui/use-busy";
 
 interface WhatsAppSettingsProps {
-  /** Linking or unlinking runs: the dialog holds its tabs and Cancel until it is done. */
+  /** Linking or unlinking runs: the dialog holds its tabs and Cancel meanwhile. */
   onBusy: (busy: boolean) => void;
   /** Waiting for WhatsApp, a code or the chats: the dialog's bar runs. */
   onWaiting: (waiting: boolean) => void;
 }
 
 /**
- * Settings' WhatsApp under Contacts: links TET as a device of the user's WhatsApp, as WhatsApp Web is,
- * and unlinks it. Both act at once, as signing in to an account does. Shown unlinked, it asks for a
- * code at once, and leaving it before the phone scanned one stops linking.
+ * Settings' WhatsApp under Contacts: links TET as a device of the user's WhatsApp, as WhatsApp Web
+ * is, and unlinks it, both at once. Shown unlinked, it asks for a code at once, and leaving it before
+ * the phone scanned one stops linking.
  */
 export function WhatsAppSettings({ onBusy, onWaiting }: WhatsAppSettingsProps) {
   const status = useWhatsAppStatus();
@@ -35,7 +35,7 @@ export function WhatsAppSettings({ onBusy, onWaiting }: WhatsAppSettingsProps) {
   };
   const link = (): Promise<void> => act(() => window.tet.whatsapp.link());
 
-  // A code at once wherever nothing is linked; asked again only by the user once one was refused.
+  // Asked again only by the user once a code was refused.
   useEffect(() => {
     if (status?.state === "unlinked" && !busy && error === undefined) {
       void link();

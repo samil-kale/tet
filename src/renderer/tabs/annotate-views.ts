@@ -18,7 +18,7 @@ import {
 /**
  * The annotate mode of agent tabs: what a tab's terminal is marked with, kept outside React as the
  * xterm instances are, and read through `useAnnotate` (editor/editor-views.ts keeps the editor's
- * the same way). A tab is in the mode while it has a session here; ending it drops every mark.
+ * the same way). A tab is in the mode while it has a session here.
  */
 
 /** Where the right click landed. */
@@ -36,7 +36,7 @@ export interface AnnotateSnapshot {
   annotations: readonly Annotation[];
   hover?: AnnotateHover;
   menu?: AnnotateMenu;
-  /** Text is selected: the island's buttons that mark it are on. */
+  /** Text is selected. */
   selected: boolean;
   /** Over the whole terminal, above xterm's scrollable element, which would take the pointer from
    *  anything in `.xterm-screen`: the pills are drawn into it (`AnnotationPills`). */
@@ -44,11 +44,11 @@ export interface AnnotateSnapshot {
   pills: readonly AnnotationPill[];
 }
 
-/** A tab not in the mode — one instance, so it compares equal. */
+/** One instance, so it compares equal. */
 const OFF: AnnotateSnapshot = { active: false, annotations: [], pills: [], selected: false };
 
-/** How soon a text that was looked for in vain is looked for again: the search reads the whole
- *  buffer, and a program that is printing redraws all the time. */
+/** How soon a text looked for in vain is looked for again: the search reads the whole buffer, and a
+ *  printing program redraws all the time. */
 const RELOCATE_INTERVAL_MS = 250;
 
 /** A click moves no more than this and still is no drag. */
@@ -59,10 +59,9 @@ interface Session {
   term: Terminal;
   snapshot: AnnotateSnapshot;
   nextId: number;
-  /** Types text into the tab's prompt (`terminal-views.ts`). */
+  /** Types into the tab's prompt (`terminal-views.ts`). */
   type: (text: string) => void;
-  /** What is selected, as it was when the selection last changed: the text to follow once the program
-   *  redraws. */
+  /** As it was when the selection last changed: the text to follow once the program redraws. */
   selection?: SelectedText;
   /** The mouse reporting a drag took from the program, put back when it ends. */
   suspended?: MouseTracking;
@@ -166,9 +165,9 @@ function annotationUnder(term: Terminal, annotations: readonly Annotation[], eve
 }
 
 /**
- * A selection follows its text as an annotation does: one whose text moved, as a program's does
- * when it scrolls or grows its input, is made again where the text went; one whose text is gone is
- * dropped, for it would mark whatever stands in its place now.
+ * A selection follows its text as an annotation does: one whose text moved is made again where the
+ * text went; one whose text is gone is dropped, for it would mark whatever stands in its place
+ * now.
  */
 function followSelection(session: Session): void {
   const { term, selection } = session;
@@ -189,10 +188,9 @@ function followSelection(session: Session): void {
 }
 
 /**
- * An annotation follows its text: one whose text left its rows is looked for in the buffer. A text
- * that moved by a few rows, as a scrolling program's does, is found at once; one not found is not
- * looked for again before `RELOCATE_INTERVAL_MS` have passed (a draw comes then), shows no more and
- * stays in the list.
+ * An annotation follows its text: one whose text left its rows is looked for in the buffer. One
+ * not found is not looked for again before `RELOCATE_INTERVAL_MS` have passed (a draw comes then),
+ * shows no more and stays in the list.
  */
 function settle(session: Session): void {
   followSelection(session);
@@ -250,10 +248,9 @@ function clearMarks(session: Session): void {
 }
 
 /**
- * One element per row of each annotation, and where its pill goes (`AnnotationPills` draws it, with its
- * buttons). Not terminal.registerDecoration(): xterm hides decorations on the alternate screen,
- * where an agent's TUI runs (`links/link-provider.ts`). Redrawn whenever the screen changes; an
- * annotation whose text left its place shows no more, and stays in the list.
+ * One element per row of each annotation, and where its pill goes (`AnnotationPills` draws it). Not
+ * terminal.registerDecoration(): xterm hides decorations on the alternate screen, where an agent's TUI
+ * runs (`links/link-provider.ts`). Redrawn whenever the screen changes.
  */
 function draw(session: Session): void {
   settle(session);
@@ -308,10 +305,10 @@ function draw(session: Session): void {
 
 /**
  * Puts the tab's terminal in the mode. Where a TUI has the mouse, xterm does not select, so a drag
- * is taken from it: the press is held back, and once the pointer has moved the reporting goes off in
- * xterm alone (the pty is told nothing) and the press is made again, which xterm then selects by;
- * the reporting comes back with the release. A press that does not move is a click: it is the
- * program's, made again for it after the release. The wheel is never touched.
+ * is taken from it: the press is held back, and once the pointer has moved the reporting goes off
+ * in xterm alone (the pty is told nothing) and the press is made again, which xterm then selects
+ * by. A press that does not move is a click: it is the program's, made again for it after the
+ * release. The wheel is never touched.
  */
 export function startAnnotating(key: string, term: Terminal, type: (text: string) => void): void {
   const element = term.element;
@@ -349,7 +346,7 @@ export function startAnnotating(key: string, term: Terminal, type: (text: string
     session.stops.push(() => element.removeEventListener(type, listener, capture));
   };
 
-  /** A click on a comment asks for its edit, and is no one else's. */
+  /** A click on a comment asks for its edit, and never reaches the program. */
   const editsComment = (event: MouseEvent): boolean => {
     const clicked = annotationUnder(term, session.snapshot.annotations, event);
     if (clicked?.kind !== "comment") {
@@ -359,7 +356,7 @@ export function startAnnotating(key: string, term: Terminal, type: (text: string
     return true;
   };
 
-  // The left press that a program with the mouse is not given yet, until it is a click or a drag:
+  // The left press held back from a program with the mouse, until it is a click or a drag:
   // `pending`, then `starting` while xterm is switched to selecting, then `selecting`.
   let press: { target: EventTarget | null; x: number; y: number; detail: number; phase: "pending" | "starting" | "selecting" } | undefined;
   // Our own presses, which the listeners below let through.
@@ -402,7 +399,7 @@ export function startAnnotating(key: string, term: Terminal, type: (text: string
     // Without the reporting xterm turns the wheel on an alternate screen into arrow keys.
     term.attachCustomWheelEventHandler(() => term.buffer.active.type !== "alternate");
     term.write(MOUSE_TRACKING_OFF, () => {
-      // A release before xterm was switched has ended the press already.
+      // A release before xterm was switched has already ended the press.
       if (press === held) {
         held.phase = "selecting";
         remake("mousedown", held);
@@ -442,7 +439,7 @@ export function startAnnotating(key: string, term: Terminal, type: (text: string
       if (selected !== session.snapshot.selected) {
         change(session, { selected });
       }
-      // The program has the mouse again once the selection is gone: a click, or a mark made of it.
+      // The program gets the mouse back once the selection is gone.
       if (!press && !selected) {
         restoreTracking(session);
       }
@@ -513,8 +510,7 @@ export function startAnnotating(key: string, term: Terminal, type: (text: string
     }
   });
   on("mouseleave", () => clearHover(session));
-  // Before the container's own listener (terminal-views.ts), which copies or pastes: here the right
-  // button opens the mode's menu.
+  // Before the container's own listener (terminal-views.ts), which copies or pastes.
   on("contextmenu", (event) => {
     event.preventDefault();
     event.stopPropagation();
@@ -536,7 +532,6 @@ export function startAnnotating(key: string, term: Terminal, type: (text: string
   notify(key);
 }
 
-/** The program has the mouse again, after a drag took it. */
 function restoreTracking(session: Session): void {
   if (session.suspended !== undefined) {
     session.term.write(mouseTrackingOn(session.suspended));
@@ -584,8 +579,8 @@ export function dropAnnotating(key: string): void {
   end(key);
 }
 
-/** What the selection covers, read before a question for the mark made after it: the program may
- *  have switched screens meanwhile. */
+/** What the selection covers, read before the mark's question: the program may switch screens
+ *  meanwhile. */
 type SelectedText = Pick<Annotation, "range" | "text" | "buffer">;
 
 function selectionOf(term: Terminal): SelectedText | undefined {
@@ -599,7 +594,6 @@ function selectionOf(term: Terminal): SelectedText | undefined {
   return text === "" ? undefined : { range, text, buffer: term.buffer.active.type };
 }
 
-/** Marks what is selected. */
 export function markSelection(key: string, kind: AnnotationKind): void {
   const session = sessions.get(key);
   const selected = session && selectionOf(session.term);
@@ -622,7 +616,7 @@ function addAnnotation(session: Session, kind: AnnotationKind, selected: Selecte
   const annotation: Annotation = { ...selected, id: session.nextId++, kind, comment };
   session.term.clearSelection();
   change(session, { annotations: [...session.snapshot.annotations, annotation] });
-  // Back to the terminal, whichever button, menu or dialog it was made from: Enter is read there.
+  // Whichever button, menu or dialog it was made from: Enter is read there.
   session.term.focus();
 }
 

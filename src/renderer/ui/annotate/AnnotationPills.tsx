@@ -6,17 +6,17 @@ import type { AnnotateHover, AnnotationPill } from "./annotation";
 
 interface AnnotationPillsProps {
   pills: readonly AnnotationPill[];
-  /** Where they are drawn: over the marked text's view. */
+  /** The marked text's view, which they are drawn over. */
   layer: HTMLElement;
   /** The pointer came onto a pill, or left it. */
   onHover: (hover: AnnotateHover | undefined) => void;
   onRemove: (annotationId: number) => void;
-  /** A click on a pill, where a click on the text itself is not the annotation's. */
+  /** For where a click on the text itself is not the annotation's. */
   onEdit?: (annotationId: number) => void;
 }
 
 /** The annotations' pills, each right after its text, with its number and what removes it; the one
- *  under the pointer is the hover the popup shows (`AnnotatePopup`). The same pills stay the same
+ *  under the pointer is the hover the popup shows (`AnnotatePopup`). Unmoved pills stay the same
  *  list (`samePills`), so a hover or the menu does not draw them again. */
 export const AnnotationPills = memo(function AnnotationPills({ pills, layer, onHover, onRemove, onEdit }: AnnotationPillsProps) {
   return createPortal(

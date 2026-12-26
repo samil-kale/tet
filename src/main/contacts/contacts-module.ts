@@ -30,12 +30,12 @@ import { whatsappConnection } from "./whatsapp-connection";
 import { phoneJidOf } from "./whatsapp-normalize";
 
 /**
- * The contacts and the channels they write on, served in the contacts process (contacts-host.ts):
- * the store (contact-store.ts), the WhatsApp account's connection (whatsapp-connection.ts) and the
- * mail account's (mail-connection.ts). `open` names its folder before any other call. Nothing is sent
- * but what the user writes (`send`) and reacts with (`react`): no read receipt, no presence, nor is a mail marked seen.
- * `makeSocket`, `makeClient` and `makeTransport` stand in for Baileys', ImapFlow and nodemailer in the
- * tests.
+ * The contacts and the channels they write on, served in the contacts process (contacts-host.ts): the
+ * store (contact-store.ts), the WhatsApp account's connection (whatsapp-connection.ts) and the mail
+ * account's (mail-connection.ts). `open` names its folder before any other call. Nothing is sent but
+ * what the user writes (`send`) and reacts with (`react`), a mail to the contact alone, never their Cc:
+ * no read receipt, no presence, nor is a mail marked seen. `makeSocket`, `makeClient` and `makeTransport` stand in for Baileys', ImapFlow and
+ * nodemailer in the tests.
  */
 export function contactsModule(
   emit: (event: HostEvent) => void,
@@ -83,7 +83,7 @@ export function contactsModule(
   /** Where a note's file is kept, as a mail's attachment is. */
   const noteFile = (noteId: string, attachment: MailAttachment): string => attachmentFile(storeOf().noteDir(noteId), attachment);
 
-  /** A kept message's media, or a mail's attachment by its `part`, fetched to a file. */
+  /** `part` names a mail's attachment. */
   const fetchOf = (addressId: number, message: StoredMessage, part: string | undefined): Promise<FetchedMedia> =>
     message.channel === "whatsapp" ? whatsapp.fetchMedia(addressId, message) : mail.fetchAttachment(addressId, message, part ?? "");
 
@@ -110,7 +110,7 @@ export function contactsModule(
       : `${contactName(storeOf().contact(storeOf().ownerOf(known)))} has this ${typed.channel === "mail" ? "address" : "number"} already.`;
   };
 
-  /** A change the user made written at once; a contact they touched has its older mails read, and
+  /** Writes a change the user made at once; a contact they touched has its older mails read, and
    *  one now in a project its recent media fetched. */
   const changed = (): void => {
     storeOf().flush();
@@ -119,7 +119,7 @@ export function contactsModule(
   };
 
   return {
-    /** Names the folder the contacts are kept in; they are read from there. */
+    /** Names the folder the contacts are kept in, and reads them from there. */
     open(folder: string): void {
       if (dir === folder) {
         return;
@@ -145,8 +145,9 @@ export function contactsModule(
     mailWipe: (): Promise<void> => mail.wipe(),
     mailSetNewSenderDays: (days: number): void => mail.setNewSenderDays(days),
 
-    /** Closes both connections at once, their logins kept, writes what is pending and closes the database: each close is
-     *  bounded, so this answers within the quit's wait for it (main.ts's `QUIT_TEARDOWN_TIMEOUT_MS`). */
+    /** Closes both connections at once, their logins kept, writes what is pending and closes the
+     *  database. Each close is bounded, so this answers within the quit's wait for it (main.ts's
+     *  `QUIT_TEARDOWN_TIMEOUT_MS`). */
     async disconnect(): Promise<void> {
       await Promise.all([whatsapp.disconnect(), mail.disconnect()]);
       store?.close();
@@ -155,7 +156,7 @@ export function contactsModule(
 
     contacts: (): Contact[] => storeOf().contacts(),
 
-    /** The contact with the id; undefined for one not kept. */
+    /** Undefined for one not kept. */
     contact: (contactId: number): Contact | undefined => storeOf().find(contactId),
 
     messages: (contactId: number, before: MessageCursor | undefined, limit: number, channel?: Channel): ContactMessages =>
@@ -186,9 +187,9 @@ export function contactsModule(
     },
 
     /**
-     * A contact the user created (`ContactStore.create`), its mail address and WhatsApp number checked
-     * already, "" for none, the number as its digits. Refused at the field whose address another
-     * contact has.
+     * A contact the user created (`ContactStore.create`), its mail address and WhatsApp number
+     * checked already, "" for none, the number as its digits. Refused at the field whose address
+     * another contact has.
      */
     async createContact(contact: NewContact): Promise<ContactCreated> {
       const addresses: TypedAddress[] = [];
@@ -210,7 +211,7 @@ export function contactsModule(
       return { ok: true, contactId };
     },
 
-    /** The contact as the user edited it (`ContactStore.edit`), its addresses checked already, a number
+    /** The contact as the user edited it (`ContactStore.saveEdit`), its addresses checked already, a number
      *  as its digits. Refused at the address a contact has already, nothing changed then. */
     async saveContactEdit(contactId: number, { addresses, ...change }: ContactEdit): Promise<ContactEdited> {
       const edits = await Promise.all(addresses.map(async ({ id, channel, text }) => ({ over: id, typed: await typedOf(channel, text) })));
@@ -284,7 +285,7 @@ export function contactsModule(
       return id;
     },
 
-    /** The note's text as the user edited it, its files left. */
+    /** Its files are left. */
     editNote(contactId: number, noteId: string, text: string): void {
       const typed = text.trim();
       if (typed === "" && foundNote(contactId, noteId).attachments.length === 0) {
@@ -315,8 +316,8 @@ export function contactsModule(
       storeOf().flush();
     },
 
-    /** A WhatsApp message's media, or a mail's attachment by its `part`, fetched to a file; a note's file
-     *  by its `part`, which is kept. */
+    /** A WhatsApp message's media, or a mail's attachment by its `part`, fetched to a file; a note's
+     *  file by its `part`, already kept. */
     async fetchMedia(contactId: number, messageId: string, part?: string): Promise<FetchedMedia> {
       if (isNoteId(messageId)) {
         const attachment = foundNote(contactId, messageId).attachments.find((entry) => entry.part === part);
@@ -330,8 +331,8 @@ export function contactsModule(
       return fetchOf(addressId, message, part);
     },
 
-    /** What an agent is handed of a message: the contact and the messages it is read with. Its files,
-     *  slow to fetch, are asked for apart (`agentFiles`). */
+    /** The contact and the messages an agent reads the message with. Its files, slow to fetch, are
+     *  asked for apart (`agentFiles`). */
     agentMessage(contactId: number, messageId: string): AgentMessage {
       if (isNoteId(messageId)) {
         return { channel: "note", contact: storeOf().contact(contactId), messages: [foundNote(contactId, messageId)] };
@@ -371,5 +372,4 @@ export function contactsModule(
   };
 }
 
-/** What the contacts process serves. */
 export type ContactsModule = ReturnType<typeof contactsModule>;

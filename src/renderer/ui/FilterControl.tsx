@@ -4,12 +4,12 @@ import { IconButton } from "./IconButton";
 import { ChevronIcon, CloseIcon } from "./icons";
 import { PickMenu } from "./PickMenu";
 
-/** The widest a filter's list gets, in px: longer names end in an ellipsis. */
+/** The widest a filter's list gets, in px: longer names fade out. */
 const FILTER_MENU_MAX_WIDTH = 300;
 
 interface FilterControlProps {
   title: string;
-  /** What it stands at, as shown after the title; undefined narrows nothing. */
+  /** Shown after the title; undefined narrows nothing. */
   value: string | undefined;
   options: TrackedOption[];
   isPicked: (option: string) => boolean;
@@ -47,8 +47,8 @@ export function FilterControl({ title, value, options, isPicked, onPick, onClear
   );
 }
 
-/** The state a section narrows to, or none: `states` by the names its list shows. Titled State, or
- *  `title` where it narrows to another such one, as a contact's channel. */
+/** The state a section narrows to, or none: `states` by the names its list shows. `title` where it
+ *  narrows to another such one, as a contact's channel. */
 export function StateFilter<S extends string>({
   title = "State",
   states,
@@ -98,7 +98,7 @@ export function PersonFilter({
   );
 }
 
-/** The labels a section narrows to, every one carried; none narrows nothing. */
+/** The labels a section narrows to, every one carried; [] narrows nothing. */
 export function LabelFilter({ labels, options, onChange }: { labels: string[]; options: string[]; onChange: (labels: string[]) => void }) {
   return (
     <FilterControl

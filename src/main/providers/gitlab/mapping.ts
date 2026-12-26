@@ -20,7 +20,7 @@ export interface GitLabUser {
   username: string;
 }
 
-/** An issue as GraphQL says it; only one read alone has its description. */
+/** Only an issue read alone has its description. */
 export interface GitLabIssue {
   iid: string;
   title: string;
@@ -34,7 +34,7 @@ export interface GitLabIssue {
   description?: string | null;
 }
 
-/** An iteration as GraphQL says it; `title` is null for one named by its dates alone. */
+/** `title` is null for one named by its dates alone. */
 export interface GitLabIteration {
   id: string;
   title: string | null;
@@ -43,7 +43,6 @@ export interface GitLabIteration {
   iterationCadence: { title: string };
 }
 
-/** The work item a parent is, as the parent field names it. */
 export interface GitLabParent {
   iid: string;
   title: string;
@@ -51,7 +50,7 @@ export interface GitLabParent {
   namespace: { fullPath: string };
 }
 
-/** A booking of time as GraphQL says it; `timeSpent` is in seconds, negative for time taken off. */
+/** A booking of time; `timeSpent` is in seconds, negative for time taken off. */
 export interface GitLabTimelog {
   id: string;
   timeSpent: number;
@@ -61,8 +60,8 @@ export interface GitLabTimelog {
   userPermissions: { adminTimelog: boolean };
 }
 
-/** One of a work item's widgets as GraphQL says it: `type` names it, and it holds what its own
- *  fragment of `WIDGETS` or `EXTRA_WIDGETS` selected, the rest left out. */
+/** One of a work item's widgets, named by `type`: it holds only what its own fragment of `WIDGETS`
+ *  or `EXTRA_WIDGETS` selected. */
 export interface GitLabWidget {
   type: string;
   assignees?: { nodes: GitLabUser[] };
@@ -80,13 +79,13 @@ export interface GitLabWidget {
   participants?: { nodes: GitLabUser[] };
 }
 
-/** An issue as the work item it also is: what its type and plan give it beside its text. */
+/** An issue as the work item it also is. */
 export interface GitLabWorkItem {
   confidential: boolean;
   widgets: GitLabWidget[];
 }
 
-/** A note as GraphQL says it; `author` is null for a deleted account. */
+/** `author` is null for a deleted account. */
 export interface GitLabNote {
   id: string;
   /** What GitLab wrote itself (a label added, an assignee changed), not a comment. */
@@ -97,7 +96,7 @@ export interface GitLabNote {
   createdAt: string;
   author: GitLabUser | null;
   /** A merge request's alone (`MERGE_REQUEST_NOTE_PAGE`): where on its changes it was written, null
-   *  for one that was not, and the discussion it is in. */
+   *  for one that was not, and its discussion. */
   position?: { filePath: string; newLine: number | null; oldLine: number | null } | null;
   discussion?: { id: string; resolved: boolean } | null;
 }
@@ -108,7 +107,7 @@ export interface GitLabResourceEvent {
   created_at: string;
 }
 
-/** What it says of a label or milestone since deleted is null. */
+/** Null for a label or milestone since deleted. */
 export interface GitLabLabelEvent extends GitLabResourceEvent {
   action: string;
   label: { name: string } | null;
@@ -123,7 +122,6 @@ export interface GitLabStateEvent extends GitLabResourceEvent {
   state: string;
 }
 
-/** What of a change `updateIssue` sets, in GitLab's words. */
 export function toIssueInput(path: string, number: number, { title, description, state }: TrackedChange): object {
   return {
     projectPath: path,
@@ -134,21 +132,20 @@ export function toIssueInput(path: string, number: number, { title, description,
   };
 }
 
-/** An iteration as its field shows and lists it: its cadence, then its title or, as most have none,
- *  its dates. */
+/** An iteration as its field shows it: its cadence, then its title or, as most have none, its
+ *  dates. */
 export function iterationName(iteration: GitLabIteration): string {
   const dates = [iteration.startDate, iteration.dueDate].map((date) => date?.slice(0, 10) ?? "").join(" – ");
   return `${iteration.iterationCadence.title}: ${iteration.title ?? dates}`;
 }
 
-/** A parent as its field shows and lists it: its title and where it is, since an iid is only unique
- *  in its namespace; an epic's is marked as GitLab marks one, `&`. */
+/** A parent as its field shows it: its title and where it is, since an iid is only unique in its
+ *  namespace; an epic's is marked `&`, as GitLab does. */
 export function parentName(parent: GitLabParent): string {
   return `${parent.title} (${parent.namespace.fullPath}${parent.workItemType.name === "Epic" ? "&" : "#"}${parent.iid})`;
 }
 
-/** What a duration is counted in, longest first, by GitLab's calendar: 8 hours a day, 5 days a week,
- *  4 weeks a month. */
+/** Longest first, by GitLab's calendar: 8 hours a day, 5 days a week, 4 weeks a month. */
 export const DURATION_UNITS: [unit: string, seconds: number][] = [
   ["mo", 4 * 5 * 8 * 3600],
   ["w", 5 * 8 * 3600],
@@ -157,7 +154,7 @@ export const DURATION_UNITS: [unit: string, seconds: number][] = [
   ["m", 60],
 ];
 
-/** A duration in seconds as GitLab words one, "1h 30m"; a minute is its smallest. */
+/** Seconds as GitLab words a duration, "1h 30m"; a minute is its smallest unit. */
 export function durationText(seconds: number): string {
   let rest = Math.abs(seconds);
   const parts: string[] = [];
@@ -172,7 +169,7 @@ export function durationText(seconds: number): string {
   return seconds < 0 ? `-${text}` : text;
 }
 
-/** The bookings of time a work item has, newest first. */
+/** Newest first. */
 export function toTimeLogs(logs: GitLabTimelog[]): IssueTimeLog[] {
   return [...logs]
     .sort((a, b) => (b.spentAt ?? "").localeCompare(a.spentAt ?? ""))
@@ -186,16 +183,16 @@ export function toTimeLogs(logs: GitLabTimelog[]): IssueTimeLog[] {
     }));
 }
 
-/** What `health status` is called, by GitLab's name for it. */
+/** Health statuses, by GitLab's name for each. */
 export const HEALTH_STATUSES: NamedId[] = [
   { id: "onTrack", name: "On track" },
   { id: "needsAttention", name: "Needs attention" },
   { id: "atRisk", name: "At risk" },
 ];
 
-/** The fields of the widget of a work item of `type`, none where it has no such widget, or where what
- *  its field holds (`read`) was not read: a query answers every widget by its type, but those of a
- *  plan the instance lacks without their data. */
+/** The fields of a work item's widget of `type`; none where it has no such widget or its data
+ *  (`read`) is missing: a query answers every widget by its type, but those of a plan the instance
+ *  lacks without their data. */
 export function fromWidget(
   type: string,
   read: keyof GitLabWidget,
@@ -207,7 +204,7 @@ export function fromWidget(
   };
 }
 
-/** Where each field comes from, in the order GitLab's own sidebar lists them. */
+/** The source of each field, in the order of GitLab's own sidebar. */
 export const FIELD_SOURCES: ((item: GitLabWorkItem) => TrackedField[])[] = [
   fromWidget("STATUS", "status", (widget) => [
     pickField("status", "Status", widget.status ? [widget.status.name] : [], { shown: "labels" }),
@@ -266,14 +263,13 @@ export const FIELD_SOURCES: ((item: GitLabWorkItem) => TrackedField[])[] = [
   ]),
 ];
 
-/** The fields a work item has, as the tab lists them: one for what a widget holds, only where the
- *  item's type and the plan give it the widget. */
+/** A field shows only where the item's type and the plan give it the widget. */
 export function toFields(item: GitLabWorkItem): TrackedField[] {
   return FIELD_SOURCES.flatMap((source) => source(item));
 }
 
-/** `avatars` stays empty: a private instance serves a user's uploaded picture only to a signed-in
- *  browser session, never to a token, so a user is shown by the first letters of the login. */
+/** `avatars` stays empty: a private instance serves an uploaded picture only to a signed-in browser
+ *  session, never to a token. */
 export function toIssue(entry: GitLabIssue): Issue {
   return {
     number: Number(entry.iid),
@@ -289,20 +285,19 @@ export function toIssue(entry: GitLabIssue): Issue {
   };
 }
 
-/** Who wrote a note; a deleted account is ghost. */
+/** A deleted account is ghost. */
 export function authorOf(note: GitLabNote): string {
   return note.author?.username ?? "ghost";
 }
 
-/** The comments among an issue's or merge request's notes. */
 export function toComments(entries: GitLabNote[]): TrackedComment[] {
   return entries
     .filter((entry) => !entry.system)
     .map((entry) => ({ id: entry.id, author: authorOf(entry), createdAt: entry.createdAt, body: entry.body, internal: entry.internal }));
 }
 
-/** A merge request's discussions on its changes, from its notes: every comment of a discussion one of
- *  whose notes was written on them, what GitLab noted itself left out. */
+/** A merge request's discussions on its changes: every comment of a discussion with a note written on
+ *  them, GitLab's own notes left out. */
 export function toReviewThreads(entries: GitLabNote[]): ReviewThread[] {
   const threads = new Map<string, ReviewThread>();
   for (const { position, discussion } of entries) {
@@ -322,8 +317,8 @@ export function toReviewThreads(entries: GitLabNote[]): ReviewThread[] {
 
 export const ESCAPED: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
 
-/** A title change has no record of its own and no field saying so, so its system note's words are
- *  matched: rendered, its titles escaped and their changes in spans, or Markdown with inline diff marks. */
+/** A title change has no record and no field of its own, so its system note's words are matched:
+ *  rendered, its titles escaped and their changes in spans, or Markdown with inline diff marks. */
 export const TITLE_NOTES: { note: RegExp; title: (marked: string) => string }[] = [
   {
     note: /^<p>changed title from <code class="idiff">(.*)<\/code> to <code class="idiff">(.*)<\/code><\/p>$/s,
@@ -335,7 +330,7 @@ export const TITLE_NOTES: { note: RegExp; title: (marked: string) => string }[] 
   },
 ];
 
-/** What a system note says happened, in its own words where it says no more than that. */
+/** What a system note says happened, in its own words where it is no title change. */
 export function fromSystemNote(body: string): { kind: "renamed"; from: string; to: string } | { kind: "text"; text: string } {
   for (const { note, title } of TITLE_NOTES) {
     const match = note.exec(body);
@@ -346,8 +341,8 @@ export function fromSystemNote(body: string): { kind: "renamed"; from: string; t
   return { kind: "text", text: body };
 }
 
-/** An issue's or merge request's events, from where GitLab keeps each kind: a change of labels, state
- *  or milestone has its own record, and what else it did only its system notes tell, in its own words. */
+/** An issue's or merge request's events: a change of labels, state or milestone has its own record,
+ *  anything else only its system note, in its own words. */
 export function toEvents(
   notes: GitLabNote[],
   labels: GitLabLabelEvent[],
@@ -385,7 +380,7 @@ export interface GitLabMergeRequest {
   sourceProject: { fullPath: string } | null;
 }
 
-/** The one from `path`'s own branch among those of a branch of that name, a fork's left out. */
+/** The one from `path`'s own branch, forks' of the same branch name left out. */
 export function ownMergeRequest(found: GitLabMergeRequest[], path: string): ChangeRequest | undefined {
   const own = found.find((entry) => fromOwnProject(entry, path));
   return own && { number: Number(own.iid), url: own.webUrl };
@@ -400,7 +395,6 @@ export interface GitLabMergeRequestRow extends GitLabIssue {
   headPipeline: { status: string } | null;
 }
 
-/** A job of a merge request's head pipeline (`MERGE_REQUEST_QUERY`). */
 export interface GitLabJob {
   name: string;
   status: string;
@@ -408,7 +402,6 @@ export interface GitLabJob {
   detailedStatus: { detailsPath: string | null } | null;
 }
 
-/** A merge request as its tab reads it (`MERGE_REQUEST_QUERY`). */
 export interface GitLabMergeRequestDetail extends GitLabMergeRequestRow {
   description: string | null;
   sourceBranch: string;
@@ -429,7 +422,7 @@ export interface GitLabMergeRequestDetail extends GitLabMergeRequestRow {
   notes: GraphqlPage<GitLabNote>;
 }
 
-/** How a pipeline stands, in TET's words; undefined for one that neither runs nor ended passed or failed. */
+/** Undefined for one that neither runs nor ended passed or failed. */
 export function pipelineChecks(pipeline: { status: string } | null | undefined): ChecksState | undefined {
   switch (pipeline?.status ?? "") {
     case "SUCCESS":
@@ -450,7 +443,7 @@ export function pipelineChecks(pipeline: { status: string } | null | undefined):
   }
 }
 
-/** How a job stands; one that is not run (manual, skipped, canceled) does not count. */
+/** A job that is not run (manual, skipped, canceled) does not count. */
 export const JOB_STATES: Record<string, ChangeRequestCheck["state"] | undefined> = {
   SUCCESS: "passed",
   FAILED: "failed",
@@ -459,7 +452,7 @@ export const JOB_STATES: Record<string, ChangeRequestCheck["state"] | undefined>
   CANCELED: "skipped",
 };
 
-/** The jobs of a pipeline as checks, one with a state of none of those of `JOB_STATES` still to run. */
+/** A pipeline's jobs as checks; a state not in `JOB_STATES` is still to run. */
 export function jobChecksOf(host: string, jobs: GitLabJob[]): ChangeRequestCheck[] {
   return jobs.map((job) => ({
     name: job.name,
@@ -469,8 +462,8 @@ export function jobChecksOf(host: string, jobs: GitLabJob[]): ChangeRequestCheck
   }));
 }
 
-/** What keeps a merge request from merging, per `detailedMergeStatus`, beside what its checks, approvals and
- *  conflicts say themselves; the statuses left out are those. */
+/** What keeps a merge request from merging, per `detailedMergeStatus`; the statuses left out are those
+ *  its checks, approvals and conflicts say themselves. */
 export const MERGE_BLOCKERS: Record<string, string | undefined> = {
   BLOCKED_STATUS: "Blocked by another merge request",
   BROKEN_STATUS: "Cannot be merged",
@@ -484,7 +477,8 @@ export const MERGE_BLOCKERS: Record<string, string | undefined> = {
   STATUS_CHECKS_MUST_PASS: "Status checks must pass",
 };
 
-/** Who approved, then who is asked for a review and has not; GitLab tells of no request for changes per person. */
+/** Who approved, then who is asked for a review and has not; GitLab tells of no request for changes per
+ *  person. */
 export function reviewersOf(found: Pick<GitLabMergeRequestDetail, "approvedBy" | "reviewers">): ChangeRequestReviewer[] {
   const approved = (found.approvedBy?.nodes ?? []).map((user) => user.username);
   return [
@@ -517,7 +511,6 @@ export function toChangeRequestRow(entry: GitLabMergeRequestRow): ChangeRequestR
   };
 }
 
-/** The fields a merge request has (`changeRequestFields`). */
 export function toMergeRequestFields(found: GitLabMergeRequestDetail, closes: { iid: number; title: string }[]): TrackedField[] {
   return changeRequestFields({
     reviewers: found.reviewers.nodes.map((user) => user.username),

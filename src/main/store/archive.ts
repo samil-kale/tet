@@ -4,7 +4,7 @@ import type { ProjectRef } from "../../shared/types/project";
 import { isRecord, logFailure, readJson, writeJson } from "../util/json-file";
 import { archiveFile, entryKeyOf } from "./project-dirs";
 
-/** The file as stored: session ids per repository or worktree, anything else dropped. */
+/** Session ids per repository or worktree, anything else in the file dropped. */
 function read(dataRoot: string, projectId: string): Record<string, string[]> {
   const parsed = readJson(archiveFile(dataRoot, projectId));
   const stored: Record<string, string[]> = {};
@@ -18,8 +18,7 @@ function read(dataRoot: string, projectId: string): Record<string, string[]> {
   return stored;
 }
 
-/** Writes the file without its empty entries, and removes it once none is left. Throws when it
- *  cannot. */
+/** Drops empty entries, and removes the file once none is left. Throws when it cannot. */
 function write(dataRoot: string, projectId: string, stored: Record<string, string[]>): void {
   const file = archiveFile(dataRoot, projectId);
   const kept = Object.fromEntries(Object.entries(stored).filter(([, ids]) => ids.length > 0));
@@ -31,15 +30,14 @@ function write(dataRoot: string, projectId: string, stored: Record<string, strin
   writeJson(file, kept);
 }
 
-/** The sessions kept archived in the repository or worktree, in the Archive lane's own order
- *  (newest archived, or dragged, first): kept by the agent, shown by TET as an archived tab until
- *  reopened or deleted. One no agent lists stays: it may lie in another home of its agent. */
+/** The archived sessions of the repository or worktree, in the Archive lane's order (newest
+ *  archived, or dragged, first). One no agent lists stays: it may lie in another home of its agent. */
 export function archivedIds(dataRoot: string, ref: ProjectRef): string[] {
   return read(dataRoot, ref.projectId)[entryKeyOf(ref)] ?? [];
 }
 
-/** Keeps one session archived, placed on top as the newest, or releases it. Throws when the file
- *  cannot be written, nothing changed. */
+/** Archives one session, placed on top, or releases it. Throws when the file cannot be written,
+ *  nothing changed. */
 export function setArchived(dataRoot: string, ref: ProjectRef, sessionId: string, archived: boolean): void {
   const stored = read(dataRoot, ref.projectId);
   const key = entryKeyOf(ref);
@@ -51,9 +49,9 @@ export function setArchived(dataRoot: string, ref: ProjectRef, sessionId: string
   write(dataRoot, ref.projectId, { ...stored, [key]: next });
 }
 
-/** A drag in the Archive lane: `order` becomes the stored order, any id no longer archived
- *  dropped, the ones the lane does not show behind it. Throws when the file cannot be written,
- *  nothing changed. */
+/** A drag in the Archive lane: `order` becomes the stored order, without ids no longer archived,
+ *  the ones the lane does not show behind it. Throws when the file cannot be written, nothing
+ *  changed. */
 export function setArchivedOrder(dataRoot: string, ref: ProjectRef, order: string[]): void {
   const stored = read(dataRoot, ref.projectId);
   const key = entryKeyOf(ref);

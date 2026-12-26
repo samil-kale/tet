@@ -1,12 +1,12 @@
 import { PLATFORM } from "../util/host-platform";
 import { onDisk } from "../util/path-inside";
 
-/** Where a generated hook command will actually run — on this host, or inside an sbx sandbox. The
+/** Where a generated hook command will actually run: on this host, or inside an sbx sandbox. The
  *  command is the same on both; a sandboxed `tet-ctl` reaches the host through TET_CONTROL_HOST. */
 export interface HookTarget {
   /** The host's (Platform.posixShell), or true: a sandbox is always Linux. */
   posix: boolean;
-  /** A host path exactly as this target's own shell will see it — identity outside a sandbox. */
+  /** A host path exactly as this target's own shell will see it; identity outside a sandbox. */
   embed(hostPath: string): string;
 }
 

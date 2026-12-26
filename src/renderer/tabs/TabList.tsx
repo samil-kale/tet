@@ -20,20 +20,20 @@ import { reorder, useDragReorder } from "../ui/drag-reorder";
 import type { ProjectRef } from "../../shared/types/project";
 import type { ResolvedRef } from "../resolved-ref";
 
-/** The drag that reorders the list. Beside it a row carries `TAB_DRAG_TYPE`, which the panes take. */
+/** Reorders the list. Beside it a row carries `TAB_DRAG_TYPE`, which the panes take. */
 const ROW_DRAG_TYPE = "application/x-tet-tab-row";
 
 interface TabListProps {
   /** The active repository or worktree. */
   resolved: ResolvedRef;
-  /** Its tabs, listed in the layout's order. */
+  /** In the layout's order. */
   tabs: PaneTab[];
   layout: ProjectLayout;
   agents: AgentInfo[];
   /** One of its tabs starting, or its sessions being listed. */
   busy: boolean;
-  /** Tabs whose finished turn is not yet seen, and those stopped on an unanswered question — App
-   *  decides, this draws. */
+  /** Tabs whose finished turn is not yet seen, and those stopped on an unanswered question; App
+   *  decides. */
   finishedTabIds: string[];
   waitingTabIds: string[];
   /** Shows a tab where it lies, or in `paneId`. By `refKey`, as the callbacks below. */
@@ -47,10 +47,10 @@ interface TabListProps {
 }
 
 /**
- * The tabs of the active repository or worktree, whichever pane they lie in: terminals and editors
- * in one order, a session's framed with those of what it is linked to (`groupTabs`). A click shows one
- * in its pane; dragged onto a pane or a snap zone it moves there (`TabArea`), within the list its group is
- * reordered by the first tab, disabled while filtering. Keyed by repository or worktree by the app.
+ * The tabs of the active repository or worktree, whichever pane they lie in: terminals and editors in
+ * one order, a session's framed with those of what it is linked to (`groupTabs`). A click shows one in
+ * its pane; dragged onto a pane or a snap zone it moves there (`TabArea`); within the list its group is
+ * reordered by the first tab. Keyed by repository or worktree by the app.
  */
 export const TabList = memo(function TabList({
   resolved,
@@ -92,7 +92,7 @@ export const TabList = memo(function TabList({
   const rowElements = useRef(new Map<string, HTMLDivElement>());
   const activate = useCallback((tabId: string, paneId?: PaneId) => onActivateTab(refKey, tabId, paneId), [onActivateTab, refKey]);
 
-  // Disabled while filtering: a drag's index is the full list's, and a filtered-out row no longer sits there.
+  // Disabled while filtering: a drag's index is the full list's.
   const reorderable = query === "";
   const { targetProps, handleProps, listProps, rowClasses } = useDragReorder({
     dragType: ROW_DRAG_TYPE,
@@ -130,7 +130,7 @@ export const TabList = memo(function TabList({
     onOpenEditor,
   });
 
-  /** A tab's row. `handle`: it leads its group, whose drag it starts; any other drags to the panes alone. */
+  /** `handle`: the row leads its group, whose drag it starts; any other drags to the panes alone. */
   const tabRow = (tab: PaneTab, handle: HTMLAttributes<HTMLElement> | undefined): ReactNode => {
     const face = tabFace(tab, agents);
     const kinded = kindOf(tab);

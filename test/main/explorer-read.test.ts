@@ -10,7 +10,8 @@ import { tempDir } from "../helpers";
 
 const NO_VIEW: WalkView = { folders: [], exclude: [] };
 
-/** A folder holding `files` (path → content), directories made as needed; an `/`-ended key is an empty directory. */
+/** A folder holding `files` (path → content), directories made as needed; a key ending in `/` is an
+ *  empty directory. */
 function tree(files: Record<string, string>): string {
   const root = tempDir("tet-explorer-read-");
   for (const [relative, content] of Object.entries(files)) {

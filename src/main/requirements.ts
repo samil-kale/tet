@@ -12,7 +12,7 @@ const GIT: Omit<Requirement, "installed"> = {
   command: "git",
 };
 
-/** Only the binary: sign-in and policy are SbxSettingsDialog's; checking them would call Docker. */
+/** Only the binary: checking sign-in and policy (SbxSettingsDialog's) would call Docker. */
 const SBX: Omit<Requirement, "installed"> = {
   name: "Docker Sandboxes",
   command: "sbx",
@@ -24,21 +24,20 @@ const SHELL_SUFFICES = process.argv.includes("--allow-shell-only");
 /** The agents to install; the shell has no `install`. */
 const INSTALLABLE = AGENTS.filter((agent) => agent.install !== undefined);
 
-/** Whether `command` is there to start: looked up, never started (`findsExecutable`). */
+/** Looked up, never started. */
 function found(command: string): boolean {
   return !isSimulatedMissing(command) && findsExecutable(command);
 }
 
 /**
- * Needed before the app opens: git, and an agent or sbx — a sandboxed tab runs the agent's CLI in
+ * Needed before the app opens: git, and an agent or sbx, as a sandboxed tab runs the agent's CLI in
  * its sandbox (AgentPlaces.sbxOnly). Met, ipc/app.ts's `startup:check` opens the workspace; unmet,
- * `RequirementsDialog` is a wall and installs nothing. Never answered from memory: each re-check
- * re-scans the managers' bin dirs (`augmentAgentPath`); an install elsewhere needs a restart.
+ * `RequirementsDialog` is a wall and installs nothing. Each re-check re-scans the managers' bin
+ * dirs (`augmentAgentPath`); an install elsewhere needs a restart.
  *
- * Only git is started, in its utility process (git-client.ts): its version says whether worktrees
- * can be made. The agents and sbx are looked up on PATH: starting each for its `--version` (on win32
- * an npm shim through cmd.exe) would hold the whole start for the slowest, and one that is there but
- * fails to run says so in its tab, which starts it (`agentInstalled`).
+ * Only git is started: its version says whether worktrees can be made. The agents and sbx are
+ * looked up on PATH, as starting each would hold the whole start for the slowest; one that fails to
+ * run says so in its tab (`agentInstalled`).
  */
 export async function checkRequirements(): Promise<Requirements> {
   const gitVersion = isSimulatedMissing(GIT.command) ? Promise.resolve(undefined) : git.version().catch(() => undefined);
@@ -60,20 +59,19 @@ export async function checkRequirements(): Promise<Requirements> {
 }
 
 /**
- * Checking an agent spawns it, on win32 mostly via cmd.exe, whose process creation blocks the event
- * loop. In one tick, such blocks merge into one long freeze; a tick between each keeps them apart.
+ * Checking an agent spawns it, on win32 mostly via cmd.exe, whose process creation blocks the
+ * event loop. A tick between each keeps these blocks from merging into one long freeze.
  */
 function yieldToLoop(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
 /**
- * Whether any agent CLI is installed now — deciding sbx-only: add-repository opens the SBX Settings
- * when none is, and SbxSettingsDialog locks on it. Never stored or polled; asked where TET refreshes
- * host state, PATH re-read first since the user may just have installed one (`augmentAgentPath`
- * joins a running call, so beside `sbx:status` it costs one login shell). Each agent is started, one
- * tick apart (yieldToLoop), and not looked up: this answer is what the tabs reuse (`agentInstalled`),
- * so an agent installed since they asked is found by them too.
+ * Whether any agent CLI is installed now, deciding sbx-only: add-repository opens the SBX Settings
+ * when none is, and SbxSettingsDialog locks on it. Never stored or polled; PATH is re-read first,
+ * since the user may just have installed one (`augmentAgentPath` joins a running call, so beside
+ * `sbx:status` it costs one login shell). Each agent is started, not looked up: the tabs reuse this
+ * answer (`agentInstalled`), so they find an agent installed since they asked.
  */
 export async function anyAgentInstalled(): Promise<boolean> {
   await augmentAgentPath();

@@ -8,35 +8,34 @@ import { inWorkingTree, type EditorTab } from "../editor/editor-tab";
 import { activeEditorTab, DEFAULT_LAYOUT, type ProjectLayout } from "./pane-layout";
 import { editorContent, setEditorVersion } from "../editor/editor-views";
 
-/** Shared instance, so a repository's or worktree's watched list is stable when empty. */
+/** Shared instance, so the watched list is stable when empty. */
 const NO_PATHS: string[] = [];
 
-/** What an open file is re-read for: HEAD's branch and commit (so a pull or reset counts), the
- *  file's status, and a write on disk (`writes`), which leaves a modified file's status unchanged. */
+/** What an open file is re-read for: HEAD's branch and commit (so a pull or reset counts), the file's
+ *  status, and a write on disk (`writes`), which leaves a modified file's status unchanged. */
 function diffVersion(state: RepositoryState | undefined, filePath: string, writes: number | undefined): string {
   return `${state?.head}:${state?.headCommit}:${state?.changes.find((change) => change.path === filePath)?.status}:${writes ?? 0}`;
 }
 
 /**
- * What App keeps the editors and main in step with, derived from the editor tabs, the layouts and
- * the repository states, each by `refKey`: each repository's or worktree's active editor tab
- * — reported to main for `tet-ctl editor-get`, and answering its content request — the open paths
- * main watches for writes, and each tab's `diffVersion`, which decides a reload. A closed repository's
- * or worktree's write counts go with it; the tabs themselves are App's.
+ * What App keeps the editors and main in step with, each by `refKey`: each repository's or worktree's
+ * active editor tab (reported to main for `tet-ctl editor-get`, and answering its content request),
+ * the open paths main watches for writes, and each tab's `diffVersion`, which decides a reload. The
+ * tabs themselves are App's.
  */
 export function useEditorSync(
   editorTabs: Record<string, EditorTab[]>,
   layouts: Record<string, ProjectLayout>,
   states: Record<string, RepositoryState>,
 ): void {
-  /** Per repository or worktree, per watched path: writes on disk — see diffVersion. */
+  /** Per repository or worktree, per watched path: writes on disk (`diffVersion`). */
   const [fileWrites, setFileWrites] = useState<Record<string, Record<string, number>>>({});
   useEffect(() => onRefClosed((ref) => setFileWrites((current) => forget(current, refKeyOf(ref)))), []);
 
   /**
-   * Each repository's or worktree's active editor tab (`activeEditorTab`) — the file
-   * `tet-ctl editor-get` answers. Derived, not tracked: a tab is activated from many
-   * places (a click, next/previous, a drop, a snap). Identity-stable where unchanged.
+   * Each repository's or worktree's active editor tab (`activeEditorTab`), the file `tet-ctl
+   * editor-get` answers. Derived, not tracked: a tab is activated from many places.
+   * Identity-stable where unchanged.
    */
   const activeEditorsRef = useRef<Record<string, string>>({});
   const activeEditors = useMemo(() => {
@@ -62,8 +61,8 @@ export function useEditorSync(
       }),
     [],
   );
-  // Reported to main as App's `onScreenTabIds` is: only the renderer knows. A repository or worktree
-  // whose last editor tab closed reports nothing; main finds no report under the old id.
+  // Reported to main, as only the renderer knows. A repository or worktree whose last editor tab
+  // closed reports nothing; main finds no report under the old id.
   const reportedActive = useRef<Record<string, string>>({});
   useEffect(() => {
     for (const [refKey, tabId] of Object.entries(activeEditors)) {
@@ -74,9 +73,8 @@ export function useEditorSync(
     }
     reportedActive.current = activeEditors;
   }, [activeEditors, editorTabs]);
-  // Each editor tab's file, whose writes the watcher reports (onFileChanged): a repository's or
-  // worktree's open paths, sent when they change — with its ref, kept for the empty list after its
-  // last tab.
+  // A repository's or worktree's open paths, whose writes the watcher reports (onFileChanged), sent
+  // when they change; the ref is kept for the empty list after its last tab.
   const watchedFiles = useRef<Record<string, { ref: ProjectRef; paths: string[] }>>({});
   useEffect(() => {
     const previous = watchedFiles.current;
@@ -119,8 +117,8 @@ export function useEditorSync(
       }),
     [],
   );
-  // Reloads an open file only when its diffVersion changes, not on every push: a reload re-reads
-  // and recolours the whole diff.
+  // Only when its diffVersion changes, not on every push: a reload re-reads and recolours the whole
+  // diff.
   useEffect(() => {
     for (const [refKey, editors] of Object.entries(editorTabs)) {
       for (const { tabId, path } of editors) {

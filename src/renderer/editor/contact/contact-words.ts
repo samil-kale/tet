@@ -18,13 +18,12 @@ import {
 } from "../../../shared/types/contacts";
 import { dayOf } from "../tracked/tracked-words";
 
-/** What every view shows a contact by: its name, or its company (`useShownBy`). */
+/** What every view shows a contact by (`useShownBy`). */
 export type ContactShownBy = "name" | "company";
 
 export const SHOWN_BY: readonly ContactShownBy[] = ["name", "company"];
 
-/** The name a contact is shown by: its company where contacts are shown by theirs and it has one, else
- *  `contactName`. */
+/** The name a contact is shown by: its company where `by` says so and it has one, else `contactName`. */
 export function shownName(contact: Pick<Contact, "name" | "company" | "addresses">, by: ContactShownBy): string {
   return by === "company" && contact.company ? contact.company : contactName(contact);
 }
@@ -41,7 +40,6 @@ export function addressEdits(contact: Pick<Contact, "addresses">): AddressEdit[]
   });
 }
 
-/** A message's time of day, as the timeline shows it under its text. */
 export function timeOf(at: number): string {
   return new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
@@ -51,7 +49,6 @@ export function whenOf(at: number): string {
   return `${dayOf(new Date(at).toISOString())}, ${timeOf(at)}`;
 }
 
-/** A file's size in words. */
 function sizeWords(size: number): string {
   if (size < 1024) {
     return `${size} B`;
@@ -59,7 +56,7 @@ function sizeWords(size: number): string {
   return size < 1024 * 1024 ? `${Math.round(size / 1024)} KB` : `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** An attachment in words: its name, and its size where it is known. */
+/** An attachment's name, and its size where it is known. */
 export function attachmentWords({ fileName, size }: Pick<MailAttachment, "fileName" | "size">): string {
   return `${fileName ?? "Attachment"}${size === undefined ? "" : ` · ${sizeWords(size)}`}`;
 }
@@ -109,13 +106,13 @@ export function startAddress(
   return addresses.find((address) => address.id === newest?.addressId) ?? addresses.at(0);
 }
 
-/** The mail a mail to the contact starts as the answer to: the newest of `messages` the contact wrote. */
+/** The mail a mail to the contact answers at first: the newest of `messages` the contact wrote. */
 export function startReply(messages: readonly ContactMessage[]): MailMessage | undefined {
   return messages.filter((message): message is MailMessage => message.channel === "mail" && !message.fromMe).at(-1);
 }
 
-/** The subject a reply to a mail starts with: its own after "Re:", but one that says so already, in
- *  English or in German. */
+/** A reply's subject: the mail's after "Re:", but one that says so already, in English or in
+ *  German. */
 export function replySubject(subject: string): string {
   return /^(re|aw)\s*:/i.test(subject) ? subject : `Re: ${subject}`.trim();
 }

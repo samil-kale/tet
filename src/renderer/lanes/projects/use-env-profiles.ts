@@ -55,8 +55,8 @@ async function apply({ projectId, profileId }: EnvProfileChange): Promise<void> 
   }
 }
 
-/** The environment profiles, and what changes a project's: it restarts what runs in the repository
- *  and its worktrees, so that is asked where something does. */
+/** The environment profiles, and what changes a project's: that restarts what runs in the
+ *  repository and its worktrees, so it is asked where something does. */
 export function useEnvProfiles(resolvedRefs: Record<string, ResolvedRef>, tabs: Record<string, TabDescriptor[]>): EnvProfiles {
   const [envProfiles, setEnvProfiles] = useState<EnvProfile[]>([]);
   const agents = useAgents();
@@ -68,8 +68,8 @@ export function useEnvProfiles(resolvedRefs: Record<string, ResolvedRef>, tabs: 
     return window.tet.env.onChanged(setEnvProfiles);
   }, []);
 
-  /** Applies the changes, with `question` on the projects' tabs on this machine first where one of them
-   *  runs: a sandbox takes nothing of a profile. */
+  /** Applies the changes, asking `question` first where one of the projects' tabs on this machine runs:
+   *  a sandbox takes nothing of a profile. */
   const applyAsked = useCallback(
     (changes: EnvProfileChange[], question: (hostTabs: TabDescriptor[]) => Omit<ConfirmOptions, "submit">): void => {
       const hostTabs = Object.values(refsRef.current)

@@ -8,8 +8,8 @@ import { ROOT, tempDir } from "./helpers";
 import { NO_TERMINAL_ENV } from "./helpers/session-manager";
 
 /** The private parts of dependencies TET reaches into (pty.ts's guardPtyInput, terminal-views.ts's
- *  releaseWebgl, diff-menu.ts's extendDiffMenu, whatsapp-connection.ts's send): each degrades quietly when one is renamed, so an
- *  upgrade that renames one fails here instead. */
+ *  releaseWebgl, diff-menu.ts's extendDiffMenu, whatsapp-connection.ts's send): each degrades quietly
+ *  when one is renamed, so an upgrade doing that fails here instead. */
 
 function installed(...parts: string[]): string {
   return fs.readFileSync(path.join(ROOT, "node_modules", ...parts), "utf8");

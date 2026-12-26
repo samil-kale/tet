@@ -6,8 +6,8 @@ const MAX_RETRY_MS = 5 * 60 * 1000;
 const FAILURES_TOLD = 5;
 
 /**
- * Connecting a channel again after its connection failed, waiting longer each time, and telling the
- * user once it failed a few times in a row (`told`), as WhatsApp's and the mail account's do alike.
+ * Connects a channel again after its connection failed, waiting longer each time, and tells the
+ * user once it failed a few times in a row (`told`).
  */
 export class Reconnect {
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -18,8 +18,8 @@ export class Reconnect {
     private readonly told: () => void,
   ) {}
 
-  /** Another failure: `connect` runs after a wait that grows with each in a row. Once is enough
-   *  while one waits. */
+  /** Another failure: `connect` runs after a wait that grows with each in a row. Does nothing while
+   *  one waits. */
   later(): void {
     if (this.timer) {
       return;
@@ -40,7 +40,6 @@ export class Reconnect {
     this.failures = 0;
   }
 
-  /** Nothing waits any more. */
   cancel(): void {
     if (this.timer) {
       clearTimeout(this.timer);

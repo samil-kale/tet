@@ -13,14 +13,11 @@ a TET theme. A rule that fits one value is a comment at that value, not an entry
   imports every stylesheet and sets `data-theme` from the id, at start and on `app:theme`.
 - `dark-modern.css` is also the bare `:root`, so an unknown id still gets a whole theme.
 - Two surfaces carry the window: `app.background` is its ground (title bar row, Navigation Bar,
-  the gaps), `editor.background` the islands on it (a lane's sections, the panes). The
-  ground is a step lighter than the islands in a dark theme and a step darker in a light one, as
-  IntelliJ's Islands; a theme whose `sideBar.background` is not deviates (step 5) to a neutral of its
-  own palette, and its title bar follows. No line draws an island: its fill alone sets it off.
-  `app.border` stands apart from both surfaces, as IntelliJ's: it draws the lines on the ground
-  and inside an island (a card and its header, a dialog's header).
-- A pane's terminal stands in its island's color: there is no `terminal.background`, a theme's value
-  of it is dropped and `editor.background` paints the terminal.
+  the gaps), `editor.background` the islands on it (a lane's sections, the panes with their
+  terminals). The ground is a step lighter than the islands in a dark theme and a step darker in a
+  light one; a theme whose `sideBar.background` is not deviates (step 5) to a neutral of its own
+  palette. No line draws an island. `app.border` stands apart from both surfaces: it draws the lines
+  on the ground and inside an island (a card and its header, a dialog's header).
 - The fonts are no theme's: `--tet-font-family`, `--tet-font-size` and `--tet-editor-font-family`
   are declared once, in `styles.css`.
 
@@ -54,8 +51,7 @@ monaco's `defineTheme`, shiki's `theme.colors`: `theme-colors.ts` maps id to var
   once, so nothing falls through from another theme (`test/shared/themes.test.ts`).
 - **Optional**: a variable only some themes declare, for a color VS Code has no id for. It is read
   only behind a fallback chain that ends in a required variable, and some stylesheet reads it
-  (`test/lint.test.ts`). It is the exception, not the way to theme: a theme sets one only where
-  its own mark color differs from the accent.
+  (`test/lint.test.ts`). A theme sets one only where its own mark color differs from the accent.
 
 | Optional variable                   | Falls back to            |
 | ----------------------------------- | ------------------------ |
@@ -79,18 +75,16 @@ monaco's `defineTheme`, shiki's `theme.colors`: `theme-colors.ts` maps id to var
    `darken`) is applied to it, and a border it leaves to `contrastBorder` is `#00000000`.
 4. **Set TET's own values**:
    - `toolbar.hoverBackground` is the theme's `foreground` at 20% (12% in a light theme), or the
-     theme's own translucent value where it sets one: an action button sits on rows, on a selected
-     row and on plain bars, and only a translucent hover reads on all of them.
+     theme's own translucent value where it sets one: only a translucent hover reads on rows, a
+     selected row and plain bars alike.
    - `tab.activeBorder` is the accent, `focusBorder`, unless the theme has a mark color of its own
      (`tab.activeBorderTop`).
-   - There is no `titleBar.activeBackground`: the title bar row is part of the ground, so
-     `app.background` paints it (`titleBar.activeForeground` is the theme's).
    - `app.background` and `app.border` are `sideBar.background` and `input.border`, the one border
      that shows on the ground, in an island and around a field alike (a field's border is
      `app.border`, there is no `--tet-input-border`); where they don't fit, step 5.
-   - There is no `terminal.background` (the layer above), no `menu.selection*` (a menu's selected
-     row is drawn in `list.activeSelection*`), no `sash.hoverBorder` (a sash hovers in
-     `focusBorder`): a theme's values for them are dropped.
+   - Dropped, as another variable paints them: `titleBar.activeBackground` (`app.background`),
+     `terminal.background` (`editor.background`), `menu.selection*` (`list.activeSelection*`) and
+     `sash.hoverBorder` (`focusBorder`).
    - What step 3 reads from the registry as another id follows that id as the theme sets it, so
      after taking over a theme's `focusBorder` or `errorForeground`, look at every variable the
      registry derives from it.
@@ -129,5 +123,5 @@ What draws on a canvas or takes colors through an API reads the resolved values 
 - **The dialog overlay's dim**: `rgb(0 0 0 / 40%)`, the same over every theme.
 - **xterm's hidden scrollbar and ruler**: `#00000000` in `theme-colors.ts`, invisible in every
   theme.
-- **The WhatsApp QR code**: black on white in every theme, as a phone's scanner reads it best;
+- **The WhatsApp QR code**: black on white in every theme, for the phone's scanner;
   `qrcode-generator` draws it as an image (`ui/QrCode.tsx`), so no literal stands in TET's code.

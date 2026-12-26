@@ -40,8 +40,8 @@ import { worktreesSupported } from "../../src/shared/types/git";
 import { commitFiles, git, initBare, initRepository, isolateGitConfig, tempDir } from "../helpers";
 
 /**
- * git.ts against the real git, in a repository built up step by step. It imports nothing from
- * electron, so it runs in this process.
+ * git.ts against the real git, in a repository built up step by step, in this process, as it
+ * imports nothing from electron.
  */
 
 isolateGitConfig("tet-git-noglobal");
@@ -89,7 +89,7 @@ describe("a repository, from init on", () => {
     assert.equal(state.operation, undefined);
     assert.equal(await isRepository(cwd), true);
     assert.equal(await isRepository(os.tmpdir()), false);
-    // HEAD does not resolve: every file reads as one HEAD never had.
+    // HEAD does not resolve: every file reads as missing.
     assert.deepEqual(await head("a.txt"), { content: "", binary: false, missing: true });
   });
 
@@ -129,8 +129,8 @@ describe("a repository, from init on", () => {
   });
 
   it("calls a blob past the cap binary, the way node reports the overflow", async () => {
-    // The cap is maxBuffer: node kills git mid-stream with a code of its own, which tells "too
-    // large" apart from a path HEAD does not have.
+    // node kills git mid-stream at maxBuffer with a code of its own, which tells "too large" apart
+    // from a path HEAD does not have.
     assert.deepEqual(await readBlobAt(cwd, "HEAD", "a.txt", { maxBytes: 4 }), {
       content: "",
       binary: true,
@@ -289,7 +289,7 @@ describe("a repository, from init on", () => {
     const state = await readState(cwd);
     assert.deepEqual(state.mergedBranches, ["done"]);
     assert.deepEqual(state.remotes, [{ name: "origin", branches: ["done", "main", "open"], mergedBranches: ["done"] }]);
-    // Merged since: the refs moved, so the read is not the one cached.
+    // The refs moved, so the read is not the cached one.
     assert.deepEqual(await merge(cwd, { name: "open" }), { ok: true });
     assert.deepEqual((await readState(cwd)).mergedBranches, ["done", "open"]);
     run("reset", "-q", "--hard", "HEAD@{1}");
@@ -412,7 +412,7 @@ describe("a selection of the changes, as the list's menu hands it over", () => {
   it("discards that file back to HEAD's version, once the edited one is trashed", async () => {
     // Only HEAD knows it is more than an untracked file.
     assert.deepEqual(await readHeadPaths(cwd, ["renamed.txt", "other.txt"]), ["renamed.txt"]);
-    // What Repository.discard does for it: the edits go to the trash first.
+    // As Repository.discard does: the edits go to the trash first.
     const trash = tempDir("tet-git-trash-");
     fs.renameSync(path.join(cwd, "renamed.txt"), path.join(trash, "renamed.txt"));
     assert.deepEqual(await discard(cwd, { restore: ["renamed.txt"], drop: [] }), { ok: true });
@@ -465,7 +465,7 @@ describe("more paths than a command line holds", () => {
     for (const name of names) {
       write(name, "changed\n");
     }
-    // Cut at its budget long before the last file; that it answers at all is the point.
+    // Cut at its budget long before the last file; that it answers at all is what counts.
     assert.match(await readCommitContext(cwd, names), /a-folder-name\/000-x+\.txt/);
   });
 
@@ -628,7 +628,7 @@ describe("a merge stopped on conflicts, discarded file by file", () => {
   });
 
   it("resets each conflict to HEAD, trashes the one HEAD lacks, and leaves the merge in progress", async () => {
-    // What Repository.discard does: the conflict HEAD lacks goes to the trash first.
+    // As Repository.discard does: the conflict HEAD lacks goes to the trash first.
     const trash = tempDir("tet-git-trash-");
     fs.renameSync(path.join(cwd, "gone.txt"), path.join(trash, "gone.txt"));
     assert.deepEqual(await discard(cwd, { restore: ["both.txt", "m.txt"], drop: ["gone.txt"] }), { ok: true });

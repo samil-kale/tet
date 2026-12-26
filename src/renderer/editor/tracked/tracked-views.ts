@@ -23,20 +23,20 @@ import { allViews, disposed, publish, stale, viewOf, type EditorView } from "../
 import { keepSeen } from "./tracked-seen";
 
 /**
- * What an issue's or change request's tab does, on its view outside React (`editor-views.ts`, which
- * reads it into the tab): reading it again, writing to its host under the tab's bar, and showing a
- * change ahead of the host's answer.
+ * What an issue's or change request's tab does, on its view outside React (`editor-views.ts`,
+ * which reads it into the tab): reading it again, writing to its host, and showing a change ahead
+ * of the host's answer.
  */
 
-/** An image of the text of tab `tabId`'s issue or change request (`loadProjectTrackedImage`). */
+/** For the text of tab `tabId`'s issue or change request (`loadProjectTrackedImage`). */
 export function loadTrackedImage(tabId: string, source: string): Promise<string | undefined> {
   const view = viewOf(tabId);
   return loadProjectTrackedImage(view?.ref.projectId, view?.snapshot.tracked?.kind ?? "issue", source);
 }
 
-/** An image of the text of an issue or change request of project `projectId`, an issue yet to be made
- *  too: through the account where it takes the token, else a web image as a preview's. A text of no
- *  project has web images alone. */
+/** An image of the text of a project's issue or change request, an issue yet to be made too: through
+ *  the account where it takes the token, else a web image as a preview's. A text of no project has
+ *  web images alone. */
 export async function loadProjectTrackedImage(
   projectId: string | undefined,
   kind: TrackedKind,
@@ -60,8 +60,8 @@ export function openTrackedLink(tabId: string, url: string): void {
   void openProjectIssueLink(view?.ref.projectId, url);
 }
 
-/** `openTrackedLink` for the text of an issue of project `projectId`, an issue yet to be made too: an
- *  upload the account reads is saved where the user picks, the rest open in the browser. */
+/** `openTrackedLink` for the text of a project's issue, one yet to be made too: an upload the account
+ *  reads is saved where the user picks, the rest open in the browser. */
 export async function openProjectIssueLink(projectId: string | undefined, url: string): Promise<void> {
   const saved = projectId === undefined ? { upload: false } : await window.tet.issues.saveUpload(projectId, url);
   if (saved.error !== undefined) {
@@ -71,8 +71,8 @@ export async function openProjectIssueLink(projectId: string | undefined, url: s
   }
 }
 
-/** An issue a change request of tab `tabId` is linked to, opened in the repository's or worktree's
- *  preview tab. */
+/** Opens an issue linked to tab `tabId`'s change request in the preview tab of the repository or
+ *  worktree. */
 export function openLinkedIssue(tabId: string, number: number): void {
   const view = viewOf(tabId);
   if (view) {
@@ -80,7 +80,7 @@ export function openLinkedIssue(tabId: string, number: number): void {
   }
 }
 
-/** A file of the repository or worktree of tab `tabId`, led to by a link of its issue's text. */
+/** Opens a file of tab `tabId`'s repository or worktree that a link of its issue's text leads to. */
 export function openTrackedFile(tabId: string, path: string): void {
   const view = viewOf(tabId);
   if (view) {
@@ -102,14 +102,13 @@ export async function underTrackedBar<T>(view: EditorView, work: () => Promise<T
   }
 }
 
-/** Tab `tabId`'s view and the issue or change request it shows, where it shows one. */
 export function trackedTab(tabId: string): { view: EditorView; tracked: TrackedRef } | undefined {
   const view = viewOf(tabId);
   const tracked = view?.snapshot.tracked;
   return view && tracked ? { view, tracked } : undefined;
 }
 
-/** The issue's tab read afresh from the tracker, what it shows standing until the answer lands. It
+/** Reads the issue's tab afresh from the tracker, what it shows standing until the answer lands. It
  *  reads once the changes on their way are through, and again if one overtakes the answer, or it
  *  would take back what the tab already shows. Never awaited from within `trackedWrites`, which it
  *  waits for. */
@@ -138,7 +137,7 @@ export async function reloadTracked(tabId: string): Promise<void> {
   publish(view, {
     loading: false,
     trackedDetail: detail ?? view.snapshot.trackedDetail,
-    // A read that came takes back what an earlier one failed with: the tab shows it again.
+    // Clears what an earlier read failed with, so that the tab shows the issue again.
     file: file && detail ? { ...file, content: markdown ?? file.content, error: undefined } : file,
   });
   if (!detail) {
@@ -146,13 +145,13 @@ export async function reloadTracked(tabId: string): Promise<void> {
   }
 }
 
-/** How the checks of a change request the tab read stand; undefined for an issue's. */
+/** Undefined for an issue's. */
 export function checksOf(read: TrackedDetail): ChecksState | undefined {
   return isChangeRequest(read) ? read.checks : undefined;
 }
 
-/** The tab's issue or change request is on screen as the tab has read it, a change request's checks
- *  with it (`keepSeen`). */
+/** Keeps the tab's issue or change request as seen as the tab has read it, a change request's
+ *  checks with it (`keepSeen`). */
 export function markTrackedSeen(tabId: string): void {
   const tab = trackedTab(tabId);
   const read = tab?.view.snapshot.trackedDetail;
@@ -161,12 +160,12 @@ export function markTrackedSeen(tabId: string): void {
   }
 }
 
-/** The project of the issue or change request the tab shows: whose session its side column shows. */
+/** The project whose session the tab's side column shows. */
 export function trackedProjectOf(tabId: string): string | undefined {
   return trackedTab(tabId)?.view.ref.projectId;
 }
 
-/** The tab's issue or change request sent to a new tab of the agent, beside it. */
+/** Sends the tab's issue or change request to a new tab of the agent. */
 export function sendTabTrackedToAgent(tabId: string, agentId: AgentId): void {
   const tab = trackedTab(tabId);
   if (tab) {
@@ -174,7 +173,7 @@ export function sendTabTrackedToAgent(tabId: string, agentId: AgentId): void {
   }
 }
 
-/** The tabs of the project open on one of the kind, with its number and what the tab has read of it. */
+/** The project's tabs open on one of the kind, with its number and what the tab has read of it. */
 export function trackedTabsOf(kind: TrackedKind, projectId: string): { tabId: string; number: number; read: TrackedDetail | undefined }[] {
   return allViews().flatMap(({ tabId, ref, snapshot }) => {
     const { tracked } = snapshot;
@@ -182,16 +181,14 @@ export function trackedTabsOf(kind: TrackedKind, projectId: string): { tabId: st
   });
 }
 
-/** Every tab of the project open on one of the kind reads it again. */
 export function reloadTrackedTabs(kind: TrackedKind, projectId: string): void {
   for (const { tabId } of trackedTabsOf(kind, projectId)) {
     void reloadTracked(tabId);
   }
 }
 
-/** Every tab of the project whose issue or change request `rows` lists as changed since the tab read
- *  it, or with its checks standing otherwise, reads it again. A tab whose one is not listed stays as
- *  it is. */
+/** Reads again every tab of the project whose issue or change request `rows` lists as changed since
+ *  the tab read it, or with its checks standing otherwise. One not listed stays as it is. */
 export function reloadChangedTabs(kind: TrackedKind, projectId: string, rows: (TrackedRow & { checks?: ChecksState })[]): void {
   for (const { tabId, number, read } of trackedTabsOf(kind, projectId)) {
     const listed = rows.find((candidate) => candidate.number === number);
@@ -220,28 +217,25 @@ export async function writeTracked(
   return true;
 }
 
-/** A comment on the tab's issue, which shows once it is up (`writeTracked`). */
 export function commentOnTracked(tabId: string, body: string, internal: boolean): Promise<boolean> {
   return writeTracked(tabId, (projectId, tracked) => window.tet.tracked.comment(projectId, tracked, body, internal));
 }
 
-/** A comment of the tab's issue changed (`writeTracked`). */
 export function editTrackedComment(tabId: string, id: string, body: string): Promise<boolean> {
   return writeTracked(tabId, (projectId, { kind }) => window.tet.tracked.editComment(projectId, kind, id, body));
 }
 
-/** A comment of the tab's issue deleted (`writeTracked`). */
 export async function deleteTrackedComment(tabId: string, id: string): Promise<void> {
   await writeTracked(tabId, (projectId, { kind }) => window.tet.tracked.deleteComment(projectId, kind, id));
 }
 
-/** The tab's change request approved as the account's user (`writeTracked`). */
+/** Approved as the account's user (`writeTracked`). */
 export async function approveChangeRequest(tabId: string): Promise<void> {
   await writeTracked(tabId, (projectId, { number }) => window.tet.changeRequests.approve(projectId, number));
 }
 
-/** The tab's change request merged by the repository's own method, or set to be once its checks
- *  passed (`writeTracked`); its section reads it again. */
+/** Merged by the repository's own method, or set to be once its checks passed (`writeTracked`); its
+ *  section reads it again. */
 export async function mergeChangeRequest(tabId: string, whenChecksPass: boolean): Promise<void> {
   const projectId = trackedTab(tabId)?.view.ref.projectId;
   const merged = await writeTracked(tabId, (project, { number }) => window.tet.changeRequests.merge(project, number, whenChecksPass));
@@ -250,7 +244,7 @@ export async function mergeChangeRequest(tabId: string, whenChecksPass: boolean)
   }
 }
 
-/** The tab's issue deleted on the tracker, its tabs closed with it, or a notice when refused. */
+/** Deletes the tab's issue on the tracker and closes its tabs, or a notice when refused. */
 export async function deleteIssue(tabId: string): Promise<void> {
   const tab = trackedTab(tabId);
   if (!tab) {
@@ -266,8 +260,7 @@ export async function deleteIssue(tabId: string): Promise<void> {
   issueGone(projectId, tab.tracked.number);
 }
 
-/** What a pick field of the tab's issue can be set to; undefined, with a notice, when the tracker
- *  cannot say. */
+/** Undefined, with a notice, when the tracker cannot say. */
 export async function trackedFieldOptions(tabId: string, fieldId: string): Promise<TrackedOption[] | undefined> {
   const tab = trackedTab(tabId);
   if (!tab) {
@@ -280,8 +273,8 @@ export async function trackedFieldOptions(tabId: string, fieldId: string): Promi
   return options;
 }
 
-/** A file up on the tab's tracker, answered as the Markdown that shows it; undefined, with a notice,
- *  when refused. */
+/** Uploads a file to the tab's tracker and answers the Markdown that shows it; undefined, with a
+ *  notice, when refused. */
 export async function uploadIssueFile(tabId: string, file: File): Promise<string | undefined> {
   const view = viewOf(tabId);
   if (!view) {
@@ -297,8 +290,8 @@ export async function uploadIssueFile(tabId: string, file: File): Promise<string
   return markdown;
 }
 
-/** Changes the tab's issue: `show` shown at once, `write` run in turn after the writes before it, and
- *  the issue read back from the tracker once the last of them is through. Answers what the tracker
+/** Changes the tab's issue: `show` shown at once, `write` run after the writes before it, and the
+ *  issue read back from the tracker once the last of them is through. Answers what the tracker
  *  refused. */
 export async function changeTracked(
   tabId: string,
@@ -366,7 +359,7 @@ export function withValue(field: TrackedField, value: TrackedFieldValue): Tracke
   }
 }
 
-/** Changes the tab's issue's own parts, answering what the tracker refused (`changeTracked`). */
+/** Answers what the tracker refused (`changeTracked`). */
 export function changeParts(tabId: string, change: TrackedChange): Promise<string | undefined> {
   return changeTracked(
     tabId,
@@ -375,17 +368,17 @@ export function changeParts(tabId: string, change: TrackedChange): Promise<strin
   );
 }
 
-/** Changes the tab's issue, with a notice if the tracker refuses (`changeParts`). */
+/** `changeParts`, with a notice if the tracker refuses. */
 export function updateTracked(tabId: string, change: TrackedChange): void {
   notifying(changeParts)(tabId, change);
 }
 
-/** The tab's issue under a new title, answering what the tracker refused (`changeParts`). */
+/** Answers what the tracker refused (`changeParts`). */
 export function renameTracked(tabId: string, title: string): Promise<string | undefined> {
   return changeParts(tabId, { title });
 }
 
-/** Sets a field of the tab's issue, answering what the tracker refused (`changeTracked`). */
+/** Answers what the tracker refused (`changeTracked`). */
 export function editTrackedField(tabId: string, fieldId: string, value: TrackedFieldValue): Promise<string | undefined> {
   return changeTracked(
     tabId,
@@ -394,7 +387,7 @@ export function editTrackedField(tabId: string, fieldId: string, value: TrackedF
   );
 }
 
-/** Sets a field of the tab's issue, with a notice if the tracker refuses (`changeTracked`). */
+/** `editTrackedField`, with a notice if the tracker refuses. */
 export function setTrackedField(tabId: string, fieldId: string, value: TrackedFieldValue): void {
   notifying(editTrackedField)(tabId, fieldId, value);
 }

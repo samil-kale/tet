@@ -12,7 +12,6 @@ const NO_CONTACTS: readonly Contact[] = [];
 const messageListeners = new Set<(contactIds: readonly number[]) => void>();
 let watching = false;
 
-/** Takes main's newest list. */
 function take(next: readonly Contact[]): void {
   contacts.set(keepOrder(contacts.get(), next));
 }
@@ -33,7 +32,6 @@ function watch(): void {
   void window.tet.contacts.list().then(take);
 }
 
-/** Every contact, for every view alike. */
 export function useContacts(): readonly Contact[] {
   return useListedContacts() ?? NO_CONTACTS;
 }
@@ -55,12 +53,11 @@ export function contactOf(list: readonly Contact[], id: number): Contact | undef
 const storedShownBy = layoutChoice<ContactShownBy>("contacts-shown-by", SHOWN_BY, "name");
 const shownBy = createStore<ContactShownBy>(storedShownBy.get());
 
-/** What contacts are shown by, for a view to draw them again on the switch. */
 export function useShownBy(): ContactShownBy {
   return useStore(shownBy);
 }
 
-/** The same, read once: for a question asked now. */
+/** Read once: for a question asked now. */
 export function currentShownBy(): ContactShownBy {
   return shownBy.get();
 }
@@ -70,15 +67,14 @@ export function setShownBy(next: ContactShownBy): void {
   shownBy.set(next);
 }
 
-/** What a contact's tab is called: the name it is shown by as last read, "Contact" until the contacts
- *  are read. Read once, not followed: a view that shows it calls `useContacts` and `useShownBy` to draw
- *  it again. */
+/** A contact's tab's name: the one it is shown by as last read, "Contact" until the contacts are read.
+ *  Read once, not followed: a view that shows it calls `useContacts` and `useShownBy` to draw it again. */
 export function contactLabel(contactId: number): string {
   const contact = contactOf(contacts.get() ?? NO_CONTACTS, contactId);
   return contact ? shownName(contact, shownBy.get()) : "Contact";
 }
 
-/** Calls `listener` with the contacts whose messages changed, until the answer is called. */
+/** Calls `listener` with the contacts whose messages changed; returns the stop. */
 export function onMessagesChanged(listener: (contactIds: readonly number[]) => void): () => void {
   watch();
   messageListeners.add(listener);

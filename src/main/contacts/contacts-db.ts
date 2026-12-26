@@ -50,7 +50,6 @@ const PAGE = `
   ORDER BY m.at DESC, ${shownId("m")} DESC LIMIT :limit
 `;
 
-/** The contacts, their addresses and what is kept beside them, which the store holds whole. */
 export interface ContactsRecords extends Record<(typeof RECORD_TABLES)[number], Record<string, unknown>> {
   nextId: number;
   nextAddressId: number;
@@ -61,9 +60,9 @@ export interface ContactsRecords extends Record<(typeof RECORD_TABLES)[number], 
 const NEWEST: MessageCursor = { at: Number.MAX_SAFE_INTEGER, id: "" };
 
 /**
- * `contacts.db` in the contacts' folder: the records, the messages by address and the notes by contact.
- * What is written joins one transaction, read back at once and kept by `commit`, so a message and
- * the records it changes are kept together or not at all.
+ * `contacts.db` in the contacts' folder: the records, the messages by address and the notes by
+ * contact. What is written joins one transaction, read back at once and kept by `commit`, so a message
+ * and the records it changes are kept together or not at all.
  */
 export class ContactsDb {
   private readonly db: DatabaseSync;
@@ -107,7 +106,6 @@ export class ContactsDb {
     return this.statement(sql).get(...values);
   }
 
-  /** The `data` of the rows found, parsed. */
   private all<T>(sql: string, ...values: SQLInputValue[]): T[] {
     return this.statement(sql)
       .all(...values)
@@ -179,7 +177,7 @@ export class ContactsDb {
     return this.all<StoredMessage>("SELECT data FROM messages WHERE address_id = ? AND id = ?", addressId, id)[0];
   }
 
-  /** The address's newest message; undefined without one. */
+  /** Undefined without one. */
   newestMessage(addressId: number): StoredMessage | undefined {
     return this.all<StoredMessage>("SELECT data FROM messages WHERE address_id = ? ORDER BY at DESC, id DESC LIMIT 1", addressId)[0];
   }
@@ -194,8 +192,8 @@ export class ContactsDb {
     return this.all("SELECT data FROM messages WHERE address_id = ? ORDER BY at DESC, id DESC LIMIT -1 OFFSET ?", addressId, count);
   }
 
-  /** The newest `limit` messages of the addresses before `before` (the newest without), newest first, a
-   *  mail kept under several of `mails`, the mail addresses among them, once. */
+  /** The newest `limit` messages of the addresses before `before` (the newest without), newest first; a
+   *  mail kept under several of `mails` (the mail addresses among `addresses`) comes once. */
   messagePage(
     addresses: number[],
     mails: number[],
@@ -261,7 +259,6 @@ export class ContactsDb {
     this.run("DELETE FROM notes WHERE id = ?", id);
   }
 
-  /** The notes of one contact made another's. */
   moveNotes(fromId: number, intoId: number): void {
     this.run("UPDATE notes SET contact_id = ? WHERE contact_id = ?", intoId, fromId);
   }

@@ -63,7 +63,7 @@ export function registerSbxIpc({
   handle("sbx:init-policy", () => initSbxPolicy());
   on("sbx:cancel-setup", () => cancelSbxSetup());
 
-  // The rows' marks; asked fresh, as the policy and this machine change outside TET.
+  // Asked fresh, as the policy and this machine change outside TET.
   handle(
     "sbx:problems",
     async (
@@ -86,11 +86,11 @@ export function registerSbxIpc({
   });
   // The Environment rows holding a value on this machine, never the values; the skills; the host whose account is passed on.
   handle("sbx:stored", (_event, projectId: string): Promise<SbxStoredLocal> => sbxLocal.stored(projectId));
-  // The Environment tab's checkbox; asked fresh, as accounts and remotes change outside the dialog.
+  // Asked fresh, as accounts and remotes change outside the dialog.
   handle("sbx:project-account-host", (_event, projectId: string): Promise<string | undefined> => projectAccountHost(projectId));
-  // The Skills tab's agents; asked fresh, as agents are installed outside TET.
+  // Asked fresh, as agents are installed outside TET.
   handle("sbx:skills-sources", (): Promise<SbxSkillsSource[]> => readSkillsSources());
-  // The MCP tab's picker; asked fresh, as servers are registered outside TET.
+  // Asked fresh, as servers are registered outside TET.
   handle("sbx:mcp-registered", (): Promise<SbxRegisteredMcp[] | undefined> => readRegisteredMcp());
   handle("sbx:mcp-sign-in", (_event, name: string): Promise<ActionResult> => signInMcp(name));
   // The dialog's Save, shared with tet-ctl's sbx-set-* verbs (sbx-settings.ts).

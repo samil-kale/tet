@@ -38,9 +38,9 @@ import { notOpenMessage, PROJECT_NOT_FOUND } from "./store/runtime-ref";
 import type { InitialFile } from "./terminals/tab-state";
 
 /**
- * Which of the two the project offers, by kind: none without a remote on a host, else what its host
- * has switched on. What cannot be read counts as offered, as its section tells what keeps it from
- * being read, a missing account among it.
+ * Which of the two the project offers: none without a remote on a host, else what its host has
+ * switched on. What cannot be read counts as offered, as its section tells what keeps it from
+ * being read, such as a missing account.
  */
 export async function offeredKinds(
   deps: Pick<TrackedDeps, "accounts" | "repositories">,
@@ -58,8 +58,8 @@ export async function offeredKinds(
 }
 
 /**
- * What an issue and a change request do alike, by kind: the tab of either, the session linked to it
- * and the `tet-ctl` verbs of both. An issue goes to the Issues section's tracker (issues.ts), a change
+ * What an issue and a change request do alike: the tab of either, the session linked to it and the
+ * `tet-ctl` verbs of both. An issue goes to the Issues section's tracker (issues.ts), a change
  * request to the repository's own remote (change-requests/tracker.ts).
  */
 export function trackedOps(deps: TrackedDeps): Record<TrackedKind, TrackedOps> {
@@ -143,10 +143,10 @@ export function linkedSessions(
 }
 
 /**
- * A new tab of the agent in the repository or worktree, the file `read` gives its first prompt; the
- * tab shows it as a file. With `linked`, its session is linked to `linked.link` once it has one,
- * refused for a link that has a session: `linked.name` says whose. The caller checks that the agent
- * takes a prompt. `sandboxOnly`: opened from a sandbox, so it never runs on this machine
+ * A new tab of the agent in the repository or worktree, the file `read` gives its first prompt.
+ * With `linked`, its session is linked to `linked.link` once it has one, refused for a link that
+ * has a session: `linked.name` says whose. The caller checks that the agent takes a prompt.
+ * `sandboxOnly`: opened from a sandbox, so it never runs on this machine
  * (`TabSessionManager.createTab`).
  */
 export async function sendFileToAgent(
@@ -169,7 +169,7 @@ export async function sendFileToAgent(
     };
     refuseTaken();
     const file = await read();
-    // Again after the read: another send may have taken it meanwhile, or the worktree closed.
+    // Again after the read: another send may have taken it, or the worktree closed.
     if (deps.tabManagers.get(ref) !== manager) {
       throw new Error(notOpenMessage(deps.store, ref));
     }

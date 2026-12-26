@@ -259,7 +259,8 @@ describe("a transcript's tail", () => {
 
     fs.appendFileSync(target, "three\n");
     const grown = await scanTranscriptTail(target, cache, scanOf());
-    // The scan starts a chunk below the old end, so the file's whole text is in the new read; the old answer is merged after it.
+    // The scan starts a chunk below the old end, so the new read holds the file's whole text; the old
+    // answer is merged after it.
     assert.deepEqual(grown.tail.lines.slice(0, 3), ["three", "two", "one"]);
     assert.equal(cache.get(target)?.size, fs.statSync(target).size);
   });

@@ -18,8 +18,8 @@ interface TerminalBarProps {
   actions: TerminalActions;
 }
 
-/** A terminal's bar, as an editor tab draws its own: its icon and title, then what its menu offers most
- *  often. A click anywhere on it, its buttons included, gives the terminal the keyboard. */
+/** A terminal's bar: its icon and title, then what its menu offers most often. A click anywhere on it,
+ *  its buttons included, gives the terminal the keyboard. */
 export function TerminalBar({ at, terminal, agents, actions }: TerminalBarProps) {
   const { tabId } = terminal;
   const face = tabFace(terminal, agents);

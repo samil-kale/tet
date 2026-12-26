@@ -9,8 +9,8 @@ import { logError } from "../util/error-log";
 import { watchedDirectoryGone } from "../util/watch-dir";
 
 /**
- * Shared reading of append-only JSONL transcripts from either end: the chunked read, title rules,
- * directory lookup. Entry types and the stop test live in each agent's `sessions.ts`.
+ * Shared reading of append-only JSONL transcripts from either end. Entry types and the stop test
+ * live in each agent's `sessions.ts`.
  */
 
 /**
@@ -26,8 +26,8 @@ export const READ_CONCURRENCY = 32;
 
 /**
  * The directory `root/<encoded>` of an agent keeping one per repository (Claude Code, pi), or
- * undefined. The CLIs keep the path casing they saw (pi's drive letter, Claude Code's whole
- * path), so where paths ignore case the match does too. A missing root means no sessions, not a failure.
+ * undefined. The CLIs keep the path casing they saw (pi's drive letter, Claude Code's whole path), so
+ * where paths ignore case the match does too. A missing root means no sessions, not a failure.
  */
 export async function findEncodedDir(root: string, encoded: string): Promise<string | undefined> {
   const ignoreCase = PLATFORM.pathsIgnoreCase;
@@ -50,8 +50,8 @@ export async function findEncodedDir(root: string, encoded: string): Promise<str
 }
 
 /**
- * A listing's shared frame: the sessions `list` resolves, oldest first, or [] on any failure
- * (SessionStore.list), logged under `label`. Undefined entries are files that are no session.
+ * The sessions `list` resolves, oldest first, or [] on any failure (SessionStore.list), logged
+ * under `label`. Undefined entries are files that are no session.
  */
 export async function collectSessions(label: string, list: () => Promise<(AgentSessionInfo | undefined)[]>): Promise<AgentSessionInfo[]> {
   try {
@@ -65,9 +65,8 @@ export async function collectSessions(label: string, list: () => Promise<(AgentS
 }
 
 /**
- * Lists an agent keeping one directory of `.jsonl` transcripts per repository (Claude Code, pi):
- * evicts what left the directory from `caches`, then hands `readOne` every transcript. No
- * directory means no sessions.
+ * Lists an agent keeping one directory of `.jsonl` transcripts per repository (Claude Code, pi),
+ * evicting what left the directory from `caches`. No directory means no sessions.
  */
 export function listTranscriptDir(
   findDir: () => Promise<string | undefined>,
@@ -91,8 +90,8 @@ export function listTranscriptDir(
 }
 
 /**
- * A listing's read of one transcript, undefined where it rejects with ENOENT: a transcript deleted
- * since the listing found it (the agent's picker does it behind TET's back) is no session.
+ * A listing's read of one transcript, undefined where it rejects with ENOENT: one deleted since
+ * the listing found it (the agent's picker does it behind TET's back) is no session.
  */
 export async function unlessDeleted<T>(read: () => Promise<T>): Promise<T | undefined> {
   try {
@@ -106,11 +105,10 @@ export async function unlessDeleted<T>(read: () => Promise<T>): Promise<T | unde
 }
 
 /**
- * Evicts cached transcripts under `root` no longer among `present` (the agent's picker deletes
- * them behind TET's back); both are absolute paths. Scoped to `root`: a sandbox root
- * (AgentSandbox.sessions) shares these caches, and each pass would evict the other root's
- * entries. A prefix, so it serves an agent keeping its transcripts in one directory and one
- * nesting them (Codex's `YYYY/MM/DD`) alike.
+ * Evicts cached transcripts under `root` no longer among `present`; both are absolute paths.
+ * Scoped to `root`: a sandbox root (AgentSandbox.sessions) shares these caches, and each pass
+ * would evict the other root's entries. A prefix, so it also serves an agent nesting its
+ * transcripts (Codex's `YYYY/MM/DD`).
  */
 export function forgetMissing(root: string, present: string[], caches: Map<string, unknown>[]): void {
   const kept = new Set(present);
@@ -124,13 +122,13 @@ export function forgetMissing(root: string, present: string[], caches: Map<strin
   }
 }
 
-/** Transcript and hook fields are untrusted JSON — a value only counts if it's a non-blank string. */
+/** Transcript and hook fields are untrusted JSON: a value only counts if it's a non-blank string. */
 export function nonEmptyString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value : undefined;
 }
 
-/** One JSONL entry, or undefined for a line that is not an object — a half-written last line, or
- *  a `.jsonl` that is not a transcript at all. */
+/** One JSONL entry, or undefined for a line that is not an object: a half-written last line, or a
+ *  `.jsonl` that is not a transcript. */
 export function parseLine(line: string): Record<string, unknown> | undefined {
   try {
     const parsed: unknown = JSON.parse(line);
@@ -140,7 +138,7 @@ export function parseLine(line: string): Record<string, unknown> | undefined {
   }
 }
 
-/** An entry's ISO timestamp as ms, or undefined where it is missing or unparseable. */
+/** Undefined where it is missing or unparseable. */
 export function timestampOf(value: unknown): number | undefined {
   const ms = Date.parse(nonEmptyString(value) ?? "");
   return Number.isNaN(ms) ? undefined : ms;
@@ -156,8 +154,8 @@ export function requireTitle(title: string): string {
 }
 
 /**
- * Opens `filePath` for reading only as a plain file: a sandbox writes into its session folders, and a
- * pipe planted there would hold the open, and a thread of the main process with it, forever.
+ * Opens `filePath` for reading only as a plain file: a sandbox writes into its session folders, and
+ * a pipe planted there would hold the open, and a thread of the main process, forever.
  */
 export async function openPlainFile(filePath: string): Promise<fs.promises.FileHandle> {
   const handle = await fs.promises.open(filePath, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0));
@@ -169,13 +167,12 @@ export async function openPlainFile(filePath: string): Promise<fs.promises.FileH
 }
 
 /**
- * Hands `onLine` the transcript's lines from the start until it returns true or the window ends —
- * the forward counterpart to `readLinesBackwards`, for what only the head of a file says (the
- * session's id, when it began, the first prompt).
+ * Hands `onLine` the transcript's lines from the start until it returns true or the window ends,
+ * for what only the head of a file says (the session's id, when it began, the first prompt).
  *
  * Answers whether the read itself held up: false means it failed (logged under `label`) and
  * `onLine` saw only part of the window, so a caller caching by size must not keep that answer. A
- * file that is gone rejects with ENOENT instead: to a listing it is no session (`unlessDeleted`).
+ * file that is gone rejects with ENOENT instead (`unlessDeleted`).
  */
 export async function readHeadLines(filePath: string, label: string, onLine: (line: string) => boolean): Promise<boolean> {
   let handle: fs.promises.FileHandle;
@@ -206,7 +203,7 @@ export async function readHeadLines(filePath: string, label: string, onLine: (li
   }
 }
 
-/** The per-agent, format-specific half of a cached head scan; `scanTranscriptHead` handles the file. */
+/** The agent's half of a cached head scan; `scanTranscriptHead` handles the file. */
 interface HeadScan<T> {
   /** Names the agent in a failed scan's log. */
   label: string;
@@ -252,9 +249,9 @@ export function truncateTitle(text: string): string {
  * Hands `onLines` the file's lines from `size` down to `floor`, last chunk (TRANSCRIPT_SCAN_BYTES)
  * first, until it returns true. Lines arrive whole: bytes before a chunk's first newline carry (as
  * bytes, so a cut character survives) into the next chunk — except at `floor`, where the partial
- * line is handed over as is; a `floor` at a line's start (`lineStart`) cuts none. Answers where the
- * file's last line begins (`size` for one ending in a newline), undefined where it began before
- * the chunk read first.
+ * line is handed over as is; a `floor` at a line's start (`lineStart`) cuts none. Answers where
+ * the file's last line begins (`size` for one ending in a newline), undefined where it began
+ * before the chunk read first.
  */
 async function readLinesBackwards(
   handle: fs.promises.FileHandle,
@@ -289,7 +286,7 @@ async function readLinesBackwards(
   return lastLineStart;
 }
 
-/** The per-agent, format-specific half of a cached tail scan; `scanTranscriptTail` handles the file. */
+/** The agent's half of a cached tail scan; `scanTranscriptTail` handles the file. */
 interface TailScan<T> {
   /** Names the agent in a failed scan's log. */
   label: string;
@@ -297,7 +294,7 @@ interface TailScan<T> {
   /** Takes one chunk's lines into `tail`; true once nothing further is wanted. */
   read: (lines: string[], tail: T) => boolean;
   /** After a scan of the new lines alone: true where what they leave open depends on lines below
-   *  them, so the answer needs the whole window scanned (as for a first scan). */
+   *  them, so the whole window must be scanned (as for a first scan). */
   undecided?: (tail: T) => boolean;
   /** Runs after the backward read, before `merge`. */
   finish?: (tail: T) => void;
@@ -305,7 +302,7 @@ interface TailScan<T> {
   merge: (tail: T, previous: T) => void;
 }
 
-/** A tail scan's answer, with the file's size and mtime from its own stat — a listing stats no further. */
+/** With the file's size and mtime from the scan's own stat, so a listing stats no further. */
 export interface ScannedTail<T> {
   tail: T;
   size: number;
@@ -314,11 +311,11 @@ export interface ScannedTail<T> {
 
 /**
  * Reads a transcript backwards for the agent's `read`, answering an unchanged file from `cache` by
- * a stat, without opening it: an open costs far more than a stat, and most files are unchanged.
- * A grown file is read only from the start of the line the previous scan ended in (whole lines, so
- * one caught half-written is read again complete), the rest merged from the old answer; where that
- * line's start is unknown, or the reader finds the new lines `undecided`, from a window below the
- * previous end, as a first scan. The caller owns and evicts the cache.
+ * a stat, without opening it: an open costs far more. A grown file is read only from the start of
+ * the line the previous scan ended in (so one caught half-written is read again complete), the
+ * rest merged from the old answer; where that line's start is unknown, or the reader finds the new
+ * lines `undecided`, from a window below the previous end, as a first scan. The caller owns and
+ * evicts the cache.
  *
  * A file that cannot be opened or stat'ed rejects, failing the listing; a failed read is logged
  * and answers what it found.
@@ -344,7 +341,7 @@ export async function scanTranscriptTail<T>(
     try {
       const previous = cached && cached.size < size ? cached : undefined;
       const windowFloor = previous ? Math.max(0, previous.size - TRANSCRIPT_SCAN_BYTES) : 0;
-      // A last line begun before the window is cut by it anyway; its start is no use then.
+      // A last line begun before the window is cut by it, so its start is no use.
       const lineStart = previous?.lineStart !== undefined && previous.lineStart >= windowFloor ? previous.lineStart : undefined;
       const readFrom = (floor: number): Promise<number | undefined> =>
         readLinesBackwards(handle, size, floor, (lines) => scan.read(lines, tail));
@@ -369,10 +366,10 @@ export async function scanTranscriptTail<T>(
 
 /**
  * Watches the directory an agent keeps a repository's transcripts in, or the root above it while
- * that is missing — fs.watch throws ENOENT on one, and the agent creates it with the first
+ * that is missing: fs.watch throws ENOENT on one, and the agent creates it with the first
  * transcript. Non-recursive on purpose: writes in a session's subdirectory (Claude's `subagents/`)
- * don't fire, the rest are filtered by `wanted`. `find` may reject when the root itself is absent
- * (a fresh install), read as "not yet".
+ * must not fire; the rest are filtered by `wanted`. `find` may reject when the root itself is
+ * absent (a fresh install), read as "not yet".
  */
 export function watchTranscriptDir(
   root: string,
@@ -403,20 +400,21 @@ export function watchTranscriptDir(
         gone();
         return;
       }
-      // A null filename means "something changed" — reconcile to be safe.
+      // A null filename means "something changed".
       if (filename === null || wanted(filename)) {
         onChange();
       }
     };
     try {
-      // Its deletion may come as an error instead (EPERM on Windows), which unheard would throw.
+      // The directory's deletion may come as an error instead (EPERM on Windows), which unheard
+      // would throw.
       dirWatcher = fs.watch(dir, onEvent).on("error", gone);
     } catch {
       // Gone again since the lookup, or no descriptor left: output schedules the listing instead.
       return;
     }
-    // Made while only the root was watched: its first transcript may be written already, which no
-    // event of the new watcher reports.
+    // Created while only the root was watched: its first transcript may be written already, which
+    // the new watcher does not report.
     const appeared = rootWatcher !== undefined;
     rootWatcher?.close();
     rootWatcher = undefined;

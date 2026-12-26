@@ -19,16 +19,15 @@ import { NO_TABS } from "./layout-state";
 import { useTabMenu } from "./use-tab-menu";
 
 /**
- * A sash's position as a *share* of its room (`usePersistedShare`): `pixelsFor` multiplies it
- * by `.panes-grid`'s live measurement, so an undragged sash is an even split at any size. A
- * drag, in `Sash`'s pixels, is turned back into a fraction (`sash` below). Persisted per
- * repository or worktree (`layoutStorageKey`).
+ * A sash's position as a *share* of its room (`usePersistedShare`): `pixelsFor` multiplies it by
+ * `.panes-grid`'s live measurement, so an undragged sash is an even split at any size. Persisted
+ * per repository or worktree (`layoutStorageKey`).
  */
 function useSashFraction(refKey: string, name: string, initial: number): [number, (fraction: number) => void] {
   return usePersistedShare(layoutStorageKey(refKey, `sash.${name}`), initial);
 }
 
-/** `pixels` within the same bounds `Sash` applies to a drag, `min` on either side. */
+/** The same bounds `Sash` applies to a drag, `min` on either side. */
 function clampPixels(pixels: number, min: number, containerSize: number): number {
   return Math.min(Math.max(pixels, min), Math.max(min, containerSize - min));
 }
@@ -59,8 +58,7 @@ function percentStyle(box: FractionBox): { left: string; top: string; width: str
 
 interface TabAreaProps {
   resolved: ResolvedRef;
-  /** This repository's or worktree's tabs, its editor tabs last. Held by App, since the project list
-   *  needs all. */
+  /** This repository's or worktree's tabs, its editor tabs last. */
   tabs: PaneTab[];
   visible: boolean;
   agents: AgentInfo[];
@@ -168,9 +166,9 @@ export const TabArea = memo(function TabArea({
   const layoutRef = useLatest(layout);
 
   /**
-   * Every `dragover`; state changes only with the pane or zone. The pointer becomes grid fractions
-   * here (`SNAP_ZONES`). Left (`position` null) clears only its own pane: a stale "left" after
-   * crossing into the neighbour must not blank that out.
+   * State changes only with the pane or zone. The pointer becomes grid fractions here
+   * (`SNAP_ZONES`). Left (`position` null) clears only its own pane: a stale "left" after crossing
+   * into the neighbour must not blank that out.
    */
   const onDragOverChange = useCallback(
     (paneId: PaneId, position: DragPosition | null) => {
@@ -199,14 +197,13 @@ export const TabArea = memo(function TabArea({
     [presetRef, setDragTarget],
   );
 
-  // Unconditional, unlike "left": nothing stale follows a drag's end, and a snap preview would survive
-  // an Escape.
+  // Unconditional, unlike "left": a snap preview would survive an Escape.
   const onDragEnd = useCallback(() => {
     setDragTarget(null);
   }, [setDragTarget]);
 
   // A cancelled drag fires neither `drop` nor `dragleave` on the previewed pane, only `dragend` at
-  // its source, a row beyond the panes or a tab's bar.
+  // its source.
   useEffect(() => {
     window.addEventListener("dragend", onDragEnd);
     return () => window.removeEventListener("dragend", onDragEnd);
@@ -224,8 +221,8 @@ export const TabArea = memo(function TabArea({
     [onSnapTab, resolved.refKey, onActivate],
   );
 
-  /** A tab's row or bar dropped on a pane: `dragover` never sees the tab id, so the drop joins it with
-   *  the zone. A tab that changes its pane is kept (`keepMoved`). */
+  /** `dragover` never sees the tab id, so the drop joins it with the zone. A tab that changes its pane
+   *  is kept (`keepMoved`). */
   const onDropTab = useCallback(
     (paneId: PaneId, tabId: string) => {
       const transition = dragTargetRef.current?.transition ?? null;
@@ -239,8 +236,8 @@ export const TabArea = memo(function TabArea({
   );
 
   /**
-   * An archived tab dropped on a pane: reopened, then shown as a dragged tab is, in the pane or the
-   * zone it fell on. The zone is read first — the drag's end clears it before the reopen answers.
+   * An archived tab dropped on a pane: reopened, then shown as a dragged tab is. The zone is read
+   * first: the drag's end clears it before the reopen answers.
    */
   const onDropArchived = useCallback(
     (paneId: PaneId, tabId: string) => {
@@ -258,7 +255,7 @@ export const TabArea = memo(function TabArea({
   );
 
   /** An issue's or change request's row dropped on a pane: its tab kept, as one placed by hand, and
-   *  shown as a dragged tab is, in the pane or the snap zone. */
+   *  shown as a dragged tab is. */
   const onDropTracked = useCallback(
     (paneId: PaneId, tracked: TrackedRef) => {
       const transition = dragTargetRef.current?.transition ?? null;
@@ -350,8 +347,8 @@ export const TabArea = memo(function TabArea({
     );
   };
 
-  // The pane a preset-switching zone drop would add, from the clamped pixels, not the stored
-  // fractions, so the snap preview agrees with the drop.
+  // The pane a preset-switching zone drop would add, from the clamped pixels, so the snap preview
+  // agrees with the drop.
   const snapPreview =
     dragTarget?.transition && dragTarget.transition.preset !== layout.preset && gridSize !== null
       ? paneBox(dragTarget.transition.preset, dragTarget.transition.target, {
@@ -361,7 +358,7 @@ export const TabArea = memo(function TabArea({
         })
       : null;
 
-  // The three sashes, once: a preset draws the ones it has.
+  // A preset draws the ones it has.
   const colSash = sash("vertical", colPixels, setColFraction);
   const leftRowSash = sash("horizontal", leftRowPixels, setLeftRowFraction);
   const rightRowSash = sash("horizontal", rightRowPixels, setRightRowFraction);

@@ -8,8 +8,8 @@ export interface ThemeDefinition {
   /** Without "Dark"/"Light": the dialog lists a kind's themes under that kind. */
   label: string;
   /** Token colors: Dark/Light Modern `include` Dark+/Light+; Dark Slate's is TET's own
-   *  (src/renderer/themes/dark-slate.json), the IntelliJ and Claude themes' their
-   *  extensions', beside it. */
+   *  (src/renderer/themes/dark-slate.json), the IntelliJ and Claude themes' their extensions',
+   *  beside it. */
   shikiTheme:
     | "dark-plus"
     | "light-plus"
@@ -141,7 +141,7 @@ export type ThemeKind = ThemeDefinition["kind"];
 /** Each kind's theme before anyone picked one. */
 export const DEFAULT_THEME_IDS: Readonly<Record<ThemeKind, string>> = { dark: "dark-modern", light: "light-modern" };
 
-/** An unknown id, or one of the other kind, falls back to the default — as the keybinding preset. */
+/** An unknown id, or one of the other kind, falls back to the default. */
 export function resolveTheme(id: string | undefined, kind?: ThemeKind): ThemeDefinition {
   return (
     THEMES.find((theme) => theme.id === id && (!kind || theme.kind === kind)) ??

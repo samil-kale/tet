@@ -56,7 +56,6 @@ export const BOX_TABS = [
   { id: "preview", label: "Preview" },
 ] as const;
 
-/** The buttons above a text box, each a format of its selection. */
 export const BOX_FORMATS: { format: MarkdownFormat; title: string; Icon: ComponentType<IconProps> }[] = [
   { format: "heading", title: "Heading", Icon: HeadingIcon },
   { format: "bold", title: "Bold", Icon: BoldIcon },
@@ -69,8 +68,8 @@ export const BOX_FORMATS: { format: MarkdownFormat; title: string; Icon: Compone
   { format: "tasks", title: "Task List", Icon: ListChecksIcon },
 ];
 
-/** How a text box takes files dropped on it (`drop`) or pasted into its field (`onPaste`): not at all
- *  while `take` is unset. */
+/** How a text box takes files dropped on it or pasted into its field: not at all while `take` is
+ *  unset. */
 export function fileIntake(take: ((files: File[]) => void) | undefined) {
   return {
     drop: {
@@ -97,8 +96,8 @@ export function fileIntake(take: ((files: File[]) => void) | undefined) {
   };
 }
 
-/** The line under a text box that says how it takes files, and picks them on a click. `accept` is what
- *  the picker offers; absent offers any file. */
+/** Says how a text box takes files, and picks them on a click. `accept` is what the picker offers;
+ *  absent offers any file. */
 export function AttachButton({ accept, disabled, onFiles }: { accept?: string; disabled: boolean; onFiles: (files: File[]) => void }) {
   const picker = useRef<HTMLInputElement>(null);
   return (
@@ -122,7 +121,7 @@ export function AttachButton({ accept, disabled, onFiles }: { accept?: string; d
   );
 }
 
-/** The box text for the tracker is typed into, with a preview of it as the tracker will show it: with
+/** The box text for the tracker is typed into, with a preview as the tracker will show it: with
  *  `upload`, a file picked, pasted or dropped is uploaded at once, its Markdown following what stands
  *  there. */
 export function TextBox({

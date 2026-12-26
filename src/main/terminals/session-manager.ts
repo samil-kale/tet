@@ -51,18 +51,17 @@ import { PLATFORM } from "../util/host-platform";
 
 // How far back `tet-ctl events-tail` can look.
 const MAX_RECORDED_EVENTS = 200;
-// Across managers, so a repository or worktree reopened in this run never reuses a closed tab's
-// id — and token; after a stamp of the run, so a shell the window brings back under its id
+// Across managers, so a repository or worktree reopened in this run never reuses a closed tab's id,
+// and so its token; after a stamp of the run, so a shell the window brings back under its id
 // (`restore`) never meets a tab of this one.
 const RUN_STAMP = Date.now().toString(36);
 let newTabCounter = 0;
 
 export interface SessionManagerCallbacks extends RunCallbacks {
   onTabs: (ref: ProjectRef, tabs: TabDescriptor[]) => void;
-  /** The archived tabs of this repository or worktree, whole, on every change. */
+  /** All archived tabs, on every change. */
   onArchived: (ref: ProjectRef, tabs: TabDescriptor[]) => void;
-  /** Whether anything in this repository or worktree is still starting — drives the Tabs section's
-   *  bar. */
+  /** Whether anything here is still starting: drives the Tabs section's bar. */
   onStartupProgress: (ref: ProjectRef, show: boolean) => void;
 }
 
@@ -74,11 +73,10 @@ export interface HookOutcome {
 }
 
 /**
- * The terminal tabs of a project's repository or one of its worktrees, mirroring the
- * agents' persisted sessions: each session found at open becomes a tab. Closing a tab deletes its
- * session (`closeTabs`, `tet-ctl`); the window's close keeps it (`closeKeepingSessions`), and a
- * session kept archived (store/archive.ts) is an archived tab, with no process, until it is
- * reopened or deleted.
+ * The terminal tabs of a project's repository or one of its worktrees, mirroring the agents'
+ * persisted sessions: each session found at open becomes a tab. Closing a tab deletes its session
+ * (`closeTabs`, `tet-ctl`); the window's close keeps it (`closeKeepingSessions`) as an archived
+ * tab (store/archive.ts), with no process, until it is reopened or deleted.
  */
 export class TabSessionManager {
   private tabs: TabState[] = [];
@@ -89,11 +87,9 @@ export class TabSessionManager {
   private readonly removals = new SessionRemovals();
   /** Tabs gone from the UI whose persisted session must still be claimed for deletion. */
   private readonly detachedTabs: TabState[] = [];
-  /** See `events`. */
   private readonly recorded: ControlEvent[] = [];
-  /** The processes behind the tabs. */
   private readonly runs: TabRuns;
-  /** Closed; nothing still in flight may start anything back up. */
+  /** Closed: nothing still in flight may start anything back up. */
   private disposed = false;
   private readonly indicators = new StartIndicators(
     (show) => this.callbacks.onStartupProgress(this.at.ref, show),
@@ -112,19 +108,18 @@ export class TabSessionManager {
   });
 
   constructor(
-    /** The repository or worktree its tabs run in. Its sandboxes take the project's SBX settings
-     *  (sbx-local.ts), as it takes the project's tet.json (tet-json.ts's configRoot). */
+    /** The repository or worktree its tabs run in; it takes the project's SBX settings
+     *  (sbx-local.ts) and tet.json (tet-json.ts's configRoot). */
     readonly at: RuntimeRef,
     private readonly dataRoot: string,
     private readonly settings: Pick<SettingsStore, "get">,
     private readonly sbxLocal: SbxLocalStore,
     private readonly hostSetups: HostSetups,
-    /** The project's links of issues and change requests and sessions, the registry's, shared by its
-     *  repository and worktrees. */
+    /** The registry's, shared by the project's repository and worktrees. */
     private readonly trackedLinks: TrackedLinks,
     terminalEnv: TerminalEnv,
     private readonly callbacks: SessionManagerCallbacks,
-    /** What starts a tab's process (TabRuns); a test's stands in for the pty. */
+    /** A test's stands in for the pty. */
     spawnProcess?: typeof spawnAgentProcess,
   ) {
     this.places = new PlaceResolver(at, settings, sbxLocal, {
@@ -173,7 +168,7 @@ export class TabSessionManager {
     return this.descriptorsOf(this.tabs);
   }
 
-  /** The tabs' descriptors, the links of their issues and change requests read once for them all. */
+  /** Reads the links of all the tabs once. */
   private descriptorsOf(tabs: readonly TabState[]): TabDescriptor[] {
     const links = this.trackedLinks.linksOf(this.at.ref, tabs);
     return tabs.map((tab) =>
@@ -203,7 +198,7 @@ export class TabSessionManager {
     this.recorded.splice(0, this.recorded.length - MAX_RECORDED_EVENTS);
   }
 
-  /** The tabs sent again, as an issue's or change request's link of one of them changed (TrackedLinks). */
+  /** For a changed link of an issue or change request (TrackedLinks). */
   repostTabs(): void {
     this.postTabs();
   }
@@ -216,18 +211,18 @@ export class TabSessionManager {
     this.callbacks.onTabs(this.at.ref, this.snapshot());
   }
 
-  /** The archived tabs in the archive's own order (ArchivedTabs.snapshot). */
+  /** In the archive's own order. */
   archivedSnapshot(): TabDescriptor[] {
     return this.archived.snapshot();
   }
 
-  /** What onStartupProgress last said — a bootstrap at app start runs before the window exists. */
+  /** What onStartupProgress last said: a bootstrap at app start runs before the window exists. */
   isStarting(): boolean {
     return this.indicators.any();
   }
 
   /**
-   * Restores one tab per persisted session of every installed agent; the start phase lasts until
+   * Restores one tab per persisted session of every installed agent. The start phase lasts until
    * the window has brought back its own tabs too (`restore`), and only then is a first agent tab
    * opened where there is none. Lists once `after` settles: the repository or worktree on screen
    * goes first (projects.ts's openStoredProjects).
@@ -251,16 +246,16 @@ export class TabSessionManager {
     }
   }
 
-  /** Once the persisted sessions are listed (`bootstrap`). */
+  /** Resolves once `bootstrap` listed the persisted sessions. */
   listed(): Promise<void> {
     return this.listing;
   }
 
   /**
    * The window's restore (`use-tab-restore.ts`), once per repository or worktree: the plain shells
-   * it had open when it last closed come back under their ids where free, so its saved layout finds
-   * them, and the start phase may end (`bootstrap`). A reloaded window's second call brings nothing
-   * back twice. A shell starts as any tab, at its first fit.
+   * it had open when it last closed come back under their ids where free, so its saved layout
+   * finds them, and the start phase may end (`bootstrap`). A reloaded window's second call brings
+   * nothing back twice. A shell starts as any tab, at its first fit.
    */
   restore(shellIds: string[]): void {
     if (this.restoredByWindow) {
@@ -321,21 +316,19 @@ export class TabSessionManager {
   }
 
   /**
-   * One agent's sessions of this repository or worktree, from each of its places
-   * (TabPlace.listSessions): the sandbox's tagged with it, so resolvePlace sends them back.
+   * One agent's sessions here, from each of its places (TabPlace.listSessions): the sandbox's
+   * tagged with it, so resolvePlace sends them back.
    */
   private async listSessions({ host, sandbox }: AgentRuntime): Promise<AgentSessionInfo[]> {
-    // In parallel: the bootstrap listing, and every reconcile.
     const listed = await Promise.all([host, ...(sandbox ? [sandbox] : [])].map((place) => place.listSessions()));
     return listed.flat();
   }
 
-  /** The agent's place on this machine, with the home the project has now (agentHomes). */
+  /** With the home the project has now (agentHomes). */
   private hostPlace(context: PlaceContext): HostPlace {
     return new HostPlace(context, agentHomes(this.at.ref.projectId), () => this.hostSetups.preparation(context.agent.id));
   }
 
-  /** What a place of this agent's tabs is built from. */
   private placeContext(agent: AgentDefinition, executable: string): PlaceContext {
     return {
       at: this.at,
@@ -347,8 +340,8 @@ export class TabSessionManager {
   }
 
   /**
-   * Where a tab runs: where its latest start ran it, else where its session lives — so a session
-   * is always operated on where it lives, the sandbox's mounted root or the host's repository.
+   * Where a tab runs: where its latest start ran it, else where its session lives, so a session is
+   * always operated on where it lives.
    */
   private placeOf(tab: TabState): TabPlace {
     const { host, sandbox } = this.runtimeFor(tab.agentId);
@@ -365,7 +358,7 @@ export class TabSessionManager {
 
     if (agent.install) {
       runtime.startable = await agentInstalled(agent, cwd);
-      // Not here, but the project's sandbox has the CLI. Only the settings are read — checkSbxReady
+      // Not here, but the project's sandbox has the CLI. Only the settings are read: checkSbxReady
       // talks to Docker and stays on the spawn (resolvePlace).
       if (!runtime.startable && runtime.sandbox && (await readSbxSettings(cwd)).enabled) {
         this.markSbxOnly(runtime);
@@ -377,7 +370,6 @@ export class TabSessionManager {
     await this.bringUp(runtime);
   }
 
-  /** No host executable, but the repository's or worktree's sandbox stands in. */
   private markSbxOnly(runtime: AgentRuntime): void {
     runtime.startable = true;
     runtime.sbxOnly = true;
@@ -429,10 +421,10 @@ export class TabSessionManager {
 
   /**
    * tet.json was written, by anyone (tet-json.ts's PROJECT_FILE). Picked up now, not at the next
-   * start: `addProject` opens the project before the dialog enabling SBX shows, and a
-   * machine with no agent would sit at an empty project. Only unstartable runtimes are acted on.
-   * `enabled` is whether the file enables SBX, read once for every repository and worktree
-   * (projects.ts's projectFileChanged).
+   * start: `addProject` opens the project before the dialog enabling SBX shows, and a machine with
+   * no agent would sit at an empty project. Only unstartable runtimes are acted on. `enabled`,
+   * whether the file enables SBX, is read once for every repository and worktree (projects.ts's
+   * projectFileChanged).
    */
   async sbxSettingsChanged(enabled: boolean): Promise<void> {
     const sbxRuntimes = [...this.runtimes.values()].filter((runtime) => runtime.sandbox !== undefined);
@@ -474,9 +466,9 @@ export class TabSessionManager {
   }
 
   /**
-   * The project's environment profile changed, the homes of the agents in `moved` with it (homesChanged):
-   * every other running tab on this machine is restarted, so it takes the new variables — a sandbox
-   * takes none. Resolves once the old processes are gone and the new ones' start is underway.
+   * The project's environment profile changed, the homes of the agents in `moved` with it
+   * (homesChanged): every other running tab on this machine is restarted to take the new variables; a
+   * sandbox takes none. Resolves once the old processes are gone and the new ones' start is underway.
    */
   async profileChanged(moved: readonly AgentId[]): Promise<void> {
     if (this.disposed) {
@@ -491,8 +483,8 @@ export class TabSessionManager {
 
   /**
    * The home of the agents in `moved` is another folder now (agentHomes): that one's sessions show
-   * instead. Nothing is deleted: the sessions, their archive entries and links are there again once the
-   * project has that home again.
+   * instead. Nothing is deleted: the sessions, their archive entries and links are there again once
+   * the project has that home again.
    */
   async homesChanged(moved: readonly AgentId[]): Promise<void> {
     if (this.disposed) {
@@ -511,8 +503,7 @@ export class TabSessionManager {
     }
   }
 
-  /** One agent's tabs of a home that is not the project's any more leave, and the sessions of its new
-   *  one come up. */
+  /** One agent's tabs of its former home leave, and the sessions of its new one come up. */
   private async changeHome(runtime: AgentRuntime, ready: Promise<void>): Promise<void> {
     const { agent, host } = runtime;
     // What still lists the old home would bring its sessions back as tabs. Its failure was told.
@@ -547,8 +538,8 @@ export class TabSessionManager {
     runtime.stopWatching = runtime.host.watchSessions(() => runtime.reconciler?.watched());
   }
 
-  /** Whether the repository or worktree still has this tab: main drops output it batched for one
-   *  that closed before the batch was flushed (AppWindow.flushOutput). */
+  /** Main drops output it batched for a tab that closed before the batch was flushed
+   *  (AppWindow.flushOutput). */
   hasTab(tabId: string): boolean {
     return this.tabs.some((tab) => tab.tabId === tabId);
   }
@@ -558,15 +549,15 @@ export class TabSessionManager {
     return this.addTab(agentId, { ...(sandboxOnly && { sandboxOnly }), ...(prompt !== undefined && { initialPrompt: prompt }) });
   }
 
-  /** A new tab of `agentId` starting on `file`, for an agent with a `terminal`; the caller checks. */
+  /** Only for an agent with a `terminal`; the caller checks. */
   createTabOnFile(agentId: AgentId, file: InitialFile, sandboxOnly = false): TabDescriptor {
     return this.addTab(agentId, { initialFile: file, ...(sandboxOnly && { sandboxOnly }) });
   }
 
   /**
    * A tab of `agentId` taking over this tab's session: the session's files as the agent keeps them,
-   * and a prompt to read them (prompts.ts). This tab stays as it is. Answers what went wrong
-   * rather than notifying it, as renameTab does: `tabs-hand-over` fails with it, the window notifies.
+   * and a prompt to read them (prompts.ts). This tab stays as it is. Answers what went wrong, as
+   * renameTab does: `tabs-hand-over` fails with it, the window notifies.
    */
   async handOver(tabId: string, agentId: AgentId, sandboxOnly = false): Promise<HandoverResult> {
     const tab = this.tabOf(tabId);
@@ -589,8 +580,8 @@ export class TabSessionManager {
     }
     const handover = { from: tab.agentId, sessionId, files, within: actions?.root };
     const taking = this.addTab(agentId, { handover, ...(sandboxOnly && { sandboxOnly }) });
-    // The new session takes over this one's issue, change request and contact once it has one: each
-    // has one session.
+    // The new session takes over this one's issue, change request and contact once it has an id:
+    // each has one session.
     for (const kind of LINK_KINDS) {
       const number = linkedOfSession(this.dataRoot, this.at.ref, kind, sessionId);
       if (number !== undefined) {
@@ -602,8 +593,8 @@ export class TabSessionManager {
 
   /**
    * Links the tab's session to the project's issue, change request or contact in place of its own,
-   * taking it off any other of its kind: at once where it has one, else once it is claimed (reconcile;
-   * TrackedLinks.link). Answers what that changed, or what refused it, as renameTab does.
+   * taking it off any other of its kind: at once where it has one, else once it is claimed
+   * (reconcile; TrackedLinks.link). Answers what that changed, or what refused it.
    */
   link(tabId: string, link: LinkRef): LinkResult {
     const tab = this.tabOf(tabId);
@@ -622,8 +613,8 @@ export class TabSessionManager {
     }
   }
 
-  /** Takes the session of the tab, open or archived, off the issue, change request or contact,
-   *  and the link it waits to make. Answers what refused it. */
+  /** Takes the session of the tab, open or archived, off the issue, change request or contact, and
+   *  drops the link it waits to make. Answers what refused it. */
   unlink(tabId: string, link: LinkRef): ActionResult {
     const tab = this.tabOf(tabId) ?? this.archived.all().find((candidate) => candidate.tabId === tabId);
     if (!tab) {
@@ -640,15 +631,13 @@ export class TabSessionManager {
     return { ok: true };
   }
 
-  /** Where this tab's pasted or dropped content without a path is written (TabPlace.dropsDir); a
-   *  closed tab's in the project's host folder. */
+  /** TabPlace.dropsDir; a closed tab's is the project's host folder. */
   dropsDir(tabId: string): string {
     const tab = this.tabOf(tabId);
     return tab ? this.placeOf(tab).dropsDir() : dropsDir(this.dataRoot, this.at.ref.projectId);
   }
 
-  /** Paths of this machine where the tab sees them (TabPlace.handPaths). A closed tab sees
-   *  nothing. */
+  /** TabPlace.handPaths. A closed tab sees nothing. */
   async seenPaths(tabId: string, hostPaths: string[]): Promise<string[]> {
     const tab = this.tabOf(tabId);
     return tab ? this.placeOf(tab).handPaths(hostPaths) : [];
@@ -713,7 +702,7 @@ export class TabSessionManager {
 
     // A fresh tab (or one whose session was just replaced, bindReportedSession) may have persisted
     // a session: detachedTabs lets a hook name it and reconcile claim it for deletion. Joined
-    // before any stop — a tab closed right after its prompt reports during the stop's grace period.
+    // before any stop: a tab closed right after its prompt reports during the stop's grace period.
     for (const tab of tabs) {
       if (getAgent(tab.agentId).sessions && (!tab.sessionId || awaitsClaim(tab)) && this.runs.hasSession(tab.tabId)) {
         this.detachedTabs.push(tab);
@@ -727,8 +716,8 @@ export class TabSessionManager {
   }
 
   /**
-   * Deletes a removed tab's persisted session; `index` puts the tab back if that fails. `ended`
-   * is its process's end closeTabs started (TabRuns.end), none where it had none.
+   * Deletes a removed tab's persisted session; `index` puts the tab back if that fails. `ended` is
+   * its process's end (TabRuns.end), none where it had none.
    */
   private async destroyTab(tab: TabState, index: number, ended: Promise<void> | undefined): Promise<void> {
     const runtime = this.runtimeFor(tab.agentId);
@@ -772,9 +761,8 @@ export class TabSessionManager {
 
   /**
    * Without a sessionId nothing is renamed, and the renderer's optimistic label reverts. Answers
-   * what the agent refused rather than notifying it: the window's question is still up and shows
-   * it under the field the name was typed in, and `tabs-rename` fails instead of reporting a
-   * rename that did not happen.
+   * what the agent refused rather than notifying it: the window's question shows it under its
+   * field, and `tabs-rename` fails.
    */
   async renameTab(tabId: string, title: string): Promise<ActionResult> {
     const tab = this.tabOf(tabId);
@@ -800,9 +788,8 @@ export class TabSessionManager {
   }
 
   /**
-   * The window's close: a tab with a session is kept archived, its session with it
-   * (ArchivedTabs.keep); any other closes as `closeTabs` closes it. One whose session cannot be kept
-   * stays, said in a notice.
+   * The window's close: a tab with a session is kept archived (ArchivedTabs.keep); any other closes
+   * as `closeTabs` closes it. One whose session cannot be kept stays, said in a notice.
    */
   async closeKeepingSessions(tabIds: string[]): Promise<void> {
     const others: string[] = [];
@@ -833,8 +820,8 @@ export class TabSessionManager {
     return tab.sessionId === undefined ? `This ${agent.displayName} tab has no session yet` : this.archived.refusal(tab);
   }
 
-  /** `tet-ctl`'s archive: the tab with its session kept (ArchivedTabs.keep), and none without one closed
-   *  instead. Answers what refused it. */
+  /** `tet-ctl`'s archive: the tab with its session kept (ArchivedTabs.keep), one without a session
+   *  closed instead. Answers what refused it. */
   archiveTab(tabId: string): ActionResult {
     const tab = this.tabOf(tabId);
     return tab?.sessionId === undefined
@@ -850,33 +837,27 @@ export class TabSessionManager {
     return this.runs.end(tab);
   }
 
-  /** TabRuns.start. */
   start(tabId: string): boolean {
     return this.runs.start(tabId);
   }
 
-  /** TabRuns.restart. */
   restart(tabId: string): boolean {
     return this.runs.restart(tabId);
   }
 
-  /** TabRuns.restartTab. */
   restartTab(tabId: string, running = false): Promise<void> | undefined {
     return this.runs.restartTab(tabId, running);
   }
 
-  /** TabRuns.handleResize. */
   handleResize(tabId: string, cols: number, rows: number): void {
     this.runs.handleResize(tabId, cols, rows);
   }
 
-  /** TabRuns.write. */
   write(tabId: string, data: string): void {
     this.runs.write(tabId, data);
   }
 
-  /** TabRuns.typeFile, for an open tab waiting for no answer, which typing would give. Answers
-   *  what refused it, as renameTab does. */
+  /** Only for an open tab waiting for no answer, which typing would give. Answers what refused it. */
   typeFile(tabId: string, file: InitialFile): ActionResult {
     const tab = this.tabOf(tabId);
     if (!tab) {
@@ -889,32 +870,26 @@ export class TabSessionManager {
     return { ok: true };
   }
 
-  /** TabRuns.setOutputPaused. */
   setOutputPaused(tabId: string, paused: boolean): void {
     this.runs.setOutputPaused(tabId, paused);
   }
 
-  /** TabRuns.openInTerminal. */
   openInTerminal(tabId: string): Promise<void> {
     return this.runs.openInTerminal(tabId);
   }
 
-  /** ArchivedTabs.reopen. */
   reopenArchived(tabId: string): Promise<ActionResult> {
     return this.archived.reopen(tabId);
   }
 
-  /** ArchivedTabs.reorder. */
   reorderArchived(tabIds: string[]): ActionResult {
     return this.archived.reorder(tabIds);
   }
 
-  /** ArchivedTabs.rename. */
   renameArchived(tabId: string, title: string): Promise<ActionResult> {
     return this.archived.rename(tabId, title);
   }
 
-  /** ArchivedTabs.delete. */
   deleteArchived(tabId: string): Promise<ActionResult> {
     return this.archived.delete(tabId);
   }
@@ -925,9 +900,9 @@ export class TabSessionManager {
    * (`TET_TAB_ID` in the hook's environment, passed into a sandbox by prepareSbxRun), so no turn is
    * reported for a session no tab has claimed.
    *
-   * Answers the agent's stdout and the notification, composed here so settings are read at the event,
-   * not baked in at setup. Showing a mark is the renderer's call; no notification for a tab on screen
-   * (`setOnScreen`).
+   * Answers the agent's stdout and the notification, composed here so settings are read at the
+   * event, not baked in at setup. Showing a mark is the renderer's call; no notification for a tab
+   * on screen (`setOnScreen`).
    */
   hookEvent(tabId: string, event: HookEvent, payload: string, reportedAt: number | undefined, side: ControlSide): HookOutcome {
     const listed = this.tabOf(tabId);
@@ -936,7 +911,6 @@ export class TabSessionManager {
     // A tab closed right after its first prompt still needs its session named, to delete it.
     const bound = tab ?? this.detachedTabs.find((candidate) => candidate.tabId === tabId);
     const replying = listed ?? bound;
-    // The agent's own contract for what its hook prints (AgentTurns.hookReply).
     const stdout = (replying && getAgent(replying.agentId).turns?.hookReply?.(event, side)) ?? "";
     return { ...this.applyHook(tabId, tab, bound, event, payload, reportedAt), stdout };
   }
@@ -953,8 +927,8 @@ export class TabSessionManager {
   ): Omit<HookOutcome, "stdout"> {
     const sessionId = bound ? getAgent(bound.agentId).turns?.sessionIdOf(payload) : undefined;
     this.record({ tabId, kind: "hook", event, reportedAt, sessionId });
-    // When the hook *fired*, not arrived: two hooks of a turn race, and arrival order leaves a tab
-    // finished and working. One tab, one clock.
+    // When the hook *fired*, not arrived: two hooks of a turn race, and arrival order could leave a
+    // finished tab working.
     const at = typeof reportedAt === "number" && Number.isFinite(reportedAt) && reportedAt > 0 ? reportedAt : Date.now();
     if (bound && sessionId && bindReportedSession(bound, sessionId, at)) {
       this.runs.sessionNamed(bound.tabId);
@@ -972,7 +946,7 @@ export class TabSessionManager {
     return notify ? { notification: this.notification(tab, notify) } : {};
   }
 
-  /** No notification for a tab on screen, as with the marks: it was never out of sight. */
+  /** As with the marks: a tab on screen was never out of sight. */
   private notification(tab: TabState, kind: NotificationKind): HookNotification | undefined {
     if (this.onScreen.has(tab.tabId)) {
       return undefined;
@@ -993,12 +967,11 @@ export class TabSessionManager {
     this.postTabs();
   }
 
-  /** Tabs on screen in a focused, uncovered window, as only the renderer knows — no notification there. */
+  /** Tabs on screen in a focused, uncovered window, as only the renderer knows. */
   setOnScreen(tabIds: readonly string[]): void {
     this.onScreen = new Set(tabIds);
   }
 
-  /** Whether a tab of the agent still waits for its session or title. */
   private titlesUnsettled(runtime: AgentRuntime): boolean {
     return this.tabs.some((tab) => tab.agentId === runtime.agent.id && titleUnsettled(tab));
   }
@@ -1049,8 +1022,8 @@ export class TabSessionManager {
       // Even with an unchanged label: a name equal to the stand-in still ends polling.
       tab.provisionalTitle = info.provisionalTitle;
       // A turn the user cut short that no hook reported (AgentTurns.stopCutShort reports one): only
-      // the session record has the end. Only a later end than the
-      // turn's start counts, and it leaves no mark — the user was in that tab.
+      // the session record has the end. Only an end later than the turn's start counts, and it
+      // leaves no mark, as the user was in that tab.
       if (tab.inTurn && info.turnEndedAt !== undefined && info.turnEndedAt > (tab.turnStartedAt ?? 0)) {
         endTurnQuietly(tab);
         changed = true;

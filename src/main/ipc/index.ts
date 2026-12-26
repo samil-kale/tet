@@ -15,8 +15,8 @@ import { registerContactsIpc } from "./contacts";
 
 export type { IpcDeps } from "./deps";
 
-/** The renderer-facing surface, one registrar per group of `TETApi` (`src/shared/api.ts`). Each
- *  takes only the singletons it touches, so what a group reaches is visible at its signature. */
+/** One registrar per group of `TETApi` (`src/shared/api.ts`). Each takes only the singletons it
+ *  touches, so what a group reaches is visible at its signature. */
 export function registerIpc(deps: IpcDeps): void {
   registerAppIpc(deps);
   registerSbxIpc(deps);

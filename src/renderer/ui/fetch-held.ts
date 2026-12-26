@@ -1,8 +1,7 @@
 /**
  * Runs `fetch` from an effect with the view's bar held (`hold`, as `PromptFields.hold`) until it
- * ends, and hands its answer to `done`. Returns the effect's cleanup: an answer landing after it is
- * dropped, and a fetch still running releases the bar then, since one that ended has released it
- * already.
+ * ends, and hands its answer to `done`. Returns the effect's cleanup: it drops an answer landing
+ * later and releases the bar of a fetch still running.
  */
 export function fetchHeld<T>(fetch: () => Promise<T>, hold: (held: boolean) => void, done: (result: T) => void): () => void {
   let cancelled = false;

@@ -19,7 +19,6 @@ function tab(tabId: string, sessionId?: string): LayoutTab {
   return { tabId, sessionId };
 }
 
-/** Two columns, `a` holding tab "x" and `b` holding tab "y". */
 function twoColumns(): ProjectLayout {
   return {
     preset: "cols2",
@@ -34,13 +33,12 @@ function twoColumns(): ProjectLayout {
 
 let storage: Map<string, string>;
 
-/** What was written for project "p": each tab's pane by its persisted id. */
+/** For project "p": each tab's pane by its persisted id. */
 function writtenPanes(): Record<string, string> {
   const { tabs } = JSON.parse(storage.get(KEY)!) as { tabs: { id: string; pane: string }[] };
   return Object.fromEntries(tabs.map(({ id, pane }) => [id, pane]));
 }
 
-/** No editor tab here to describe. */
 const NO_EDITOR = (): undefined => undefined;
 
 beforeEach(() => {

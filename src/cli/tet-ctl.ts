@@ -15,15 +15,14 @@ import { admitsVerb, HOST_SIDE, SANDBOX_SIDE, type ControlSide } from "../shared
 import { ownValue } from "../shared/own-value";
 
 /**
- * `tet-ctl`: how an agent in a TET terminal asks the app. No electron; bundled on its own
- * (esbuild.js), started by the launcher in ~/.tet/bin; the environment says where TET listens and
- * who the caller is (src/shared/ctl.ts). Output is for an agent: JSON on stdout, one line on
- * stderr on failure, and an exit code to branch on.
+ * `tet-ctl`: how an agent in a TET terminal asks the app. Started by the launcher in ~/.tet/bin;
+ * the environment says where TET listens and who the caller is (src/shared/ctl.ts). Output is for
+ * an agent: JSON on stdout, one line on stderr on failure, and an exit code to branch on.
  */
 
 /** What systemPrompt's one line leaves to this page: it says when to reach for tet-ctl, this when
- *  not to, and how a missing variable is asked for. Beside the verbs, so nothing is installed into
- *  an agent's configuration and every agent reads it alike. */
+ *  not to, and how a missing variable is asked for. Here, so nothing is installed into an agent's
+ *  configuration and every agent reads it alike. */
 function whenToUse(side: ControlSide): string[] {
   return [
     "Leave it alone for files and git, worktrees aside: read the repository and run git yourself.",
@@ -61,19 +60,17 @@ function whenToUse(side: ControlSide): string[] {
   ];
 }
 
-/** `CONTROL_ENV.host` is set on sbx sessions alone (sbx.ts hands it in as the host to reach), so the
- *  CLI knows its side without asking: a sandboxed agent is listed only the verbs the server answers
- *  it, instead of meeting the refusal one verb at a time. */
+/** `CONTROL_ENV.host` is set on sbx sessions alone (sbx.ts), so the CLI knows its side without
+ *  asking and lists a sandboxed agent only the verbs the server answers it. */
 function ownSide(): ControlSide {
   return process.env[CONTROL_ENV.host] ? SANDBOX_SIDE : HOST_SIDE;
 }
 
-/** The verbs a side is told of: one it refuses is left out (ControlSide.admits). */
+/** Leaves out the verbs the side refuses (ControlSide.admits). */
 function listed(side: ControlSide): ControlVerb[] {
   return CONTROL_VERBS.filter((entry) => !entry.unlisted && side.admits(entry));
 }
 
-/** The width a group's verbs are wrapped to. */
 const HELP_WIDTH = 100;
 
 /** The names, comma-separated, on indented lines of `HELP_WIDTH`. */
@@ -92,7 +89,7 @@ function wrapped(names: string[]): string[] {
 }
 
 /** `help` alone: when to use what, and every verb by its name. What each takes is `help <topic>`'s:
- *  all of it at once is longer than an agent's shell shows of an output. */
+ *  all at once is longer than an agent's shell shows of an output. */
 function overview(): string {
   const side = ownSide();
   const verbs = listed(side);
@@ -113,7 +110,7 @@ function overview(): string {
   ].join("\n");
 }
 
-/** `help <topic>...`: the usage and summary of each verb named, or of every verb of a group named. */
+/** `help <topic>...`: a topic is a verb, or a group for every verb of it. */
 function details(topics: string[]): string {
   const side = ownSide();
   const verbs = listed(side);
@@ -135,8 +132,8 @@ function fail(message: string, code: number): never {
   process.exit(code);
 }
 
-/** `verb [positionals...] [--<flag> [value]...]`, the flags those the verb takes (`ControlVerb.flags`). After a bare `--` every
- *  argument is a positional, one starting with `--` too. */
+/** `verb [positionals...] [--<flag> [value]...]`, the flags those the verb takes (`ControlVerb.flags`).
+ *  After a bare `--` every argument is a positional, even one starting with `--`. */
 function parse(argv: string[]): { verb: string; args: Record<string, unknown>; entry?: ControlVerb } {
   const [verb, ...rest] = argv;
   if (!verb || verb === HELP_VERB || verb === "--help" || verb === "-h") {
@@ -230,8 +227,8 @@ function send(host: string, port: number, request: ControlRequest, idleMs?: numb
 }
 
 /**
- * A hook's wait on a stalled app: the agent's turn waits on its hook, which must not hold it for
- * good. Given up on, it answers nothing.
+ * How long a hook waits on a stalled app, since the agent's turn waits on its hook. Given up on,
+ * it answers nothing.
  */
 const HOOK_IDLE_MS = 10_000;
 

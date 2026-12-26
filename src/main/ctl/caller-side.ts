@@ -10,19 +10,17 @@ import { ControlError } from "./ctl-verb";
 
 /**
  * ControlSide with what only the main process does differently for a caller on this machine and
- * one in a sandbox: the variables its tab is started with (TabSide), the tabs and projects it sees,
- * the agents it may open, and what an answer may hand it. Chosen once — by the tab's place for its
- * spawn (TabPlace), by the tab's token for a request (ctl-server's `handle`) — and nothing
+ * one in a sandbox: the variables its tab is started with (TabSide), the tabs and projects it
+ * sees, the agents it may open, and what an answer may hand it. Chosen once, by the tab's place
+ * for its spawn (TabPlace) and by the tab's token for a request (ctl-server's `handle`); nothing
  * else asks which side a caller is on.
  */
 export interface CallerSide extends TabSide {
-  /** Whether the caller may open a tab of this agent. */
   opens(agent: AgentDefinition): boolean;
   /** Whether a tab the caller opens runs in the sandbox or not at all (TabState.sandboxOnly). */
   readonly holdsTabs: boolean;
   /** Whether the caller may reach into this tab (its output, its session); `own` is its own tab. */
   reachesTab(tab: InspectedTab | undefined, own: boolean): boolean;
-  /** The projects `projects-list` shows it. */
   projects(list: Project[], own: { projectId?: string; worktree?: string }): Project[];
   /** Whether it reaches every contact, or those of its own project alone: a contact's addresses and
    *  messages lie outside every project. */
@@ -34,7 +32,6 @@ export interface CallerSide extends TabSide {
   readFile(root: string, file: string): Promise<Buffer<ArrayBuffer>>;
 }
 
-/** A tab on this machine: its variables, every agent, every tab and project. */
 export const HOST_CALLER: CallerSide = {
   ...HOST_TAB,
   opens: () => true,
@@ -53,10 +50,10 @@ export const HOST_CALLER: CallerSide = {
 
 /**
  * A tab in an sbx sandbox, with none of TET's stored variables (SANDBOX_TAB). It opens only an
- * agent that runs in a sandbox, held there — a shell would run on this machine. It reaches its own
- * tab and every tab running in a sandbox of its project, never a host tab: that is this machine's,
- * and its output may print the host's control token. It sees its own project only, with the
- * worktrees TET made, whose sandboxes it reaches too, and the contacts assigned to it.
+ * agent that runs in a sandbox, held there: a shell would run on this machine. It reaches its own
+ * tab and every tab running in a sandbox of its project, never a host tab, whose output may print
+ * the host's control token. It sees its own project only, with the worktrees TET made, whose
+ * sandboxes it reaches too, and the contacts assigned to it.
  */
 export const SANDBOX_CALLER: CallerSide = {
   ...SANDBOX_TAB,

@@ -15,8 +15,8 @@ function onlyRead(before: ReadonlyMap<number, Contact>, next: readonly Contact[]
 
 /**
  * `next`, main's newest list, in the order `shown` had while messages were only read since: a contact
- * read by the click opening it stays under the pointer, for a double click's second, and takes its new
- * place with the next change that orders the contacts anew.
+ * read by the click opening it stays under the pointer for a double click's second, and moves with
+ * the next change that orders the contacts anew.
  */
 export function keepOrder(shown: readonly Contact[] | undefined, next: readonly Contact[]): readonly Contact[] {
   const before = new Map(shown?.map((contact) => [contact.id, contact]));

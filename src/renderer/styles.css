@@ -2,8 +2,8 @@
   box-sizing: border-box;
 }
 
-/* The app's fonts, not a theme's: the same under every theme in themes/ and on every OS, so they
-   ship with it (assets/fonts/, each beside its license). Variable, so one file serves every weight. */
+/* The app's fonts, not a theme's: the same on every OS, so they ship with it (assets/fonts/, each
+   beside its license). Variable, so one file serves every weight. */
 @font-face {
   font-family: "Inter";
   src: url("./assets/fonts/InterVariable.woff2") format("woff2");
@@ -45,7 +45,7 @@ body,
   margin: 0;
 }
 
-/* The window's ground, which the islands stand on: it fills the window before the views draw,
+/* The window's ground, which the islands stand on; fills the window before the views draw,
    matching BrowserWindow's backgroundColor in window.ts. */
 body {
   font-family: var(--tet-font-family);
@@ -56,10 +56,9 @@ body {
   user-select: none;
 }
 
-/* IntelliJ's colourful toolbar gradient (IslandsGradientPainter.kt) on the ground's top left, wider
-   and fainter than IntelliJ's: a horizontal ramp from the accent mixed in at the left edge, where
-   IntelliJ puts the project widget's offset, to the ground, faded linearly into the ground towards
-   the bottom. Only the ground shows it, the islands cover the rest. */
+/* IntelliJ's colourful toolbar gradient (IslandsGradientPainter.kt) on the ground's top left,
+   wider and fainter: a horizontal ramp from the accent mixed in at the left edge to the ground,
+   faded linearly into the ground towards the bottom. */
 :root[data-background-gradient] body {
   background:
     linear-gradient(to bottom, transparent, var(--tet-app-background)) 0 0 / 1000px 300px no-repeat,
@@ -98,8 +97,7 @@ button:focus-visible {
   outline-offset: -1px;
 }
 
-/* One box for fields and dropdowns: a dropdown looks like a field but for its chevron. One
-   variable for every field's background, `--tet-app-border` for its border. */
+/* One box for fields and dropdowns: a dropdown looks like a field but for its chevron. */
 input,
 textarea,
 .code-field,
@@ -122,8 +120,8 @@ input:is([type="text"], [type="password"], [type="date"]),
   color: var(--tet-input-placeholderForeground);
 }
 
-/* Every control that cannot be used now: dimmed, never recolored. A checkbox is dimmed with its
-   label, a dropdown with its arrow. */
+/* Every control that cannot be used now: dimmed, never recolored. A checkbox dims with its label,
+   a dropdown with its arrow. */
 input:not([type="checkbox"]):disabled,
 textarea:disabled,
 .code-field:has(textarea:disabled),
@@ -166,10 +164,9 @@ textarea:focus,
   border-color: var(--tet-focusBorder);
 }
 
-/* Text too long for its room fades out over `--text-fade`, never ends in an ellipsis: the label,
-   name or path that shares a row with something that keeps its room. The mask runs only while the
-   text overflows (the scroll timeline of its own inline axis). A dropdown's trigger wraps its text
-   (`.dropdown-label`), so the fade leaves its border and chevron alone. */
+/* Text too long for its room fades out over `--text-fade`, never ends in an ellipsis. The mask
+   runs only while the text overflows (the scroll timeline of its own inline axis). A dropdown's
+   trigger wraps its text (`.dropdown-label`), so the fade leaves its border and chevron alone. */
 .titlebar-name,
 .list-label,
 .list-extra,
@@ -203,16 +200,16 @@ textarea:focus,
   }
 }
 
-/* Styled like a `<select>`: a native select's open list is drawn by Chrome, ignoring every color
-   and :hover rule here, so its highlighted row cannot be themed. */
+/* Styled like a `<select>`: Chrome draws a native select's open list itself, ignoring every color
+   and :hover rule here. */
 .dropdown-trigger {
   text-align: left;
-  /* Room for `.select-chevron`, drawn over this button's right edge. */
+  /* Room for `.select-chevron`. */
   padding-right: 26px;
 }
 
-/* ActionLink: an action in the theme's link colour, underlined on hover as VS Code's links. Sized
-   to its text, never stretched by a column. */
+/* ActionLink: underlined on hover as VS Code's links. Sized to its text, never stretched by a
+   column. */
 .action-link {
   align-self: flex-start;
   margin-top: -4px;
@@ -236,8 +233,8 @@ textarea:focus,
   height: var(--field-height);
   padding: 0 11px;
   color: var(--tet-radio-inactiveForeground);
-  /* The fields' own background and border, so the group reads as one of them: VS Code's registry
-     has no `radio.inactiveBackground`/`radio.inactiveBorder` of its own. */
+  /* The fields' own background and border: VS Code's registry has no
+     `radio.inactiveBackground`/`radio.inactiveBorder`. */
   background: var(--tet-input-background);
   border: 1px solid var(--tet-app-border);
 }
@@ -270,7 +267,7 @@ textarea:focus,
   border-color: var(--tet-radio-activeBorder);
 }
 
-/* Anchors `.select-chevron` over the dropdown's right edge. */
+/* Anchors `.select-chevron`. */
 .select-field {
   position: relative;
   display: flex;
@@ -307,10 +304,10 @@ textarea:focus,
   color: var(--tet-input-foreground);
 }
 
-/* Scrollbars: no arrows, no track, a translucent pill standing in from the bar's edges, as IntelliJ
-   Islands' on every platform. The inset is a transparent border the thumb's colour stops at
-   (`--scrollbar-inset`), so its grip keeps the bar's whole width: the 7px bar shows a 3px pill,
-   IntelliJ's thin one. A view wanting none hides them itself. */
+/* Scrollbars: no arrows, no track, a translucent pill standing in from the bar's edges, as
+   IntelliJ Islands'. The inset is a transparent border the thumb's colour stops at
+   (`--scrollbar-inset`), so its grip keeps the bar's whole width. A view wanting none hides them
+   itself. */
 ::-webkit-scrollbar {
   width: var(--scrollbar-width);
   height: var(--scrollbar-width);
@@ -341,41 +338,36 @@ textarea:focus,
   display: flex;
   flex-direction: column;
   height: 100%;
-  /* Shared measurements, checked against the neighbouring view before inventing one: a bar along
-     an edge is --bar-height (title bar, `.section-header`, the editor tab's bar); a line
-     inside an island is a card's 1px --tet-app-border or the editor tab's bar's
-     2px in the ground's colour, and none draws an island; anything that marks or points at something is 1px
-     --tet-focusBorder. */
+  /* Shared measurements, checked against the neighbouring view before inventing one: a bar along an
+     edge is --bar-height; a line inside an island is a card's 1px --tet-app-border or the editor tab's
+     bar's 2px in the ground's colour, and none draws an island; anything that marks or points at
+     something is 1px --tet-focusBorder. */
   --bar-height: 40px;
-  /* The islands — a lane's sections, the panes — stand this far apart on the window's ground (a
-     sash is the gap between two), and their rows and fields this far in from their edges. */
+  /* The islands — a lane's sections, the panes — stand this far apart (a sash is the gap between
+     two), and their rows and fields this far in from their edges. */
   --island-gap: 6px;
   --navigation-bar-width: 44px;
   --island-radius: 10px;
-  /* How far a terminal stands in from its pane's sides, and so the annotate island's track. The right
-     is narrower than the left: no scrollbar sits there to leave room for. */
+  /* How far a terminal stands in from its pane's sides, and so the annotate island's track. The
+     right is narrower: no scrollbar sits there. */
   --terminal-inset-start: 12px;
   --terminal-inset-end: 6px;
-  /* Text too long for its room, or rows past a scroller's end, fade out over this, as a tab's label
-     does. */
+  /* Text too long for its room, or rows past a scroller's end, fade out over this. */
   --text-fade: 24px;
-  /* Pane floors, as MIN_AREA_* in Sash.tsx. Stated here too: a sash only bounds a drag, and
-     shrinking the window reaches the same panes. */
+  /* Pane floors, as MIN_AREA_* in Sash.tsx. Stated here too: a sash only bounds a drag, not the
+     window shrinking. */
   --area-min-width: 230px;
   --area-min-height: 120px;
   --content-min-width: 320px;
-  /* Every row of one line: the lists', the trees' and the Graph's, whose lanes are drawn to it
-     (ROW_HEIGHT in CommitGraph.tsx). */
+  /* Every row of one line: the lists', the trees' and the Graph's (ROW_HEIGHT in CommitGraph.tsx). */
   --list-row-height: 26px;
-  /* What parts the hover and the selection of two rows one below the other, taken from the rows' own
-     height. */
+  /* Parts the hover and selection of two rows one below the other, taken from the rows' own height. */
   --row-gap: 2px;
-  /* `.list-row.two-line`'s, two lines of text: the one list row of another height. */
+  /* `.list-row.two-line`'s: the one list row of another height. */
   --two-line-row-height: 52px;
   /* An issue's text box (`TextBox`, the new issue's description) and its preview. */
   --text-box-height: 120px;
-  /* How far a card's contents, and an event beside it, stand in from its edge; the card of the new
-     issue's description in its dialog too. */
+  /* How far a card's contents, and an event beside it, stand in from its edge. */
   --card-padding: 10px;
   /* An avatar's (`.user-avatar`): a thread's line runs through its middle, and an event's dot keeps
      its footprint. */
@@ -389,42 +381,42 @@ textarea:focus,
   /* The app's scrollbar, monaco's too (`editor.ts`), and the room `scrollbar-gutter: stable` keeps
      for it. */
   --scrollbar-width: 7px;
-  /* How far a menu's rows, a dropdown's among them, stand in from the box's
-     edge, before their own inset (`.context-menu-item`). */
+  /* How far a menu's or dropdown's rows stand in from the box's edge, before their own inset
+     (`.context-menu-item`). */
   --menu-padding-block: 6px;
   --menu-padding-inline: 2px;
   --popup-width: min(450px, 100vw);
   /* As `CLOSE_MS` (use-closing.ts). */
   --popup-fade: 0.1s;
-  /* One height for every single-line field, and for a button beside one: input,
-     .dropdown-trigger, .radio-option, .button, and the rows built to sit level with them. */
+  /* One height for every single-line field, a button beside one, and the rows built to sit level
+     with them. */
   --field-height: 28px;
   /* A dialog's two spacings: a field's label over its control, and one field below another. */
   --dialog-label-gap: 8px;
   --dialog-field-gap: 24px;
-  /* The one knob sizing every icon; `extent` in icons.tsx sets how much of it each covers. */
+  /* Sizes every icon; `extent` in icons.tsx sets how much of it each covers. */
   --icon-size: 14px;
   /* An action button's box (.icon-button), and what sits in its place or level with it; the gap
-     between two side by side, as IntelliJ's toolbar buttons with their 2px on either side. */
+     between two side by side. */
   --action-size: 22px;
   --action-gap: 4px;
-  /* A vertical separator's length: between a text box's formats (`.text-box-separator`). */
+  /* A vertical separator's length (`.text-box-separator`). */
   --separator-height: 16px;
   /* Secondary text beside the UI font: a header's, a link's, a detail's; the badges smaller. */
   --small-font-size: 12px;
   --tiny-font-size: 11px;
-  /* `.dialog.wide`'s, the command dialog: its fields need more than `.dialog`'s width. */
+  /* `.dialog.wide`'s, the command dialog. */
   --dialog-wide-width: 620px;
   /* `.dialog.tall`'s, the fixed-height dialogs (settings, sbx, Add Repository): switching tabs or
-     loading a list must not resize them, and their tabs and lists need this much width; the
-     settings' need more (`.app-settings-dialog`). Capped to the window. */
+     loading a list must not resize them. The settings' are wider (`.app-settings-dialog`). Capped
+     to the window. */
   --dialog-tall-width: 800px;
   --dialog-tall-height: 500px;
   --dialog-max-height: calc(100vh - 32px);
 }
 
-/* A column that takes the room its parent leaves and can shrink below its content, so a scroller
-   inside it scrolls instead of growing it. */
+/* Takes the room its parent leaves and can shrink below its content, so a scroller inside it
+   scrolls instead of growing it. */
 .lane-content,
 .branch-tree,
 .commit-graph,
@@ -448,13 +440,13 @@ textarea:focus,
   height: var(--bar-height);
   flex: none;
   padding-left: 12px;
-  /* Stops short of the platform's window controls, whose geometry the overlay publishes as
-     env() variables. No overlay (macOS, controls on the left): the fallback gives 0. */
+  /* Stops short of the platform's window controls, whose geometry the overlay publishes as env()
+     variables. Without an overlay (macOS, controls on the left) the fallback gives 0. */
   padding-right: calc(100% - env(titlebar-area-width, 100%));
   -webkit-app-region: drag;
 }
 
-/* A drag region swallows the press, so an open menu would never see a click outside on it. */
+/* A drag region swallows the press, so an open menu would never see a click on it. */
 :root:has(.context-menu) .titlebar {
   -webkit-app-region: no-drag;
 }
@@ -465,14 +457,13 @@ textarea:focus,
   padding-left: 0;
 }
 
-/* icon.png scaled down. */
 .titlebar-icon {
   width: 18px;
   height: 18px;
   flex: none;
 }
 
-/* The wordmark, the project's name and its branch: what in the bar may be cut; the icon keeps its box. */
+/* What in the bar may be cut; the icon keeps its box. */
 .titlebar-name {
   font-size: var(--small-font-size);
   font-weight: 500;
@@ -480,8 +471,8 @@ textarea:focus,
   color: var(--tet-titleBar-activeForeground);
 }
 
-/* The dot between the wordmark, the active project's name and its branch, the name's own colour. A
-   pixel below the bar's middle, where the lowercase letters' middle sits. */
+/* The dot between the wordmark, the project's name and its branch. A pixel below the bar's middle,
+   where the lowercase letters' middle sits. */
 .titlebar-sep {
   flex: none;
   width: 3px;
@@ -491,9 +482,8 @@ textarea:focus,
   background: var(--tet-titleBar-activeForeground);
 }
 
-/* The project's name and its branch are regular where the wordmark is medium, and fade in as they
-   change, as a lane does on a view switch: keyed by what they show, so a new one is a new element
-   and the animation starts again. */
+/* Fade in as they change: keyed by what they show, so a new one is a new element and the animation
+   starts again. */
 .titlebar-project {
   font-weight: 400;
   animation: lane-fade-in 0.1s ease-out;
@@ -505,7 +495,7 @@ textarea:focus,
 }
 
 /* Just enough room around the icon for the hover background. A `.status-icon` is a status in an
-   action's place: the same box and dimming, with nothing to click. */
+   action's place: the same box, nothing to click. */
 .icon-button,
 .status-icon {
   display: inline-flex;
@@ -519,15 +509,14 @@ textarea:focus,
 }
 
 .icon-button {
-  /* The reset above keeps Chrome's default button padding, which with border-box squeezes every
-     icon. */
+  /* Chrome's default button padding would, with border-box, squeeze every icon. */
   padding: 0;
   border-radius: var(--border-radius);
 }
 
-/* The svg fills the box and its padding insets the drawing to --icon-size: centring a smaller
-   svg rounds its box apart from the button's on a fractional scale, off the middle by up to a
-   pixel. A percentage padding is of the box's width, so this holds for every square box. */
+/* The svg fills the box and its padding insets the drawing to --icon-size: a smaller svg, centred,
+   has its box rounded apart from the button's on a fractional scale, up to a pixel off the middle.
+   A percentage padding is of the box's width, so this holds for every square box. */
 .icon-button svg,
 .status-icon svg {
   width: 100%;
@@ -536,8 +525,7 @@ textarea:focus,
 }
 
 /* Never the list hover colour: invisible on a hovered row, a patch on a selected one. The same for
-   what a toolbar holds besides its icon buttons: the notification center's, the Issues filters. An
-   entry that only shows has none. */
+   what a toolbar holds besides its icon buttons. An entry that only shows has none. */
 .icon-button:hover:not(:disabled),
 .notices-button:hover,
 .filter-chip:hover,
@@ -549,8 +537,7 @@ textarea:focus,
   opacity: 1;
 }
 
-/* A row of actions, --action-gap apart: a section header's, the editor bar's, a text box's format
-   buttons, a filter field's toggles. */
+/* A row of actions, --action-gap apart. */
 .toolbar {
   display: flex;
   align-items: center;
@@ -559,8 +546,7 @@ textarea:focus,
 
 /* Body ----------------------------------------------------------------------------------- */
 
-/* The ground the islands stand on, a gap off the window's left and bottom edge; the
-   Navigation Bar keeps them off its right. */
+/* The ground the islands stand on; the Navigation Bar keeps them off its right edge. */
 .body {
   display: flex;
   flex: 1;
@@ -568,9 +554,9 @@ textarea:focus,
   padding: 0 0 var(--island-gap) var(--island-gap);
 }
 
-/* The right lanes' toggles, at its foot settings and the notification center's button, full height at
-   the window's right edge on the ground (VS Code's Activity Bar), its own fixed width, its icons 1.2x the rest of the app's (`--icon-size`) in
-   IntelliJ's tool window stripe's boxes (`--action-size`). */
+/* The right lanes' toggles, at its foot settings and the notification center's button, on the ground at
+   the window's right edge. Its icons 1.2x the rest of the app's (`--icon-size`) in IntelliJ's tool
+   window stripe's boxes (`--action-size`). */
 .navigation-bar {
   display: flex;
   flex-direction: column;
@@ -583,21 +569,20 @@ textarea:focus,
   --action-size: 32px;
 }
 
-/* The shown lane's toggle, as IntelliJ's stripe marks it: a filled box, the icon at full strength.
-   Not the accent, which the editor bar's and the filters' toggles keep. */
+/* The shown lane's toggle, as IntelliJ's stripe marks it: a filled box, not the accent, which the
+   editor bar's and the filters' toggles keep. */
 .navigation-bar .icon-button.active,
 .notices-button.active {
   color: var(--tet-foreground);
   background: var(--tet-toolbar-hoverBackground);
 }
 
-/* Settings and the bell below it stand at the bar's foot. */
 .navigation-bar-settings {
   margin-top: auto;
 }
 
-/* The bell, as wide as the toggles above; in the finished mark's colour while
-   something is unread or an agent's notice stands. */
+/* As wide as the toggles above; in the finished mark's colour while something is unread or an
+   agent's notice stands. */
 .notices-button {
   display: flex;
   justify-content: center;
@@ -638,8 +623,8 @@ textarea:focus,
   flex: 1;
 }
 
-/* The lanes fade into their colors once the state lands: the lines' stroke and the nodes' fill, not a
-   node's stroke, which is the hover's cut-out and follows the row's background at once. */
+/* The lanes fade into their colors once the state lands: the lines' stroke and the nodes' fill, not
+   a node's stroke, which is the hover's cut-out and follows the row's background at once. */
 .graph-lanes {
   flex: none;
   margin-right: 10px;
@@ -650,8 +635,8 @@ textarea:focus,
   transition: stroke 0.3s;
 }
 
-/* Until the state has landed (its `head` is "") the lanes know no ref colors, which they take from
-   it: they stay muted rather than show colors that change once it arrives. */
+/* Until the state has landed (its `head` is "") the lanes know no ref colors: they stay muted
+   rather than show colors that then change. */
 .graph-tree.pending {
   --tet-graph-foreground1: var(--tet-descriptionForeground);
   --tet-graph-foreground2: var(--tet-descriptionForeground);
@@ -668,7 +653,7 @@ textarea:focus,
 }
 
 /* A node's circles are stroked in what lies behind them, which cuts a gap round each from the lines
-   it crosses; the row's own background while it has one. HEAD's inner circle is a hole in its ring. */
+   it crosses. HEAD's inner circle is a hole in its ring. */
 .graph-lanes circle {
   stroke: var(--tet-editor-background);
   transition: fill 0.3s;
@@ -703,16 +688,15 @@ textarea:focus,
   font-family: var(--tet-editor-font-family);
 }
 
-/* The titles of a lane's sections and of a tree's groups share their colour. */
 .section-header,
 .tree-header {
   color: var(--tet-sectionHeader-foreground);
 }
 
-/* The editor bar's height, so titles and bars line up. Its title and buttons stand as far in as the
-   rows' labels and buttons below, which the section's scroller insets. */
+/* The editor bar's height, so titles and bars line up. Its title and buttons stand as far in as
+   the rows' below, which the section's scroller insets. */
 .section-header {
-  /* Anchors its `.progress-bar` to the bottom edge. */
+  /* Anchors its `.progress-bar`. */
   position: relative;
   display: flex;
   align-items: center;
@@ -723,9 +707,8 @@ textarea:focus,
   padding: 0 calc(var(--island-gap) + 6px) 0 calc(var(--island-gap) + 10px);
 }
 
-/* Every list row is one height. Stated rather than padded, so a row with an action button
-   stands no taller than one holding only text. Rounded, its hover and selection inside the island's
-   inset. The chevron's or icon's centre at 15px (INDENT_BASE in ui/tree-row.tsx), as Local Changes'
+/* Every list row is one height, stated rather than padded, so an action button makes none taller.
+   The chevron's or icon's centre at 15px (INDENT_BASE in ui/tree-row.tsx), as Local Changes'
    status letter and the Explorer's file icons. */
 .list-row,
 .tree-header,
@@ -739,9 +722,9 @@ textarea:focus,
   border-radius: var(--border-radius);
 }
 
-/* One row shape for the projects, the commands and the archived tabs. The icon buttons ending a row stand
-   apart as everywhere else; the label before them needs no more, the buttons carrying room of their
-   own around the drawing (`--icon-size` in `--action-size`). */
+/* One row shape for the projects, the commands and the archived tabs. The label needs no more gap
+   before the buttons, which carry room of their own around the drawing (`--icon-size` in
+   `--action-size`). */
 .list-row {
   gap: var(--action-gap);
 }
@@ -761,7 +744,7 @@ textarea:focus,
   cursor: pointer;
 }
 
-/* A tab's icon stands further from its label than the 4px gap of the other rows, archived or not. */
+/* A tab's icon stands further from its label than other rows' 4px gap, archived or not. */
 :is(.archive-row > .line-icon, .tab-row > .tab-icon-box) {
   margin-right: 4px;
 }
@@ -785,8 +768,7 @@ textarea:focus,
   box-shadow: inset 0 -1px 0 var(--tet-focusBorder);
 }
 
-/* A group's line is drawn over what it holds, whose hover and selection would paint over a
-   shadow. */
+/* Drawn over what it holds, whose hover and selection would paint over a shadow. */
 .project-group,
 .tab-group {
   position: relative;
@@ -812,8 +794,8 @@ textarea:focus,
   bottom: 0;
 }
 
-/* A session's tab and those of what it is linked to. The room around the frame is padding, not a margin,
-   so a drop there is the group's. */
+/* A session's tab and those of what it is linked to. The room around the frame is padding, not a
+   margin, so a drop there is the group's. */
 .tab-group.framed {
   --frame-inset: calc(var(--island-gap) / 2);
   padding-block: var(--frame-inset);
@@ -832,8 +814,7 @@ textarea:focus,
   padding-inline: calc(9px - var(--frame-inset)) calc(6px - var(--frame-inset));
 }
 
-/* A row's label with what follows it on its line: the whole row, or a two-line row's first line (a
-   contact's name and, in Other Contacts, its projects). */
+/* A row's label with what follows it on its line: the whole row, or a two-line row's first line. */
 .list-main,
 .contact-name-line {
   display: flex;
@@ -842,7 +823,7 @@ textarea:focus,
   min-width: 0;
 }
 
-/* Takes the leftover width, so the row's buttons stay at its right edge. */
+/* Keeps the row's buttons at its right edge. */
 .list-main {
   flex: 1;
 }
@@ -852,10 +833,9 @@ textarea:focus,
   min-width: 0;
 }
 
-/* What follows a row's label: a command's variables, a repository's branch, a worktree's base, a
-   archived tab's date, a file's folder, a commit's author. Declared together so they cannot drift.
-   The label matters more: a narrower row takes the room from this first, down to nothing, and
-   only then from the label. */
+/* What follows a row's label: a repository's branch, a worktree's base, a file's folder. Declared
+   together so they cannot drift. A narrower row takes the room from this first, down to nothing,
+   and only then from the label. */
 .list-extra,
 .tree-extra {
   flex: 0 100000 auto;
@@ -863,8 +843,8 @@ textarea:focus,
   color: var(--tet-descriptionForeground);
 }
 
-/* A row of two lines, its label over its detail: an issue's, and a master-detail list's
-   (`.master-list`). Stretched, so each line is cut at the row's width. */
+/* A row of two lines, its label over its detail. Stretched, so each line is cut at the row's
+   width. */
 .list-row.two-line {
   gap: 8px;
   height: var(--two-line-row-height);
@@ -882,7 +862,7 @@ textarea:focus,
   color: var(--tet-descriptionForeground);
 }
 
-/* Keeps the detail readable on the selection blue, where its usual grey is not. */
+/* Readable on the selection blue, where its usual grey is not. */
 .list-row.active .list-detail {
   color: inherit;
   opacity: 0.8;
@@ -899,26 +879,26 @@ textarea:focus,
   cursor: progress;
 }
 
-/* Merged into the default branch: dimmed below the other icons, not recolored. */
+/* Merged into the default branch. */
 .branch-tree .line-icon.merged {
   opacity: 0.5;
 }
 
-/* The box every filter and search is typed into (FilterField). */
+/* FilterField's box. */
 .filter-field {
   position: relative;
   padding: var(--island-gap);
 }
 
-/* Under a section's header, whose height spaces it: drawn up into it rather than losing its top
-   padding, which would set the icon and toggles (`top: 50%`) off the input's middle. */
+/* Drawn up into the section's header rather than losing its top padding, which would set the icon
+   and toggles (`top: 50%`) off the input's middle. */
 .section .filter-field {
   margin-top: calc(-1 * var(--island-gap));
 }
 
-/* Room for the search icon on the left. On the right, room for what stands inside the field
-   (`.filter-toggles`) and a gap before the text: the clear button, and before it the Search and
-   Graph sections' three toggles, VS Code's. */
+/* Room on the left for the search icon, on the right for what stands inside the field
+   (`.filter-toggles`) and a gap before it: the clear button, and before it the Search and Graph
+   sections' three toggles. */
 .filter-field input {
   width: 100%;
   padding-left: 28px;
@@ -938,7 +918,8 @@ textarea:focus,
   pointer-events: none;
 }
 
-/* The remote tab's column gap spaces the field; the `Dropdown` menu's own field inside it keeps the padding. */
+/* The remote tab's column gap spaces the field; the `Dropdown` menu's own field inside it keeps the
+   padding. */
 .remote-main > .filter-field {
   padding: 0;
 }
@@ -953,8 +934,7 @@ textarea:focus,
   right: 7px;
 }
 
-/* `.icon-button` in every other respect, `active` included: only the box shrinks, since VS Code's
-   input actions are 20px and three of the section's own would take a narrow section's whole row. */
+/* Only the box shrinks, to VS Code's 20px: three toggles would take a narrow section's whole row. */
 .filter-toggles .icon-button {
   width: 20px;
   height: 20px;
@@ -986,10 +966,10 @@ textarea:focus,
   }
 }
 
-/* Rows below a scroller's end fade out over `--text-fade` rather than being cut off. Every box of
-   rows that scrolls takes it, not a viewer of content (editor, Markdown, images, code field) and not
-   a box that draws its own edge (a dropdown's list), which the mask would dissolve, and not a
-   dialog's scroller, whose fields it would fade. */
+/* Rows below a scroller's end fade out over `--text-fade`. Every box of rows that scrolls takes it,
+   but not a viewer of content (editor, Markdown, images, code field), a box that draws its own edge
+   (a dropdown's list), which the mask would dissolve, or a dialog's scroller, whose fields it would
+   fade. */
 .project-list,
 .command-list,
 .tree,
@@ -1008,8 +988,8 @@ textarea:focus,
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  /* The scrollbar's room is kept, so the rows' width holds when the list starts to scroll; the right
-     padding is the gap less that room, so the rows keep the width they had without it. */
+  /* The scrollbar's room is kept, so the rows' width holds when the list starts to scroll; the
+     right padding is the gap less that room. */
   scrollbar-gutter: stable;
   padding: 0 max(0px, calc(var(--island-gap) - var(--scrollbar-width))) 0 var(--island-gap);
   /* A margin, not padding: rows scrolling past the bottom are cut off above the island's edge. */
@@ -1032,17 +1012,17 @@ textarea:focus,
   margin-right: 4px;
 }
 
-/* What trails a tree row's label: a file's folder, a worktree's base, a commit's author. Centered
-   in the row, the smaller text sits above the label's baseline; the offset puts it on it. */
+/* What trails a tree row's label. Centered in the row, the smaller text sits above the label's
+   baseline; the offset puts it on it. */
 .tree-row > :is(.tree-extra, .count-badge) {
   position: relative;
   top: 0.5px;
   margin-left: 6px;
 }
 
-/* Rows one below the other: their hover and selection stop short of the row's edges, which a
-   transparent border is, so two never touch. A background of theirs is a `background-color`, as the
-   shorthand would reset the clip. */
+/* Hover and selection of rows one below the other never touch: they stop short of the row's edges,
+   a transparent border. Their background is a `background-color`, as the shorthand would reset the
+   clip. */
 .list-row,
 .tree-header,
 .tree-row,
@@ -1052,8 +1032,7 @@ textarea:focus,
   background-clip: padding-box;
 }
 
-/* Every list's rows, one hover and one selection: the lanes' and the notification
-   center's. */
+/* Every list's rows, one hover and one selection. */
 /* `:where` keeps the specificity of the selection rule below, which must win while hovered. */
 .list-row:where(:not(.made-elsewhere, .disabled)):hover,
 .tree-header:hover,
@@ -1074,9 +1053,9 @@ textarea:focus,
   color: var(--tet-list-activeSelectionForeground);
 }
 
-/* A file icon is a glyph of Seti's font (lanes/files/file-icons.ts), centred in the chevron's
-   `.line-icon` box, the same share of it VS Code's takes of its own. The chevron's gap after it
-   (CHEVRON_WIDTH + CHEVRON_GAP in ui/tree-row.tsx), so file and folder labels stay level. */
+/* A glyph of Seti's font (lanes/files/file-icons.ts), centred in the chevron's `.line-icon` box,
+   with the chevron's gap after it (CHEVRON_WIDTH + CHEVRON_GAP in ui/tree-row.tsx), so file and
+   folder labels stay level. */
 @font-face {
   font-family: "seti";
   src: url("./lanes/files/seti.woff") format("woff");
@@ -1098,8 +1077,8 @@ textarea:focus,
   line-height: 1;
 }
 
-/* Seti's palette (FileIconColor in lanes/files/file-icons.ts) in the terminal's ANSI colors, which every
-   theme names. Orange has no slot and takes bright red; pink takes bright magenta. */
+/* Seti's palette (FileIconColor in lanes/files/file-icons.ts) in the terminal's ANSI colors. Orange has
+   no slot and takes bright red; pink takes bright magenta. */
 .dense-tree .line-icon.blue {
   color: var(--tet-terminal-ansiBlue);
 }
@@ -1128,11 +1107,10 @@ textarea:focus,
   color: var(--tet-terminal-ansiBrightMagenta);
 }
 
-/* What the search found in the files (lanes/files/FileSearch.tsx). The rows are the tree's, so
-   only what they carry beyond a file row is stated here. */
+/* Search's rows (lanes/files/FileSearch.tsx) are the tree's: only what they carry beyond a file
+   row is stated here. */
 
-/* A section header's title with its count beside it — Search's summary long enough to be cut off
-   before the header's buttons. */
+/* A section header's title with its count beside it, Search's summary long enough to be cut off. */
 .section-title {
   min-width: 0;
 }
@@ -1149,7 +1127,7 @@ textarea:focus,
   padding-left: 6px;
 }
 
-/* A match row carries the line it found, in the editor's font as VS Code shows it. */
+/* The line a match row found, in the editor's font as VS Code shows it. */
 .search-match {
   font-family: var(--tet-editor-font-family);
   font-size: var(--small-font-size);
@@ -1159,8 +1137,7 @@ textarea:focus,
   background: var(--tet-editor-findMatchHighlightBackground);
 }
 
-/* An icon beside text — a tree's, a list's, a tab's, a menu entry's — the size of
-   every other, as IntelliJ's. */
+/* An icon beside text, the size of every other. */
 .line-icon {
   flex: none;
   width: var(--icon-size);
@@ -1204,9 +1181,8 @@ textarea:focus,
   height: calc(var(--icon-size) - 2px);
 }
 
-/* The Issues and Change Requests sections (lanes/) and their tab (editor/tracked/) declare once what
-   they share: a row of items centered on its line, entries one under the next, the secondary text
-   and the bold names. */
+/* The Issues and Change Requests sections (lanes/) and their tab (editor/tracked/) declare once
+   what they share. */
 .filter-bar,
 .user-avatar,
 .tracked-detail-line,
@@ -1291,7 +1267,7 @@ textarea:focus,
   outline: none;
 }
 
-/* Its clear button is smaller than the row's words are high; not the one in its list's filter field. */
+/* Smaller than the row's words are high; not the clear button in its list's filter field. */
 .filter-chip > .icon-button {
   --action-size: 16px;
   --icon-size: 11px;
@@ -1314,8 +1290,8 @@ textarea:focus,
   border-radius: 50%;
 }
 
-/* An issue row's second line: its detail, and after it the dot while the issue is unread (`isUnread`).
-   The detail is cut, never the dot. */
+/* An issue row's second line: its detail, and after it the unread dot (`isUnread`). The detail is
+   cut, never the dot. */
 .tracked-detail-line {
   gap: 6px;
   min-width: 0;
@@ -1334,18 +1310,18 @@ textarea:focus,
   background: var(--tet-focusBorder);
 }
 
-/* A change request's failed checks: the unread dot's shape in the error colour, beside it. */
+/* A change request's failed checks, beside the unread dot. */
 .row-dot.failed {
   background: var(--tet-errorForeground);
 }
 
-/* A contact's note not marked done: the unread dot's shape in the terminal's ANSI yellow, beside it. */
+/* A contact's note not marked done, beside the unread dot. */
 .row-dot.open-note {
   background: var(--tet-terminal-ansiYellow);
 }
 
-/* An issue row without an assignee holds the avatar's place, so its texts are cut where the other
-   rows' are. */
+/* Holds the avatar's place in an issue row without an assignee, so its texts are cut where the
+   other rows' are. */
 .user-avatar.vacant {
   visibility: hidden;
 }
@@ -1384,8 +1360,8 @@ textarea:focus,
   }
 }
 
-/* An issue's text box, a comment's or a card's in the tab and the new issue's description, and its
-   preview (`.text-box-preview`) share one height. A block, so no line's gap is left under it. */
+/* An issue's text box and its preview (`.text-box-preview`) share one height. A block, so no
+   line's gap is left under it. */
 .tracked-comment textarea {
   display: block;
   width: 100%;
@@ -1398,8 +1374,8 @@ textarea:focus,
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  /* The scrollbar's room is kept, so the cards' width holds when a text box opens and the view starts
-     to scroll; the right padding is the left's less the scrollbar. */
+  /* The scrollbar's room is kept, so the cards' width holds when the view starts to scroll; the
+     right padding is the left's less the scrollbar. */
   scrollbar-gutter: stable;
   padding: 20px calc(20px - var(--scrollbar-width)) 20px 20px;
   background: var(--tet-editor-background);
@@ -1407,15 +1383,15 @@ textarea:focus,
   user-select: text;
 }
 
-/* Room parts the state and the number from the title and the actions, no separator; a state of two
-   words stays on one line. The margin is `.editor-bar-title`'s padding. */
+/* Room parts the state and the number from the title and the actions, no separator. The margin is
+   `.editor-bar-title`'s padding. */
 .tracked-bar > :is(.tracked-state, .tracked-bar-number) {
   flex: none;
   margin-right: 10px;
 }
 
-/* A change request's card atop the thread: its branches the title, its status the body. No line of the
-   thread runs up to the text's card below it, which stands first as it does without one. */
+/* A change request's card atop the thread: its branches the title, its status the body. No line of
+   the thread runs from it to the text's card below. */
 .change-request-fact-unit {
   white-space: nowrap;
 }
@@ -1435,8 +1411,7 @@ textarea:focus,
   padding: 6px var(--card-padding);
 }
 
-/* Its head stands on the ground's fill as every card's, the rest on the editor's; a segment's hover
-   stays under the card's rounded corners. */
+/* Clipped, so a segment's hover stays under the card's rounded corners. */
 .change-request-card {
   overflow: hidden;
 }
@@ -1459,14 +1434,13 @@ textarea:focus,
   gap: 2px;
 }
 
-/* Its checks, review threads and approvals side by side as GitHub's merge box has them. The colours are
-   the terminal's ANSI ones: what is done, what is outstanding, what failed. */
+/* Its checks, review threads and approvals side by side, as GitHub's merge box has them, in the
+   terminal's ANSI colours. */
 .change-request-segments {
   display: flex;
   border-top: 1px solid var(--tet-app-border);
 }
 
-/* No line parts them: their padding does. */
 .change-request-segment {
   flex: 1 1 0;
   min-width: 0;
@@ -1525,7 +1499,7 @@ button.change-request-segment:hover {
   overflow-y: auto;
 }
 
-/* A row as the lists' (`.list-row`): one height, rounded, its hover inside the card's inset. */
+/* A row as the lists' (`.list-row`). */
 .change-request-check {
   gap: 8px;
   width: 100%;
@@ -1571,8 +1545,7 @@ button.change-request-check:hover {
 }
 
 /* Takes the room; the side column goes under it in a narrow pane. Never narrower than the text
-   box's bar (`.text-box-tabs`: the tabs and the format buttons), whose buttons would else run
-   under the side column. */
+   box's bar (`.text-box-tabs`), whose buttons would else run under the side column. */
 .tracked-main {
   /* The entries' distance; the line joining them is drawn to it. */
   --thread-gap: 16px;
@@ -1617,7 +1590,7 @@ button.change-request-check:hover {
   border-radius: var(--border-radius);
 }
 
-/* A review thread's comments, one below the other in its card, each under who wrote it and when. */
+/* A review thread's comments, one below the other in its card. */
 .review-thread-comment + .review-thread-comment {
   border-top: 1px solid var(--tet-app-border);
 }
@@ -1638,8 +1611,8 @@ button.change-request-check:hover {
   padding: var(--card-padding);
 }
 
-/* Write and Preview above a text box: a card header's height, pulled to the card's edges as a
-   dialog's tab header is, by cancelling `.tracked-card-edit`'s padding. */
+/* Write and Preview above a text box: a card header's height, pulled to the card's edges by
+   cancelling `.tracked-card-edit`'s padding. */
 .text-box-tabs {
   display: flex;
   align-items: center;
@@ -1651,7 +1624,7 @@ button.change-request-check:hover {
   background: var(--tet-app-background);
 }
 
-/* At the card's top, as the comment box's, it takes the card's corners. */
+/* At the card's top it takes the card's corners. */
 .tracked-card-edit:first-child .text-box-tabs {
   border-radius: var(--border-radius) var(--border-radius) 0 0;
 }
@@ -1671,7 +1644,7 @@ button.change-request-check:hover {
   background: var(--tet-app-border);
 }
 
-/* The size and look of the textarea it stands in for. */
+/* As the textarea it stands in for. */
 .text-box-preview {
   min-height: var(--text-box-height);
   overflow-y: auto;
@@ -1680,7 +1653,7 @@ button.change-request-check:hover {
   background: var(--tet-input-background);
 }
 
-/* The empty preview stands in for the textarea's placeholder, so it reads alike. */
+/* As the textarea's placeholder. */
 .text-box-preview .tracked-empty {
   padding: 3px 6px;
   color: var(--tet-input-placeholderForeground);
@@ -1750,8 +1723,7 @@ button.change-request-check:hover {
   top: calc(-1 * var(--thread-gap));
   bottom: 0;
 }
-/* A filled dot in the place of an avatar: the avatar's footprint, so the line and the message keep
-   their places. */
+/* A filled dot with the avatar's footprint, so the line and the message keep their places. */
 .tracked-event-dot {
   position: relative;
   flex: none;
@@ -1774,9 +1746,9 @@ button.change-request-check:hover {
   text-decoration: none;
 }
 
-/* Stays where it stands unscrolled while the thread scrolls: a sticky box's offset counts from inside
-   the scroller's padding (`.tracked-view`). One taller than the view shows its end only at the
-   thread's; under the thread, in a narrow pane, it has no room left to stick. */
+/* Stays where it stands unscrolled while the thread scrolls: a sticky box's offset counts from
+   inside the scroller's padding (`.tracked-view`). One taller than the view shows its end only at
+   the thread's. */
 .tracked-side {
   position: sticky;
   top: 0;
@@ -1803,7 +1775,7 @@ button.change-request-check:hover {
 }
 
 /* A group's field and its value on one line (`GroupSection`), and a contact's address or field
-   (`ContactSide`): its channel's icon or its name, its value, the buttons changing it at the end. */
+   (`ContactSide`), the buttons changing it at the end. */
 .tracked-side-row {
   display: flex;
   gap: 8px;
@@ -1813,16 +1785,15 @@ button.change-request-check:hover {
   align-items: center;
 }
 
-/* A value taking the row's room up to its buttons. */
 .tracked-side-value {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-/* A session linked to the issue (`SessionsSection`): its agent's icon, then its title over where it
-   is, and the button taking it off the issue at the end, shown on hover; a row hovered as a list's,
-   reaching a little past the section's edges. */
+/* A session linked to the issue (`SessionsSection`): its agent's icon, its title over where it is,
+   and the button taking it off the issue, shown on hover. Hovered as a list's row, reaching a
+   little past the section's edges. */
 .tracked-session {
   display: flex;
   align-items: flex-start;
@@ -1847,14 +1818,13 @@ button.change-request-check:hover {
   overflow-wrap: anywhere;
 }
 
-/* Centred on the row's two lines, the icon and text staying at the top. */
+/* Centred on the row's two lines. */
 .tracked-session > .icon-button {
   align-self: center;
   margin-left: auto;
 }
 
-/* The buttons a row shows on hover alone, keeping their place: a session's in a side column, a
-   contact's address's or field's, Other Contacts' merge. */
+/* The buttons a row shows on hover alone, keeping their place. */
 .tracked-session > .icon-button,
 .tracked-side-row > .icon-button,
 .contact-row .contact-merge {
@@ -1867,8 +1837,8 @@ button.change-request-check:hover {
   visibility: visible;
 }
 
-/* A booking of time (`TimeLogs`): its time and day with the button to take it back at the end, then
-   who made it and what for. */
+/* A booking of time (`TimeLogs`): its time and day with the button to take it back, then who made
+   it and what for. */
 .tracked-time-log {
   gap: 2px;
   overflow-wrap: anywhere;
@@ -1889,7 +1859,7 @@ button.change-request-check:hover {
 }
 
 /* A label, an issue's state and number in its bar, and in an issue's tab a name in a sentence
-   (`named`) as GitLab draws a branch: a pill, in the editor's font the name keeps. */
+   (`named`), as GitLab draws a branch. */
 .label-pill,
 .tracked-bar > :is(.tracked-state, .tracked-bar-number),
 .tracked-view .inline-name {
@@ -1900,15 +1870,15 @@ button.change-request-check:hover {
   font-size: var(--tiny-font-size);
 }
 
-/* A day's name over its first message, standing in from the cards' edge as an issue's event does. */
+/* A day's name over its first message, inset as an issue's event. */
 .message-day {
   padding: 0 calc(var(--card-padding) + 1px);
   line-height: 22px;
   color: var(--tet-descriptionForeground);
 }
 
-/* A message's card (`MessageCard`) in its tab's thread (`.tracked-main`): as wide as what it holds,
-   between 35% and 85% of it, the contact's on the left, the user's own on the right. */
+/* A message's card (`MessageCard`) in its tab's thread (`.tracked-main`): as wide as what it
+   holds, between 35% and 85% of it, the contact's on the left, the user's own on the right. */
 .message-card {
   align-self: flex-start;
   min-width: 35%;
@@ -1919,7 +1889,6 @@ button.change-request-check:hover {
   align-self: flex-end;
 }
 
-/* Its head's channel and time. */
 .message-card-when {
   display: flex;
   align-items: center;
@@ -1927,7 +1896,7 @@ button.change-request-check:hover {
   color: var(--tet-descriptionForeground);
 }
 
-/* A message marked done: the terminal's ANSI green in place of the accent a toggle that is on takes. */
+/* In place of the accent a toggle that is on takes. */
 .icon-button.message-done.active:not(:disabled) {
   color: var(--tet-terminal-ansiGreen);
 }
@@ -1979,7 +1948,7 @@ button.message-reaction:hover {
   background: var(--tet-toolbar-hoverBackground);
 }
 
-/* A message's media until it is fetched: its words, a press fetching it. */
+/* A message's media until a press fetches it. */
 .message-media-button {
   display: flex;
   align-items: center;
@@ -2011,15 +1980,15 @@ button.message-reaction:hover {
   max-height: 160px;
 }
 
-/* A picture opens on a click, as the button it replaces does. */
+/* A click opens the picture. */
 img.message-media {
   cursor: pointer;
 }
 
-/* A recording's player: Chromium's, standing bare in its card as a recording has no words beside
-   it. Its parts are Chromium's pictures, out of reach of `color`, so `#foreground-tint` paints the
-   player whole in the foreground. Chromium's menu stays its own, drawn above the page where no
-   filter reaches. As tall as Chromium's controls: a lower box clips their hover. */
+/* A recording's player: Chromium's, bare in its card. Its parts are Chromium's pictures, out of
+   reach of `color`, so `#foreground-tint` paints the player whole in the foreground; Chromium's
+   menu is drawn above the page, where no filter reaches. As tall as Chromium's controls: a lower
+   box clips their hover. */
 .message-audio {
   width: 280px;
   max-width: 100%;
@@ -2027,8 +1996,7 @@ img.message-media {
   filter: url(#foreground-tint);
 }
 
-/* Without Chromium's pill, and its play button's box at the card's inset, as an action button at
-   the end of the card's head. */
+/* Without Chromium's pill, its play button's box at the card's inset. */
 .message-audio::-webkit-media-controls-enclosure {
   border-radius: 0;
   background: none;
@@ -2038,7 +2006,7 @@ img.message-media {
   padding-inline: 0;
 }
 
-/* The time in the app's font, its digits of one width so the timeline beside it holds still. */
+/* Digits of one width, so the timeline beside it holds still. */
 .message-audio::-webkit-media-controls-current-time-display,
 .message-audio::-webkit-media-controls-time-remaining-display,
 video.message-media::-webkit-media-controls-current-time-display,
@@ -2048,7 +2016,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   font-variant-numeric: tabular-nums;
 }
 
-/* Whole in the tint, without Chromium's glow, which over a video keeps the time readable. */
+/* Without Chromium's glow, which keeps the time readable over a video. */
 .message-audio::-webkit-media-controls-current-time-display,
 .message-audio::-webkit-media-controls-time-remaining-display {
   opacity: 1;
@@ -2060,8 +2028,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   overflow-wrap: anywhere;
 }
 
-/* A mail in a contact's timeline (`MailCard`): its subject, who wrote it to whom, its text and its
-   attachments. */
+/* A mail in a contact's timeline (`MailCard`). */
 .mail-subject {
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -2073,7 +2040,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   overflow-wrap: anywhere;
 }
 
-/* A long text folded to its first lines, fading out over its last rather than being cut off. */
+/* A long text folded to its first lines, fading out over its last. */
 /* `FOLDED_LINES` of the text's line height. */
 .message-text.folded {
   max-height: calc(8 * 22px);
@@ -2096,8 +2063,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   gap: 6px;
 }
 
-/* The box a message to the contact is written in (`MessageBox`), an issue's comment box but for what
-   follows. The contact's addresses to pick from, where there are several, at its bar's end. */
+/* The box a message to the contact is written in (`MessageBox`), an issue's comment box but for
+   what follows. The contact's addresses to pick from, where there are several. */
 .message-box-to {
   display: flex;
   margin-left: auto;
@@ -2111,7 +2078,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   gap: 6px;
 }
 
-/* An email's subject, and beside it whether it answers the contact's newest one. */
+/* An email's subject, and whether it answers the contact's newest one. */
 .message-box-subject {
   display: flex;
   align-items: center;
@@ -2128,8 +2095,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   padding-right: 8px;
 }
 
-/* A file to send, its words set as on an attachment's button (`.message-media-button`), its remove
-   button at its end. */
+/* A file to send, its words set as on an attachment's button (`.message-media-button`). */
 .message-box-file {
   display: flex;
   align-items: center;
@@ -2145,8 +2111,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   cursor: default;
 }
 
-/* A contact's large picture, where the pointer rests on its avatar (`LargePicture`): floats as the
-   menus do, its size fixed so the small picture standing in takes the place the large one fills. */
+/* A contact's large picture, where the pointer rests on its avatar (`LargePicture`): its size
+   fixed so the small picture standing in takes the place the large one fills. */
 .contact-picture-popup {
   position: fixed;
   z-index: 27;
@@ -2170,9 +2136,9 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   min-width: 0;
 }
 
-/* One repository's or worktree's split: 1–4 `.pane`s ("Split view" in AGENTS.md). A row, since every
-   preset's first sash is vertical; stacked panes nest in a column. Relative for `.snap-preview`; no
-   stacking context. */
+/* One repository's or worktree's split: 1–4 `.pane`s ("Split view" in AGENTS.md). A row, since
+   every preset's first sash is vertical; stacked panes nest in a column. Relative for
+   `.snap-preview`; no stacking context. */
 .panes-grid {
   position: relative;
   display: flex;
@@ -2181,8 +2147,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   min-height: 0;
 }
 
-/* The grid's two boxes; `min-*: 0` lets a sized neighbour push the others below their content. Two
-   stacked panes are a column, which carries its width inline when sized. */
+/* `min-*: 0` lets a sized neighbour push the others below their content. A column carries its
+   width inline when sized. */
 .panes-column,
 .pane {
   display: flex;
@@ -2204,13 +2170,11 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   flex: 1;
 }
 
-/* The frames of a drag: the pane a dragged tab would land in or whose terminal a file or a lane's
-   row is held over, the pane it would add (at even shares, `PANE_BOXES`), the Archive lane a tab
-   is held over and the Issues row it would be linked to.
+/* The frames of a drag: the pane a tab, a file or a lane's row is held over, the pane it would add
+   (at even shares, `PANE_BOXES`), the Archive lane, the Issues row a tab would be linked to.
    Overlays all: a border would shrink the box its children measure, an inset box-shadow's top edge
-   paints behind the opaque editor bar, and panes keep their sizes until the drop, or every pty under
-   them refits mid-drag. Above the layers beneath them, which xterm's decorations reach 7 of. The
-   veil is VS Code's drop-target wash. */
+   paints behind the opaque editor bar, and panes keep their sizes until the drop, or every pty
+   under them refits mid-drag. Above the layers beneath them, which xterm's decorations reach 7 of. */
 :is(.pane, .lane-content).drag-over::after,
 .snap-preview,
 .tracked-row.drop-target::after {
@@ -2283,8 +2247,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   background: var(--tet-list-hoverBackground);
 }
 
-/* An editor tab's bar boxes its actions (a `.toolbar`) at its end, at the bar's full height, as does
-   the annotate mode's island. */
+/* An editor tab's bar boxes its actions (a `.toolbar`) at the bar's full height, as does the
+   annotate mode's island. */
 .editor-bar-actions {
   align-self: stretch;
   flex: none;
@@ -2307,16 +2271,15 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 }
 
 /* Spinner while a turn runs, question mark while it waits, speech bubble once it finished out of
-   sight. One rule for all three, on tab and project row; colour only, size is the site's. */
+   sight; colour only, size is the site's. */
 .tab-mark {
   flex: none;
   color: var(--tet-tabMark-foreground, var(--tet-focusBorder));
 }
 
-/* `SpinnerIcon`'s turn, its drawing inside Lucide's svg about the arc's centre, (12, 12) of its grid:
-   a percentage would be of a box at the grid's origin, not at the corner its cropped viewBox starts
-   from. A CSS animation starts with the frame the icon appears in; a SMIL one waits for the svg's own
-   timeline. */
+/* `SpinnerIcon`'s turn about the arc's centre, (12, 12) of Lucide's grid: a percentage would be of a
+   box at the grid's origin, not at the corner its cropped viewBox starts from. A CSS animation
+   starts with the frame the icon appears in; a SMIL one waits for the svg's own timeline. */
 .spinner > path {
   transform-box: view-box;
   transform-origin: 12px 12px;
@@ -2329,7 +2292,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   }
 }
 
-/* Not a fourth turn state: red is the one colour Dark Modern names for this meaning. */
+/* Not a fourth turn state. */
 .tab-mark-error {
   color: var(--tet-errorForeground);
 }
@@ -2341,10 +2304,9 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   flex: none;
 }
 
-/* A hollow outline in the tab's colour, dimmed to sit back from the icon, set off from it by a ring
-   in the tab's own background drawn beneath. ShieldIcon's box draws the shield 9px tall at 11.4px;
-   strokes are in its viewBox's units, 2.22 per px: the outline 1.1px, the ring 1.5px beyond it on
-   each side. */
+/* A hollow outline in the tab's colour, set off from the icon by a ring in the tab's own
+   background drawn beneath. Strokes are in the units of ShieldIcon's viewBox, 2.22 per px: the
+   outline 1.1px, the ring 1.5px beyond it on each side. */
 .tab-badge,
 .tab-badge-ring {
   position: absolute;
@@ -2375,7 +2337,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   stroke: var(--tet-list-activeSelectionBackground);
 }
 
-/* What floats over the window reads alike: the menus, the toasts, the annotate mode's island and popup, and a contact's large picture. */
+/* What floats over the window reads alike. */
 .context-menu,
 .notice,
 .annotate-island,
@@ -2396,24 +2358,23 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   box-shadow: 0 4px 12px var(--tet-popup-shadow);
 }
 
-/* Anchored at the pointer, so fixed rather than positioned within any pane. */
+/* Anchored at the pointer. */
 .context-menu {
   position: fixed;
   z-index: 27;
   /* Sized by its entries, never by the room right of where it opens: measured there before
-     `ContextMenu` moves it, a filter field's input would let it shrink, and it would grow back past
-     the window's edge once moved. */
+     `ContextMenu` moves it, it could shrink for a filter field's input and grow back past the
+     window's edge once moved. */
   width: max-content;
   /* Its rows reach the rounded corners; a submenu is fixed, so it is not clipped. */
   overflow: hidden;
   padding: var(--menu-padding-block) var(--menu-padding-inline);
   font-size: var(--tet-font-size);
-  /* Drawn inside its button's parent, a bold title for one. */
+  /* Drawn inside its button's parent, which may be bold. */
   font-weight: normal;
 }
 
-/* A menu's entry and a notice in the notification center read alike because this box is declared
-   once, shared by the selectors. */
+/* A menu's entry and a notice in the notification center read alike. */
 .context-menu-item,
 .notice-list .notice {
   display: flex;
@@ -2422,7 +2383,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   height: var(--popup-row-height);
   margin: 0 4px;
   padding: 0 8px;
-  /* As a section's rows (`.tree-row`): its hover and selection are rounded, inside the box's inset. */
+  /* As a section's rows (`.tree-row`). */
   border-radius: var(--border-radius);
 }
 
@@ -2437,9 +2398,9 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   color: var(--tet-list-activeSelectionForeground);
 }
 
-/* A name inside a sentence (`named`), in a menu entry and in a question alike: set apart by the
-   editor's font, in the colour of the words around it. Also scoped to `.dialog-field` to outrank
-   `.dialog-field span`, which would grey it in a checkbox's label. */
+/* A name inside a sentence (`named`): set apart by the editor's font, in the colour of the words
+   around it. Also scoped to `.dialog-field` to outrank `.dialog-field span`, which would grey it
+   in a checkbox's label. */
 .inline-name,
 .dialog-field .inline-name {
   font-family: var(--tet-editor-font-family);
@@ -2447,7 +2408,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   color: inherit;
 }
 
-/* A submenu's chevron, at the entry's right edge as in VS Code's menus. */
+/* A submenu's chevron. */
 .context-menu-chevron {
   flex: none;
   width: var(--icon-size);
@@ -2505,8 +2466,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   }
 }
 
-/* Its height is capped by `Dropdown` to the room below the trigger; its width is the trigger's,
-   so a longer option is cut short rather than scrolled to. */
+/* Its height is capped by `Dropdown` to the room below the trigger; its width is the trigger's. */
 /* After `.context-menu`, whose `overflow: hidden` these lists take back to scroll past their cap. */
 .dropdown-menu,
 .pick-menu {
@@ -2522,15 +2482,15 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   margin-top: 2px;
 }
 
-/* What marks a picked option stands at the entry's right edge, as `.context-menu-chevron` does; the
-   one left empty keeps the room, so the list's width holds as options are picked. */
+/* What marks a picked option stands at the entry's right edge; the one left empty keeps the room,
+   so the list's width holds as options are picked. */
 .pick-menu .line-icon {
   order: 1;
   margin-left: auto;
 }
 
-/* Plain text, no icon or arrow: a block, which can fade out; centered by its line, as high as the
-   row (`.context-menu-item`). One with a submenu has its arrow. */
+/* Plain text without a submenu's arrow: a block, which can fade out; centered by its line, as high
+   as the row (`.context-menu-item`). */
 .dropdown-menu .context-menu-item:not(:has(> .context-menu-chevron)) {
   display: block;
   line-height: var(--popup-row-height);
@@ -2574,10 +2534,9 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   background: var(--tet-editor-background);
 }
 
-/* Where one xterm mounts. `-host`, never `terminal`: xterm's own element has class "terminal",
-   so a rule on the plain word lands on both (xterm's classes: `xterm`, `xterm-viewport`,
-   `xterm-screen`, `terminal`). Paints the terminal background from the variable
-   `buildXtermTheme` reads (themes/theme-colors.ts), so the two cannot drift. */
+/* Where one xterm mounts. `-host`, never `terminal`: xterm's own element has that class. Paints
+   the terminal background from the variable `buildXtermTheme` reads (themes/theme-colors.ts), so
+   the two cannot drift. */
 .terminal-host {
   position: absolute;
   inset: 6px var(--terminal-inset-end) 6px var(--terminal-inset-start);
@@ -2592,8 +2551,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 }
 
 /* A tab coming on screen fades in as a lane's content does. On what is shown alone: hidden by
-   visibility, a tab restarts its animation only by gaining it. A terminal's bar is mounted anew for
-   each tab; an editor's lies in its tab. */
+   visibility, a tab restarts its animation only by gaining it. A terminal's bar is mounted anew
+   for each tab; an editor's lies in its tab. */
 .terminal-host:not(.hidden),
 .editor-tab:not(.hidden),
 .pane > .editor-bar,
@@ -2601,11 +2560,10 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   animation: lane-fade-in 0.1s ease-out;
 }
 
-/* The annotate mode's island (`AnnotateIsland`) hangs from the bar at the terminal's right end, over
-   the terminal's top edge, which keeps its size: an island that took room would refit the pty, and the
-   agent would redraw what is being marked. The bar's line is its top edge; it stands off the pane's
-   right edge by the radius of its corners, on the bar's own fill. Slides out
-   from under the bar as a pane's new-tab menu does (`drop-in`), and back when the mode ends. */
+/* The annotate mode's island (`AnnotateIsland`) hangs from the bar over the terminal's top edge,
+   which keeps its size: an island that took room would refit the pty, and the agent would redraw what
+   is being marked. Slides out from under the bar as a pane's new-tab menu does (`drop-in`), and back
+   when the mode ends. */
 .annotate-island {
   position: absolute;
   top: 0;
@@ -2613,7 +2571,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   z-index: 1;
   display: flex;
   align-items: center;
-  /* As high as the bar, its buttons centered as the bar's: the top's pixel evens out the line below. */
+  /* The top's pixel evens out the line below, so its buttons center as the bar's. */
   height: var(--bar-height);
   padding: 1px calc(var(--island-gap) + 6px) 0;
   background: var(--tet-editor-background);
@@ -2625,7 +2583,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
     transform var(--popup-fade) ease-out;
 }
 
-/* A tab not on screen keeps its island, so that it does not slide in again on coming back. */
+/* A tab not on screen keeps its island, so it does not slide in again on coming back. */
 .annotate-island.hidden {
   visibility: hidden;
 }
@@ -2636,8 +2594,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   pointer-events: none;
 }
 
-/* What an annotation is, by its colour: the terminal's red for a delete, its blue for a comment. Its
-   text and its pill take it alike. */
+/* What an annotation is, by its colour, for its text and its pill. */
 .annotation-kind-delete {
   --annotation-color: var(--tet-terminal-ansiRed);
 }
@@ -2679,13 +2636,13 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   pointer-events: none;
 }
 
-/* An editor's reaches past its own edge, as no terminal's does: the pill of a line half scrolled out. */
+/* An editor's pill may reach past its edge, as no terminal's does: that of a line half scrolled out. */
 .editor-host .annotation-layer {
   overflow: hidden;
 }
 
-/* The lightbulbs of a diff's changes, that of `diff-menu.ts` and monaco's own, as one: both stand in
-   the place of their line's sign, sized for its lane. */
+/* The lightbulbs of a diff's changes, that of `diff-menu.ts` and monaco's own, as one: both stand
+   in the place of their line's sign. */
 .monaco-editor .margin-view-overlays .diff-lightbulb,
 .monaco-editor .inline-deleted-margin-view-zone > .lightbulb-glyph {
   width: 10px;
@@ -2702,8 +2659,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   display: none !important;
 }
 
-/* An annotation's pill, right after its text: floats as the menus do, so it reads against the
-   terminal. Its number and its button, which is smaller than a bar's to fit one row. */
+/* An annotation's pill, right after its text. Its button is smaller than a bar's to fit one row. */
 .annotation-pill {
   pointer-events: auto;
   position: absolute;
@@ -2729,8 +2685,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   font-weight: 600;
 }
 
-/* What a mark holds, where the pointer rests on it: floats as the menus do. Sized by its text alone,
-   so `AnnotatePopup` measures the same width wherever it first lays out. */
+/* What a mark holds, where the pointer rests on it. Sized by its text alone, so `AnnotatePopup`
+   measures the same width wherever it first lays out. */
 .annotate-popup {
   position: fixed;
   z-index: 27;
@@ -2744,8 +2700,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 
 /*
  * xterm.css hardcodes a black background here, showing wherever the viewport outgrows its rows.
- * The selector copies xterm.css's two-class one, or it loses the cascade despite loading later.
- * No scrollbar: a TUI repaints its whole viewport, so one would only twitch.
+ * The selector copies xterm.css's two-class one, or it loses the cascade. No scrollbar: a TUI
+ * repaints its whole viewport, so one would only twitch.
  */
 .xterm .xterm-viewport {
   background-color: transparent;
@@ -2757,14 +2713,14 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 }
 
 /*
- * These only hide a native scrollbar. xterm's own bar is a <div class="slider"> out of CSS's
- * reach; `buildXtermTheme` hides it by color, with the overview ruler.
+ * Hides only a native scrollbar; xterm's own bar is hidden by `buildXtermTheme`, by color, with
+ * the overview ruler.
  */
 
 /* Lanes ---------------------------------------------------------------------------------- */
 
-/* A lane, left or right of the tab area, its sections islands on the ground; its width comes from its sash
-   (default and limits in use-lanes.ts). */
+/* A lane, its sections islands on the ground; its width comes from its sash (default and limits in
+   use-lanes.ts). */
 .lane {
   display: flex;
   /* Gives way in a window too narrow for both lanes and the tab area, whose floor would else push the
@@ -2809,9 +2765,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   position: relative;
 }
 
-/* git's letter for the change, in the theme's SCM colour, in a file icon's place and gap
-   (`.file-icon`), so file and folder labels stay level. `renamed` has none: git treats it as a
-   modification of a moved file. */
+/* git's letter for the change, in a file icon's place and gap (`.file-icon`), so file and folder
+   labels stay level. `renamed` has none: git treats it as a modification of a moved file. */
 .change-status {
   margin-top: 2px;
   font-family: var(--tet-editor-font-family);
@@ -2848,10 +2803,9 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   background: var(--tet-editor-background);
 }
 
-/* Descendants too, `!important`: monaco writes `visibility: visible` inline on its editors (the
-   diff editor on both, for its accessible diff viewer), showing them through a hidden ancestor.
-   `.editor-host` is the editor the tab isn't showing: its box stays laid out, so the switch needs
-   no relayout. */
+/* Descendants too, `!important`: monaco writes `visibility: visible` inline on its editors,
+   showing them through a hidden ancestor. `.editor-host` is the editor the tab isn't showing: its
+   box stays laid out, so the switch needs no relayout. */
 :is(.editor-tab, .editor-split, .editor-frame, .editor-host).hidden,
 :is(.editor-tab, .editor-split, .editor-frame, .editor-host).hidden * {
   visibility: hidden !important;
@@ -2895,8 +2849,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 }
 
 /* Where monaco mounts. Two per tab, stacked: the diff editor and the plain one (`applyMode`). No
-   `overflow: hidden`: monaco clips its own content, so it would only cut off overlay widgets
-   reaching outside this box. */
+   `overflow: hidden`: it would cut off overlay widgets reaching outside this box. */
 .editor-host {
   position: absolute;
   inset: 0;
@@ -2909,7 +2862,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 
 /* Monaco's own scrollbars take the page's pill (`::-webkit-scrollbar-thumb`), at their size
    (`editor.ts`). `!important` on the clip: monaco's slider rules set the `background` shorthand,
-   which resets it, and its stylesheet is bundled after this file and wins on order. */
+   which resets it, and its stylesheet is bundled after this file. */
 .editor-host .monaco-scrollable-element > .scrollbar > .slider {
   box-sizing: border-box;
   border: var(--scrollbar-inset) solid transparent;
@@ -2918,14 +2871,13 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 }
 
 /* Monaco's tooltips off. The container holds both `.monaco-hover` and its arrow
-   (`.workbench-hover-pointer`), so hiding it catches both. */
+   (`.workbench-hover-pointer`). */
 .editor-host .workbench-hover-container {
   display: none !important;
 }
 
 /* The find widget's buttons as icon-buttons. `!important`: monaco's findWidget.css is bundled
-   after this file and wins on order. The color is TET's own `.button` undone: monaco names these
-   `button` too, and a rule matching them beats the color they would inherit from the widget. */
+   after this file. The color undoes TET's own `.button`, whose class name monaco uses too. */
 .editor-host .find-widget .button {
   color: var(--tet-foreground);
   border-radius: var(--border-radius) !important;
@@ -2943,16 +2895,16 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   opacity: 1;
 }
 
-/* No progress bar of its own: that shows in the Tabs section, like a starting agent's. Painted
-   in its island's colour: an issue tab's new-tab menu slides down from behind it. Its line off the
-   editor is the ground's colour, as if the island parted there. */
+/* No progress bar of its own: that shows in the Tabs section. Painted in its island's colour: an
+   issue tab's new-tab menu slides down from behind it. Its line off the editor is the ground's
+   colour, as if the island parted there. */
 .editor-bar {
   display: flex;
   align-items: center;
   flex: none;
   height: var(--bar-height);
-  /* Its buttons stand as far in as a `.section-header`'s; the top's
-     pixel evens out the line below, so both center alike. */
+  /* Its buttons stand as far in as a `.section-header`'s; the top's pixel evens out the line
+     below, so both center alike. */
   padding: 1px calc(var(--island-gap) + 6px) 0 6px;
   background: var(--tet-editor-background);
   border-bottom: 1px solid var(--tet-app-border);
@@ -2991,9 +2943,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   padding-left: 4px;
 }
 
-/* A toggle that is on (the editor bar's, a filter field's; the Navigation Bar's have their own).
-   focusBorder, as everything that points: `--tet-button-background` is near white in Dark Slate. A
-   disabled one marks nothing. */
+/* A toggle that is on (the Navigation Bar's have their own). focusBorder, as everything that
+   points: `--tet-button-background` is near white in Dark Slate. */
 .icon-button.active:not(:disabled) {
   opacity: 1;
   color: var(--tet-focusBorder);
@@ -3094,16 +3045,15 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   cursor: row-resize;
 }
 
-/* Inside an island — the editor beside its Markdown preview — a 4px hit area straddling a 1px line,
+/* Inside an island (the editor beside its Markdown preview) a 4px hit area straddling a 1px line,
    negative margins so it costs the two no space. */
 .editor-split > .sash.vertical {
   width: 4px;
   margin: 0 -2px;
 }
 
-/* A border, not a 1px background: at a fractional scale Chromium snaps a box's edges, so 1px paints
-   one or two device pixels depending on where the sash sits, but rounds a border's width to whole
-   device pixels. */
+/* A border, not a 1px background: at a fractional scale Chromium paints 1px of a box as one or two
+   device pixels depending on where it sits, but rounds a border's width to whole device pixels. */
 .editor-split > .sash::before {
   content: "";
   position: absolute;
@@ -3114,7 +3064,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 }
 
 /* The 2px highlight over the border: while dragged, and once the pointer has rested on the sash
-   for the delay, so passing over a border does not flash it. */
+   for the delay, so passing over does not flash it. */
 .sash::after {
   content: "";
   position: absolute;
@@ -3220,7 +3170,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 /* Dialog --------------------------------------------------------------------------------- */
 
 /* The dim is a fixed black, not a theme variable. A modal `<dialog>` (DialogFrame), so in the top
-   layer above everything; its user-agent box is undone to span the window. */
+   layer; its user-agent box is undone to span the window. */
 .dialog-overlay {
   position: fixed;
   inset: 0;
@@ -3252,17 +3202,17 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   max-width: calc(100vw - 32px);
   padding: 16px;
   font-size: var(--tet-font-size);
-  /* As the window: the body in the islands' ground, its header (`.dialog-header`) in the window's;
-     not the editor widget's. */
+  /* The body in the islands' ground, its header (`.dialog-header`) in the window's; not the editor
+     widget's. */
   background: var(--tet-editor-background);
   border: 1px solid var(--tet-app-border);
   border-radius: var(--border-radius);
   box-shadow: 0 4px 12px var(--tet-popup-shadow);
 }
 
-/* A card dialog's header (tab strip or title bar), drawn by `DialogFrame` as its first child:
-   .editor-bar's height, pulled to the edges by cancelling .dialog's padding on three sides so the
-   top corners take its radius. Relative to anchor the dialog's `.progress-bar`. */
+/* A card dialog's header (tab strip or title bar): .editor-bar's height, pulled to the edges by
+   cancelling .dialog's padding on three sides so the top corners take its radius. Relative to
+   anchor the dialog's `.progress-bar`. */
 .dialog-header {
   position: relative;
   display: flex;
@@ -3320,7 +3270,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 }
 
 /* Room between the rows and the scrollbar, there only while the scrollbar is: a 9px bar whose pill
-   keeps the thin bar's width, the inset the same on both sides — an unequal one would take the
+   keeps the thin bar's width, the inset the same on both sides, as an unequal one would take the
    rounding off the wider side. */
 .row-section-rows::-webkit-scrollbar {
   width: 9px;
@@ -3330,8 +3280,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   border-width: calc(var(--scrollbar-inset) + 1px);
 }
 
-/* The skills rows: a fixed count, so no scrollbox like .row-section-rows'. Four columns —
-   label, the skills' source, the agents, access — so the agents and access line up across rows. */
+/* A fixed count, so no scrollbox like .row-section-rows'. Four columns (label, the skills' source,
+   the agents, access) so they line up across rows. */
 .sbx-skills-rows {
   display: grid;
   grid-template-columns: max-content 150px minmax(0, 1fr) 120px;
@@ -3394,7 +3344,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   margin-left: auto;
 }
 
-/* A reorderable row's handle: the row is dragged whole, this only says so. */
+/* The row is dragged whole, this only says so. */
 .row-grip {
   flex: none;
   width: var(--icon-size);
@@ -3403,8 +3353,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   cursor: grab;
 }
 
-/* A row switched off: its fields dimmed as a disabled control is, its buttons not, which switch it
-   on again. */
+/* A row switched off: its buttons are not dimmed, which switch it on again. */
 .edit-row.off > :not(.icon-button) {
   opacity: 0.4;
 }
@@ -3415,35 +3364,34 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   font-variant-numeric: tabular-nums;
 }
 
-/* Fills the row like .sbx-path-value. Used as `row-${width}-input` by RowInput and SecretInput, so no
-   search for the full class name finds it. */
+/* Used as `row-${width}-input` by RowInput and SecretInput, so no search for the full class name
+   finds it. */
 .row-fill-input {
   flex: 1;
   min-width: 0;
 }
 
-/* A path's access: one width for either choice, which still holds "Read+Write" once the row's
-   mark takes its room. */
+/* One width for either choice, which still holds "Read+Write" once the row's mark takes its room. */
 .edit-row > .select-field {
   --field-width: 126px;
   width: var(--field-width);
 }
 
-/* The suggesters' model takes the row's free room, beside the agent's name at a width of its own. */
+/* The suggesters' model takes the row's free room. */
 .suggester-row > .select-field {
   flex: 1;
   min-width: 0;
 }
 
-/* The agent's name is text, not a field; one width, so the models line up. */
+/* One width, so the models line up. */
 .suggester-name {
   flex: none;
   width: 80px;
   font-weight: 500;
 }
 
-/* A name or value beside a field filling the row (.row-fill-input): an environment variable's value.
-   Used as `row-${width}-input` by RowInput and SecretInput, so no search for the full class name finds it. */
+/* A name or value beside a field filling the row (.row-fill-input). Used as `row-${width}-input` by
+   RowInput and SecretInput, so no search for the full class name finds it. */
 .row-fixed-input {
   --field-width: 200px;
   width: var(--field-width);
@@ -3461,8 +3409,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   font-family: var(--tet-editor-font-family);
 }
 
-/* The word for a variable this machine sets too, in the row's font
-   (.sbx-path-value) and colour (.dialog-field span). */
+/* The word for a variable this machine sets too. */
 .env-overrides {
   flex: none;
   line-height: var(--field-height);
@@ -3470,8 +3417,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   font-family: var(--tet-editor-font-family);
 }
 
-/* A row Save, sbx's policy or an action refuses: the error mark's colour, as .tab-mark-error,
-   in any row. Also scoped to `.dialog-field` to outrank `.dialog-field span`, which would grey it. */
+/* A row Save, sbx's policy or an action refuses. Also scoped to `.dialog-field` to outrank
+   `.dialog-field span`, which would grey it. */
 .row-mark,
 .dialog-field .row-mark {
   display: flex;
@@ -3480,8 +3427,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   padding-left: 4px;
 }
 
-/* EditRow's promise: the field before the mark gives up the mark's room (icon, padding and the row's
-   gap), so the rest of the row stays where it was. A field without --field-width keeps its own width. */
+/* The field before the mark gives up the mark's room (icon, padding and the row's gap), so the rest of
+   the row stays where it was. A field without --field-width keeps its own width. */
 .edit-row > :has(+ .row-mark) {
   width: calc(var(--field-width) - var(--icon-size) - 8px);
 }
@@ -3496,8 +3443,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   height: var(--icon-size);
 }
 
-/* The Docker account (SbxAccounts.tsx), below the project's switch or a blocked wall: set off by a
-   divider with the body's gap on both sides. */
+/* The Docker account (SbxAccounts.tsx), set off by a divider with the body's gap on both sides. */
 .sbx-account {
   padding-top: var(--dialog-field-gap);
   border-top: 1px solid var(--tet-app-border);
@@ -3508,8 +3454,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   margin-bottom: 0;
 }
 
-/* An account's status and its sign-out beside it: the Docker account's, the linked WhatsApp's, the
-   mail account's. */
+/* An account's status and its sign-out beside it. */
 .account-status {
   align-items: center;
 }
@@ -3519,8 +3464,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   min-width: 0;
 }
 
-/* Fixed height: switching tabs must not resize the dialog, and rows that outgrow it scroll in their
-   own box rather than growing it. Capped to the window. */
+/* Fixed height: switching tabs must not resize the dialog, and rows that outgrow it scroll in
+   their own box. Capped to the window. */
 .dialog.tall {
   width: var(--dialog-tall-width);
   height: var(--dialog-tall-height);
@@ -3537,7 +3482,6 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   width: var(--dialog-wide-width);
 }
 
-/* Room for the description's box to be read and written at length. */
 .dialog.new-issue-dialog {
   width: 700px;
 }
@@ -3564,9 +3508,9 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   height: 120px;
 }
 
-/* The Info tab's versions and shortcuts in two columns; a change request's options too: draft, auto-merge and squash, each ruling out the next, one below the
-   other in the first; the host's own beside them. Assignee and Reviewer above them in the same two,
-   and the branches from and into atop the dialog. */
+/* The Info tab's versions and shortcuts in two columns; a change request's options too: draft,
+   auto-merge and squash, each ruling out the next, one below the other in the first, the host's own
+   beside them. Its assignee and reviewer, and its branches, in the same two. */
 .settings-info-columns,
 .change-request-branches,
 .change-request-people,
@@ -3582,8 +3526,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   gap: 8px;
 }
 
-/* A fixed-height dialog's body takes what the header and buttons leave, so a scrollbox in it can
-   shrink into it. */
+/* Takes what the header and buttons leave, so a scrollbox in it can shrink into it. */
 .dialog.tall .dialog-body {
   flex: 1;
   min-height: 0;
@@ -3609,7 +3552,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   color: var(--tet-descriptionForeground);
 }
 
-/* A word or path inside a sentence, set off from the words around it by weight alone. */
+/* A word or path inside a sentence. */
 .dialog-emphasis {
   font-weight: 800;
 }
@@ -3621,7 +3564,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   gap: var(--dialog-label-gap);
 }
 
-/* Fields one above the other, in the dialog's body or a column of them (`FieldColumn`). */
+/* Fields one above the other (`FieldColumn`). */
 .dialog-body,
 .dialog-column {
   display: flex;
@@ -3640,8 +3583,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   color: var(--tet-descriptionForeground);
 }
 
-/* A checkbox's label in a field group is a control's, not the group's label; so is what the Info
-   tab's row says beside its name, what SBX's governance says and an account's status. */
+/* What is not the group's label though in its field: a checkbox's label, what the Info tab's row
+   says beside its name, what SBX's governance says, an account's status. */
 .dialog-field .checkbox-label > span,
 .dialog-field .settings-info-row > span:last-child,
 .dialog-field .sbx-governance span,
@@ -3649,20 +3592,20 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   color: var(--tet-foreground);
 }
 
-/* A note of a few lines (`TextAreaField`): the height of four, taller by dragging. */
+/* `TextAreaField`: the height of four lines, taller by dragging. */
 .dialog-textarea {
   height: 90px;
   min-height: 70px;
   resize: vertical;
 }
 
-/* Every row of controls in a dialog (`FieldRow`), spaced alike. */
+/* `FieldRow`. */
 .dialog-field-row {
   display: flex;
   gap: 8px;
 }
 
-/* A button keeps its label whole; the field or the dropdown beside it gives way. */
+/* A button keeps its label whole; the field beside it gives way. */
 .dialog-field-row .button {
   flex: none;
 }
@@ -3684,9 +3627,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   padding-right: 46px;
 }
 
-/* A field's label with its action on the right (`Field`'s `action`, the prompt text's "Reset to
-   default"), its icon before its words. The link sits level with the label, not at the top as a
-   link beside a form does. */
+/* A field's label with its action on the right (`Field`'s `action`). The link sits level with the
+   label, not at the top as a link beside a form does. */
 .dialog-field-head {
   display: flex;
   align-items: center;
@@ -3702,7 +3644,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 }
 
 /* Aligned to the top: a label that wraps would leave a centred box between its lines. The SBX
-   governance line is laid out the same, its icon in the checkbox's place. */
+   governance line has its icon in the checkbox's place. */
 .checkbox-label,
 .sbx-governance {
   display: flex;
@@ -3714,11 +3656,10 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   cursor: pointer;
 }
 
-/* A row of IntelliJ's checkbox height, 24px, whatever the font's own line height. Stated so the
-   offsets are arithmetic: the box's optical middle, 4px plus half of 15, is where the first line's
-   middle sits. The 15 is not the box: centring the real 18 sits high, the line box holding
-   descender space. Chromium's own side margins for a checkbox are dropped (left 0, right 2px on top
-   of the gap), stated so the icon takes the same column. */
+/* A row of 24px, whatever the font's own line height, stated so the offsets are arithmetic: the
+   box's optical middle, 4px plus half of 15, is where the first line's middle sits. The 15 is not
+   the box: centring the real 18 sits high, the line box holding descender space. Chromium's own
+   side margins for a checkbox are dropped, stated so the icon takes the same column. */
 .checkbox-label input,
 .sbx-governance-icon {
   display: grid;
@@ -3734,10 +3675,9 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   padding-top: 5px;
 }
 
-/* Drawn by TET, as VS Code's settings editor's checkbox: Chrome's own box takes only light or
-   dark, never a theme's colors. A tree row's (ui/tree-row.tsx) is the same box. The same field
-   variables as everything else, a theme overriding them only where its checkbox is its own
-   control (Dark IntelliJ's filled accent). */
+/* Drawn by TET: Chrome's own box takes only light or dark, never a theme's colors. A tree row's
+   (ui/tree-row.tsx) is the same box. The fields' variables, a theme overriding them only where its
+   checkbox is its own control (Dark IntelliJ's filled accent). */
 .checkbox-label input,
 .tree-checkbox {
   appearance: none;
@@ -3787,8 +3727,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   margin-right: 6px;
 }
 
-/* The settings' and the SBX Settings' dialog. Each field of a tab is a subject of its own, so it
-   stands further from the next than in a form. */
+/* Each field of a tab is a subject of its own, so it stands further from the next than in a form. */
 .settings-dialog {
   --dialog-field-gap: 20px;
 }
@@ -3798,10 +3737,9 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   scrollbar-gutter: stable;
 }
 
-/* In a column filling its room (`FieldColumn`'s `fill`) the rows, the script or the prompt take
-   what is left, and only they scroll: what is above them stays put, and the body never needs a bar of
-   its own besides theirs. The rows' box is as tall as its rows, so what comes after them follows the
-   last one, and shrinks to scroll once they outgrow it. */
+/* In a column filling its room (`FieldColumn`'s `fill`) only the rows, the script or the prompt
+   scroll, so the body never needs a bar of its own. The rows' box is as tall as its rows, so what
+   comes after follows the last one, and shrinks to scroll once they outgrow it. */
 .dialog-column.fill > .dialog-field:has(> .row-section-rows, > .code-field, > .settings-prompt) {
   flex: 1;
   min-height: 0;
@@ -3830,8 +3768,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   padding: 5px 6px;
 }
 
-/* The box scrolls, its textarea and colored text grow together inside it (`CodeField`), filling
-   it so a click below the last line still lands in the textarea. */
+/* The box scrolls, its textarea and colored text grow together inside it (`CodeField`), filling it
+   so a click below the last line still lands in the textarea. */
 .code-field {
   overflow: auto;
 }
@@ -3849,12 +3787,11 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   background: color-mix(in srgb, var(--tet-editor-selectionBackground) 50%, transparent);
 }
 
-/* A script, so in the editor's font. */
 .sbx-setup {
   font-family: var(--tet-editor-font-family);
 }
 
-/* A column wide enough for "Ctrl+Shift+" plus a letter, shared by the Info tab's two lists. */
+/* A column wide enough for "Ctrl+Shift+" plus a letter. */
 .settings-info-row {
   display: flex;
   gap: 12px;
@@ -3888,7 +3825,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   margin: 0;
 }
 
-/* The code's place, held while none is there. The code brings its own white edge (`QrCode`). */
+/* Held while no code is there. The code brings its own white edge (`QrCode`). */
 .qr-frame {
   flex: none;
   width: 172px;
@@ -3905,26 +3842,24 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   image-rendering: pixelated;
 }
 
-/* What refused an answer, wherever the answer was given (`DialogError`): the error mark's colour,
-   as .tab-mark-error. Words alone, no mark — the colour and the place already say it. Its own
-   class rather than a span, which `.dialog-field span` above would grey. A path or a branch name
-   in git's message breaks anywhere, as .dialog-message. */
+/* What refused an answer (`DialogError`). Its own class rather than a span, which `.dialog-field
+   span` above would grey. A path or a branch name in git's message breaks anywhere, as
+   .dialog-message. */
 .dialog-error {
   margin: 0;
   overflow-wrap: anywhere;
-  /* A failure of several lines keeps them, as a notice does (.notice-message). */
+  /* A failure of several lines keeps them. */
   white-space: pre-line;
   color: var(--tet-errorForeground);
 }
 
-/* Edits a running tab takes up only once restarted (RestartNote): words alone, in the warning's
-   colour, as .dialog-error in the error's. */
+/* Edits a running tab takes up only once restarted (RestartNote). */
 .restart-note {
   color: var(--tet-noticeWarningIcon-foreground);
 }
 
-/* A prompt's color swatches, an action button's size (`--action-size`). The colors themselves come from
-   the choices, as theme variables, so the row repaints with the theme. */
+/* A prompt's color swatches. The colors come from the choices, as theme variables, so the row repaints
+   with the theme. */
 .dialog-colors {
   display: flex;
   gap: 6px;
@@ -3937,8 +3872,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   border-radius: var(--border-radius);
 }
 
-/* "No color": a strike, since an empty box reads as one more color. Its stops ramp instead of jumping,
-   which smooths the diagonal into one line, and it is clipped inside the border. */
+/* "No color": a strike, since an empty box reads as one more color. Its stops ramp instead of
+   jumping, which smooths the diagonal. */
 .dialog-color.none {
   background: linear-gradient(
     to bottom right,
@@ -3954,21 +3889,20 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   outline-offset: 1px;
 }
 
-/* The one being suggested sits last, where the platform's own dialogs put it. */
+/* The suggested one sits last, where the platform's own dialogs put it. */
 .dialog-buttons {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
 }
 
-/* DialogFrame's `message`, or its `error` while one stands: the row's left, level with the
-   buttons, which keep right. */
+/* DialogFrame's `message`, or its `error` while one stands, left of the buttons. */
 .dialog-buttons-message {
   margin-right: auto;
   align-self: center;
 }
 
-/* Labels vary; a floor keeps a short one from shrinking its button. */
+/* Keeps a short label from shrinking its button. */
 .dialog-buttons .button {
   min-width: 76px;
   justify-content: center;
@@ -3980,8 +3914,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  /* Indented under the line naming what the programs below it are for, and set off from
-     whatever follows the list. */
+  /* Indented under the line naming what the programs below it are for. */
   padding-left: 12px;
   margin-bottom: 8px;
 }
@@ -4014,8 +3947,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
 
 /* Add repository ------------------------------------------------------------------------- */
 
-/* A list beside what its picked row shows, IntelliJ's master-detail: the Add Repository dialog's
-   Remote tab, the Settings' Accounts, Prompts and Environment tabs. */
+/* A list beside what its picked row shows, IntelliJ's master-detail. */
 .master-detail {
   display: flex;
   gap: 12px;
@@ -4023,7 +3955,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   min-height: 0;
 }
 
-/* The list, its rows `.master-row`s. */
+/* Its rows are `.master-row`s. */
 .master-list {
   display: flex;
   flex-direction: column;
@@ -4031,7 +3963,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   flex: none;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  /* The gutter takes part of the padding, so the rows keep the width they had without it. */
+  /* The gutter takes part of the padding. */
   padding-right: calc(12px - var(--scrollbar-width));
   border-right: 1px solid var(--tet-app-border);
 }
@@ -4041,7 +3973,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   padding: 7px;
 }
 
-/* What holds for every row (the Environment tab's storage), at the list's foot, level with what adds one. */
+/* What holds for every row (the Environment tab's storage), at the list's foot. */
 .master-list > .dialog-field {
   margin-top: auto;
   padding: 7px 7px 0;
@@ -4069,7 +4001,6 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   min-width: 0;
 }
 
-/* Shown on hover only. */
 .repository-clone {
   visibility: hidden;
   padding: 1px 8px;
@@ -4116,9 +4047,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   border-bottom-right-radius: 0;
 }
 
-/* A toast and a notification center's entry alike: it fades in rising from below,
-   never sideways, and sinks back down fading out while its row collapses. `LEAVE_MS` (Notices.tsx)
-   is this duration. */
+/* A toast and a notification center's entry alike: it fades in rising from below, and sinks back
+   down fading out while its row collapses. `LEAVE_MS` (Notices.tsx) is this duration. */
 .notice-item {
   display: grid;
   grid-template-rows: 1fr;
@@ -4208,8 +4138,8 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   display: block;
 }
 
-/* A turn's notice stays one line, cut short with an ellipsis; its text takes the room, so its agent's
-   icon sits at the right edge, beside the X where there is one. */
+/* A turn's notice stays one line, fading out; its text takes the room, so its
+   agent's icon sits at the right edge. */
 .notice.session {
   align-items: center;
 }
@@ -4248,9 +4178,9 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   background: none;
 }
 
-/* A notice of several lines grows with them, its icon and buttons level with the first, where a
-   one-line row centres them. `:where` keeps the specificity below `.notice-item.leaving > .notice`,
-   whose padding must win while it leaves. */
+/* A notice of several lines grows with them, its icon and buttons level with the first. `:where`
+   keeps the specificity below `.notice-item.leaving > .notice`, whose padding must win while it
+   leaves. */
 .notice-list .notice:where(:not(.session)) {
   height: auto;
   align-items: flex-start;
@@ -4258,7 +4188,7 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   padding-bottom: 4px;
 }
 
-/* What was listed when the center opened comes with the center itself. */
+/* What was listed when the center opened does not animate in. */
 .notice-list .notice-item:not(.entering) {
   animation: none;
 }
@@ -4267,13 +4197,12 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   cursor: pointer;
 }
 
-/* A notice's buttons and its agent's icon (`NoticeBody`), at the right edge. */
+/* A notice's buttons and its agent's icon (`NoticeBody`). */
 .notice > .toolbar {
   margin-left: auto;
 }
 
-/* A url in a notice's message (`LinkedMessage`), as VS Code's notification links: the theme's link
-   colour, underlined on hover. */
+/* A url in a notice's message (`LinkedMessage`), as VS Code's notification links. */
 .notice-link {
   color: var(--tet-textLink-foreground);
   text-decoration: none;

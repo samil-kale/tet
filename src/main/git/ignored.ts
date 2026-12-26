@@ -3,9 +3,9 @@ import { git } from "./git-client";
 
 /**
  * git's ignore list per repository root (git.ts's `listIgnored`), asked once per change: the
- * Explorer's listing and each search query read it, and so does the watcher to drop what happens
- * under an ignored folder. The list changes only where a path appears or goes or an ignore file is
- * edited, which `invalidateIgnored` is told of.
+ * Explorer's listing, each search query and the watcher, to drop events under an ignored folder,
+ * read it. The list changes only where a path appears or goes or an ignore file is edited, which
+ * `invalidateIgnored` is told of.
  */
 
 interface Cached {
@@ -17,7 +17,7 @@ interface Cached {
 const generations = new Map<string, number>();
 const cached = new Map<string, Cached>();
 
-/** The entries are shared between callers: not to be changed. A failed read is not kept. */
+/** Shared between callers: not to be changed. A failed read is not kept. */
 export function listIgnored(root: string): Promise<string[]> {
   const key = path.resolve(root);
   const generation = generations.get(key) ?? 0;
@@ -35,7 +35,7 @@ export function listIgnored(root: string): Promise<string[]> {
   return list;
 }
 
-/** The next `listIgnored` asks git again; a read already running stays what it was for its callers. */
+/** The next `listIgnored` asks git again; a read already running still answers its callers. */
 export function invalidateIgnored(root: string): void {
   const key = path.resolve(root);
   generations.set(key, (generations.get(key) ?? 0) + 1);

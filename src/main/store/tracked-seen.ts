@@ -4,10 +4,10 @@ import { holdsSeen, withSeen, type TrackedKind, type TrackedSeen } from "../../s
 import { logFailure, readJson, recordOf, writeJson } from "../util/json-file";
 import { seenFile } from "./project-dirs";
 
-/** What the file keeps each one's `updatedAt` under, per kind. */
+/** The file's key for each one's `updatedAt`, per kind. */
 const SHOWN_KEYS: Record<TrackedKind, string> = { issue: "issues", "change-request": "changeRequests" };
 
-/** Writes the file, `failed` only where it holds one. Throws when it cannot. */
+/** `failed` is written only where it holds one. Throws when it cannot. */
 function write(dataRoot: string, projectId: string, kind: TrackedKind, seen: TrackedSeen): void {
   const file = seenFile(dataRoot, projectId, kind);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -15,8 +15,8 @@ function write(dataRoot: string, projectId: string, kind: TrackedKind, seen: Tra
 }
 
 /** What the project's tabs of one kind showed, one file per project and kind since its repository and
- *  worktrees share the host; anything else in it is dropped. A project without one counts from now:
- *  what the host held before is read, and the file starts here. */
+ *  worktrees share the host. A project without one counts from now: what the host held before is
+ *  read, and the file starts here. */
 export function readSeen(dataRoot: string, projectId: string, kind: TrackedKind): TrackedSeen {
   const stored = recordOf(readJson(seenFile(dataRoot, projectId, kind)));
   const shown: TrackedSeen["shown"] = {};
@@ -43,8 +43,8 @@ export function setSeen(dataRoot: string, projectId: string, kind: TrackedKind, 
   }
 }
 
-/** Every one read: the project counts from now, the entries before it dropped. Throws when the file
- *  cannot be written, nothing changed. */
+/** Marks every one read: the project counts from now. Throws when the file cannot be written,
+ *  nothing changed. */
 export function markAllSeen(dataRoot: string, projectId: string, kind: TrackedKind): TrackedSeen {
   const seen: TrackedSeen = { since: new Date().toISOString(), shown: {}, failed: [] };
   write(dataRoot, projectId, kind, seen);
@@ -66,7 +66,7 @@ export function forgetSeen(dataRoot: string, projectId: string, kind: TrackedKin
   });
 }
 
-/** The whole file: its numbers name other ones once the source changed, and the next read starts the
+/** The whole file, whose numbers name other ones once the source changed; the next read starts the
  *  project afresh. Left behind it would mark them, so a failure is logged. */
 export function forgetAllSeen(dataRoot: string, projectId: string, kind: TrackedKind): void {
   logFailure(`forget the last seen updates of the project's ${kind}s`, () =>

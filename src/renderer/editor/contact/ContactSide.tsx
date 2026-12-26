@@ -21,7 +21,7 @@ import { SessionSection, SideSection } from "../tracked/SideColumn";
 import { addressEdits, shownName } from "./contact-words";
 import { currentShownBy, useShownBy } from "./use-contacts";
 
-/** Takes a change of the contact; answers what refused it. */
+/** Answers what refused the change. */
 async function changeContact(contactId: number, change: ContactChange): Promise<string | undefined> {
   return refusal(await window.tet.contacts.update(contactId, change));
 }
@@ -31,8 +31,8 @@ function channelName(contact: Contact): string {
   return contactName({ name: "", addresses: contact.addresses });
 }
 
-/** The question editing a contact, wherever it is offered: its name, empty for its channel's, its
- *  company, its addresses and its notes. Only the addresses typed anew are handed over. */
+/** The question editing a contact: its name, empty for its channel's, its company, its addresses
+ *  and its notes. Only the addresses typed anew are handed over. */
 export async function askContactEdits(contact: Contact): Promise<void> {
   const shown = addressEdits(contact);
   // The address main blamed, for the refusal to stand under it; the name's where none is.
@@ -210,7 +210,7 @@ async function detach(contact: Contact, address: ContactAddress): Promise<void> 
   }
 }
 
-/** The projects by id, as main last listed them, for naming a contact's. */
+/** The projects by id, for naming a contact's. */
 function useProjectNames(): ReadonlyMap<string, string> {
   const [projects, setProjects] = useState<readonly Project[]>([]);
   useEffect(() => {
@@ -221,9 +221,9 @@ function useProjectNames(): ReadonlyMap<string, string> {
 }
 
 /**
- * A contact's side column, as an issue's: the session linked to the contact in this project, what TET
- * keeps of it, the addresses it writes from, its fields and its notes. The fields and notes go to the
- * agent with every message sent to one.
+ * A contact's side column, as an issue's: the session linked to the contact in this project, what
+ * TET keeps of it, its addresses, fields and notes. The fields and notes go to the agent with every
+ * message sent to one.
  */
 export function ContactSide({ contact, session }: { contact: Contact; session: LinkedSession | undefined }) {
   const projectNames = useProjectNames();

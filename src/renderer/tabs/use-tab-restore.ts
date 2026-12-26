@@ -11,7 +11,7 @@ import { isPlainShell, layoutStorageKey, loadPersisted } from "./pane-layout";
 import { restoreHistory, shellHistory } from "./terminal-views";
 
 /** Each plain shell's output as the window last closed, by tab id: beside the layout's record,
- *  written only then, as VS Code keeps its terminals' buffers. */
+ *  written only then. */
 const SHELL_HISTORY = "shell-history";
 
 function loadShellHistory(refKey: string): Record<string, unknown> {
@@ -24,14 +24,13 @@ function loadShellHistory(refKey: string): Record<string, unknown> {
 }
 
 /**
- * The window's half of a restart, as VS Code's window brings back its editors and terminals: by
- * `refKey`, once its git state is first there (it is open in main, its files can be read), the
- * editor tabs and plain shells of its record (`loadPersisted`) come back. An editor tab opens as it
- * was left; a file gone since comes back too, its tab saying so (`FileContent.notFound`). A shell's
- * output is laid ahead of its new process, and main is told which shells to bring back
- * (`tabs.restore`), which ends the start phase it holds until then. The editor tabs are App's;
- * the record itself is the layout's to write (`persistLayouts`), the shells' output this hook's,
- * as the window goes.
+ * The window's half of a restart: by `refKey`, once its git state is first there (it is open in
+ * main, its files can be read), the editor tabs and plain shells of its record (`loadPersisted`)
+ * come back. A file gone since comes back too, its tab saying so (`FileContent.notFound`). A
+ * shell's output is laid ahead of its new process, and main is told which shells to bring back
+ * (`tabs.restore`), which ends the start phase it holds until then. The editor tabs are App's; the
+ * record itself is the layout's to write (`persistLayouts`), the shells' output this hook's, as
+ * the window goes.
  */
 export function useTabRestore(
   resolvedRefs: Record<string, ResolvedRef>,
@@ -77,7 +76,7 @@ export function useTabRestore(
     }
   }, [resolvedRefs, states, latest, setEditorTabs]);
 
-  // As the window goes: each plain shell's output, read only then.
+  // As the window goes, read only then.
   useEffect(() => {
     const onUnload = (): void => {
       for (const [refKey, { ref }] of Object.entries(latest.current.resolvedRefs)) {
@@ -92,8 +91,8 @@ export function useTabRestore(
     return () => window.removeEventListener("beforeunload", onUnload);
   }, [latest]);
 
-  /** Lets go of a removed repository or worktree, so one added again under its key comes back
-   *  anew; what is stored of it goes with its layout (`dropStoredLayout`). */
+  /** So a repository or worktree added again under its key comes back anew; what is stored of it
+   *  goes with its layout (`dropStoredLayout`). */
   useEffect(
     () =>
       onRefClosed((ref) => {

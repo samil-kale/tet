@@ -5,9 +5,9 @@ import { stableRecord } from "../../identity";
 import type { RefHead } from "./ProjectList";
 
 /**
- * A row's HEAD, first remote and dirty flag, by repository or worktree, identity-stable where
- * unchanged (`states` is fresh on every push, so every field is a value — the remote by what the
- * row shows of it). No git call of its own: `changes` comes with every refresh.
+ * A row's repository facts, by repository or worktree, identity-stable where unchanged (`states`
+ * is fresh on every push, so every field is a value — the remote by what the row shows of it). No
+ * git call of its own: `changes` comes with every refresh.
  */
 export function useRefHeads(states: Record<string, RepositoryState>): Record<string, RefHead> {
   const headsRef = useRef<Record<string, RefHead>>({});

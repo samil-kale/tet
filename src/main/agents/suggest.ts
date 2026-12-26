@@ -6,8 +6,8 @@ import { AGENTS, listAskableAgents } from "./index";
 import { stoppable } from "../util/process";
 
 /** What an agent is asked to suggest: the tag its answer stands between (the prompt's to say,
- *  `COMMIT_MESSAGE_PROMPT`), and what is said where none comes: no agent to ask (`missing`), one
- *  that failed (`failed`, before its reason), an answer without the tags (`none`), and nothing to
+ *  `COMMIT_MESSAGE_PROMPT`), and what is said where there is no agent to ask (`missing`), one
+ *  failed (`failed`, before its reason), an answer lacks the tags (`none`), or there is nothing to
  *  ask about (`empty`). */
 interface SuggestionKind {
   tag: string;
@@ -36,7 +36,7 @@ const CHANGE_REQUEST: Omit<SuggestionKind, "empty"> = {
 };
 
 /** The text between the answer's last `<tag>` and `</tag>`, whole: how many lines it has is the
- *  prompt's to say. An answer without them is none, so whatever an agent says around its answer never
+ *  prompt's to say. An answer without them is none, so what an agent says around its answer never
  *  becomes the text. */
 export function answerFrom(reply: string, tag: string): string {
   const answers = [...reply.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "gi"))];
@@ -47,13 +47,13 @@ export function answerFrom(reply: string, tag: string): string {
 const suggestion = stoppable();
 
 /**
- * A prompt's suggest button, asked of the suggesters the settings keep (`saved`) as their dialog
- * lists them (`suggestersFor`): what is not installed here is left out, a new agent comes last, and
- * the ones switched off are not asked. The first to answer wins, and the last one's failure is the
- * one told. A Cancel (`cancelSuggestion`) ends the chain: the agent it killed failed like any other,
- * and the next must not be asked in its place. `prompt` (`effectivePrompt`) and `context` (read only
- * once an agent can answer) are handed in, as is the agents' environment (agentEnv): the git process
- * and the settings are not this layer's.
+ * Asks the suggesters the settings keep (`saved`) as their dialog lists them (`suggestersFor`):
+ * what is not installed is left out, a new agent comes last, and the ones switched off are not
+ * asked. The first to answer wins, and the last one's failure is the one told. A Cancel
+ * (`cancelSuggestion`) ends the chain: the agent it killed failed like any other, and the next must
+ * not be asked in its place. `prompt` (`effectivePrompt`), `context` (read only once an agent can
+ * answer) and the agents' environment (agentEnv) are handed in: the git process and the settings
+ * are not this layer's.
  */
 async function suggest(
   saved: readonly SuggesterEntry[],
@@ -127,7 +127,6 @@ export function suggestChangeRequest(
   return suggest(saved, root, env, prompt, context, { ...CHANGE_REQUEST, empty });
 }
 
-/** For a suggesting prompt's Cancel. */
 export function cancelSuggestion(): void {
   suggestion.stop();
 }

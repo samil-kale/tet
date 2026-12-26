@@ -5,9 +5,9 @@ import { PLATFORM } from "../util/host-platform";
 
 /**
  * The `tet-ctl` launcher, rewritten into the data folder at every start (install and `npm start`
- * run from different places) and prepended to each pty's PATH (pty.ts's buildEnv), never
- * installed machine-wide. Runs the CLI with TET's own electron under `ELECTRON_RUN_AS_NODE`: a
- * `node` is not a given (Codex ships a native binary).
+ * run from different places) and prepended to each pty's PATH (pty.ts's buildEnv), never installed
+ * machine-wide. Runs the CLI with TET's own electron under `ELECTRON_RUN_AS_NODE`: a `node` is not
+ * a given.
  */
 export function writeLaunchers(dataRoot: string, cliPath: string): string {
   const binDir = path.join(dataRoot, "bin");
@@ -15,7 +15,7 @@ export function writeLaunchers(dataRoot: string, cliPath: string): string {
   const posix = path.join(binDir, "tet-ctl");
   if (PLATFORM.cmdLauncher) {
     // .cmd, not .ps1: cmd.exe finds only .cmd on PATH. Known limit: cmd expands a `%` in either
-    // path. `setlocal`, or an interactive cmd.exe keeps ELECTRON_RUN_AS_NODE for every electron
+    // path. Without `setlocal` an interactive cmd.exe keeps ELECTRON_RUN_AS_NODE for every electron
     // app started there later.
     writeIfChanged(
       path.join(binDir, "tet-ctl.cmd"),
@@ -23,8 +23,7 @@ export function writeLaunchers(dataRoot: string, cliPath: string): string {
     );
   }
   // On win32 too: hooks run in the agent's shell, an MSYS bash, which never resolves .cmd and
-  // rewrites `cmd.exe /c` to `C:\`. bash runs the extensionless shebang file; PowerShell and
-  // cmd.exe resolve the .cmd via PATHEXT.
+  // rewrites `cmd.exe /c` to `C:\`. PowerShell and cmd.exe resolve the .cmd via PATHEXT.
   writePosixScript(
     posix,
     `#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec ${shellSingleQuote(process.execPath)} ${shellSingleQuote(cliPath)} "$@"\n`,

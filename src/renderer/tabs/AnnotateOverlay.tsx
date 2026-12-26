@@ -38,8 +38,8 @@ function menuEntries(key: string, menu: AnnotateMenu, count: number, waiting: bo
 interface AnnotateOverlayProps {
   at: ProjectRef;
   tabId: string;
-  /** The tab is on screen. The island stays mounted while it is not, hidden, so that coming back to
-   *  it does not slide it in again. */
+  /** The island stays mounted while the tab is off screen, hidden, so that coming back does not
+   *  slide it in again. */
   shown: boolean;
   /** Its agent stands on a question: nothing is sent while it does. */
   waiting: boolean;
@@ -48,10 +48,9 @@ interface AnnotateOverlayProps {
 /**
  * The annotate mode over a terminal on screen (`TerminalHost` mounts it): its island
  * (`AnnotateIsland`), the terminal's right-click menu, which marks the selection, the annotations'
- * pills over the text (`AnnotationPills`) and the popup of the one under the pointer.
+ * pills (`AnnotationPills`) and the popup of the one under the pointer.
  *
- * The island slides in as a pane's new-tab menu does, and out for `CLOSE_MS` once the mode has
- * ended, showing what it showed last.
+ * The island slides out for `CLOSE_MS` once the mode has ended, showing what it showed last.
  */
 export function AnnotateOverlay({ at, tabId, shown, waiting }: AnnotateOverlayProps) {
   const key = viewKey(at, tabId);
@@ -78,7 +77,7 @@ export function AnnotateOverlay({ at, tabId, shown, waiting }: AnnotateOverlayPr
   const live = shown && !closing;
   const terminal = view?.layer?.parentElement;
   // Enter in the terminal sends, as the island's button does; with a dialog open the focus is not in
-  // the terminal, so the dialog's own keys answer. Every other key is the agent's.
+  // the terminal. Every other key is the agent's.
   const sends = count > 0 && !waiting;
   useEffect(() => {
     if (!live || !terminal || !sends) {

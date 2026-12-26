@@ -5,7 +5,7 @@ import type { ProjectRef } from "../../shared/types/project";
 import { machineName, machineSets } from "../store/env-names";
 import type { EnvStore } from "../store/environment";
 
-/** What `env-request` passes on: the asking tab, the profile the answer is kept in, and the names. */
+/** What `env-request` passes on: the asking tab, the profile keeping the answer, and the names. */
 export interface EnvAsk {
   ref?: ProjectRef;
   tabId?: string;
@@ -15,8 +15,8 @@ export interface EnvAsk {
 
 /**
  * The environment dialog's questions, one at a time: a second agent asking waits for the first
- * answer, so the window never shows two. The dialog saves through `answer` itself, so a failure
- * stays in it (a question runs its own answer); the asking verb learns only what was saved.
+ * answer. The dialog saves through `answer` itself, so a failure stays in it; the asking verb
+ * learns only what was saved.
  */
 export class EnvRequests {
   private lastId = 0;
@@ -44,7 +44,7 @@ export class EnvRequests {
   async answer(id: number, answer: EnvAnswer[] | null): Promise<ActionResult> {
     const open = this.open;
     if (open?.request.id !== id) {
-      // Withdrawn while the user typed: nothing waits for it any more, and nothing was saved.
+      // Withdrawn while the user typed.
       return answer ? { ok: false, error: "The agent stopped waiting, so nothing was saved; it can ask again" } : { ok: true };
     }
     if (!answer) {
@@ -65,14 +65,14 @@ export class EnvRequests {
     } catch (error) {
       return failure(error);
     }
-    // Withdrawn while it saved: the next request may be the open one by now.
+    // Withdrawn while it saved: the next request may be open by now.
     if (this.open === open) {
       open.settle(asked);
     }
     return { ok: true };
   }
 
-  /** The window reloaded: its dialog is gone, so the open request is answered as cancelled. */
+  /** The window reloaded: its dialog is gone, so the open request counts as cancelled. */
   drop(): void {
     this.open?.settle(undefined);
   }

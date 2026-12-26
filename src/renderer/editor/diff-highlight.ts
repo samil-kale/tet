@@ -5,8 +5,8 @@ import { baseName } from "../paths";
 import { buildShikiColors } from "../themes/theme-colors";
 
 /** The shiki theme coloring the editor (monaco has no grammars, see monaco-core.ts). Token colors
- *  are the one thing not from a --tet-* variable; this is the token half of the Settings theme
- *  (Dark Modern's from Dark+, Light Modern's from Light+), its surface patched in `loadTheme`. */
+ *  are the one thing not from a --tet-* variable: they are the Settings theme's (Dark Modern's from
+ *  Dark+, Light Modern's from Light+), its surface patched in `loadTheme`. */
 let theme = resolveTheme(window.tet.initialTheme).shikiTheme;
 
 /** The current shiki theme, and monaco's, named after it. */
@@ -117,7 +117,7 @@ const GRAMMARS: Record<string, () => Promise<{ default: LanguageRegistration[] }
   yaml: () => import("@shikijs/langs/yaml"),
 };
 
-/** A grammar's JSON import is typed literally, as a theme's: cast once, here. */
+/** Cast as `jsonTheme`. */
 const jsonGrammar = (load: () => Promise<unknown>) => load() as Promise<{ default: Omit<LanguageRegistration, "name"> }>;
 
 /** The styled-components VS Code extension's grammars, unchanged: CSS in styled-components' template
@@ -133,7 +133,6 @@ async function styledComponents(): Promise<LanguageRegistration[]> {
   ];
 }
 
-/** Lowercased extension to grammar. */
 const EXTENSIONS: Record<string, string> = {
   bash: "shellscript",
   bat: "bat",
@@ -211,17 +210,17 @@ let core: Promise<HighlighterCore> | undefined;
 const grammars = new Map<string, Promise<void>>();
 
 /**
- * The one shiki instance, shared with editor.ts. Its grammars load lazily, but for styled-components'
- * and the ones it colors or reaches into, all at once: a grammar takes the injections known when its
+ * The one shiki instance, shared with editor.ts. Grammars load lazily, but styled-components' and
+ * the ones it colors or reaches into all at once: a grammar takes the injections known when its
  * scope is first asked for, by loading it or by another grammar referring to it (markdown's fences).
  */
 export function highlighter(): Promise<HighlighterCore> {
   core ??= createHighlighterCore({
     themes: [loadTheme(theme)],
     langs: [GRAMMARS.javascript, GRAMMARS.jsx, GRAMMARS.typescript, GRAMMARS.tsx, GRAMMARS.css, styledComponents],
-    // Oniguruma, the engine TextMate grammars are written for: it runs them as written, and faster
-    // than shiki's JS engine. Its wasm rides base64 in the single-file bundle, compiled on first use
-    // under index.html's 'wasm-unsafe-eval'.
+    // Oniguruma, the engine TextMate grammars are written for, and faster than shiki's JS engine.
+    // Its wasm rides base64 in the single-file bundle, compiled on first use under index.html's
+    // 'wasm-unsafe-eval'.
     engine: createOnigurumaEngine(import("shiki/wasm")),
   });
   return core;
@@ -250,6 +249,6 @@ export function isMarkdown(filePath: string): boolean {
 /** A Markdown fence's info string, a grammar's name ("typescript") or an extension ("ts"). */
 export function languageForFence(info: string): string | undefined {
   const name = info.trim().split(/\s/)[0].toLowerCase();
-  // Own keys only: `in` would take "constructor" for a grammar, so it is not used.
+  // Own keys only: `in` would take "constructor" for a grammar.
   return Object.hasOwn(GRAMMARS, name) ? name : Object.hasOwn(EXTENSIONS, name) ? EXTENSIONS[name] : undefined;
 }

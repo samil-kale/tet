@@ -2,8 +2,7 @@ import { projectRef, refKeyOf, projectRefsOf } from "../../../shared/types/proje
 import type { Project, ProjectRef } from "../../../shared/types/project";
 import { layoutKey } from "../../ui/layout-storage";
 
-/** The active repository or worktree (its `refKey`), in layout storage: which one is active
- *  describes the window. */
+/** In layout storage: which repository or worktree is active describes the window. */
 const STORAGE_KEY = layoutKey("active-ref");
 
 /** The repository or worktree active when TET last closed, for main to open first. */
@@ -11,8 +10,7 @@ export function rememberedActive(): string | null {
   return localStorage.getItem(STORAGE_KEY);
 }
 
-/** The active repository or worktree at startup: the one active when TET last closed, while
- *  still open, else the first project's repository. */
+/** The one active when TET last closed, while still open, else the first project's repository. */
 export function activeAtStart(projects: readonly Project[]): string | null {
   const remembered = rememberedActive();
   const open = projects.flatMap((project) => projectRefsOf(project).map(refKeyOf));
@@ -29,10 +27,9 @@ export function rememberActive(active: string | null): void {
 }
 
 /**
- * The active repository or worktree after `projects:changed`, from the one active before
- * (`current`): the one the user just opened (`show`) becomes active. A removed active repository or
- * worktree gives way to its project's repository when it was a worktree of a project still
- * open, else to the first project's.
+ * The active repository or worktree after `projects:changed`: the one the user just opened
+ * (`show`), else the one active before (`current`). A removed one gives way to its project's
+ * repository when it was a worktree of a project still open, else to the first project's.
  */
 export function activeAfterChange(
   current: string | null,

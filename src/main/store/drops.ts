@@ -9,8 +9,8 @@ const DROP_FILE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Writes pathless renderer bytes into `dir` and returns the file's path. Never through a link out
- * of `dir`'s folder (openInside): a sandbox's `drops/` lies in its agent folder, which it sees
- * whole, while that folder itself is its mount and cannot be replaced.
+ * of `dir`'s folder (openInside): a sandbox's `drops/` lies in its agent folder, which it can
+ * write to, while that folder itself is its mount and cannot be replaced.
  */
 export async function writeDropFile(dir: string, name: string, data: Buffer): Promise<string> {
   await fs.promises.mkdir(dir, { recursive: true });
@@ -33,7 +33,7 @@ async function dropsDirs(dataRoot: string): Promise<string[]> {
 
 /**
  * Clears old writeDropFile files, at startup rather than per paste (a file may still be read). The
- * write time is in the name: one `readdir` per folder, no `stat`.
+ * write time is in the name, which saves a `stat` per file.
  */
 export function sweepDropFiles(dataRoot: string): void {
   void (async () => {

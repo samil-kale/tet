@@ -27,8 +27,8 @@ import {
   type RefFrom,
 } from "./ctl-verb";
 
-/** Saves what `settings-set` was given for one key; answers whether that waits for a restart. `args`
- *  holds the one value given as `value`, `values` all of them. */
+/** Saves `settings-set`'s one key; answers whether that waits for a restart. `args` holds the one
+ *  value given as `value`, `values` all of them. */
 type Setter = (args: Record<string, unknown>, values: string[], caller: Caller) => boolean | Promise<boolean>;
 
 /** A setter for each of `ids`, under their path in `settings-get`'s answer. */
@@ -40,15 +40,11 @@ function each<Prefix extends string, Id extends string>(
   return Object.fromEntries(ids.map((id) => [`${prefix}.${id}`, setter(id)])) as Record<`${Prefix}.${Id}`, Setter>;
 }
 
-/**
- * The settings verbs that read and write them: `settings-get`, and `settings-set` with a setter per key
- * (`CONTROL_SETTINGS`). `refFrom` is the server's lookup of the repository or worktree a verb acts on
- * (resolveCallerRef).
- */
+/** `settings-get`, and `settings-set` with a setter per key (`CONTROL_SETTINGS`). */
 export function settingsVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"settings-"> {
   const { settings } = deps;
 
-  /** Saved, and shown or read at once (settings-access.ts): `patch`'s own answer is a theme's alone. */
+  /** Shown or read at once (settings-access.ts): `patch`'s own answer is a theme's alone. */
   const save = (edits: SettingsEdits): false => {
     settings.patch(edits);
     return false;
@@ -58,7 +54,7 @@ export function settingsVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"
     (kind: "dark" | "light"): Setter =>
     (args) => {
       const id = text(args, "value", "theme id");
-      // The store keeps any string and silently falls back (settings.ts); refuse it here instead.
+      // The store keeps any string and silently falls back (settings.ts): refused here instead.
       const found = THEMES.find((candidate) => candidate.id === id);
       if (!found) {
         throw new ControlError("bad_args", `unknown theme: ${id} (see themes-list)`);
@@ -66,8 +62,7 @@ export function settingsVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"
       if (found.kind !== kind) {
         throw new ControlError("bad_args", `${id} is a ${found.kind} theme: set general.${themeKey(found.kind)}`);
       }
-      // Shown at once if the window is in that kind. The answer is for the agent to relay; restarting
-      // is the user's call.
+      // Shown at once if the window is in that kind.
       return settings.patch({ general: { [themeKey(kind)]: id } });
     };
 
@@ -89,7 +84,7 @@ export function settingsVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"
       if (entries.some((entry) => entry.agentId === agent.id)) {
         throw new ControlError("bad_args", `agent named twice: ${agent.id}`);
       }
-      // Listed where the caller's commit prompt would list them, which also says a missing agent.
+      // Listed as the caller's commit prompt would, which also reports a missing agent.
       const { models, error } = await deps.askModels(agent, cwd, ref.projectId);
       if (error !== undefined) {
         throw new ControlError("bad_args", error);
@@ -101,7 +96,7 @@ export function settingsVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"
       }
       entries.push({ agentId: agent.id, model, enabled: true });
     }
-    // The agents left out stay after them, switched off, with the model they had.
+    // The agents left out follow, switched off, with the model they had.
     const saved = settings.get().prompts.commitSuggesters;
     const others = deps.agents
       .filter((agent) => agent.ask && agent.install && !entries.some((entry) => entry.agentId === agent.id))
@@ -125,7 +120,7 @@ export function settingsVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"
     "files.sortOrder": (args) => save({ files: { sortOrder: oneOf(args, "value", "sort order", EXPLORER_SORT_ORDERS) } }),
     "files.editorKeybindingPreset": (args) => {
       const id = text(args, "value", "keybinding preset id");
-      // The store keeps any string and the editor falls back (settings.ts); refuse it here instead.
+      // The store keeps any string and the editor falls back (settings.ts): refused here instead.
       if (!KEYBINDING_PRESETS.some((preset) => preset.id === id)) {
         throw new ControlError("bad_args", `unknown keybinding preset: ${id} (see keybinding-presets-list)`);
       }

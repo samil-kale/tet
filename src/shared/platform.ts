@@ -9,7 +9,7 @@ export interface Platform {
   // Files and names
   /** Paths compare regardless of case, as NTFS and APFS take them by default. */
   readonly pathsIgnoreCase: boolean;
-  /** sbx's filesystem rules match a path regardless of case (sbx-policy.ts): only on win32, as sbx
+  /** sbx's filesystem rules match a path regardless of case (sbx-policy.ts): only on win32; sbx
    *  takes a macOS path as typed. */
   readonly sbxRulesIgnoreCase: boolean;
   /** Environment variable names compare regardless of case, as the win32 environment takes them. */
@@ -26,8 +26,8 @@ export interface Platform {
   readonly spawnsThroughCmd: boolean;
   /** A started program is ended with its children through `taskkill /T` (killProcessTree). */
   readonly killsWithTaskkill: boolean;
-  /** A folder cannot be renamed while a program runs from inside it, as on win32: the updater ends
-   *  those programs first and names the ones left when the rename still fails (tet-update.ts). */
+  /** A folder cannot be renamed while a program runs from inside it: the updater ends those
+   *  programs first and names the ones left when the rename still fails (tet-update.ts). */
   readonly locksRunningPrograms: boolean;
   /** The agents' install folders are known up front; elsewhere the login shell's PATH is read
    *  (agent-path.ts). */
@@ -58,10 +58,10 @@ export interface Platform {
   terminalSetup(variables: Record<string, string>): string;
   /** The tar that unpacks an update (the zip too: Windows' tar is bsdtar). */
   tarExecutable(env: Record<string, string | undefined>): string;
-  /** A program holding off the computer's idle sleep until it is killed or TET's process `pid` ends,
-   *  where Electron's own blocker holds none (keep-awake.ts): on win32 that blocker only asks that
-   *  TET keep running, which a Modern Standby machine does not take for staying awake. It writes a
-   *  line once it holds. Undefined: Electron's blocker holds. */
+  /** A program holding off the computer's idle sleep until it is killed or TET's process `pid` ends
+   *  (keep-awake.ts), for win32: Electron's blocker there only asks that TET keep running, which a
+   *  Modern Standby machine does not take for staying awake. It writes a line once it holds.
+   *  Undefined: Electron's blocker holds. */
   sleepHoldCommand(pid: number): { executable: string; args: string[] } | undefined;
 
   // The app
@@ -83,7 +83,7 @@ export interface Platform {
   /** The app quits with its last window; macOS keeps it running. */
   readonly quitsWithLastWindow: boolean;
   /** Notifications go through Windows' activator (an AppUserModelID, notification XML), clicked even
-   *  after TET quit; elsewhere Electron's own notification, held while it shows. */
+   *  after TET quit; elsewhere through Electron's own, held while it shows. */
   readonly windowsNotifications: boolean;
   /** A process without the last input cannot bring its window forward: `focus()` alone only flashes
    *  the taskbar button (AppWindow.reveal). */
@@ -114,7 +114,6 @@ export interface ExternalTerminal {
 /** No `$`, backtick, quote, space or backslash (an escape). */
 const posixQuote = (path: string): string => (/^[\w./:-]+$/.test(path) ? path : `'${path.replace(/'/g, "'\\''")}'`);
 
-/** A program and its arguments as one POSIX shell line, each a word of its own. */
 const posixLine = (executable: string, args: string[]): string => [executable, ...args].map(posixQuote).join(" ");
 
 /** POSIX shell commands reading and removing `setup`, then running the program: the shell it runs
@@ -124,7 +123,6 @@ const posixCommands = (setup: string | undefined, executable: string, args: stri
   posixLine(executable, args),
 ];
 
-/** A POSIX shell file exporting each variable. */
 const posixSetup = (variables: Record<string, string>): string =>
   Object.entries(variables)
     .map(([name, value]) => `export ${name}=${posixQuote(value)}\n`)
@@ -148,9 +146,8 @@ const windowsLiteral = (value: string): string => `'${value.replace(/['‘-‛]/
  *  a literal. Not for a value: a bare word is a command where one is read. */
 const windowsQuote = (path: string): string => (/^[\w./\\:-]+$/.test(path) ? path : windowsLiteral(path));
 
-/** PowerShell commands reading and removing `setup` — its text run, as a script file the execution
- *  policy may refuse — then calling the program with the call operator `&`, as a quoted first word is
- *  a string, not a program. */
+/** PowerShell commands reading and removing `setup`, then calling the program with `&`, as a quoted
+ *  first word is a string. The setup's text is run: the execution policy may refuse a script file. */
 const windowsCommands = (setup: string | undefined, executable: string, args: string[]): string[] => [
   ...(setup === undefined
     ? []
@@ -324,7 +321,7 @@ export const LINUX: Platform = {
   revealLabel: "Show in Your File Manager",
 };
 
-/** The platform an id names (`process.platform`); any other Unix is taken as Linux. */
+/** Any other Unix is taken as Linux. */
 export function platformOf(id: string): Platform {
   return id === "win32" ? WINDOWS : id === "darwin" ? MAC : LINUX;
 }

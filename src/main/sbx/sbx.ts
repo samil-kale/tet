@@ -51,15 +51,14 @@ import {
 } from "./sbx-mounts";
 
 /**
- * Stable per (repository or worktree, agent) so `sbx run --name` reattaches: a worktree's workspace
- * is its own, fixed at `sbx create`. Hashed: `sbx create --name` allows only letters, numbers,
- * hyphens and periods.
+ * Stable per (repository or worktree, agent), so `sbx run --name` reattaches. Hashed: `sbx create
+ * --name` allows only letters, numbers, hyphens and periods.
  */
 export function sandboxName(ref: ProjectRef, agentId: AgentId): string {
   return `tet-${agentId}-${idHash(refKeyOf(ref))}`;
 }
 
-/** An id's share of a sandbox name (a repository's or worktree's); the setup script's mark in its
+/** A repository's or worktree's share of a sandbox name; also the setup script's mark in its
  *  sandbox (runSetup). */
 function idHash(id: string): string {
   return crypto.createHash("sha1").update(id).digest("hex").slice(0, 12);
@@ -68,16 +67,16 @@ function idHash(id: string): string {
 /** Sandboxes given the `tet-ctl` launcher this run; cleared in removeSandbox. */
 const launcherWritten = new Set<string>();
 
-/** The `sbx create` (or rebuild) or setup script underway per sandbox name — see
- *  ensureSandboxExists and runSetup. */
+/** The `sbx create` (or rebuild) or setup script underway per sandbox name (ensureSandboxExists,
+ *  runSetup). */
 const sandboxSetups = new Map<string, Promise<unknown>>();
 
 /** What alignSandbox and applyProjectPorts bring a sandbox to: tet.json's rows a running sandbox
  *  takes at once. */
 type Aligned = Pick<SbxProjectSettings, "hosts" | "ports" | "mcp">;
 
-/** Whether `a` and `b` hold the same rows a tab's start brings its sandbox to: what tells a Save
- *  that replaced them while the start ran (prepareSbxRun's `savedOver`). */
+/** Whether `a` and `b` hold the same rows: tells a Save that replaced them while the start ran
+ *  (prepareSbxRun's `savedOver`). */
 function sameAligned(a: Aligned, b: Aligned): boolean {
   const rows = ({ hosts, ports, mcp }: Aligned): string =>
     JSON.stringify([hosts, ports.map(sbxPortKey), mcp.map((server) => [server.name, server.url])]);
@@ -86,8 +85,8 @@ function sameAligned(a: Aligned, b: Aligned): boolean {
 
 /**
  * Runs `action` holding the turn of every sandbox named (`sandboxSetups`), which a tab's start
- * takes to bring its own in line: a Save's rows and a start's never reach one sandbox interleaved.
- * Taken in one order, so two holders of several never wait on each other.
+ * takes too: a Save's rows and a start's never reach one sandbox interleaved. Taken in one order,
+ * so two holders of several never wait on each other.
  */
 export function inSandboxTurns<T>(names: readonly string[], action: () => Promise<T>): Promise<T> {
   const held = [...names].sort().reduceRight((inner, name) => () => inTurn(sandboxSetups, name, inner), action);
@@ -100,8 +99,8 @@ export async function removeSandbox(name: string, onData?: OnData): Promise<bool
 }
 
 /**
- * The sandboxes of repositories and worktrees going away — a deleted worktree, a removed project:
- * their workspace is gone or no longer TET's. Nothing when sbx cannot list them.
+ * The sandboxes of a deleted worktree or a removed project: their workspace is gone or no longer
+ * TET's. Nothing when sbx cannot list them.
  */
 export async function removeRefSandboxes(refs: ProjectRef[]): Promise<void> {
   const sandboxes = await listSandboxes();
@@ -115,31 +114,29 @@ export async function removeRefSandboxes(refs: ProjectRef[]): Promise<void> {
   }
 }
 
-/** Whether a sandbox as `sbx ls` listed it is the one for `folder`: one with another workspace is
- *  rebuilt (ensureSandboxExists). */
+/** Whether a listed sandbox is the one for `folder`: one with another workspace is rebuilt
+ *  (ensureSandboxExists). */
 export function holdsWorkspace(listed: ListedSandbox | undefined, folder: string): listed is ListedSandbox {
   return listed !== undefined && sameSet(listed.workspaces, [folder]);
 }
 
 /**
- * Ensures a sandbox whose one workspace is this repository or worktree — all else is mounted live,
- * so this is all `sbx create` is told. A different workspace means a rebuild: a repository moved
- * under the same id (`sandboxName` hashes the repository's or worktree's `refKey`, and `tet.id` travels
- * with the repository). Nothing open can be attached to such a sandbox, so it is removed outright.
- * Returns whether it created one, which no start underway answers for (prepareSbxRun's `warm`).
+ * Ensures a sandbox whose one workspace is this repository or worktree; all else is mounted live. A
+ * different workspace means a rebuild: a repository moved under the same id (`sandboxName` hashes the
+ * `refKey`, and `tet.id` travels with the repository). Nothing open can be attached to such a sandbox,
+ * so it is removed outright. Returns whether it created one, which no start underway answers for
+ * (prepareSbxRun's `warm`).
  *
- * `--skills=off`: sbx otherwise binds its own skills store read-only at the agent's skills
- * directory (`~/.claude/skills`), the very target of TET's skills mount, which would stack over
- * the store and leave it showing once unmounted. Create-time, so a sandbox keeps what it was made
- * with.
+ * `--skills=off`: sbx otherwise binds its own skills store read-only at the agent's skills directory,
+ * the very target of TET's skills mount, which would stack over the store and leave it showing once
+ * unmounted. Create-time, so a sandbox keeps what it was made with.
  *
  * A failed `create` is not best-effort: `sbx run --name` would create the sandbox without the
- * workspace, and the agent would start in an empty directory unannounced. Rejects, leaving the tab
- * in error; sbx's message reached it via `onData`.
+ * workspace, and the agent would start in an empty directory unannounced. Rejects, leaving the tab in
+ * error; sbx's message reached it via `onData`.
  *
- * One setup per sandbox (`sandboxSetups`), listing again first: two tabs starting together both
- * find it missing, and a second `create` fails with "already exists" — or, rebuilding, removes the
- * one just made.
+ * One setup per sandbox (`sandboxSetups`), listing again first: of two tabs starting together, the
+ * second's `create` would fail with "already exists" or, rebuilding, remove the one just made.
  */
 function ensureSandboxExists(
   agent: SandboxedAgent,
@@ -163,19 +160,19 @@ function ensureSandboxExists(
     if (!created.ok) {
       throw new Error(`sbx could not create the ${agent.id} sandbox: ${sbxFailure(created, "sbx create")}`);
     }
-    // A new sandbox holds nothing of the one that had this name — and one removed outside TET
-    // (`sbx rm`, `prune`, `reset`) never passed removeSandbox, which is the other place this is
-    // forgotten. Kept here, the launcher would be skipped and the agent would run without hooks.
+    // A new sandbox holds nothing of the one that had this name, and one removed outside TET (`sbx
+    // rm`, `prune`, `reset`) never passed removeSandbox. Kept here, the launcher would be skipped
+    // and the agent would run without hooks.
     launcherWritten.delete(name);
     return true;
   });
 }
 
 /**
- * Writes `tet-ctl` into the sandbox's `~/.local/bin` — first on every template's PATH and writable
+ * Writes `tet-ctl` into the sandbox's `~/.local/bin`, first on every template's PATH and writable
  * by the "agent" user, unlike `/usr/local/bin`. Not a mounted launcher: `sbx run -e PATH=...`
- * replaces PATH, never prepends. The bundle is piped in behind a `#!/usr/bin/env node` shebang;
- * every template has node. Runs after ensureSandboxExists.
+ * replaces PATH, never prepends. Every template has the node its shebang needs. Runs after
+ * ensureSandboxExists.
  */
 async function ensureSandboxLauncher(name: string, control: SandboxControl, onData?: OnData): Promise<void> {
   if (launcherWritten.has(name)) {
@@ -202,12 +199,12 @@ const SETUP_DONE = "/var/lib/tet/setup";
 
 /**
  * Runs the setup script by `sh -e` as root, unless SETUP_DONE holds its hash already, and records
- * it once it ran to its end. A script that fails is not recorded, to be tried at the next start,
- * and comes back as the line it last printed to stderr, for the start's notice. What an earlier
- * script did is not undone: the sandbox keeps it until it is created anew. One turn per sandbox
- * (`sandboxSetups`): two tabs starting together would both run it. Script and hash go in as
- * arguments, so nothing of them is quoted into the command line. `DEBIAN_FRONTEND=noninteractive`:
- * there is no terminal to answer a package's question (tzdata's), so apt takes the defaults.
+ * it once it ran to its end. One that fails is tried again at the next start, and comes back as
+ * the line it last printed to stderr, for the start's notice. What an earlier script did stays
+ * until the sandbox is created anew. One turn per sandbox (`sandboxSetups`), or two tabs starting
+ * together would both run it. Script and hash go in as arguments, so nothing of them is quoted
+ * into the command line. `DEBIAN_FRONTEND=noninteractive`: there is no terminal to answer a
+ * package's question, so apt takes the defaults.
  */
 async function runSetup(name: string, lines: readonly string[], onData?: OnData): Promise<Record<string, string>> {
   if (lines.length === 0) {
@@ -237,13 +234,12 @@ async function runSetup(name: string, lines: readonly string[], onData?: OnData)
 }
 
 /**
- * Each sandbox's Allowed hosts as sbx has them, what alignSandbox brings in line with tet.json,
- * from one `policy ls`. A rule counts when an allow scoped `sandbox:<name>` and editable, as
- * `sbx policy allow network --sandbox` makes it; a kit's rule is not editable, a global one is the
- * machine's. One rule per resource, so the list is their union. Inactive rules count too:
- * governance hides them by default, and a Save without governance would then add them a second
- * time. Undefined when sbx does not answer: read as none, a host dropped as a row would stay
- * allowed.
+ * Each sandbox's Allowed hosts as sbx has them, for alignSandbox. A rule counts when an allow
+ * scoped `sandbox:<name>` and editable, as `sbx policy allow network --sandbox` makes it; a kit's
+ * rule is not editable, a global one is the machine's. One rule per resource, so the list is their
+ * union. Inactive rules count too: governance hides them by default, and a Save without governance
+ * would then add them a second time. Undefined when sbx does not answer: read as none, a host
+ * dropped as a row would stay allowed.
  */
 export async function readSandboxHosts(): Promise<Map<string, string[]> | undefined> {
   const parsed = await sbxJson<{ rules?: { scope?: string; decision?: string; editable?: boolean; resources?: string[] }[] }>([
@@ -270,9 +266,9 @@ export async function readSandboxHosts(): Promise<Map<string, string[]> | undefi
 
 /**
  * Removes dropped hosts, ending the allowance *now* (as revokeMounts). One `rm` per host: the
- * comma-list form removes nothing if any entry is missing, and one removed by hand answers "rule
- * not found", exit 1, while the others still go. `--force`: `rm` asks first, which a closed stdin
- * (runSbx) would fail. All at once: sbx takes concurrent removals.
+ * comma-list form removes nothing if any entry is missing, as one removed by hand is. `--force`:
+ * `rm` asks first, which a closed stdin (runSbx) would fail. All at once: sbx takes concurrent
+ * removals.
  */
 async function revokeStaleHosts(name: string, previous: string[], current: string[], onData?: OnData): Promise<void> {
   await Promise.all(
@@ -285,18 +281,17 @@ async function revokeStaleHosts(name: string, previous: string[], current: strin
 /**
  * Allows the project's hosts scoped to this sandbox (`--sandbox`, as kits scope theirs). A policy
  * rule lives in sbx's policy store, not the sandbox:
- * - the sandbox must *exist* but need not run, so no ensureRunning; alignSandbox's callers know
- *   it exists.
- * - the rule survives a stop and dies with `sbx rm`; alignSandbox works against the sandbox's own
- *   (readSandboxHosts), a rule set by hand included.
+ * - the sandbox must *exist* but need not run, so no ensureRunning; alignSandbox's callers know it
+ *   exists.
+ * - the rule survives a stop and dies with `sbx rm`.
  * - RESOURCES is comma-separated, one process, idempotent per scope. A host allowed globally still
  *   gets its entry, so the list equals the dialog's.
  * - a change reaches a *running* sandbox at once.
  * - on a governed account every local `policy allow` fails, so it is never asked there
  *   (readSbxProblems asks the organization's policy instead).
- * sbx refuses a URL or a space inside a name, which lands in `refused` like any refusal. Returns
- * what sbx refused, by host: the list in one go, and one by one only once that failed, to tell
- * which.
+ *
+ * Returns what sbx refused, by host: the list in one go, and one by one only once that failed, to
+ * tell which.
  */
 async function allowHosts(name: string, hosts: string[], onData?: OnData): Promise<Record<string, string>> {
   if (hosts.length === 0) {
@@ -317,18 +312,17 @@ async function allowHosts(name: string, hosts: string[], onData?: OnData): Promi
 }
 
 /**
- * What the sandbox has published, what applyProjectPorts brings in line (as readSandboxHosts is for
- * hosts): a port sbx refused the last time is missing here and is tried again. A *stopped* sandbox
- * answers none though its ports survive the stop, so only a running one's count. Undefined when sbx
- * cannot say.
+ * What the sandbox has published, for applyProjectPorts: a port sbx refused the last time is
+ * missing here and is tried again. A *stopped* sandbox answers none though its ports survive the
+ * stop, so only a running one's count. Undefined when sbx cannot say.
  */
 export async function readSandboxPorts(name: string): Promise<SbxPort[] | undefined> {
   const listed = await runSbx(["ports", name, "--json"]);
   return listed.ok ? parsePublishedPorts(listed.stdout) : undefined;
 }
 
-/** Unreadable reads as none published: every configured port is then tried, and re-publishing one
- *  the sandbox has only answers "already published". */
+/** Unreadable reads as none published: re-publishing a port the sandbox has only answers "already
+ *  published". */
 export function parsePublishedPorts(stdout: string): SbxPort[] {
   try {
     const listed = parseSbxJson(stdout) as { host_port?: number; sandbox_port?: number }[];
@@ -342,8 +336,7 @@ export function parsePublishedPorts(stdout: string): SbxPort[] {
 
 /**
  * Publishes and unpublishes the ports given: only what the sandbox does not have as asked, since
- * re-publishing errors ("already published") — applyProjectPorts works that out. Returns what sbx
- * refused, by `host:container`, with its last line (sbx's `ERROR: …`). Publishing starts a stopped
+ * re-publishing errors. Returns what sbx refused, by `host:container`. Publishing starts a stopped
  * sandbox; `--unpublish` does not, and succeeds for a port never published. The unpublishes first,
  * then the publishes, each all at once: sbx takes concurrent port changes to one sandbox.
  */
@@ -366,15 +359,15 @@ async function applyPortChanges(
 }
 
 /**
- * Brings the project's forwarded ports to `ports`, across the repository's sandboxes — a worktree's
- * forward none — for a tab's start and a Save alike. A host port is forwarded by one sandbox only,
- * another's publish of it is refused, so a port is in place once any running one has it: one it is
- * dropped from is unpublished there, a missing one published by the first of `running` that takes
- * it. Never starts one: a stopped sandbox lists no ports yet keeps them, and would not start again
- * while another holds one of them, so every port of `ports` and `dropped` is unpublished there
- * unseen — it takes its own at its next tab. With none running nothing is published, and nothing
- * refused: the next tab's start does. Returns what no sandbox took, by `host:container`, and a
- * port a running one would not unpublish.
+ * Brings the project's forwarded ports to `ports` across the repository's sandboxes (a worktree's
+ * forward none), for a tab's start and a Save alike. A host port is forwarded by one sandbox only,
+ * another's publish of it is refused, so a port is in place once any running one has it: a dropped
+ * one is unpublished there, a missing one published by the first of `running` that takes it. Never
+ * starts one: a stopped sandbox lists no ports yet keeps them, and would not start again while
+ * another holds one of them, so every port of `ports` and `dropped` is unpublished there unseen;
+ * it takes its own at its next tab. With none running nothing is published or refused: the next
+ * tab's start does it. Returns what no sandbox took, by `host:container`, and a port a running one
+ * would not unpublish.
  */
 export async function applyProjectPorts(
   sandboxes: { running: string[]; stopped: string[] },
@@ -427,8 +420,8 @@ export async function applyProjectPorts(
   return refused;
 }
 
-/** What bringing sandboxes in line works against, as sbx lists it (readSandboxReads), each
- *  undefined where sbx could not say. */
+/** What sandboxes are brought in line against (readSandboxReads), each undefined where sbx could
+ *  not say. */
 export interface SandboxReads {
   hosts: Map<string, string[]> | undefined;
   mcp: ListedMcp[] | undefined;
@@ -437,32 +430,31 @@ export interface SandboxReads {
 }
 
 /**
- * What a tab's start and a Save bring sandboxes in line against, in one round: each listing is an
- * sbx process, the hosts and MCP servers answer for every sandbox, and the ports for
- * `portsOf`. All are asked, needed or not, rather than waited on in turn; what a listing sbx could
- * not answer means is the caller's — a Save stops (assertReadable), a start tells its rows.
+ * What a tab's start and a Save bring sandboxes in line against, in one round: the hosts and MCP
+ * servers answer for every sandbox, the ports for `portsOf`. All are asked, needed or not, rather
+ * than waited on in turn. What an unanswered listing means is the caller's: a Save stops
+ * (assertReadable), a start tells its rows.
  */
 export async function readSandboxReads(portsOf: readonly string[]): Promise<SandboxReads> {
   const [hosts, mcp, ports] = await Promise.all([readSandboxHosts(), listMcp(), readPorts(portsOf)]);
   return { hosts, mcp, ports };
 }
 
-/** What each sandbox named has published (readSandboxPorts); undefined when one could not say. */
+/** By sandbox; undefined when one could not say. */
 async function readPorts(names: readonly string[]): Promise<Map<string, SbxPort[]> | undefined> {
   const published = await Promise.all(names.map(readSandboxPorts));
   return published.includes(undefined) ? undefined : new Map(names.map((name, index) => [name, published[index] ?? []]));
 }
 
-/** The repository's sandboxes of the project sbx lists: a worktree forwards no ports
- *  (tet-json.ts's readSbxSettings), so only these do. */
+/** The repository's listed sandboxes alone: a worktree forwards no ports (tet-json.ts's
+ *  readSbxSettings). */
 function projectSandboxes(projectId: string, sandboxes: SandboxList): string[] {
   return SANDBOXED_AGENTS.map((agent) => sandboxName({ projectId }, agent.id)).filter((name) => sandboxes.has(name));
 }
 
-/** What alignSandbox brings one sandbox to. */
 interface SandboxAlignment {
   settings: Pick<SbxProjectSettings, "hosts">;
-  /** The organization managing sbx's policy: no local host rule applies under one (allowHosts). */
+  /** Under an organization managing sbx's policy no local host rule applies (allowHosts). */
   organization: string | undefined;
   live: SandboxReads;
   /** Only for a running sandbox (loadMcp). With `told`, only a server in it that sbx would not
@@ -472,10 +464,10 @@ interface SandboxAlignment {
 
 /**
  * Brings one sandbox's hosts and MCP servers in line with tet.json's rows, both ways and against the
- * sandbox's own (`live`), so a rule set by hand and deleted as a row goes too: the one way they reach
- * a sandbox, at its tab's start (prepareSbxRun) and at a Save (saveSbxSettings). Hosts live in sbx's
- * store, so a stopped sandbox takes them; MCP servers and the ports (applyProjectPorts) need it
- * running. Returns what sbx refused, or could not list.
+ * sandbox's own (`live`), so a rule set by hand and deleted as a row goes too: the one way they
+ * reach a sandbox, at its tab's start (prepareSbxRun) and at a Save (saveSbxSettings). A stopped
+ * sandbox takes hosts, which live in sbx's store; MCP servers and the ports (applyProjectPorts) need
+ * it running. Returns what sbx refused, or could not list.
  */
 export async function alignSandbox(name: string, to: SandboxAlignment, onData?: OnData): Promise<SbxProblems> {
   const { settings, live, mcp } = to;
@@ -495,7 +487,7 @@ export async function alignSandbox(name: string, to: SandboxAlignment, onData?: 
   if (mcp) {
     const loaded = await loadMcp(name, mcp.load, onData);
     // Silent: a server that was never loaded answers an error, which is no news to the tab; what
-    // sbx would not unload comes back as refused instead.
+    // sbx would not unload comes back as refused.
     const unloaded = await unloadMcp(name, mcp.unload);
     addProblems(refused, "mcp", {
       ...loaded,
@@ -507,52 +499,50 @@ export async function alignSandbox(name: string, to: SandboxAlignment, onData?: 
 
 interface SbxRunRequest {
   agent: SandboxedAgent;
-  /** Its sandbox's name (SandboxPlace.name). */
+  /** SandboxPlace.name. */
   name: string;
-  /** The repository or worktree the tab runs in; its sandbox is its own, its SBX settings the
-   *  project's. */
+  /** Its sandbox is its own, its SBX settings the project's. */
   ref: ProjectRef;
   projectRefPath: string;
   settings: SbxProjectSettings;
-  /** The control channel, which the sandbox then gets its env and launcher of. */
+  /** The sandbox gets its env and launcher of it. */
   control?: SandboxControl;
-  /** This machine's skills for the project (SbxLocalStore.skills). */
+  /** SbxLocalStore.skills. */
   skills: SbxSkillsSettings;
-  /** What `checkSbxReady` just listed, so it is not listed again. */
+  /** What `checkSbxReady` just listed. */
   sandboxes: SandboxList;
-  /** The organization managing sbx's policy, as `checkSbxReady` read it (readSbxProblems). */
+  /** Managing sbx's policy, as `checkSbxReady` read it. */
   organization?: string;
-  /** The filesystem rules `checkSbxReady` just read, so they are not listed again. */
+  /** What `checkSbxReady` just read. */
   rules?: FilesystemRule[];
   /** The `ensureRunning` the caller began while `checkSbxReady` ran, so the two overlap; mountAll
-   *  waits on it. Silent, since the tab it would write into may yet turn out to run on this machine
-   *  — a start worth reporting is the one mountAll repeats. Dropped when the sandbox turned out to
-   *  need building, as it answers for the one that was there before. */
+   *  waits on it. Silent, since the tab may yet turn out to run on this machine: a start worth
+   *  reporting is the one mountAll repeats. Dropped when the sandbox turned out to need building,
+   *  as it answers for the earlier one. */
   warm?: Promise<boolean>;
   paths: SandboxPaths;
-  /** The agent's command line after `sbx run`'s "--" — hook and resume arguments. */
+  /** The agent's arguments after `sbx run`'s "--". */
   agentArgs: string[];
-  /** `AgentSandbox.env` — "KEY=VALUE" entries for `sbx run -e`. */
+  /** `AgentSandbox.env`: "KEY=VALUE" entries for `sbx run -e`. */
   env?: string[];
-  /** This machine's values of `settings.environment`, by env name (SbxLocalStore.environmentValues). */
+  /** SbxLocalStore.environmentValues: this machine's values of `settings.environment`. */
   environmentValues: ReadonlyMap<string, string>;
   /** The variables of the account passed on (SbxLocalStore.accountHost), by name; empty without one. */
   account: Readonly<Record<string, string>>;
   /** Where this agent's sessions land on the host; created if missing, rw, re-applied per spawn. */
   sessionMounts?: HostSessionMount[];
-  /** Setup output, forwarded live to the tab (see `RunOptions.onData`). */
+  /** Setup output, live (`RunOptions.onData`). */
   onData?: OnData;
 }
 
 /**
  * A sandboxed tab's variables for `sbx run -e`: the agent's own as `NAME=value` (`env`), each
- * variable and the account's only by name (`passed`, its value for the environment the caller
- * spawns `sbx run` with, as the control channel's are), since the process list shows a command line
- * and a variable's value is real. A variable a name of TET's own holds is left out — tet.json and the
- * dialog refuse one, a hand-edited file may not — as is a variable without a value on this machine (a
- * problem, readSbxProblems). The account is given whole or not at all, so no token goes beside another
- * one's host: not where the agent or a variable sets one of its names, compared as the environment of
- * `sbx run` does.
+ * variable and the account's only by name (`passed`, its value for the environment the caller spawns
+ * `sbx run` with, as the control channel's are), since the process list shows a command line. Left
+ * out: a variable under a name of TET's own (tet.json and the dialog refuse one, a hand-edited file
+ * may not) and one without a value on this machine (a problem, readSbxProblems). The account is given
+ * whole or not at all, so no token goes beside another one's host: not where the agent or a variable
+ * sets one of its names, compared as the environment of `sbx run` does.
  */
 export function sandboxEnv({
   settings,
@@ -577,20 +567,19 @@ export function sandboxEnv({
 }
 
 /**
- * Readies a tab's sandbox and returns the `sbx run` arguments: TET's mounts, skills and Allowed
- * paths, ports and variables (sandboxEnv: `env` for the caller to spawn `sbx run` with), and with a
- * control channel its env and the `tet-ctl` launcher. Creates the sandbox itself
- * (ensureSandboxExists), since the launcher must be written before `sbx run` starts the agent.
+ * Readies a tab's sandbox and returns the `sbx run` arguments, with `env` for the caller to spawn it
+ * with (sandboxEnv). Creates the sandbox itself (ensureSandboxExists), since the `tet-ctl` launcher
+ * must be written before `sbx run` starts the agent.
  *
- * `sbx create` is told its workspace alone: every start, the creating one too, brings the sandbox in
- * line with tet.json the same way: the mounts (mountAll), hosts, ports and MCP servers (alignAtStart),
- * against what sbx lists (readSandboxReads). tet.json applies as it stands and is never written: what
- * cannot be applied here (readSbxProblems), or what sbx refuses, is skipped and returned as `problems`
- * for the caller to tell (sbxProblemNotices). `savedOver` says a Save replaced tet.json's rows while
- * this start ran, which then applied none of its own.
+ * Every start, the creating one too, brings the sandbox in line with tet.json the same way: the
+ * mounts (mountAll), hosts, ports and MCP servers (alignAtStart), against what sbx lists
+ * (readSandboxReads). tet.json is never written: what cannot be applied here (readSbxProblems), or
+ * what sbx refuses, is skipped and returned as `problems` for the caller to tell (sbxProblemNotices).
+ * `savedOver` says a Save replaced tet.json's rows while this start ran, which then applied none of
+ * its own.
  *
- * Rejects when creating fails, sbx cannot say what applies (readSbxProblems) or a folder of TET's
- * own cannot be mounted.
+ * Rejects when creating fails, sbx cannot say what applies (readSbxProblems) or a folder of TET's own
+ * cannot be mounted.
  */
 export async function prepareSbxRun(
   request: SbxRunRequest,
@@ -599,14 +588,13 @@ export async function prepareSbxRun(
   const { projectId } = request.ref;
   const created = await ensureSandboxExists(agent, request.projectRefPath, name, request.sandboxes, onData);
   // One turn per sandbox, which a Save holds too (inSandboxTurns): what is read is what is applied,
-  // with no Save or other start of the sandbox in between — two tabs starting together would both
-  // apply, the second against what the first changed.
+  // with no Save or other start of the sandbox in between.
   const { problems, settings, savedOver } = await inTurn(sandboxSetups, name, async () => {
-    // Saved over since this start read it: its rows are tet.json's no more, and applying them would
-    // take back what that Save set. Left to the next start, and told.
+    // Saved over since this start read it: applying its rows would take back what that Save set.
+    // Left to the next start, and told.
     const savedOver = !sameAligned(await readSbxSettings(request.projectRefPath), request.settings);
-    // The start underway decides what the sandbox lists as published (readSandboxPorts): only once
-    // it ran are the ports read the ones alignAtStart works against.
+    // A stopped sandbox lists no ports (readSandboxPorts): only once the start underway ran are the
+    // ports read the ones alignAtStart works against.
     const warmed = created || (!savedOver && (await request.warm) === true);
     // The repository's sandboxes, ports configured or not: one may still publish a port dropped since.
     // Its own too, which the listing misses where another start created it meanwhile.
@@ -621,14 +609,14 @@ export async function prepareSbxRun(
       organization: request.organization,
       rules: request.rules,
       ports: !savedOver,
-      // A port a sandbox of the project forwards is in place already (applyProjectPorts); listed
-      // again there where the read failed, which rejects as readProjectPorts does.
+      // A port a sandbox of the project forwards is in place already (applyProjectPorts); where the
+      // read failed it is listed again there, which rejects as readProjectPorts does.
       published: reads?.ports && portKeys(reads.ports),
       listedMcp: reads?.mcp,
     });
     const { settings, skills } = withoutProblems(request.settings, request.skills, problems);
-    // TET's own folders are not skipped: without them the agent has no hook settings or listable
-    // sessions, silently. Everything else is in place by here, so a refusal is sbx's policy, and the
+    // TET's own folders are not skipped: without them the agent silently has no hook settings or
+    // listable sessions. Everything else is in place by here, so a refusal is sbx's policy, and the
     // tab stops with sbx's reason in its output.
     const own = [
       ...fixedMountSpecs(request.paths),
@@ -636,7 +624,7 @@ export async function prepareSbxRun(
       ...(await sessionMountSpecs(request.sessionMounts ?? [])),
     ];
     const grants = await grantsOf(agent, skills, settings.paths);
-    // A dropped path sbx refuses now is left out without a word: its drop said it was mounted.
+    // A dropped path sbx refuses now is left out silently: its drop said it was mounted.
     const refused = await mountAll(name, [...own, ...grants, ...droppedMountSpecs(name)], onData, created ? undefined : request.warm);
     const ownFailed = own.filter((spec) => refused.has(spec.mount)).map((spec) => spec.mount);
     if (ownFailed.length > 0) {
@@ -657,10 +645,10 @@ export async function prepareSbxRun(
   });
   const { env, passed } = sandboxEnv({ ...request, settings });
   addProblems(problems, "setup", await runSetup(name, settings.setup, onData));
-  // No workspace positionals, not even right after creating: the sandbox always exists by now, and
-  // sbx run refuses them on an existing one even when unchanged. No agent positional either: sbx
-  // reads it from the sandbox `--name` finds, and refuses one that differs from it — a kit's own
-  // name (AgentSandbox.kit) is not the agent's id.
+  // No workspace positionals: the sandbox always exists by now, and sbx run refuses them on an
+  // existing one even when unchanged. No agent positional either: sbx reads it from the sandbox
+  // `--name` finds, and refuses one that differs from it, and a kit's own name (AgentSandbox.kit)
+  // is not the agent's id.
   const args = [
     "run",
     "--name",
@@ -682,10 +670,10 @@ export async function prepareSbxRun(
 }
 
 /**
- * A start's share of bringing its sandbox in line, the sandbox running by now (mountAll): hosts,
+ * A start's share of bringing its sandbox in line, the sandbox running by now (mountAll): hosts
  * and MCP servers (alignSandbox), and from the repository's sandbox the project's ports
- * (applyProjectPorts), this one first to take a missing one — all against what the start read
- * (readSandboxReads); the ports only where the sandbox ran when they were read (`warmed`), since a
+ * (applyProjectPorts), this one first to take a missing one, all against what the start read
+ * (readSandboxReads). The ports only where the sandbox ran when they were read (`warmed`), since a
  * stopped one lists none. Not `sbx run -p` for the ports: `run --name` drops `-p` on an existing
  * sandbox.
  */
@@ -724,8 +712,8 @@ function portKeys(published: Map<string, SbxPort[]>): Set<string> {
   return new Set([...published.values()].flat().map(sbxPortKey));
 }
 
-/** The ports the project's sandboxes publish, by sandbox — a stopped one lists none, and binds
- *  none. Rejects when sbx cannot say: read as none, a port a sandbox holds would read as in use here. */
+/** The ports the project's sandboxes publish, by sandbox; a stopped one lists none, and binds none.
+ *  Rejects when sbx cannot say: read as none, a port a sandbox holds would read as in use here. */
 async function readProjectPorts(projectId: string, listed?: SandboxList): Promise<Map<string, SbxPort[]>> {
   const sandboxes = listed ?? (await listSandboxes());
   if (!sandboxes) {
@@ -738,7 +726,6 @@ async function readProjectPorts(projectId: string, listed?: SandboxList): Promis
   return published;
 }
 
-/** What readSbxProblems checks: the rows, and what this machine holds for them. */
 interface SbxCheck {
   projectId: string;
   settings: SbxProjectSettings;
@@ -764,20 +751,20 @@ interface SbxCheck {
 
 /**
  * Every row of the SBX Settings that cannot be applied here, with what is wrong: one check for the
- * dialog's live marks, a Save (which saves and applies the rest, saveProjectSbx) and a sandboxed
- * session's start (which skips them and tells, prepareSbxRun). As far as it can be known before
- * applying; what sbx refuses then is a problem too.
+ * dialog's live marks, a Save (saveProjectSbx) and a sandboxed session's start (prepareSbxRun),
+ * both applying the rest. As far as it can be known before applying; what sbx refuses then is a
+ * problem too.
  * - hosts: only under governance, asked of the organization's policy (readHostAllowed), as no
  *   local rule applies there (allowHosts). Without it TET adds the rule.
  * - paths and skills: must exist, and sbx's filesystem rules allow the mount with its access
- *   (sbx-policy.ts's prediction: sbx has no `policy check` for them).
+ *   (sbx-policy.ts's prediction).
  * - ports: the host port is free, unless one of the project's sandboxes holds it.
  * - environment: a value here, and no agent's home: its sessions and skills are mounted at the
  *   default one (AgentSandbox).
  * - mcp: a server sbx has registered is the row's, by its URL; one it has not needs a URL to be
- *   registered from (registerMcp). What sbx then refuses is told when it is.
- * The policy questions are sbx processes, asked together. Rejects where sbx cannot say: a row it
- * could not be asked about is no refusal.
+ *   registered from (registerMcp).
+ *
+ * Rejects where sbx cannot say: a row it could not be asked about is no refusal.
  */
 export async function readSbxProblems(check: SbxCheck): Promise<SbxProblems> {
   const { settings, skills, values, organization } = check;

@@ -22,14 +22,13 @@ export function emptyAccount(): AccountDraft {
   return { provider: "github", host: DEFAULT_HOST.github, token: "" };
 }
 
-/** Whether an account can be tried yet. */
 export function accountReady(draft: AccountDraft): boolean {
   return filled(draft.host) && filled(draft.token);
 }
 
 const accountListeners = new Set<() => void>();
 
-/** An account was added or removed, for what is read through the accounts to read again. */
+/** An account was added or removed: what is read through the accounts reads again. */
 export function subscribeAccounts(listener: () => void): () => void {
   accountListeners.add(listener);
   return () => accountListeners.delete(listener);
@@ -50,7 +49,6 @@ export async function addAccount(draft: AccountDraft): Promise<AddAccountResult>
   return result;
 }
 
-/** Removes the account, its stored token with it. */
 export async function removeAccount(accountId: string): Promise<ActionResult> {
   const result = await window.tet.providers.removeAccount(accountId);
   if (result.ok) {
@@ -62,9 +60,9 @@ export async function removeAccount(accountId: string): Promise<ActionResult> {
 interface AccountFieldsProps {
   value: AccountDraft;
   onChange: (draft: AccountDraft) => void;
-  /** An account already signed in with: its fields are dimmed, its token stored on this machine. */
+  /** An account already signed in with: its fields are dimmed. */
   stored?: boolean;
-  /** What the host refused, under the token field: that is what it checks ("Bad credentials"). */
+  /** What the host refused, under the token field, as that is what it checks. */
   error?: string;
   /** Enter in a field signs in (`TextField`'s `onEnter`). */
   onEnter?: () => void;
@@ -72,8 +70,8 @@ interface AccountFieldsProps {
 
 /**
  * Provider, host and token of an account; the token is validated on entry and never shown again.
- * Drawn for a new account by Add Repository's Remote tab and the Settings' Accounts tab alike, and
- * by the latter for a stored one too: that one is replaced by signing in anew, never edited.
+ * Drawn by Add Repository's Remote tab and the Settings' Accounts tab, the latter for a stored one
+ * too: that one is replaced by signing in anew, never edited.
  */
 export function AccountFields({ value, onChange, stored, error, onEnter }: AccountFieldsProps) {
   /** Replaces the host only while it is empty or a provider default. */
@@ -85,7 +83,7 @@ export function AccountFields({ value, onChange, stored, error, onEnter }: Accou
     });
   return (
     <>
-      {/* Which provider a token is for; each validates against its own API. */}
+      {/* Each provider validates the token against its own API. */}
       <FieldGroup label="Provider">
         <RadioGroup value={value.provider} options={PROVIDER_OPTIONS} onChange={pick} disabled={stored} />
       </FieldGroup>

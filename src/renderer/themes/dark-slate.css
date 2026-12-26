@@ -1,9 +1,8 @@
 /*
  * "Dark Slate": a cooler, blue-grey dark theme. Values, token colors included, come from
- * dark-slate.json beside this file: GitHub Dark Default (@shikijs/themes/github-dark-default)
- * with its own surfaces and accents; what it does not set stays GitHub Dark Default's, marked
- * where it stands. The primary button is light with dark text, not a filled accent. See
- * THEMES.md for the layer.
+ * dark-slate.json beside this file: GitHub Dark Default (@shikijs/themes/github-dark-default) with
+ * its own surfaces and accents; what it does not set stays GitHub Dark Default's, marked where it
+ * stands. The primary button is light with dark text. See THEMES.md for the layer.
  */
 :root[data-theme="dark-slate"] {
   color-scheme: dark;
@@ -30,8 +29,8 @@
   /* Not the theme's #14171c, darker than the editor: the islands' ground stands lighter than them
      (THEMES.md) — the theme's widget border grey. */
   --tet-app-background: #2a2d35;
-  /* Not the theme's #24272c, a shade off the ground, which would hide every line on it: the theme's
-     editor group border. */
+  /* Not the theme's #24272c, a shade off the ground, which would hide every line on it: its editor
+     group border. */
   --tet-app-border: #30363d;
 
   /* TET outlines the active tab in the accent, not in the theme's tab.activeBorder. */
@@ -39,17 +38,17 @@
   --tet-tab-activeForeground: #dde2e9;
   --tet-tab-inactiveForeground: #7b8391;
 
-  /* As Dark Modern's — see the note there. */
+  /* As in dark-modern.css. */
   --tet-toolbar-hoverBackground: #dde2e933;
 
   /* Not the theme's neutral #232830 (the input background here): a blue-grey, as the other themes
-     tint their selection. The theme's blue-tinted #273a50 serves as the text selection below. */
+     tint their selection. */
   --tet-list-activeSelectionBackground: #38516d;
   --tet-list-activeSelectionForeground: #dde2e9;
   --tet-list-hoverBackground: #1f232b;
 
-  /* Not the theme's own input.background (#14171c): too close to the dialog's own terminal
-     background to read as a field. The theme's list.activeSelectionBackground instead. */
+  /* Not the theme's own input.background (#14171c), too close to the dialog's terminal background:
+     its list.activeSelectionBackground. */
   --tet-input-background: #232830;
   --tet-input-foreground: #dde2e9;
   --tet-input-placeholderForeground: #7b8391;
@@ -68,16 +67,13 @@
   --tet-button-secondaryForeground: #dde2e9;
   --tet-button-secondaryHoverBackground: #2a2f39;
 
-  /* Raised off the editor the way GitHub Dark Default's widget sits over its editor — at the
-     editor's own tone find/replace shows only its border. */
+  /* Raised off the editor: at the editor's own tone find/replace shows only its border. */
   --tet-popup-background: #232830;
   /* Dark Modern's. */
   --tet-popup-shadow: #0000005c;
 
   --tet-menu-background: #2a2d35;
   --tet-menu-foreground: #dde2e9;
-  /* Not the theme's #2a2d35, the menu's own background, which hides every separator: the app
-     border, which the menu is drawn in. */
 
   --tet-progressBar-background: #58a6f0;
 

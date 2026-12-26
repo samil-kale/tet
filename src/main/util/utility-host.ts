@@ -10,8 +10,8 @@ export interface UtilityRequest {
   id: number;
   method: string;
   args: unknown[];
-  /** Where an AbortSignal stood among `args`, which no structured clone carries: the function is
-   *  handed one of the host's own there, fired by a `UtilityAbort`. */
+  /** Where an AbortSignal stood among `args`, which no structured clone carries: the function gets
+   *  one of the host's own there, fired by a `UtilityAbort`. */
   signalAt?: number;
 }
 
@@ -34,7 +34,6 @@ export interface UtilityEvent {
   event: unknown;
 }
 
-/** What a host posts: an answer to a request, or an event. */
 export type UtilityOutput = UtilityResponse | UtilityEvent;
 
 /** A module that tells of events: made once the host runs, handed how to post one. */
@@ -64,7 +63,7 @@ export function serving(module: object, respond: (response: UtilityResponse) => 
       try {
         respond({ id, value: await call(...args) });
       } catch (error) {
-        // An Error doesn't survive a structured clone, so only its message crosses.
+        // An Error doesn't survive a structured clone.
         respond({ id, error: errorMessage(error) });
       } finally {
         aborts.delete(id);

@@ -13,8 +13,8 @@ import { watchTranscriptDir } from "../../src/main/agents/transcript";
 import { eventually, keepEnv, tempDir } from "../helpers";
 
 /**
- * The session providers against transcripts written the way the CLIs write them. A regression in the
- * title rules or turn forensics shows a wrong title or a spinner that never stops, caught only here.
+ * The session providers against transcripts as the CLIs write them. A regression in the title rules
+ * or in reading a turn's end shows a wrong title or a spinner that never stops, caught only here.
  */
 
 const AT = "2026-03-04T10:00:00.000Z";
@@ -22,7 +22,7 @@ const LATER = "2026-03-04T10:05:00.000Z";
 const ms = (iso: string): number => Date.parse(iso);
 const line = (entry: unknown): string => (typeof entry === "string" ? entry : JSON.stringify(entry)) + "\n";
 
-/** The agent's sessions on this machine at `cwd`, in its home of `homes`, else the machine's. */
+/** In the agent's home of `homes`, else the machine's. */
 function at(provider: SessionProvider, cwd: string, homes: AgentHomes = {}): HostSessionStore {
   return provider.at(provider.home(homes), cwd, "not-run");
 }
@@ -118,10 +118,10 @@ describe("Claude Code's transcripts", () => {
     fs.mkdirSync(path.join(dir, "s", "subagents"), { recursive: true });
     await at(claudeSessionProvider, cwd).remove("s");
     assert.deepEqual(fs.readdirSync(dir), []);
-    // A session that is already gone resolves — see SessionStore.remove.
+    // A session already gone resolves (SessionStore.remove).
     await at(claudeSessionProvider, cwd).remove("s");
     await assert.rejects(at(claudeSessionProvider, cwd).rename("s", "  "), /non-empty/);
-    // Gone, it is not written back as a session of one title line.
+    // It is not written back as a session of one title line.
     await assert.rejects(at(claudeSessionProvider, cwd).rename("s", "Renamed"), /Claude Code session not found/);
     assert.deepEqual(fs.readdirSync(dir), []);
   });
@@ -407,7 +407,7 @@ describe("pi's transcripts", () => {
     await assert.rejects(at(piSessionProvider, cwd).rename("s1", "  "), /non-empty/);
     await at(piSessionProvider, cwd).remove("s1");
     assert.deepEqual(fs.readdirSync(dir), []);
-    // A session that is already gone resolves — see SessionStore.remove.
+    // A session already gone resolves (SessionStore.remove).
     await at(piSessionProvider, cwd).remove("s1");
   });
 
@@ -446,9 +446,9 @@ describe("pi's transcripts", () => {
 });
 
 /**
- * The providers read through the directory TET mounts into an sbx sandbox: paths are the
- * container's (`/c/work/...`, as `toContainerPath` makes them) and the root is the mounted host
- * directory. The CLI writes byte-for-byte what it writes on the host; only these two inputs differ.
+ * Read through the directory TET mounts into an sbx sandbox: paths are the container's
+ * (`/c/work/...`, as `toContainerPath` makes them) and the root is the mounted host directory.
+ * Only these two inputs differ from the host's.
  */
 describe("sessions written inside a sandbox", () => {
   const cwd = "/c/work/Repo One";
@@ -519,7 +519,7 @@ describe("sessions written inside a sandbox", () => {
     assert.deepEqual(fs.readdirSync(day), ["rollout-s2.jsonl"]);
     assert.equal(fs.readFileSync(index, "utf8"), indexBefore, "the index is left as it is");
     assert.deepEqual(await titles(), [["s2", "Renamed"]], "a name without its rollout lists nothing");
-    // A session that is already gone resolves, as SessionStore.remove does.
+    // A session already gone resolves (SessionStore.remove).
     await sandbox.remove("s1");
   });
 
@@ -594,7 +594,7 @@ describe("the watch on an agent's transcripts", () => {
     );
     try {
       await eventually("the root watched", () => watch.watching());
-      // Written as the agent does it: the directory with its first transcript, at once.
+      // As the agent does it: the directory with its first transcript, at once.
       fs.mkdirSync(dir);
       fs.writeFileSync(path.join(dir, "s1.jsonl"), line({ type: "user" }));
       await eventually("a change reported once the directory is watched", () => changes > 0);

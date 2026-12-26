@@ -31,7 +31,7 @@ export function registerAppIpc({
     return requirements;
   });
 
-  // Mid-session, so not the check above, which opens the workspace (anyAgentInstalled).
+  // Mid-session, so not the check above, which opens the workspace.
   handle("startup:any-agent-installed", () => anyAgentInstalled());
 
   on("startup:quit", () => app.quit());
@@ -50,7 +50,7 @@ export function registerAppIpc({
 
   handle("settings:get", (): AppSettings => settings.get());
 
-  // Only the keys the dialog touched. It says itself when a theme waits for a restart.
+  // Only the keys the dialog touched, which says itself when a theme waits for a restart.
   handle("settings:patch", (_event, edits: SettingsEdits): void => {
     settings.patch(edits);
   });

@@ -34,8 +34,9 @@ import "monaco-editor/editor/contrib/links/browser/links.js";
 import "monaco-editor/editor/contrib/longLinesHelper/browser/longLinesHelper.js";
 import "monaco-editor/editor/contrib/multicursor/browser/multicursor.js";
 // placeholderText.contribution.js left out: no editor here sets a placeholder.
-// standaloneCommandsQuickAccess.js (F1's palette) left out on purpose, and standaloneHelpQuickAccess.js
-// with it (it would list only go-to-line); standaloneGotoSymbolQuickAccess.js needs a language service.
+// standaloneCommandsQuickAccess.js (F1's palette) left out on purpose, and
+// standaloneHelpQuickAccess.js, which would list only go-to-line; standaloneGotoSymbolQuickAccess.js
+// needs a language service.
 import "monaco-editor/editor/contrib/readOnlyMessage/browser/contribution.js";
 import "monaco-editor/editor/contrib/sectionHeaders/browser/sectionHeaders.js";
 import "monaco-editor/editor/contrib/smartSelect/browser/smartSelect.js";
@@ -55,6 +56,6 @@ import "../../../node_modules/monaco-editor/esm/vs/base/browser/ui/codicons/codi
 
 export * from "monaco-editor/editor/editor.api.js";
 
-/** For `diff-menu.ts`: what shows every menu of monaco's, and what the entries of one are. */
+/** For `diff-menu.ts`: what shows every menu of monaco's, and what its entries are. */
 export const contextMenus = StandaloneServices.get(IContextMenuService);
 export { Separator, toAction } from "monaco-editor/base/common/actions.js";

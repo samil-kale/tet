@@ -4,11 +4,10 @@ import type { TabRef } from "./types/terminals";
 
 /**
  * Every channel between the window and the main process, typed off `TETApi` (`api.ts`): the
- * preload and `src/main/ipc/channels.ts` take channels only from here, so a name, an argument or an
- * answer that differs between the two sides fails to compile.
+ * preload and `src/main/ipc/channels.ts` take channels only from here, so a name, an argument or
+ * an answer that differs between the two sides fails to compile.
  */
 
-/** The payload a `TETApi` subscription hands its listener. */
 type Payload<S> = S extends (listener: (payload: infer P) => unknown) => Unsubscribe ? P : never;
 
 /** The channel the window's answer to a question from main comes back on, one per question

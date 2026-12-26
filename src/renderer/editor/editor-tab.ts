@@ -7,11 +7,10 @@ import { notify } from "../ui/Notices";
 
 /**
  * The non-terminal tabs: a project's files in monaco, VS Code's preview semantics. One preview tab
- * per repository or worktree, replaced by the next file opened; it is kept (no longer replaced) by an
- * edit, "Keep Open" or an Explorer double-click, and the next file gets a new preview tab. Which tab
- * is the preview is the editor's own state (`editor-views.ts`), decided where an edit lands. A path
- * is open in at most one tab per repository or worktree, a commit's file in one per commit, and an
- * issue or change request in one.
+ * per repository or worktree, replaced by the next file opened until an edit, "Keep Open" or an
+ * Explorer double-click keeps it. Which tab is the preview is the editor's own state
+ * (`editor-views.ts`), decided where an edit lands. A path is open in at most one tab per repository
+ * or worktree, a commit's file in one per commit, and an issue or change request in one.
  * Renderer-only: no pty, no session; a restart brings it back under its id (`use-tab-restore.ts`,
  * `serializeLayout`).
  *
@@ -29,7 +28,7 @@ export function nextEditorTabId(): string {
   return `${EDITOR_TAB_PREFIX}${RUN_STAMP}-${++editorTabs}`;
 }
 
-/** Where a search result opens its file: the match, 1-based as the editor counts. */
+/** The match a search result opens its file at, 1-based as the editor counts. */
 export interface EditorReveal {
   line: number;
   column: number;
@@ -45,13 +44,10 @@ export interface CommitSide {
   origPath?: string;
 }
 
-/**
- * How a file is opened, named rather than passed as a row of booleans: every view that opens one
- * says the same thing, and the rule for its own kind of click lives at that one call.
- */
+/** How a file is opened. */
 export interface OpenEditor {
-  /** The side the tab opens on: the changes list opens a change against HEAD, everything else a
-   *  plain file, as VS Code shows it. A tab already open only ever has its diff switched on. */
+  /** The side the tab opens on: against HEAD from the changes list, a plain file from everywhere
+   *  else, as in VS Code. A tab already open only ever has its diff switched on. */
   diff?: boolean;
   /** A tab of its own instead of the project's preview tab. */
   keep?: boolean;
@@ -60,7 +56,8 @@ export interface OpenEditor {
   /** A Markdown file with its preview beside the editor, and the default for the ones after. */
   markdownPreview?: boolean;
   /** Brought back by a restart (`use-tab-restore.ts`): its source, diff, Markdown preview and view
-   *  as they were left, the default left alone; a file gone meanwhile shows as such, unannounced. */
+   *  as they were left, the default left alone; a file gone meanwhile shows as such, without a
+   *  notice. */
   restored?: EditorEntry;
   /** A search result's match, selected once the file's text is in the editor. */
   reveal?: EditorReveal;
@@ -72,8 +69,7 @@ export interface OpenEditor {
   contact?: number;
 }
 
-/** Opens a contact in an editor tab as `open` opens a file: by its `contactFileName`. Answers what
- *  `open` does. */
+/** Opens a contact in an editor tab as `open` opens a file: by its `contactFileName`. */
 export function openContactTab<T>(
   open: (ref: ProjectRef, path: string, how: OpenEditor) => T,
   ref: ProjectRef,
@@ -84,7 +80,7 @@ export function openContactTab<T>(
 }
 
 /** Opens the project's issue or change request in an editor tab as `open` opens a file: by its
- *  `trackedFileName`, what it shows. Answers what `open` does. */
+ *  `trackedFileName`. */
 export function openTrackedTab<T>(
   open: (ref: ProjectRef, path: string, how: OpenEditor) => T,
   ref: ProjectRef,
@@ -94,13 +90,13 @@ export function openTrackedTab<T>(
   return open(ref, trackedFileName(tracked), { ...how, tracked });
 }
 
-/** How a Markdown file shows: the editor alone, the preview beside it, or the preview alone. */
+/** The editor alone, the preview beside it, or the preview alone. */
 export type MarkdownPreviewMode = "off" | "side" | "only";
 
 export const MARKDOWN_PREVIEW_MODES: readonly MarkdownPreviewMode[] = ["off", "side", "only"];
 
-/** What a restart brings back of an editor tab, its file and the editor as it was left — kept in
- *  the layout (`serializeLayout`), read from the editor (`editorEntry`). */
+/** What a restart brings back of an editor tab, kept in the layout (`serializeLayout`), read from
+ *  the editor (`editorEntry`). */
 export interface EditorEntry {
   path: string;
   commit?: CommitSide;
@@ -143,7 +139,7 @@ export function issueGone(projectId: string, number: number): void {
 }
 
 /** Closes every tab of a contact in the project's repository and worktrees, as it is taken off the
- *  project, or in every project, as it is merged into another (no `projectId`). Set by
+ *  project, or in every project (no `projectId`), as it is merged into another. Set by
  *  `useEditorOpening`. */
 let contactGoneHandler: ((contactId: number, projectId?: string) => void) | undefined;
 
@@ -160,8 +156,8 @@ export function contactGone(contactId: number, projectId?: string): void {
   contactGoneHandler?.(contactId, projectId);
 }
 
-/** Shows a tab opened on an issue or change request or linked to one, its repository or worktree made
- *  active. Set by `useEditorOpening`. */
+/** Shows a tab opened on an issue or change request or linked to one, making its repository or
+ *  worktree active. Set by `useEditorOpening`. */
 let trackedTabHandler: ((ref: ProjectRef, tabId: string) => void) | undefined;
 
 export function setTrackedTabHandler(handler: (ref: ProjectRef, tabId: string) => void): () => void {
@@ -173,8 +169,8 @@ export function setTrackedTabHandler(handler: (ref: ProjectRef, tabId: string) =
   };
 }
 
-/** The tab main opened on an issue, a change request or a contact's message shown; a notice of what
- *  refused it. */
+/** Shows the tab main opened on an issue, a change request or a contact's message, or a notice of
+ *  what refused it. */
 function showOpened(ref: ProjectRef, result: HandoverResult): void {
   if (result.ok) {
     trackedTabHandler?.(ref, result.tab.tabId);
@@ -183,13 +179,13 @@ function showOpened(ref: ProjectRef, result: HandoverResult): void {
   }
 }
 
-/** A new tab of the agent in the repository or worktree, shown, the issue or change request its first
+/** Shows a new tab of the agent in the repository or worktree, the issue or change request its first
  *  prompt; a notice when it cannot be read. */
 export async function sendTrackedToAgent(ref: ProjectRef, tracked: TrackedRef, agentId: AgentId): Promise<void> {
   showOpened(ref, await window.tet.tracked.sendToAgent(ref, tracked, agentId));
 }
 
-/** A new tab of the agent in the repository or worktree, shown, the contact's message its first prompt,
+/** Shows a new tab of the agent in the repository or worktree, the contact's message its first prompt,
  *  or without one the contact alone; a notice when it cannot be made. */
 export async function sendContactToAgent(
   ref: ProjectRef,
@@ -200,8 +196,8 @@ export async function sendContactToAgent(
   showOpened(ref, await window.tet.contacts.sendToAgent(ref, contactId, messageId, agentId));
 }
 
-/** The contact's message typed into its session, shown, an archived one reopened by main; a notice of
- *  what refused it. */
+/** Types the contact's message into its session and shows it, an archived one reopened by main; a
+ *  notice of what refused it. */
 export async function sendContactToSession(session: LinkedSession, contactId: number, messageId: string): Promise<void> {
   const result = await window.tet.contacts.sendToSession(session.ref.projectId, contactId, messageId);
   if (result.ok) {
@@ -211,14 +207,14 @@ export async function sendContactToSession(session: LinkedSession, contactId: nu
   }
 }
 
-/** A new tab of the agent in the repository or worktree, shown, that makes an issue of the contact's
+/** Shows a new tab of the agent in the repository or worktree that makes an issue of the contact's
  *  message; a notice when it cannot be made. */
 export async function createContactIssue(ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId): Promise<void> {
   showOpened(ref, await window.tet.contacts.createIssue(ref, contactId, messageId, agentId));
 }
 
-/** A session linked to an issue or change request brought to the front, an archived one reopened
- *  first; a notice when it cannot be. */
+/** Brings a linked session to the front, an archived one reopened first; a notice when it cannot
+ *  be. */
 export async function openLinkedSession({ ref, tabId, archived }: LinkedSession): Promise<void> {
   if (archived) {
     const result = await window.tet.archive.reopen(ref, tabId);
@@ -230,7 +226,7 @@ export async function openLinkedSession({ ref, tabId, archived }: LinkedSession)
   trackedTabHandler?.(ref, tabId);
 }
 
-/** A session taken off the issue, change request or contact; a notice when it cannot be. */
+/** Takes a session off the issue, change request or contact; a notice when it cannot be. */
 export async function unlinkSession({ ref, tabId }: LinkedSession, link: LinkRef): Promise<void> {
   const result = await window.tet.tabs.unlink(ref, tabId, link);
   if (!result.ok) {
@@ -238,9 +234,8 @@ export async function unlinkSession({ ref, tabId }: LinkedSession, link: LinkRef
   }
 }
 
-/** The tab's session linked to the issue or change request it was dropped on; a notice says what
- *  that changed, named as `nameOf` names one of its kind, a click on it opening that one, or what
- *  refused it. */
+/** Links the tab's session to the issue or change request it was dropped on; a notice says what
+ *  that changed, named by `nameOf`, a click on it opening that one, or what refused it. */
 export async function linkTrackedSession(
   ref: ProjectRef,
   tabId: string,
@@ -262,7 +257,8 @@ export async function linkTrackedSession(
 
 const trackedListeners = new Set<(projectId: string, kind: TrackedKind) => void>();
 
-/** A project's issue or change request changed through its tab, for its section to read again. */
+/** Tells the section that a project's issue or change request changed through its tab, so that it
+ *  reads again. */
 export function trackedChanged(kind: TrackedKind, projectId: string): void {
   for (const listener of trackedListeners) {
     listener(projectId, kind);
@@ -280,17 +276,14 @@ export function subscribeTracked(kind: TrackedKind, listener: (projectId: string
   return () => trackedListeners.delete(heard);
 }
 
-/** What an editor tab shows, beside its path. */
 type EditorSource = Pick<EditorTab, "commit" | "tracked" | "contact">;
 
-/** Whether an editor tab shows the working tree's file: a commit's file, an issue, a change request and
- *  a contact are not in it. */
+/** A commit's file, an issue, a change request and a contact are not in the working tree. */
 export function inWorkingTree({ commit, tracked, contact }: EditorSource): boolean {
   return !commit && tracked === undefined && contact === undefined;
 }
 
-/** Whether `tab` shows what `wanted` names: a path is open once per repository or worktree, a
- *  commit's file once per commit, an issue, a change request or a contact once. */
+/** Whether `tab` shows what `wanted` names, so that it is not opened twice. */
 export function showsSame(tab: EditorTab, wanted: EditorSource & { path: string }): boolean {
   return (
     tab.path === wanted.path &&
@@ -300,20 +293,19 @@ export function showsSame(tab: EditorTab, wanted: EditorSource & { path: string 
   );
 }
 
-/** The path of tab `tabId` where it shows the working tree's file, the one the Explorer marks open. */
+/** The path the Explorer marks open: tab `tabId`'s, where it shows the working tree's file. */
 export function workingTreePathOf(tabs: EditorTab[] | undefined, tabId: string | undefined): string | null {
   const tab = tabs?.find((candidate) => candidate.tabId === tabId);
   return tab && inWorkingTree(tab) ? tab.path : null;
 }
 
-/** The number of the issue or change request of the kind tab `tabId` shows, the one its section marks
- *  open. */
+/** The number the kind's section marks open: of the issue or change request tab `tabId` shows. */
 export function trackedNumberOf(kind: TrackedKind, tabs: EditorTab[] | undefined, tabId: string | undefined): number | null {
   const { tracked } = tabs?.find((candidate) => candidate.tabId === tabId) ?? {};
   return tracked?.kind === kind ? tracked.number : null;
 }
 
-/** The contact whose tab `tabId` shows, the one its section marks open. */
+/** The contact its section marks open: the one tab `tabId` shows. */
 export function contactOfTab(tabs: EditorTab[] | undefined, tabId: string | undefined): number | null {
   return tabs?.find((candidate) => candidate.tabId === tabId)?.contact ?? null;
 }
@@ -322,7 +314,7 @@ export function isEditorTabId(tabId: string): boolean {
   return tabId.startsWith(EDITOR_TAB_PREFIX);
 }
 
-/** Opens a file of the repository or worktree in its preview tab, a Markdown file with its preview
+/** Opens a file in the preview tab of the repository or worktree, a Markdown file with its preview
  *  beside the editor if asked. Set by `useEditorOpening`. */
 let revealHandler: ((ref: ProjectRef, path: string, how: OpenEditor) => void) | undefined;
 
@@ -335,7 +327,7 @@ export function setRevealHandler(handler: (ref: ProjectRef, path: string, how: O
   };
 }
 
-/** The project's issue or change request opened in the preview tab of the repository or worktree, as
+/** Opens the project's issue or change request in the preview tab of the repository or worktree, as
  *  a file is: a change request's linked issue. */
 export function revealTracked(ref: ProjectRef, tracked: TrackedRef): void {
   if (revealHandler) {

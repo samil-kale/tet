@@ -7,9 +7,9 @@ import type { IpcDeps } from "./deps";
 const PNG = "image/png";
 
 /** What a paste or drop hands a tab: bytes without a path written into its drops folder, and every
- *  path — written or dropped — as the tab sees it (hand-paths), one way for both. */
+ *  path, written or dropped, as the tab sees it. */
 export function registerDropsIpc({ tabManagers }: Pick<IpcDeps, "tabManagers">): void {
-  /** The file written, on this machine; null when the tab's repository or worktree is closed. */
+  /** The file written; null when the tab's repository or worktree is closed. */
   const writeDrop = async (ref: ProjectRef, tabId: string, name: string, data: Buffer): Promise<string | null> => {
     const manager = tabManagers.get(ref);
     return manager ? writeDropFile(manager.dropsDir(tabId), name, data) : null;

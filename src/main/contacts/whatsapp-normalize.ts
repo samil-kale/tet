@@ -20,14 +20,13 @@ import type { MessageMedia, MessageReactions, OutgoingFile } from "../../shared/
 import { UNKNOWN_TYPE } from "./media-file";
 import type { StoredWhatsAppMessage } from "./protocol";
 
-/** The most of a message's text kept: a pasted log cut there, never an address's whole store. */
+/** The most of a message's text kept: a pasted log must not fill the store. */
 const MAX_TEXT = 32 * 1024;
 
-/** WhatsApp's own account, telling of its service in a chat of its own: no one, and WhatsApp answers
- *  no query about it, not even for its profile picture. */
+/** WhatsApp's own account, telling of its service in a chat of its own: WhatsApp answers no query
+ *  about it, not even for its profile picture. */
 const ANNOUNCEMENTS = jidNormalizedUser(PSA_WID);
 
-/** Whether the id is WhatsApp's own account (`ANNOUNCEMENTS`). */
 export function isAnnouncements(jid: string): boolean {
   return jidNormalizedUser(jid) === ANNOUNCEMENTS;
 }
@@ -122,7 +121,6 @@ function media(
   };
 }
 
-/** A message's text and media. */
 interface Content {
   text: string;
   media?: MessageMedia;
@@ -193,8 +191,8 @@ function reactionsOf(reactions: proto.IReaction[] | null | undefined): MessageRe
 }
 
 /** A message of a direct chat as kept; undefined for anything else (a group's, a system notice, a
- *  reaction, which `reactionChange` reads, an edit or deletion, which `messageChange` does). A copy of another's media in a higher
- *  quality (`COPIES`) is kept as that one, by its id (`mediaCopy`). */
+ *  reaction, which `reactionChange` reads, an edit or deletion, which `messageChange` does). A copy of
+ *  another's media in a higher quality (`COPIES`) is kept as that one, by its id (`mediaCopy`). */
 export function incomingMessage(message: WAMessage): IncomingMessage | undefined {
   const { key } = message;
   if (!isDirectChat(key.remoteJid) || !key.id || message.messageStubType) {
@@ -228,7 +226,7 @@ export function incomingMessage(message: WAMessage): IncomingMessage | undefined
 }
 
 /** What a message the user writes is sent as: its text, no preview of a link in it fetched; or its file,
- *  the text its caption. A picture and a video every phone shows are sent as such, any other file as a
+ *  the text its caption. A picture or video every phone shows is sent as such, any other file as a
  *  document under its name. */
 export function outgoingContent(text: string, file: OutgoingFile | undefined): AnyMessageContent {
   if (!file) {

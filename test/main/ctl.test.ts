@@ -61,10 +61,9 @@ const PROJECT: Project = {
 
 const OTHER: Project = { id: "p2", path: "", name: "two", worktrees: [], sandboxed: false, envProfile: "work" };
 
-/** PROJECT's worktree TET made. */
 const WORKTREE: ProjectRef = { projectId: PROJECT.id, worktree: "k4" };
 
-/** The worktrees of PROJECT's repository, as its repository state lists them. */
+/** As its repository state lists them. */
 const WORKTREES: WorktreeInfo[] = [
   { path: "/repo/one", branch: "main", isRepository: true, current: false },
   { path: "/wt/four", branch: "four", base: "main", key: "k4", isRepository: false, current: false },
@@ -73,10 +72,10 @@ const WORKTREES: WorktreeInfo[] = [
 
 const OWN_TAB = "tab-own";
 
-/** A tab of PROJECT whose process runs in its sbx sandbox. */
+/** Its process runs in its sbx sandbox. */
 const SANDBOX_TAB = "tab-sbx";
 
-/** The caller as SANDBOX_TAB, for `tetCtl`'s `env`. */
+/** For `tetCtl`'s `env`. */
 const FROM_SANDBOX = { [CONTROL_ENV.tabId]: SANDBOX_TAB };
 
 /** The caller's own tab is a shell; "tab-2" an agent, with a session and a sandbox. */
@@ -88,25 +87,25 @@ function tab(tabId: string): TabDescriptor {
 interface Calls {
   shown: [string, string][];
   closed: string[];
-  /** Per tab archived or reopened, `archived:tabId` or `reopened:tabId`. */
+  /** `archived:tabId` or `reopened:tabId`. */
   archived: string[];
   renamed: [string, string][];
   created: string[];
-  /** `[tabId, agentId, sandboxOnly]` per handover. */
+  /** `[tabId, agentId, sandboxOnly]`. */
   handedOff: [string, string, boolean][];
   commands: string[];
   issueSources: [string, string][];
-  /** `[refKey, number, keep, background]` per issue opened in a tab. */
+  /** `[refKey, number, keep, background]`. */
   issuesOpened: [string, number, boolean, boolean][];
   /** `[refKey, number, agentId, sandboxOnly]` per tab opened on an issue. */
   issueAgents: [string, number, string, boolean][];
-  /** `link:tabId:number` or `unlink:tabId:number` per session linked to an issue or taken off one. */
+  /** `link:kind:tabId:number` or `unlink:kind:tabId:number` per session linked to an issue or taken off one. */
   issueLinks: string[];
-  /** What each issue verb that reads or writes the tracker asked, as `verb:projectId:details`. */
+  /** `verb:projectId:details`, per issue verb that reads or writes the tracker. */
   issueCalls: string[];
-  /** What each contact verb asked of the contacts, as `call:contactId:details`. */
+  /** `call:contactId:details`. */
   contactCalls: string[];
-  /** `[refKey, contactId, keep, background]` per contact opened. */
+  /** `[refKey, contactId, keep, background]`. */
   contactsOpened: [string, number, boolean, boolean][];
   /** `[refKey, contactId, messageId, agentId, sandboxOnly]` per tab opened on a contact's message. */
   contactAgents: [string, number, string | undefined, string, boolean][];
@@ -114,11 +113,10 @@ interface Calls {
   contactIssues: [string, number, string, string, boolean][];
   added: string[];
   removed: string[];
-  /** `[projectId, profileId]` per environment profile applied to a project. */
+  /** `[projectId, profileId]`. */
   profilesApplied: [string, string][];
   /** The profiles a change of them left. */
   envChanges: EnvProfileEdit[][];
-  /** Per change request opened. */
   changeRequestsCreated: ChangeRequestInput[];
   /** `[projectId, branch]` per worktrees-add, `[refKey, force]` per worktrees-delete. */
   worktreesAdded: [string, string][];
@@ -131,7 +129,7 @@ interface Calls {
   desktopNotifications: [string, string, TabRef | undefined][];
   notices: [string, string, string | undefined, TabRef | undefined][];
   hooks: [string, string, string][];
-  /** Each hook's own time — see ControlRequest.at. */
+  /** Each hook's own time (ControlRequest.at). */
   hookTimes: (number | undefined)[];
   started: string[];
   restarted: string[];
@@ -139,17 +137,17 @@ interface Calls {
   editorsOpened: [string, string, boolean][];
   /** One entry per `inspect`, the call `tabs-wait` polls. */
   inspected: string[];
-  /** Per `env-request`, what the dialog was asked; the names of those whose caller left. */
+  /** What the dialog was asked; the names of those whose caller left. */
   envAsks: EnvAsk[];
   envWithdrawn: string[][];
-  /** Per SBX Settings save, the project, the configuration and what stays on this machine. */
+  /** The project, the configuration and what stays on this machine. */
   sbxSaved: [string, SbxProjectSettings, SbxLocalSave][];
-  /** The users sbx was signed in as with a kept access token. */
+  /** Signed in with a kept access token. */
   sbxSignedIn: string[];
   mcpSignedIn: string[];
 }
 
-/** What the window reported for PROJECT's active editor tab, a preview, beside a kept one. */
+/** PROJECT's active editor tab, a preview, beside a kept one. */
 const ACTIVE_EDITOR = { path: "a.txt", loading: false, dirty: true, readOnly: false, preview: true };
 
 const EDITOR_LISTING = [
@@ -175,13 +173,12 @@ interface Merging {
 
 let merging: Merging;
 
-/** Whether "tab-2" is mid-turn. */
 let tab2Working: boolean;
 
-/** What the window reported for the editor tabs of PROJECT's worktree. */
+/** The editor tabs of PROJECT's worktree. */
 let worktreeEditors: typeof EDITOR_LISTING;
 
-/** The session "tab-2" reports once set — what tabs-wait waits on. */
+/** What tabs-wait waits on, once set. */
 let tab2Session: string | undefined;
 
 let workDir: string;
@@ -195,7 +192,7 @@ let settings: AppSettings;
 /** Whether the faked settings patch says a theme waits for a restart. */
 let themeWaits = false;
 
-/** What the faked renameTab answers: an agent's refusal, as a real one can give. */
+/** An agent's refusal. */
 let refuseRename: string | undefined;
 
 /** Why the faked archive.json cannot be written, and the project's profile not applied. */
@@ -274,7 +271,7 @@ const MIRA_MESSAGES: ContactMessage[] = [
   { channel: "whatsapp", id: "11:c", addressId: 11, at: 2000, fromMe: false, text: "Is it ready?" },
 ];
 
-/** The faked store: the names it keeps in its start profile, the default, and in another. */
+/** The names in the store's start profile, the default, and in another. */
 let envNames: string[];
 const WORK_NAMES = ["STRIPE_KEY"];
 
@@ -293,7 +290,7 @@ let dialogAnswer: string[] | undefined;
 
 const DIALOG_STAYS_OPEN = ["(stays open)"];
 
-/** The faked SBX Settings: sbx's status, and what a save leaves behind. */
+/** sbx's status, and what a save leaves behind. */
 let sbxStatus: SbxStatus;
 
 let sbxSettings: SbxProjectSettings;
@@ -302,7 +299,7 @@ let mcpRegistered: SbxRegisteredMcp[];
 let mcpRefusal: Record<string, string>;
 
 let sbxSkills: SbxSkillsSettings;
-/** The host whose account is passed on, and the one of the project's account. */
+/** The host whose account is passed on, and that of the project's account. */
 let sbxAccountHost: string | undefined;
 let projectAccountHost: string | undefined;
 
@@ -320,7 +317,7 @@ let sbxUser: string | undefined;
 /** Why the faked store could not keep a token sbx took. */
 let sbxNotKept: string | undefined;
 
-/** The terminals of the repository or a worktree, by its `refKey`. */
+/** By the `refKey` of the repository or worktree. */
 function terminalsOf(key: string): ControlTerminals {
   return {
     inspect: () => {
@@ -348,13 +345,13 @@ function terminalsOf(key: string): ControlTerminals {
     write: (tabId, data) => {
       calls.written.push([tabId, data]);
     },
-    // The caller's own tab's report, then tab-2's, which runs in the sandbox.
+    // The caller's own tab's report, then those of tab-2, which runs in the sandbox.
     events: () => [0, 1, 2, 3].map((at) => ({ at, tabId: at === 0 ? OWN_TAB : "tab-2", kind: "hook" as const, event: "stop" as const })),
     createTab: (agentId, sandboxOnly, prompt) => {
       calls.created.push(`${agentId}${sandboxOnly ? " (sandbox only)" : ""}${prompt === undefined ? "" : ` starting on "${prompt}"`}`);
       return tab("tab-new");
     },
-    // The caller's own tab has no session to hand over, as a fresh one has none.
+    // As a fresh tab, the caller's own has no session to hand over.
     handOver: async (tabId, agentId, sandboxOnly) => {
       calls.handedOff.push([tabId, agentId, sandboxOnly]);
       return tabId === OWN_TAB ? { ok: false, error: "This Shell tab has no session yet" } : { ok: true, tab: tab("tab-handover") };
@@ -405,7 +402,7 @@ function terminalsOf(key: string): ControlTerminals {
     hookEvent: (tabId, event, payload, at, side) => {
       calls.hooks.push([tabId, event, payload]);
       calls.hookTimes.push(at);
-      // A Codex tab's answer, which is what a session start carries TET's system prompt in.
+      // A Codex tab's answer, which carries TET's system prompt at a session start.
       const stdout = codexHookReply(event, side);
       if (tabId !== OWN_TAB) {
         return { stdout };
@@ -447,7 +444,7 @@ function deps(): ControlDeps {
     store: { list: () => projects, get: (id) => projects.find((project) => project.id === id) },
     settings: {
       get: () => settings,
-      // Stands in for main.ts's settingsAccess, which applies the theme and answers whether it waits.
+      // As main.ts's settingsAccess, which applies the theme and answers whether it waits.
       patch: (edits) => {
         settings = withSettings(settings, edits);
         return themeWaits;
@@ -531,7 +528,7 @@ function deps(): ControlDeps {
     },
     readCommands: async () => [{ command: "npm run build", name: "build" }],
     issues: {
-      // What only the window asks: the Issues section's page and an upload saved.
+      // Asked by the window only.
       source: async () => undefined,
       page: async () => ({ items: [] }),
       uploadName: async () => undefined,
@@ -714,7 +711,7 @@ function deps(): ControlDeps {
       calls.issueAgents.push([refKeyOf(ref), number, agentId, sandboxOnly]);
       return number === 404 ? { ok: false, error: "404 Not Found" } : { ok: true, tab: tab("tab-issue") };
     },
-    // Issue 7 has a open session in the repository, issue 8 an archived one in the worktree;
+    // Issue 7 has an open session in the repository, issue 8 an archived one in the worktree;
     // Mira one in the repository.
     linkedSession: (projectId, { kind, number }) =>
       kind === "contact" && projectId === PROJECT.id && number === 1
@@ -729,7 +726,7 @@ function deps(): ControlDeps {
     contacts: {
       list: async () => structuredClone(contactList),
       get: async (contactId) => structuredClone(contactList.find((contact) => contact.id === contactId)),
-      // As the store: oldest first, those before the cursor, of the channel alone where one is given.
+      // As the store: oldest first, those before the cursor, of `channel` alone where given.
       messages: async (contactId, before, limit, channel) => {
         calls.contactCalls.push(`messages:${contactId}:${before ? `${before.at}:${before.id}` : "-"}:${limit}:${channel ?? "all"}`);
         const kept = (contactId === 1 ? MIRA_MESSAGES : []).filter(
@@ -814,7 +811,7 @@ function deps(): ControlDeps {
     environment: {
       profiles: envProfiles,
       profile: (id) => envProfiles().find((profile) => profile.id === id) ?? envProfiles()[0],
-      // Stands in for EnvStore.change, its refusals its own tests'.
+      // As EnvStore.change, whose refusals its own tests cover.
       change: async (change) => {
         const unedited = envProfiles().map(({ id, name, color, isDefault, variables }) => ({
           id,
@@ -890,8 +887,8 @@ function deps(): ControlDeps {
 }
 
 /**
- * The CLI as run from the caller's own tab of PROJECT; `env` overrides that. The token is the one a
- * tab with the resulting ids is started with, unless `env` names one.
+ * The CLI as run from the caller's own tab of PROJECT; `env` overrides that. The token is that of
+ * a tab with the resulting ids, unless `env` names one.
  */
 function tetCtl(args: string[], env: Record<string, string | undefined> = {}, input = ""): Promise<Run> {
   const ids = { [CONTROL_ENV.projectId]: PROJECT.id, [CONTROL_ENV.worktree]: undefined, [CONTROL_ENV.tabId]: OWN_TAB, ...env };
@@ -917,14 +914,14 @@ function assertUsage(run: Run, stderr: RegExp, what?: string): void {
   assert.match(run.stderr, stderr, what);
 }
 
-/** How often `help` lists `usage` as a line of its own. */
+/** As a line of its own. */
 function helpLines(stdout: string, usage: string): number {
   return stdout.split("\n").filter((line) => line === usage).length;
 }
 
 describe("tet-ctl against the control server", () => {
-  /** A TET that accepts a request and never answers, and a hook sent to it: begun before the tests, as
-   *  the hook's deadline is long. */
+  /** A TET that accepts a request and never answers, and a hook sent to it before the tests, as the
+   *  hook's deadline is long. */
   let stalled: http.Server;
   let givenUp: Promise<{ run: Run; tookMs: number }>;
 
@@ -1065,11 +1062,10 @@ describe("tet-ctl against the control server", () => {
     sbxNotKept = undefined;
   });
 
-  /** What `tet-ctl help` prints outside every tab, or in a sandbox. */
+  /** Outside every tab, or in a sandbox. */
   const help = (topics: string[], host?: string) =>
     tetCtl(["help", ...topics], { [CONTROL_ENV.port]: undefined, [CONTROL_ENV.host]: host });
 
-  /** The verbs the overview lists. */
   const verbsListed = (stdout: string): string[] => {
     const lines = stdout.split("\n");
     return lines
@@ -1090,7 +1086,7 @@ describe("tet-ctl against the control server", () => {
         .map((entry) => entry.verb)
         .sort(),
     );
-    // Past that, an agent's shell cuts an output off.
+    // An agent's shell cuts off longer output.
     assert.ok(run.stdout.length < 10_000, String(run.stdout.length));
   });
 
@@ -1109,7 +1105,7 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("leaves the verbs a sandbox is refused out of help, and says what is missing", async () => {
-    // TET_CONTROL_HOST is an sbx session's alone (sbx.ts), so the CLI needs nothing else to know.
+    // TET_CONTROL_HOST is an sbx session's alone (sbx.ts), so it tells the CLI it is in a sandbox.
     const run = await help([], "host.docker.internal");
     assert.equal(run.status, EXIT_CODES.ok);
     const admitted = CONTROL_VERBS.filter((entry) => entry.sandbox !== undefined && !entry.unlisted).map((entry) => entry.verb);
@@ -1161,17 +1157,16 @@ describe("tet-ctl against the control server", () => {
     assertUsage(await tetCtl(["frobnicate"]), /unknown verb: frobnicate/);
   });
 
-  /** A raw HTTP request, bypassing the CLI, which would not send such a request. */
+  /** Bypasses the CLI, which would not send such a request. */
   function send(body: string): http.ClientRequest {
     const req = http.request({ host: "127.0.0.1", port, method: "POST", path: "/", headers: { "Content-Type": "application/json" } });
-    // A server answering past the cap closes the socket while the body is still being sent, and a
+    // A server answering past the cap closes the socket while the body is still being sent; a
     // request destroyed as a gone CLI fails alike.
     req.on("error", () => undefined);
     req.end(body);
     return req;
   }
 
-  /** `send`, answering the server's response body. */
   function post(body: string): Promise<string> {
     return new Promise<string>((resolve) => {
       send(body).on("response", (res) => {
@@ -1193,8 +1188,8 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("refuses a request past the cap instead of holding it, token or not", async () => {
-    // The token is only checked once the body is whole, so the cap is what stands between an
-    // unauthenticated caller and this process's memory.
+    // The token is only checked once the body is whole, so only the cap keeps an unauthenticated
+    // caller from this process's memory.
     for (const token of [TOKEN, "wrong"]) {
       const body = await post(JSON.stringify({ token, verb: "version", args: { pad: "x".repeat(2 * 1024 * 1024) }, caller: {} }));
       const answer = JSON.parse(body) as { error: { code: string; message: string } };
@@ -1335,7 +1330,7 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("sets one Git setting, leaves the others alone, and refuses an unknown one or a bad value", async () => {
-    // No restart for a setting that needs none, even while a theme waits for one.
+    // Even while a theme waits for one.
     themeWaits = true;
     const previous = { ...settings.git };
     const set = await tetCtl(["settings-set", "git.pushOnCommit", previous.pushOnCommit ? "off" : "on"]);
@@ -2035,7 +2030,7 @@ describe("tet-ctl against the control server", () => {
 
   it("waits until a tab has what was asked for", async () => {
     const waiting = tetCtl(["tabs-wait", "tab-2", "--session", "--status", "running"]);
-    // Bound only once the wait polls: earlier, the CLI's start could outlast it and nothing would wait.
+    // Set only once the wait polls: earlier, the CLI's start could outlast it and nothing would wait.
     await eventually("the wait polling", () => calls.inspected.length > 2, 5000);
     tab2Session = "s-2";
     const run = await waiting;
@@ -2050,8 +2045,8 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("stops waiting once the CLI is gone", async () => {
-    // The verb itself, handed what the server hands it once a closed connection is seen (the wiring
-    // is held by the env-request that is withdrawn when its caller leaves).
+    // The verb itself, handed what the server hands it once a closed connection is seen (the
+    // env-request withdrawn when its caller leaves covers the wiring).
     const gone = new AbortController();
     const waiting = Promise.resolve(
       verbs(deps())["tabs-wait"](
@@ -2072,7 +2067,7 @@ describe("tet-ctl against the control server", () => {
     assert.equal(error.code, "timeout");
     assert.ok(error.message.includes("the caller is gone"), error.message);
     const polled = calls.inspected.length;
-    // An await later, nothing is left that could look again.
+    // An await later, nothing that could look again is left.
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(calls.inspected.length, polled, "no polling for a caller that is gone");
   });
@@ -2534,7 +2529,7 @@ describe("tet-ctl against the control server", () => {
     assert.deepEqual(calls.renamed.at(-1), ["tab-2", "--wip"]);
   });
 
-  // Telling the window is projects.ts's own doing (projects.test.ts), the same for both transports.
+  // Telling the window is projects.ts's own doing (projects.test.ts).
   it("adds a project", async () => {
     const run = await tetCtl(["projects-add", workDir]);
     assert.equal((run.result as Project).id, "p3");
@@ -2641,7 +2636,7 @@ describe("tet-ctl against the control server", () => {
       assert.deepEqual(calls.handed, [[SANDBOX_TAB, ["/wt/four"]]]);
       assert.equal(calls.merges.length, 1, "no fast-forward");
       assert.deepEqual(calls.worktreesDeleted, []);
-      // Run again while it is still mid-merge.
+      // While still mid-merge.
       const again = await tetCtl(["worktrees-agent-merge", "four"]);
       assert.match(again.stderr, /merge is in progress in \/wt\/four: resolve and commit it/);
     });
@@ -2890,7 +2885,7 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("adds, changes and removes environment profiles", async () => {
-    /** The profiles the last change left, as `name`, `*` for the default, and the color. */
+    /** As `name`, `*` for the default, and the color. */
     const left = (): string[] =>
       calls.envChanges.at(-1)!.map(({ name, isDefault, color }) => `${name}${isDefault ? "*" : ""}${color ? ` ${color}` : ""}`);
     assert.deepEqual((await tetCtl(["env-profiles-add", " Private ", "--color", "blue"])).result, { added: "Private" });
@@ -3044,7 +3039,7 @@ describe("tet-ctl against the control server", () => {
     );
   });
 
-  // A prompt-submit answer is added to the prompt, so a gone tab adds nothing — not even `{}`.
+  // A prompt-submit answer is added to the prompt, so a gone tab adds nothing, not even `{}`.
   it("says nothing at all into a prompt it has nothing for", async () => {
     const run = await tetCtl(["hook", "prompt-submit"], { [CONTROL_ENV.tabId]: "tab-gone" });
     assert.equal(run.status, EXIT_CODES.ok);
@@ -3085,7 +3080,7 @@ describe("tet-ctl against the control server", () => {
 });
 
 describe("the tet-ctl launcher", () => {
-  /** Runs `command` with a new launcher's folder first on PATH; answers its exit and stdout. */
+  /** Runs `command` with a new launcher's folder first on PATH. */
   function withLauncher(
     command: string,
     args: string[],
@@ -3114,7 +3109,7 @@ describe("the tet-ctl launcher", () => {
   });
 
   it("leaves nothing set in the cmd.exe that ran it", { skip: !PLATFORM.cmdLauncher }, async () => {
-    // One cmd.exe session: the launcher, then a look at the variable.
+    // In one cmd.exe session: the launcher, then a look at the variable.
     const run = await withLauncher(`call tet-ctl help >nul & set ELECTRON_RUN_AS_NODE`, [], true, { ELECTRON_RUN_AS_NODE: undefined });
     assert.doesNotMatch(run.stdout, /ELECTRON_RUN_AS_NODE=1/);
   });

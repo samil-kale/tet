@@ -5,9 +5,7 @@ import { describe, it } from "node:test";
 import { installUncaughtHandler, UNCAUGHT_MARKER } from "../../src/main/uncaught";
 import { tempDir } from "../helpers";
 
-/** uncaught.ts: an exception nothing caught. */
-
-/** The net under an unhandled fault — see uncaught.ts for why the main process survives one. */
+/** See uncaught.ts for why the main process survives an unhandled fault. */
 describe("an uncaught exception", () => {
   it("logs the whole stack, tells the user once, and lets the process live", () => {
     const logFile = path.join(tempDir("tet-uncaught-"), "errors.log");

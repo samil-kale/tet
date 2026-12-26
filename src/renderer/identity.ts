@@ -1,7 +1,6 @@
 /**
  * Same contents, same identity: `App`'s views are memoized on their props, so a list or record
- * rebuilt each render must return the previous instance when unchanged. See "The renderer" in
- * AGENTS.md.
+ * rebuilt each render must return the previous instance when unchanged.
  */
 
 /** `previous` if it holds the same items, else `next`. */
@@ -23,8 +22,8 @@ export function stableItems<T extends object>(previous: T[] | undefined, next: T
 }
 
 /**
- * Drops a closed repository's or worktree's (or project's) entry: nothing pushes for it, and a
- * reopened folder gets the same id, so a stale entry would show for a frame.
+ * Drops a closed repository's or worktree's (or project's) entry: a reopened folder gets the same
+ * id, so a stale entry would show for a frame.
  */
 export function forget<T>(record: Record<string, T>, key: string): Record<string, T> {
   const rest = { ...record };
@@ -34,9 +33,8 @@ export function forget<T>(record: Record<string, T>, key: string): Record<string
 
 /**
  * A record rebuilt every render, keeping each entry's identity where it is unchanged and the
- * record's own where every entry is. `same` decides what unchanged means; it defaults to the
- * entry's own fields compared by `===`, so a field added to the entry is compared without a line
- * of its own. `ref` holds what was last handed out.
+ * record's own where every entry is. `same` decides what unchanged means, by default the entry's
+ * own fields compared by `===`. `ref` holds what was last handed out.
  */
 export function stableRecord<V extends object>(
   ref: { current: Record<string, V> },
@@ -58,7 +56,6 @@ export function stableRecord<V extends object>(
   return kept;
 }
 
-/** The same own keys, each value the same object. */
 function sameFields(previous: object, entry: object): boolean {
   const keys = Object.keys(entry);
   const before = previous as Record<string, unknown>;

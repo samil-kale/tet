@@ -8,7 +8,7 @@ import {
   isSoftwareRenderer,
 } from "../../src/renderer/tabs/webgl-pool";
 
-/** Which terminals keep a WebGL context — the bookkeeping half of terminal-views.ts's renderer. */
+/** The bookkeeping half of terminal-views.ts's renderer: which terminals keep a WebGL context. */
 
 function hideMany(pool: WebglPool, prefix: string, count: number): void {
   for (let i = 0; i < count; i++) {

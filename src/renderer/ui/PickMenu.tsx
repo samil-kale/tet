@@ -6,8 +6,8 @@ import { MenuButton, type MenuButtonHandle } from "./MenuButton";
 import { useOptionFilter } from "./use-option-filter";
 
 interface PickMenuProps {
-  /** Listed by their names, a person's full name matched by the filter alone; undefined while they
-   *  are on their way. */
+  /** Listed by their names, a person's full name matched by the filter alone; undefined while
+   *  loading. */
   options: TrackedOption[] | undefined;
   /** By the option's name, as are the callbacks below. */
   isPicked: (option: string) => boolean;
@@ -15,20 +15,19 @@ interface PickMenuProps {
   onPick: (option: string) => void;
   /** Several can be picked, so the list stays up for the next. */
   several?: boolean;
-  /** The button's, with `open` beside it while the list is up. */
+  /** The button's; `open` is added while the list is up. */
   className: string;
   title?: string;
-  /** Caps the list's width in px: longer options end in an ellipsis. */
+  /** Caps the list's width in px: longer options fade out. */
   maxWidth?: number;
   /** A press on the button, which may fetch the options. */
   onOpen?: () => void;
   /** The box drawn around the button, which the list lines up with instead of the button. */
   alignTo?: RefObject<HTMLElement | null>;
-  /** What the button shows. */
   children: ReactNode;
 }
 
-/** A button of the caller's own look and the list it opens, marking what is picked: `Dropdown`'s list. */
+/** A button of the caller's own look and the list it opens, `Dropdown`'s, marking what is picked. */
 export function PickMenu({ options, isPicked, onPick, several, className, title, maxWidth, onOpen, alignTo, children }: PickMenuProps) {
   const menu = useRef<MenuButtonHandle>(null);
   const filter = useOptionFilter(

@@ -21,9 +21,8 @@ import { appendInside, removeInside } from "../../util/path-inside";
 const HOME_ENV = "CLAUDE_CONFIG_DIR";
 
 /** Claude Code has no session CLI: sessions are the `<uuid>.jsonl` transcripts in
- *  ~/.claude/projects/<cwd with non-alphanumerics as "-">; deleting one deletes its transcript.
- *  A sandboxed session is the same file, so operations take the root and cwd as parameters
- *  (claudeSandboxSessions). */
+ *  ~/.claude/projects/<cwd with non-alphanumerics as "-">. A sandboxed session is the same file, so
+ *  operations take the root and cwd as parameters (claudeSandboxSessions). */
 export const claudeSessionProvider: SessionProvider = {
   homeEnv: HOME_ENV,
   home: claudeConfigDir,
@@ -104,8 +103,8 @@ function listIn(root: string, cwd: string): Promise<AgentSessionInfo[]> {
   );
 }
 
-/** A missing project directory or transcript resolves (SessionStore.remove): the session is
- *  already gone. Nothing outside `within` is removed. */
+/** A missing project directory or transcript resolves (SessionStore.remove). Nothing outside
+ *  `within` is removed. */
 async function removeIn(root: string, cwd: string, sessionId: string, within = root): Promise<void> {
   const projectDir = await findProjectDir(root, cwd);
   if (!projectDir) {
@@ -119,8 +118,8 @@ async function removeIn(root: string, cwd: string, sessionId: string, within = r
   headCache.delete(filePath);
 }
 
-/** Mirrors Claude Code's `/rename`: a `custom-title` entry, which outranks every derived title,
- *  in a transcript inside `within`. */
+/** As Claude Code's `/rename`: a `custom-title` entry, which outranks every derived title, in a
+ *  transcript inside `within`. */
 async function renameIn(root: string, cwd: string, sessionId: string, title: string, within = root): Promise<void> {
   const trimmed = requireTitle(title);
   const projectDir = await findProjectDir(root, cwd);
@@ -129,7 +128,7 @@ async function renameIn(root: string, cwd: string, sessionId: string, title: str
   }
   const line = JSON.stringify({ type: "custom-title", customTitle: trimmed, sessionId }) + "\n";
   // Appended to, never created: a transcript gone would come back as a session of one title line,
-  // listed and never resumable.
+  // never resumable.
   try {
     await appendInside(within, transcriptPath(projectDir, sessionId), line);
   } catch (error) {
@@ -140,7 +139,6 @@ async function renameIn(root: string, cwd: string, sessionId: string, title: str
   }
 }
 
-/** Claude Code's config root, where its sessions and skills live. */
 export function claudeConfigDir(homes: AgentHomes): string {
   return agentHome(homes, HOME_ENV, ".claude");
 }
@@ -186,7 +184,6 @@ function resolveTitle(head: TranscriptHead, tail: TranscriptTail): ResolvedTitle
   return { title: title ? truncateTitle(title) : "", provisional: assigned === undefined };
 }
 
-/** What a transcript's head window says: the title sources, and when the session began. */
 interface TranscriptHead {
   agentName?: string;
   aiTitle?: string;
@@ -196,8 +193,8 @@ interface TranscriptHead {
   createdAt?: number;
 }
 
-/** The last head scan per path (a listing scans every session on any change). Keyed by how much of
- *  the window the file fills: transcripts are append-only, so a full window never changes. */
+/** The last head scan per path. Keyed by how much of the window the file fills: transcripts are
+ *  append-only, so a full window never changes. */
 const headCache = new Map<string, { size: number; head: TranscriptHead }>();
 
 /** Only lines naming one of these are parsed — most of a transcript is not. */
@@ -205,14 +202,14 @@ const HEAD_ENTRY_TYPES = ['"agent-name"', '"ai-title"', '"summary"'];
 
 /**
  * Read for every listed session, whatever `resolveTitle` ends up using: a renamed session still
- * needs its `createdAt`, which is why this is not folded into the title rules.
+ * needs its `createdAt`.
  */
 function scanHead(filePath: string, fileSize: number): Promise<TranscriptHead> {
   return scanTranscriptHead(filePath, fileSize, headCache, {
     label: "claude",
     create: (): TranscriptHead => ({}),
     read: (line, head) => {
-      // Every line until the first timestamp is found — it can sit on an entry of any type — then
+      // Every line until the first timestamp is found, which can sit on an entry of any type; then
       // only the few naming a title, and the first `user` entry (later ones are mostly tool results).
       const wanted =
         head.createdAt === undefined ||
@@ -251,14 +248,14 @@ function typedPromptText(entry: Record<string, unknown>): string | undefined {
   return nonEmptyString(message?.content);
 }
 
-/** What scanTail answers. */
 interface TranscriptTail {
   customTitle?: string;
   /** The last ones — Claude appends fresh ones on a resume. */
   agentName?: string;
   aiTitle?: string;
-  /** When the last turn ended *without* its Stop hooks running — cut short, the net under the
-   *  `Interrupt` hook. A turn whose Stop hooks ran is left out: the hook is authoritative there. */
+  /** When the last turn ended *without* its Stop hooks running: cut short, for where the
+   *  `Interrupt` hook did not report it. A turn whose Stop hooks ran is left out: the hook is
+   *  authoritative there. */
   turnEndedAt?: number;
   /** The last turn's end has been checked (readTailEntries); an undefined `turnEndedAt` alone
    *  does not say so. */
@@ -268,7 +265,6 @@ interface TranscriptTail {
   pendingTurnEnd?: { ms: number; parentUuid: string };
 }
 
-/** Whether every entry the scan looks for has been found. */
 function scanComplete(tail: TranscriptTail): boolean {
   return tail.customTitle !== undefined && tail.agentName !== undefined && tail.aiTitle !== undefined && tail.turnEndResolved === true;
 }
@@ -299,7 +295,7 @@ function isInterruptEntry(entry: Record<string, unknown>): boolean {
   );
 }
 
-/** Reads one stretch's entries from the end into what is still unknown. */
+/** Reads one stretch's entries, from the end, into what is still unknown. */
 function readTailEntries(lines: string[], sessionId: string, tail: TranscriptTail): void {
   for (let i = lines.length - 1; i >= 0 && !scanComplete(tail); i--) {
     const line = lines[i];
@@ -312,8 +308,8 @@ function readTailEntries(lines: string[], sessionId: string, tail: TranscriptTai
     }
     // A pending turn_duration is resolved by the next *turn* entry below it: its parent
     // stop_hook_summary means Stop hooks ran (nothing to report); any other summary, an earlier
-    // turn_duration or an interrupt means it was cut short. Title entries between are skipped —
-    // a rename appends a custom-title at any moment.
+    // turn_duration or an interrupt means it was cut short. Title entries between are skipped: a
+    // rename appends a custom-title at any moment.
     if (tail.pendingTurnEnd !== undefined) {
       if (
         (entry.type === "system" &&
@@ -364,9 +360,9 @@ function readTailEntries(lines: string[], sessionId: string, tail: TranscriptTai
 const scanCache = new Map<string, { size: number; tail: TranscriptTail }>();
 
 /** Reads backwards for entries whose *last* occurrence counts: custom-title, agent-name and
- *  ai-title (re-appended on a resume), and the last turn's end. Runs to the file's start if
- *  needed — an old rename is still the name. A turn ends with `turn_duration` or, for most
- *  turns cut short, an interrupt entry (isInterruptEntry); sidechain entries are subagent turns. */
+ *  ai-title (re-appended on a resume), and the last turn's end. Runs to the file's start if needed:
+ *  an old rename is still the name. A turn ends with `turn_duration` or, for most turns cut short,
+ *  an interrupt entry; sidechain entries are subagent turns. */
 function scanTail(filePath: string, sessionId: string): Promise<ScannedTail<TranscriptTail>> {
   return scanTranscriptTail(filePath, scanCache, {
     label: "claude",

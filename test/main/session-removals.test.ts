@@ -3,8 +3,6 @@ import { describe, it } from "node:test";
 import { SessionRemovals } from "../../src/main/terminals/session-removals";
 import { deferred } from "../helpers";
 
-/** session-removals.ts: which sessions are being deleted, while their deletion runs. */
-
 describe("the sessions being deleted", () => {
   it("count one from before its process has ended until its deletion settled", async () => {
     const removals = new SessionRemovals();

@@ -7,8 +7,7 @@ import { logFailure, readRows, writeJson } from "../util/json-file";
 import { seal, unseal } from "../util/sealed";
 import { logError } from "../util/error-log";
 
-/** What the file holds: one login per origin and username, its password encrypted by the OS and
- *  base64-wrapped. */
+/** One login per origin and username, its password encrypted by the OS and base64-wrapped. */
 interface StoredLogin {
   origin: string;
   username: string;
@@ -17,8 +16,8 @@ interface StoredLogin {
 
 /**
  * The logins typed into TET for a host where git has no credential helper to keep them (on Linux
- * by default). Where there is one, git stores the login there itself and nothing lands here. A
- * password leaves this class only decrypted into a git command's environment (askpass.ts).
+ * by default). A password leaves this class only decrypted into a git command's environment
+ * (askpass.ts).
  */
 export class GitLoginStore {
   private readonly file: string;
@@ -36,9 +35,9 @@ export class GitLoginStore {
   /**
    * Runs a command reaching `url` with the login typed for it (`typed`, the second try), or else
    * the one kept here. Refused for want of a login, it comes back with `loginUrl` for the view to
-   * ask, and a kept login the host refused is forgotten, so the question comes. A typed login that
-   * worked is kept here only where git has no credential helper, which has stored it by now. A
-   * url with no login to type (urlOrigin) passes the command through untouched.
+   * ask, and a kept login the host refused is forgotten. A typed login that worked is kept here
+   * only where git has no credential helper, which has stored it by now. A url with no login to
+   * type (urlOrigin) passes the command through untouched.
    */
   async run(
     cwd: string,
@@ -60,7 +59,7 @@ export class GitLoginStore {
       // Never with a password in it: urlOrigin passed such a url through above.
       return { ...result, loginUrl: url };
     }
-    // The command went through: the git process dying on this question must not make it fail.
+    // The command went through: the git process dying on this question must not fail it.
     if (result.ok && typed && !(await git.hasCredentialHelper(cwd, url).catch(() => false))) {
       await this.set(url, typed);
     }
@@ -77,8 +76,8 @@ export class GitLoginStore {
     return entry && password !== undefined ? { username: entry.username, password } : undefined;
   }
 
-  /** Keeps the login, replacing what its origin had for the same username. Where the OS offers no
-   *  encryption nothing is kept, and the next command asks again. */
+  /** Replaces what its origin had for the same username. Where the OS offers no encryption nothing
+   *  is kept, and the next command asks again. */
   async set(url: string, login: GitLogin): Promise<void> {
     const origin = urlOrigin(url);
     if (!origin) {
@@ -98,7 +97,7 @@ export class GitLoginStore {
     this.save();
   }
 
-  /** Forgets this user's login for the url's origin, which the host refused. */
+  /** For a login the host refused. */
   delete(url: string, username: string): void {
     const origin = urlOrigin(url);
     const kept = this.logins.filter((entry) => entry.origin !== origin || entry.username !== username);

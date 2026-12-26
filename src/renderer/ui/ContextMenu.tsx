@@ -10,26 +10,25 @@ import { useTopDialog } from "./window-covered";
 export interface ContextMenuAction {
   /** What the entry does; a sentence naming what it acts on is `named`. */
   label: ReactNode;
-  /** Leads the label, e.g. an agent's icon in the new-tab menu. */
+  /** Leads the label. */
   icon?: ReactNode;
   run?: () => void;
   /** `run` leaves the menu up, for a list where several can be picked. */
   keepsOpen?: boolean;
-  /** A submenu, opened on hover or click, in place of a `run`. */
+  /** Opened on hover or click, in place of a `run`. */
   entries?: ContextMenuEntry[];
 }
 
-/** Divides the menu's action groups. */
 export const SEPARATOR = "separator";
 
 export type ContextMenuEntry = ContextMenuAction | typeof SEPARATOR;
 
-/** How long the pointer rests on an entry before its submenu opens or another one closes, so a
- *  pointer crossing entries on its way into an open submenu leaves it open (VS Code's delay). */
+/** How long the pointer rests on an entry before its submenu opens or another one closes, so
+ *  crossing entries on the way into an open submenu leaves it open (VS Code's delay). */
 const SUBMENU_DELAY_MS = 250;
 /** The menu's top border and `--menu-padding-block`: a submenu's first entry lines up with its parent entry. */
 const SUBMENU_OFFSET = 7;
-/** Between a submenu and its menu, so each reads as a menu of its own. */
+/** So each reads as a menu of its own. */
 const SUBMENU_GAP = 4;
 
 interface ContextMenuProps {
@@ -40,11 +39,11 @@ interface ContextMenuProps {
   onClose: () => void;
   /** Appended to "context-menu" for a caller's own look. */
   className?: string;
-  /** Matches a trigger's width, e.g. `Dropdown` standing in for a `<select>`. */
+  /** Matches a trigger's width (`Dropdown`). */
   width?: number;
-  /** Caps the width, which cuts longer labels short with an ellipsis. */
+  /** Caps the width: longer labels fade out. */
   maxWidth?: number;
-  /** Caps the height, which then scrolls; kept within the window, it is never clamped upward. */
+  /** Caps the height, which then scrolls; never clamped upward. */
   maxHeight?: number;
   /** Where it ends when the window has no room right of `x`: a submenu's parent entry's left edge, a
    *  list's button's right edge. */
@@ -62,8 +61,8 @@ interface ContextMenuProps {
 
 /**
  * A menu opened at the pointer on one of a view's rows: `open` from the row's `onContextMenu`, with
- * what it was opened on; `render` where the menu goes, with the entries for that. `open` and `close`
- * are stable, for memoized rows.
+ * what it was opened on; `render` where the menu goes, with the entries for that. `open` and
+ * `close` are stable, for memoized rows.
  */
 export function useContextMenu<T>() {
   const [menu, setMenu] = useState<{ x: number; y: number; target: T } | null>(null);
@@ -80,11 +79,10 @@ export function useContextMenu<T>() {
 /** How far below its button a bar's menu starts: clear of the bar it slides out from behind. */
 const BAR_MENU_DROP = 12;
 
-/** Where a menu opened from a button goes, worked out from the button's box. */
+/** Worked out from the button's box. */
 type AnchoredPlace = Pick<ContextMenuProps, "x" | "y" | "width" | "maxWidth" | "maxHeight" | "flipX" | "endsAtX">;
 
-/** Where a bar's menu goes: its buttons stand at the bar's right end, so it ends at its button's right edge,
- *  within the pane. */
+/** A bar's buttons stand at its right end, so the menu ends at its button's right edge, within the pane. */
 export const barMenuPlace = (anchor: DOMRect): AnchoredPlace => ({ x: anchor.right, y: anchor.bottom + BAR_MENU_DROP, endsAtX: true });
 
 /**
@@ -131,9 +129,9 @@ export function ContextMenu({
   const menu = useRef<HTMLDivElement>(null);
   const [submenu, setSubmenu] = useState<{ index: number; x: number; y: number; flipX: number } | null>(null);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  // Opened on a field inside a dialog, it must render inside the dialog's node (as Notices does)
-  // to clear a modal dialog's top layer; inline it would also sit between the field and whatever
-  // CSS sibling selector follows it (e.g. a row's `:has(+ .row-mark)`), changing that field's layout.
+  // Inside a dialog it must render in the dialog's node to clear a modal dialog's top layer; inline
+  // it would also sit between the field and whatever CSS sibling selector follows it (a row's `:has(+
+  // .row-mark)`), changing that field's layout.
   const dialog = useTopDialog();
 
   // Clamped into the window, written to the node rather than state so nothing paints unclamped. On
@@ -187,7 +185,7 @@ export function ContextMenu({
     setSubmenu({ index, x: edges.right + SUBMENU_GAP, y: rect.top - SUBMENU_OFFSET, flipX: edges.left - SUBMENU_GAP });
   };
 
-  // Hovering an entry opens its submenu, or closes another's, once the pointer rests there.
+  // Only once the pointer rests there.
   const hover = (index: number, entry: ContextMenuAction, item: HTMLElement): void => {
     clearTimeout(hoverTimer.current);
     if (!entry.entries?.length && submenu === null) {

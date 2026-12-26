@@ -10,7 +10,7 @@ export interface CollapseExpandAll {
 
 /**
  * A tree header's one collapse/expand button: Collapse All while `expanded`, else Expand All. The
- * tree reports `expanded` as it changes, since it holds what is expanded.
+ * tree reports `expanded` as it changes.
  */
 export function CollapseExpandAllButton({
   expanded,

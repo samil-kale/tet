@@ -34,7 +34,7 @@
   --tet-tab-activeForeground: #202020;
   --tet-tab-inactiveForeground: #606060;
 
-  /* As Dark Modern's — see the note there. */
+  /* As in dark-modern.css. */
   --tet-toolbar-hoverBackground: #0000001f;
 
   /* Not the theme's #00000025, a grey: the accent at 20% on the editor — as the other themes tint
@@ -71,9 +71,9 @@
 
   --tet-progressBar-background: #0069cc;
 
-  /* The error icon is errorForeground rather than the registry's editorError.foreground, as in
-     Dark Modern; the other two are editorWarning.foreground and editorInfo.foreground, which the
-     icon colors default to. */
+  /* errorForeground rather than the registry's editorError.foreground, as in Dark Modern; the
+     other two are editorWarning.foreground and editorInfo.foreground, which the icon colors
+     default to. */
   --tet-noticeErrorIcon-foreground: #f85149;
   --tet-noticeWarningIcon-foreground: #bf8803;
   --tet-noticeInfoIcon-foreground: #0063d3;
@@ -119,7 +119,7 @@
   --tet-terminal-selectionBackground: #0069cc26;
   --tet-terminal-inactiveSelectionBackground: #e5ebf1;
 
-  /* terminalColorRegistry.ts's `light:` branch — the palette is not theme-independent. */
+  /* terminalColorRegistry.ts's `light:` branch: the palette is not theme-independent. */
   --tet-terminal-ansiBlack: #000000;
   --tet-terminal-ansiRed: #cd3131;
   --tet-terminal-ansiGreen: #107c10;

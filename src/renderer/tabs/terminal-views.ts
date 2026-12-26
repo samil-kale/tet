@@ -32,7 +32,7 @@ interface TerminalView {
   shiftEnter?: string;
   /** A dropped name is typed with what it names before it, its agent's (AgentInfo.labelsDrops). */
   labelsDrops?: boolean;
-  /** The size last reported to the pty, so an unchanged fit does not report again. */
+  /** Last reported to the pty, so an unchanged fit does not report again. */
   sent?: { cols: number; rows: number };
   /** Set while it holds a WebGL context; otherwise xterm draws through the DOM. */
   webgl?: WebglAddon;
@@ -41,17 +41,16 @@ interface TerminalView {
 }
 
 /**
- * The focus reports (DECSET 1004) xterm sends. Claude Code drops a click that comes while it thinks
- * it is unfocused, so a click into a terminal that lost the focus to a lane or another pane
- * would only focus it. So a terminal is told of losing the focus only once the window loses it;
- * focus moving within the window is not reported.
+ * The focus reports (DECSET 1004) xterm sends. Claude Code drops a click that comes while it
+ * thinks it is unfocused, so a click back into a terminal would only focus it. So a terminal is
+ * told of losing the focus only once the window loses it, not of focus moving within the window.
  */
 const FOCUS_IN = "\x1b[I";
 const FOCUS_OUT = "\x1b[O";
 
 /**
  * xterm instances live outside React, written to directly. Tab ids are unique only within their
- * repository or worktree, so keyed by both.
+ * repository or worktree.
  */
 const views = new Map<string, TerminalView>();
 
@@ -61,18 +60,17 @@ export function viewKey(ref: ProjectRef, tabId: string): string {
 }
 
 /**
- * Output arriving before a tab's view exists — a saved command's process starts with its tab and
- * can write before attachTerminal builds the xterm. Replayed once in createView. Capped per tab,
- * for one never attached.
+ * Output arriving before a tab's view exists: a saved command's process can write before
+ * attachTerminal builds the xterm. Replayed once in createView. Capped per tab, for one never
+ * attached.
  */
 const earlyOutput = new Map<string, string>();
 const MAX_EARLY_OUTPUT = 64 * 1024;
 
-/** How many lines of a shell's scrollback a restart brings back, as many as VS Code's
- *  `terminal.integrated.persistentSessionScrollback` does. */
+/** How many lines of a shell's scrollback a restart brings back, as many as VS Code. */
 const RESTORED_SCROLLBACK = 100;
 
-/** Turns off the mouse reporting modes and focus reporting. */
+/** Focus reporting too. */
 const MOUSE_MODES_OFF = "\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1004l\x1b[?1006l";
 
 /**
@@ -101,10 +99,11 @@ window.tet.tabs.onOutput((batch) => {
 window.tet.tabs.onTextRequest((ref, tabId) => shownText(ref, tabId));
 
 /**
- * What the tab's terminal shows, as text — its scrollback and screen, or a fullscreen TUI's screen
- * (the alternate buffer) — once xterm has parsed everything it was handed; a wrapped row joins the
- * line it continues. `tabs-output`. A tab never attached that printed — one `tet-ctl` started —
- * gets its xterm now, unopened and at the size it was started at, to parse what `earlyOutput` holds.
+ * What the tab's terminal shows, as text: its scrollback and screen, or a fullscreen TUI's screen
+ * (the alternate buffer), once xterm has parsed everything it was handed; a wrapped row joins the
+ * line it continues. For `tabs-output`. A tab never attached that printed (one `tet-ctl` started)
+ * gets its xterm now, unopened and at the size it was started at, to parse what `earlyOutput`
+ * holds.
  */
 async function shownText(ref: ProjectRef, tabId: string): Promise<string> {
   const key = viewKey(ref, tabId);
@@ -150,8 +149,7 @@ export function shellHistory(ref: ProjectRef, tabId: string): string | undefined
   }
 }
 
-/** What a restored shell showed when TET last closed, ahead of all its new process prints
- *  (`restoredOutput`). Before its view exists. */
+/** Called before its view exists (`restoredOutput`). */
 export function restoreHistory(ref: ProjectRef, tabId: string, history: string): void {
   restoredOutput.set(viewKey(ref, tabId), history);
 }
@@ -170,9 +168,9 @@ function openUrl(url: string): void {
   void window.tet.shell.openUrl(url);
 }
 
-/** Types paths of this machine as the tab sees them (handPaths), in the order given: the words as
- *  main quoted them for the tab, through term.paste, so no CLI input mode misreads them as
- *  keystrokes (vim mode, say). */
+/** Types paths of this machine as the tab sees them, in the order given: the words as main quoted
+ *  them for the tab, through term.paste, so no CLI input mode (vim mode) misreads them as
+ *  keystrokes. */
 async function handPaths(view: TerminalView, paths: string[]): Promise<void> {
   const words = await window.tet.drops.handPaths(view.ref, view.tabId, paths);
   if (words.length > 0) {
@@ -197,7 +195,7 @@ async function pasteDroppedFiles(view: TerminalView, files: File[]): Promise<voi
   await handPaths(view, paths);
 }
 
-/** A copied image has no path either — written into the drops folder too. */
+/** A copied image has no path either: written into the drops folder too. */
 async function pasteClipboardImage(view: TerminalView): Promise<boolean> {
   const file = await window.tet.drops.clipboardImage(view.ref, view.tabId);
   if (file === null) {
@@ -230,12 +228,12 @@ function copySelection(term: Terminal): boolean {
 }
 
 /**
- * WebGL where available and fast; the DOM renderer is the fallback, never a failure. Who holds a
- * context is webgl-pool.ts's; the budget is main.ts's `max-active-webgl-contexts`.
+ * WebGL where available and fast, else the DOM renderer. Who holds a context is webgl-pool.ts's;
+ * the budget is main.ts's `max-active-webgl-contexts`.
  */
 const webglPool = new WebglPool();
 
-/** The terminals on screen, as `showTerminal` and `hideTerminal` report them. */
+/** As `showTerminal` and `hideTerminal` report them. */
 const onScreen = new Set<string>();
 
 /** Decided once, on the first terminal; a failed attach anywhere turns it off for the session. */
@@ -243,8 +241,8 @@ let webglAllowed: boolean | undefined;
 
 /**
  * Where the GPU is to be checked (Platform.checksGpu), WebGL stays off under Wayland, where a
- * context can wedge terminal input, and where the renderer is missing, unnamed or software —
- * slower than the DOM, with glyph corruption that never reports a lost context.
+ * context can wedge terminal input, and where the renderer is missing, unnamed or software: slower
+ * than the DOM, with glyph corruption that never reports a lost context.
  */
 function decideWebgl(): boolean {
   if (!PLATFORM.checksGpu) {
@@ -267,7 +265,7 @@ function decideWebgl(): boolean {
   }
 }
 
-/** The addon's private renderer, reached into only to hand its context back early. */
+/** Private, reached into only to hand its context back early. */
 interface WebglAddonInternals {
   _renderer?: { _gl?: WebGL2RenderingContext; _canvas?: HTMLCanvasElement };
 }
@@ -280,7 +278,7 @@ function releaseWebgl(view: TerminalView): void {
   view.webgl = undefined;
   try {
     // ANGLE on Windows can keep a disposed context alive long enough for quick tab switches to hit
-    // the budget; losing it and emptying the canvas returns it at once.
+    // the budget; this returns it at once.
     const renderer = (addon as unknown as WebglAddonInternals)._renderer;
     renderer?._gl?.getExtension("WEBGL_lose_context")?.loseContext();
     if (renderer?._canvas) {
@@ -323,7 +321,7 @@ function acquireWebgl(view: TerminalView): void {
       webglPool.lost(key);
       releaseWebgl(view);
       // DOM cells measure differently: refit an on-screen terminal next frame, after the addon's
-      // teardown. A hidden one is fitted on show, after `showTerminal` retries WebGL.
+      // teardown. A hidden one is fitted on show.
       if (onScreen.has(key)) {
         requestAnimationFrame(() => fitTerminal(view.ref, view.tabId));
       }
@@ -352,11 +350,11 @@ function createView(ref: ProjectRef, tabId: string, size?: { cols: number; rows:
     theme: buildXtermTheme(),
     scrollback: 4000,
     // FitAddon reserves `options.overviewRuler?.width || 14` pixels for the hidden scrollbar; `0`
-    // gives 14, so 1px is the minimum. The ruler xterm then draws, `theme.ts` makes invisible.
+    // gives 14, so 1px is the minimum. `buildXtermTheme` makes the ruler xterm then draws
+    // invisible.
     overviewRuler: { width: 1 },
-    // OSC 8 hyperlinks the CLI emits. Without this, xterm's own handling outranks our providers
-    // and uses window.open. ILinkHandler has no `decorations` to gate the always-shown hover
-    // underline, so activation matches: a plain click opens it.
+    // OSC 8 hyperlinks the CLI emits. Without this, xterm's own handling outranks our providers and
+    // uses window.open. ILinkHandler cannot gate the hover underline, so a plain click opens it.
     linkHandler: {
       activate(_event, text) {
         openUrl(text);
@@ -371,7 +369,7 @@ function createView(ref: ProjectRef, tabId: string, size?: { cols: number; rows:
   // "Select to copy" CLIs send OSC 52, ignored without this addon.
   term.loadAddon(new ClipboardAddon());
   // Unicode 11's widths, not xterm's default 6: a TUI lays out emoji and symbols like ⏺ at two
-  // columns where Unicode 6 counts one, and the cursor drifts off what it drew.
+  // columns where Unicode 6 counts one, and the cursor drifts.
   term.loadAddon(new Unicode11Addon());
   term.unicode.activeVersion = "11";
   term.registerLinkProvider(createUrlLinkProvider(term, openUrl));
@@ -390,10 +388,9 @@ function createView(ref: ProjectRef, tabId: string, size?: { cols: number; rows:
   });
 
   // Runs before xterm encodes the key. Takes nothing an agent could receive (see `shortcuts.ts`):
-  // the three below are handled *for* the terminal, not taken from it.
+  // the three below are handled *for* the terminal.
   term.attachCustomKeyEventHandler((event) => {
-    // Shift+Enter sends the agent's newline sequence where it has one. Repeats are skipped:
-    // back-to-back ESC+CR hangs a CLI's escape-sequence parser.
+    // Repeats are skipped: back-to-back ESC+CR hangs a CLI's escape-sequence parser.
     const shiftEnter = view.shiftEnter;
     if (shiftEnter !== undefined && event.type === "keydown" && event.key === "Enter" && event.shiftKey) {
       event.preventDefault();
@@ -412,8 +409,8 @@ function createView(ref: ProjectRef, tabId: string, size?: { cols: number; rows:
       }
       return false;
     }
-    // Ctrl+C with a selection copies, in every terminal; without one, \x03 is the CLI's business.
-    // A held key copies once: its repeats find the selection cleared.
+    // Ctrl+C with a selection copies; without one, \x03 is the CLI's business. A held key copies
+    // once: its repeats find the selection cleared.
     if (event.type === "keydown" && event.key.toLowerCase() === "c" && isModifierHeld(event) && !event.shiftKey) {
       if (copySelection(term)) {
         event.preventDefault();
@@ -441,7 +438,7 @@ function createView(ref: ProjectRef, tabId: string, size?: { cols: number; rows:
   return view;
 }
 
-/** Whether this tab has been attached before — its xterm is open, wherever it is mounted now. One
+/** Whether this tab has been attached before: its xterm is open, wherever it is mounted now. One
  *  `shownText` made without attaching is not. */
 export function hasTerminal(ref: ProjectRef, tabId: string): boolean {
   return views.get(viewKey(ref, tabId))?.term.element !== undefined;
@@ -463,8 +460,8 @@ export function attachTerminal(
     return;
   }
   if (view.term.element) {
-    // A moved tab gets a new container. xterm's open() silently no-ops once `element` is set,
-    // leaving it in the detached old container, so move the node instead.
+    // A moved tab gets a new container. xterm's open() silently no-ops once `element` is set, so
+    // move the node instead.
     container.appendChild(view.term.element);
   } else {
     view.term.open(container);
@@ -473,8 +470,8 @@ export function attachTerminal(
     acquireWebgl(view);
   }
 
-  // On the container, not the document: a drop belongs to the terminal it lands on. Files, and a
-  // row of a lane carrying its path or what it names, only.
+  // On the container, not the document: a drop belongs to the terminal it lands on. Only files, and
+  // a row of a lane carrying its path or what it names.
   const holdsRow = (event: DragEvent): boolean =>
     event.dataTransfer?.types.some((type) => type === PATH_DRAG_TYPE || type === NAME_DRAG_TYPE) === true;
 
@@ -484,8 +481,7 @@ export function attachTerminal(
     }
     // Only a prevented dragover makes this a drop target, and frames its pane (`Pane.tsx`).
     event.preventDefault();
-    // A row is copied here, unless its list allows only the move it is reordered by. A file's
-    // effect stays what its source allows.
+    // A row is copied here, unless its list allows only the move it is reordered by.
     if (event.dataTransfer && holdsRow(event)) {
       event.dataTransfer.dropEffect = event.dataTransfer.effectAllowed === "move" ? "move" : "copy";
     }
@@ -515,25 +511,23 @@ export function attachTerminal(
   });
   container.addEventListener("contextmenu", (event) => {
     event.preventDefault();
-    // Asked per click, not per agent: whether a TUI reports the mouse depends on its mode (Codex
-    // only in its fullscreen transcript). Without reporting — the shell — nothing takes the
-    // right click: copy a selection, else paste.
+    // Asked per click, not per agent: whether a TUI reports the mouse depends on its mode. Without
+    // reporting nothing takes the right click: copy a selection, else paste.
     if (view.term.modes.mouseTrackingMode === "none") {
       if (!copySelection(view.term)) {
         void pasteClipboard(view);
       }
       return;
     }
-    // The CLI takes the right button (Claude Code and pi paste, Codex copies a selection), but
-    // none pastes an image.
+    // The CLI takes the right button, but none pastes an image.
     void pasteClipboardImage(view);
   });
 }
 
 /**
- * Refits and reports the new size — which starts the process. Never an immediate local reflow
- * plus a debounced pty notify: a resize landing mid-redraw has ConPTY reflow its buffer under the
- * CLI's cursor-relative redraw, corrupting it. Reflow and notify go together once activity settles
+ * Refits and reports the new size, which starts the process. Never an immediate local reflow plus
+ * a debounced pty notify: a resize landing mid-redraw has ConPTY reflow its buffer under the CLI's
+ * cursor-relative redraw, corrupting it. Reflow and notify go together once activity settles
  * (`RESIZE_DEBOUNCE_MS` in `TerminalHost.tsx`).
  */
 export function fitTerminal(ref: ProjectRef, tabId: string): void {
@@ -566,7 +560,7 @@ export function showTerminal(ref: ProjectRef, tabId: string): void {
 let trimQueued = false;
 
 /**
- * Out of sight. Keeps its context unless over budget — decided in a microtask, after the same
+ * Out of sight. Keeps its context unless over budget, decided in a microtask, after the same
  * commit's `showTerminal` calls (`WebglPool.trim`). A released one is not refitted: `showTerminal`
  * restores WebGL before its next fit, so columns and pty stay.
  */
@@ -596,7 +590,7 @@ export function focusTerminal(ref: ProjectRef, tabId: string): void {
   views.get(viewKey(ref, tabId))?.term.focus();
 }
 
-/** Repaints every built terminal in the root element's current theme. Colors only: no resize. */
+/** Colors only: no resize. */
 export function rethemeTerminals(): void {
   const theme = buildXtermTheme();
   for (const view of views.values()) {
@@ -604,8 +598,8 @@ export function rethemeTerminals(): void {
   }
 }
 
-/** Turns off the mouse reporting modes (and focus reporting) a killed process left on, so its
- *  successor does not get mouse moves typed at it before it asks for them itself. */
+/** Turns off the mouse and focus reporting a killed process left on, so its successor does not get
+ *  mouse moves typed at it. */
 export function resetMouseModes(ref: ProjectRef, tabId: string): void {
   views.get(viewKey(ref, tabId))?.term.write(MOUSE_MODES_OFF);
 }
@@ -616,8 +610,7 @@ export function clearTerminalOutput(ref: ProjectRef, tabId: string): void {
   views.get(viewKey(ref, tabId))?.term.clear();
 }
 
-/** Puts the tab's terminal in the annotate mode or takes it out, which drops every annotation. A
- *  terminal never attached has nothing to mark. */
+/** Puts the tab's terminal in the annotate mode or takes it out, which drops every annotation. */
 export function setAnnotating(ref: ProjectRef, tabId: string, on: boolean): void {
   const key = viewKey(ref, tabId);
   if (!on) {
@@ -630,7 +623,7 @@ export function setAnnotating(ref: ProjectRef, tabId: string, on: boolean): void
   }
 }
 
-/** Types text into the tab's prompt, without Enter (`typeText`). */
+/** Without Enter (`typeText`). */
 export function typeIntoTerminal(ref: ProjectRef, tabId: string, text: string): void {
   const view = views.get(viewKey(ref, tabId));
   if (view) {
@@ -664,17 +657,17 @@ function dropView(key: string, view: TerminalView): void {
 }
 
 /**
- * Every terminal of a closed repository or worktree; `disposeTerminal` only covers tabs gone from a
- * list the host still reports.
+ * Every terminal of a closed repository or worktree; `disposeTerminal` only covers tabs gone from
+ * a list the host still reports.
  *
- * From the close path, never a pane's unmount: a meaningless remount (changed key, error boundary,
+ * From the close path, never a pane's unmount: a mere remount (changed key, error boundary,
  * StrictMode) would throw away running terminals' scrollback.
  *
  * The ptys are already dead (the host disposed the session manager); only buffers and DOM go.
  */
 function disposeRefTerminals(ref: ProjectRef): void {
-  // A repository's or worktree's refKey holds no space: no other refKey starts with it plus the
-  // separator (shared/types/project.ts's refKeyOf).
+  // A refKey holds no space: no other refKey starts with it plus the separator
+  // (shared/types/project.ts's refKeyOf).
   const prefix = viewKey(ref, "");
   for (const held of [earlyOutput, restoredOutput]) {
     for (const key of [...held.keys()]) {

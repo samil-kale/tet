@@ -9,7 +9,7 @@ import { useWindowDrawn } from "./ui/use-window-drawn";
 
 /**
  * The app, once its requirements are met. Main opens the stored projects only after the check
- * passes, so a failing machine gets the dialog alone: nothing watched, spawned, or mounted.
+ * passes, so a failing machine gets the dialog alone.
  */
 export function Startup() {
   const [requirements, setRequirements] = useState<Requirements | null>(null);

@@ -25,15 +25,15 @@ import {
   type RefFrom,
 } from "./ctl-verb";
 
-/** How the verbs of a kind word it: what one is, where it lives, and what its verbs start with. */
+/** How the verbs of a kind word it: what one is, where it lives, and their prefix. */
 const WORDS: Record<TrackedKind, { noun: string; host: string; verbs: string }> = {
   issue: { noun: "issue", host: "tracker", verbs: "issues" },
   "change-request": { noun: "pull or merge request", host: "host", verbs: "change-requests" },
 };
 
 /**
- * What `*-set-field` sets the field to, as its kind takes it (`TrackedFieldValue`): the values given,
- * or none for a pick to empty and for the rest to take it off.
+ * What `*-set-field` sets the field to, as its kind takes it (`TrackedFieldValue`); no values empty
+ * a pick and take any other off.
  */
 function fieldValue(detail: TrackedDetail, fieldId: string, args: Record<string, unknown>, missing: string): TrackedFieldValue {
   const field = detail.fields.find((candidate) => candidate.id === fieldId);
@@ -96,8 +96,8 @@ function fieldValue(detail: TrackedDetail, fieldId: string, args: Record<string,
 }
 
 /**
- * The verbs linking a session to the project's issue, change request or contact, as `*-link-session`,
- * `*-unlink-session` and `*-session` name them: on a tab of the repository or worktree `refFrom` finds
+ * The verbs linking a session to the project's issue, change request or contact (`*-link-session`,
+ * `*-unlink-session`, `*-session`): on a tab of the repository or worktree `refFrom` finds
  * (`ownedTab`), the one of its kind `numberOf` reads.
  */
 export function linkVerbs(
@@ -141,8 +141,8 @@ export function linkVerbs(
   };
 }
 
-/** What a section's filter narrows an issue and a change request by alike, as `*-list` words it: the open
- *  ones, until `--state` says more. */
+/** The filter `*-list` takes for issues and change requests alike: the open ones, unless `--state` says
+ *  otherwise. */
 export function trackedFilter<State extends string>(
   args: Record<string, unknown>,
   states: readonly State[],
@@ -159,8 +159,8 @@ export function trackedFilter<State extends string>(
 }
 
 /**
- * The verbs reading a section's list, as `issues-*` and `change-requests-*` name them: `filterOf` reads
- * its filter, `unreadOf` picks what `*-unread` answers of a row.
+ * The verbs reading a section's list: `filterOf` reads its filter, `unreadOf` picks what `*-unread`
+ * answers of a row.
  */
 export function listVerbs<Filter, Row extends object, Latest, Options, Unread>(
   ops: {
@@ -199,10 +199,8 @@ export function listVerbs<Filter, Row extends object, Latest, Options, Unread>(
 }
 
 /**
- * The verbs issues and change requests share, as `issues-*` and `change-requests-*` name them: the host
- * is the project's, so the verbs asking it act on the project of the repository or worktree `refFrom`
- * finds (resolveCallerRef), whichever of them that is; those linking a session act on a tab there
- * (`ownedTab`).
+ * The verbs issues and change requests share: the host is the project's, whichever repository or
+ * worktree `refFrom` finds; those linking a session act on a tab there (`ownedTab`).
  */
 export function trackedVerbs(kind: TrackedKind, deps: ControlDeps, refFrom: RefFrom, ownedTab: OwnedTab) {
   const { noun, host, verbs } = WORDS[kind];
@@ -253,7 +251,7 @@ export function trackedVerbs(kind: TrackedKind, deps: ControlDeps, refFrom: RefF
       const state = args.state === undefined ? undefined : oneOf(args, "state", "state", ISSUE_STATES);
       const change: TrackedChange = {
         ...(title === undefined ? {} : { title }),
-        // Empty is a text too: it empties its own.
+        // Empty is a text too: it empties the description.
         ...(typeof args.description === "string" ? { description: args.description } : {}),
         ...(state === undefined ? {} : { state }),
       };

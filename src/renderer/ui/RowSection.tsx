@@ -16,7 +16,7 @@ export function withId<T>(row: T): Row<T> {
   return { ...row, id: `row-${nextRowId}` };
 }
 
-/** The two things every section does to one of its rows, by the id `withId` gave it. */
+/** By the id `withId` gave the row. */
 export function patched<T extends { id: string }>(rows: T[], id: string, change: Partial<T>): T[] {
   return rows.map((entry) => (entry.id === id ? { ...entry, ...change } : entry));
 }
@@ -25,17 +25,17 @@ export function without<T extends { id: string }>(rows: T[], id: string): T[] {
   return rows.filter((entry) => entry.id !== id);
 }
 
-/** The rows, or a `blank` one where there are none: a section whose rows are typed always shows
- *  one to type into, on opening and once the last is removed, never a line saying there are none.
- *  A blank row saves as no row (each section's Save drops it). */
+/** The rows, or a `blank` one where there are none: a section whose rows are typed always shows one
+ *  to type into, never a line saying there are none. A blank row saves as no row (each section's
+ *  Save drops it). */
 export function atLeastOne<T>(rows: Row<T>[], blank: T): Row<T>[] {
   return rows.length === 0 ? [withId(blank)] : rows;
 }
 
 /**
  * What a section of typed rows adds and removes, named by `noun` ("+ Add port", "Remove port"):
- * `add` for `RowSection`, `remove(id)` spread onto each `EditRow`. A removed last row leaves `blank`
- * in its place (`atLeastOne`), the row "+ Add" makes too. `change` edits the rows.
+ * `add` for `RowSection`, `remove(id)` spread onto each `EditRow`. A removed last row leaves
+ * `blank` in its place (`atLeastOne`). `change` edits the rows.
  */
 export function typedRows<T>(
   noun: string,
@@ -48,20 +48,19 @@ export function typedRows<T>(
   };
 }
 
-/** What a section that can be reordered (`RowSection`'s `reorder`) hands each row to spread onto it:
- *  the row's drag handlers and its drag classes (drag-reorder.ts). */
+/** What a reorderable section (`RowSection`'s `reorder`) hands each row to spread onto it: its drag
+ *  handlers and drag classes (drag-reorder.ts). */
 export interface RowReorder {
   props: HTMLAttributes<HTMLElement> & { draggable: true };
   classes: string[];
 }
 
 /**
- * A section's row: its fields, then the mark saying what is wrong with it, then the row's own
- * `action` (a button beside the mark, such as an MCP server's sign-in), then its remove button —
- * none for a row that is asked for rather than kept (EnvDialog). The mark takes its room from the
- * field before it (styles.css), so nothing else in the row moves. A row of a reorderable section
- * (`reorder`) leads with a grip and is dragged whole; one switched off (`off`) is dimmed, but for
- * its buttons, which still switch it on.
+ * A section's row: its fields, the mark saying what is wrong with it, its own `action` (e.g. an
+ * MCP server's sign-in), then its remove button — none for a row that is asked for rather than
+ * kept (EnvDialog). The mark takes its room from the field before it (styles.css), so nothing else
+ * in the row moves. A row of a reorderable section (`reorder`) leads with a grip and is dragged
+ * whole; one switched off (`off`) is dimmed, but for its buttons, which still switch it on.
  */
 export function EditRow({
   mark,
@@ -96,8 +95,8 @@ export function EditRow({
   );
 }
 
-/** A row's text field: taking the row's free room, a fixed width (`fixed`), or a port's (`port`,
- *  digits on a touch keyboard). */
+/** A row's text field: taking the row's free room (`fill`), a fixed width (`fixed`), or a port's
+ *  (`port`, digits on a touch keyboard). */
 export function RowInput({
   width = "fill",
   placeholder,
@@ -118,7 +117,7 @@ export function RowInput({
   const textMenu = useTextContextMenu(onChange ?? (() => {}));
   return (
     <>
-      {/* The class names are built from `width`, so a search for `row-fill-input` or `row-fixed-input` finds no use: they are not unused. */}
+      {/* The class names are built from `width`: `row-fill-input` and `row-fixed-input` are used, though a search finds no use. */}
       <input
         className={width === "port" ? "sbx-port-input" : `row-${width}-input`}
         type="text"
@@ -148,7 +147,7 @@ export function SecretInput({
   value,
   onChange,
 }: {
-  /** Taking the row's free room (`fill`), or a fixed width. */
+  /** As `RowInput`'s. */
   width?: "fill" | "fixed";
   stored: boolean;
   storedTitle?: string;
@@ -202,9 +201,8 @@ export function firstMark(marks: Iterable<string | undefined>): string | undefin
 
 /**
  * The box a section's rows sit in: its label with what adds one on its right — nothing for rows that
- * come from elsewhere — and the rows. A section has rows to type into or none (`atLeastOne`); only one
- * whose rows a picker adds says when there are none. With `reorder`, its rows are dragged into
- * another order: `renderRow` hands each to its `EditRow`.
+ * come from elsewhere — and the rows. With `reorder`, its rows are dragged into another order:
+ * `renderRow` hands each to its `EditRow`.
  */
 export function RowSection<T extends { id: string }>({
   label,
@@ -217,11 +215,10 @@ export function RowSection<T extends { id: string }>({
 }: {
   label: string;
   /** Said where there are no rows, for a section a picker adds them to (the SBX paths); left out
-   *  where a blank row stands in for none (`atLeastOne`), or rows always are. */
+   *  where a blank row stands in for none (`atLeastOne`), or there always are rows. */
   empty?: string;
   rows: T[];
   renderRow: (row: T, reorder: RowReorder | undefined) => ReactNode;
-  /** Said under the rows. */
   hint?: string;
   add?: ReactNode;
   /** The section's own drag type (drag-reorder.ts) and the move of the row at `from` to the

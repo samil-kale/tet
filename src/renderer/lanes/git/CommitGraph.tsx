@@ -13,9 +13,9 @@ import { STATUS_LETTER } from "./ChangesList";
 import { graphRefColors, layoutGraph, nodeLane, type GraphColor, type GraphRow } from "./graph-layout";
 
 /*
- * The lanes are drawn as VS Code's graph draws them (`renderSCMHistoryItemGraph`), in its geometry
- * at the height of every row of one line (`--list-row-height` in styles.css): a lane is as wide
- * as half a row is high, so an arc from one lane to the next is a quarter circle.
+ * The lanes are drawn as VS Code's graph draws them (`renderSCMHistoryItemGraph`), at the height
+ * of every row of one line (`--list-row-height` in styles.css): a lane is as wide as half a row is
+ * high, so an arc from one lane to the next is a quarter circle.
  */
 const ROW_HEIGHT = 26;
 const LANE_WIDTH = ROW_HEIGHT / 2;
@@ -58,7 +58,7 @@ function Circle({ lane, radius, strokeWidth, color }: { lane: number; radius: nu
   return <circle cx={laneX(lane)} cy={ROW_HEIGHT / 2} r={radius} strokeWidth={strokeWidth} fill={color && colorOf(color)} />;
 }
 
-/** The width of a row's drawing: every lane it has either side, and one more of margin. */
+/** Every lane the row has either side, and one more of margin. */
 const widthOf = ({ input, output }: GraphRow): number => LANE_WIDTH * (Math.max(input.length, output.length, 1) + 1);
 
 /** A commit's row: the lanes passing, ending and starting at its node, then the node. `expanded`
@@ -179,7 +179,7 @@ function LanesBeside({ row }: { row: GraphRow }) {
   );
 }
 
-/** One line of the list, each a row of the same height: a commit, or a file of the open commit. */
+/** One line of the list, all of the same height: a commit, or a file of the open commit. */
 type GraphLine =
   | { kind: "commit"; commit: GraphCommit; row: GraphRow | undefined }
   | { kind: "file"; commit: GraphCommit; row: GraphRow | undefined; file: FileChange };
@@ -240,8 +240,7 @@ const FileLine = memo(function FileLine({ commit, row, file, openFile }: FileLin
 /**
  * The Graph section's commits, newest first, laid out and drawn as VS Code's graph is, under the
  * field searching them. A commit opens to the files it changed, and a file to its diff against the
- * commit's first parent. The log is read by `useCommitGraph`, which the section's header and bar
- * belong to.
+ * commit's first parent. The log is read by `useCommitGraph`.
  */
 export function CommitGraph({
   resolved,

@@ -5,8 +5,7 @@ import { setSeen } from "../../editor/tracked/tracked-seen";
 import { subscribeAccounts } from "../../git/ProviderAccount";
 import { useTrackedList, type TrackedList, type TrackedListSource } from "../../editor/tracked/use-tracked-list";
 
-/** The Issues section's list, from the project's tracker: read again once tet.json, an account or an
- *  issue through its tab changes. */
+/** Read again once tet.json, an account or an issue through its tab changes. */
 const ISSUES: TrackedListSource<IssueFilter, Issue, TrackedLatest, IssueListResult> = {
   list: (projectId, filter, limit, after) => window.tet.issues.list(projectId, filter, limit, after),
   latest: (projectId, filter) => window.tet.issues.latest(projectId, filter),
@@ -32,7 +31,6 @@ const ISSUES: TrackedListSource<IssueFilter, Issue, TrackedLatest, IssueListResu
   },
 };
 
-/** The project's issues under `filter` whose titles hold `text` (`useTrackedList`). */
 export function useIssues(projectId: string, filter: IssueFilter, text: string, shown: boolean): TrackedList<Issue, IssueListResult> {
   return useTrackedList(ISSUES, projectId, filter, text, shown);
 }

@@ -5,9 +5,8 @@ import { setSeen } from "../../editor/tracked/tracked-seen";
 import { subscribeAccounts } from "../../git/ProviderAccount";
 import { useTrackedList, type TrackedList, type TrackedListSource } from "../../editor/tracked/use-tracked-list";
 
-/** The change requests section's list, from the repository's own remote: read again once an account
- *  or a change request through its tab changes, or the host says the list or its checks changed (a
- *  check that ends changes no `updatedAt`). */
+/** Read again once an account or a change request through its tab changes, or the host says the
+ *  list or its checks changed (a check that ends changes no `updatedAt`). */
 const CHANGE_REQUESTS: TrackedListSource<ChangeRequestFilter, ChangeRequestRow, ChangeRequestsLatest, ChangeRequestListResult> = {
   list: (projectId, filter, limit, after) => window.tet.changeRequests.list(projectId, filter, limit, after),
   latest: (projectId, filter) => window.tet.changeRequests.latest(projectId, filter),
@@ -28,7 +27,6 @@ const CHANGE_REQUESTS: TrackedListSource<ChangeRequestFilter, ChangeRequestRow, 
   },
 };
 
-/** The project's change requests under `filter` whose titles hold `text` (`useTrackedList`). */
 export function useChangeRequests(
   projectId: string,
   filter: ChangeRequestFilter,

@@ -81,8 +81,8 @@ export const ISSUE_QUERY = `query(${ISSUE_VARIABLES}) {
   }
 }`;
 
-/** The issue fields an organization defines, by the type each is; a select's options only where a
- *  list is made of them. */
+/** The issue fields an organization defines, by type; a select's options only where a list is made
+ *  of them. */
 export function fieldDefinitions(withOptions: boolean): string {
   const options = withOptions ? " options { id name }" : "";
   return `__typename
@@ -132,8 +132,7 @@ export const TIMELINE_QUERY = `query(${ISSUE_VARIABLES}, $cursor: String) {
   }
 }`;
 
-/** A pull request as a row reads it: an issue's, its draft state, where its branch is, and how its head
- *  commit's checks stand. */
+/** A pull request as a row reads it. */
 export const PULL_REQUEST_ROW = `${ISSUE_ROW} isDraft headRepository { nameWithOwner }
   head: commits(last: 1) { nodes { commit { oid statusCheckRollup { state } } } }`;
 
@@ -226,7 +225,7 @@ export const PULL_REQUEST_TIMELINE_QUERY = `query(${ISSUE_VARIABLES}, $cursor: S
   }
 }`;
 
-/** A filter's text in the words of GitHub's search: each word quoted, so none is read as a qualifier. */
+/** A filter's text for GitHub's search: each word quoted, so none is read as a qualifier. */
 export function titleTerms(text: string | undefined): string[] {
   const words = (text ?? "")
     .replaceAll('"', "")
@@ -235,8 +234,8 @@ export function titleTerms(text: string | undefined): string[] {
   return words.length === 0 ? [] : ["in:title", ...words.map((word) => `"${word}"`)];
 }
 
-/** A filter in the words of GitHub's search, after the qualifiers of what it lists, newest first by
- *  `sort`; its labels are all required. */
+/** A filter for GitHub's search, after the qualifiers of what it lists, newest first by `sort`; its
+ *  labels are all required. */
 export function searchOf(
   path: string,
   qualifiers: string[],
@@ -260,7 +259,6 @@ export const PULL_REQUEST_STATE_TERMS: Record<ChangeRequestState, string[]> = {
   closed: ["is:closed", "is:unmerged"],
 };
 
-/** A change request filter in the words of GitHub's search (`searchOf`). */
 export function pullRequestSearch(path: string, filter: ChangeRequestFilter, sort: "created" | "updated"): string {
   const qualifiers = [
     "is:pr",
@@ -270,8 +268,7 @@ export function pullRequestSearch(path: string, filter: ChangeRequestFilter, sor
   return searchOf(path, qualifiers, filter, sort);
 }
 
-/** An issue filter in the words of GitHub's search (`searchOf`). Taken only for a filter with text: the
- *  search's index follows a change late, `issues` at once. */
+/** Taken only for a filter with text: the search's index follows a change late, `issues` at once. */
 export function issueSearch(path: string, filter: IssueFilter, sort: "created" | "updated"): string {
   return searchOf(path, ["is:issue", ...(filter.state ? [`is:${filter.state}`] : [])], filter, sort);
 }

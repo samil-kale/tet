@@ -7,10 +7,9 @@ import { SEPARATOR, type ContextMenuEntry } from "../ui/ContextMenu";
 import { isMarkdown } from "./diff-highlight";
 import { previewWithheldAt } from "./editor-views";
 
-/** What a file's menu offers after its own "Open", in the Explorer and the changes list alike:
- *  the Markdown preview through `open`, then the external editor. `enabled` is false where the
- *  menu covers several files; `diff` says whether `open` shows the file against HEAD, which
- *  withholds the preview (`previewWithheldAt`). */
+/** What a file's menu offers after its own "Open", in the Explorer and the changes list alike.
+ *  `enabled` is false where the menu covers several files; `diff` says whether `open` shows the
+ *  file against HEAD, which withholds the preview (`previewWithheldAt`). */
 export function openEntries(
   ref: ProjectRef,
   path: string,

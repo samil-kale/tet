@@ -4,9 +4,8 @@ import type { SbxAccess, SbxSkillsSettings, SbxLocalSave, SbxStoredLocal } from 
 import { isRecord, logFailure, readJson, writeJson } from "../util/json-file";
 import { seal, unseal } from "../util/sealed";
 
-/** What the file holds per project id: the Environment's values by env name, encrypted by the OS and
- *  base64-wrapped, the skills unless it is all off (EMPTY_SBX_SKILLS), and the host whose account is
- *  passed on. */
+/** Per project id: the Environment's values by env name, encrypted by the OS and base64-wrapped, the
+ *  skills unless all off (EMPTY_SBX_SKILLS), and the host whose account is passed on. */
 interface StoredSbxLocal {
   environment: Record<string, string>;
   skills?: SbxSkillsSettings;
@@ -43,7 +42,6 @@ function isEmptySkills(skills: SbxSkillsSettings): boolean {
   return JSON.stringify(skills) === JSON.stringify(EMPTY_SBX_SKILLS);
 }
 
-/** A project's entry as read. */
 function toLocal(project: Record<string, unknown>): StoredSbxLocal {
   const local: StoredSbxLocal = {
     environment: stringsOf(project.environment),
@@ -59,9 +57,9 @@ function toLocal(project: Record<string, unknown>): StoredSbxLocal {
 }
 
 /**
- * The values of the SBX Settings' Environment, which tet.json never holds (its rows are only names),
- * its Skills, which names this machine's folders, and the host whose account the sandboxes get: an
- * account is the user's to pass on, and tet.json a sandbox's to write. A value leaves this class only
+ * What of the SBX Settings tet.json never holds: the Environment's values (its rows are only names),
+ * the Skills, which name this machine's folders, and the host whose account the sandboxes get, as an
+ * account is the user's to pass on and tet.json a sandbox's to write. A value leaves this class only
  * decrypted into a sandboxed tab's `sbx run` (sbx.ts's sandboxEnv); the renderer never sees one.
  */
 export class SbxLocalStore {
@@ -73,8 +71,8 @@ export class SbxLocalStore {
     this.load();
   }
 
-  /** The env names holding a value for the project that can still be decrypted — the ones a spawn
-   *  applies, so the dialog asks again for the others. */
+  /** Only the env names whose value can still be decrypted, so the dialog asks again for the
+   *  others. */
   async stored(projectId: string): Promise<SbxStoredLocal> {
     return {
       environment: [...(await this.environmentValues(projectId)).keys()],
@@ -83,20 +81,20 @@ export class SbxLocalStore {
     };
   }
 
-  /** What a sandboxed tab of the project mounts of this machine's skills (sbx.ts's prepareSbxRun). */
+  /** What a sandboxed tab mounts of this machine's skills (sbx.ts's prepareSbxRun). */
   skills(projectId: string): SbxSkillsSettings {
     return structuredClone(this.projects[projectId]?.skills ?? EMPTY_SBX_SKILLS);
   }
 
-  /** The host whose account a sandboxed tab of the project gets (SbxStoredLocal.accountHost). */
+  /** The host whose account a sandboxed tab gets (SbxStoredLocal.accountHost). */
   accountHost(projectId: string): string | undefined {
     return this.projects[projectId]?.accountHost;
   }
 
   /**
    * Keeps what the dialog's rows hold: a typed value, else the stored one of the name the row was
-   * opened under (`from`), so it follows a rename; a removed row's goes. And the skills and the
-   * account's host as given. Throws before changing anything when the OS offers no encryption (`seal`).
+   * opened under (`from`), so it follows a rename; a removed row's goes. Throws before changing
+   * anything when the OS offers no encryption (`seal`).
    */
   async update(projectId: string, local: SbxLocalSave): Promise<void> {
     const current = this.projects[projectId] ?? emptyLocal();
@@ -121,7 +119,7 @@ export class SbxLocalStore {
     this.setProject(projectId, next);
   }
 
-  /** The decrypted values by env name; one that cannot be decrypted is left out. */
+  /** By env name; one that cannot be decrypted is left out. */
   async environmentValues(projectId: string): Promise<Map<string, string>> {
     const values = new Map<string, string>();
     for (const [env, encrypted] of Object.entries(this.projects[projectId]?.environment ?? {})) {
@@ -134,13 +132,13 @@ export class SbxLocalStore {
   }
 
   /** A removed project's values: its sandboxes' names (sbx.ts's sandboxName) never come back. Left
-   *  behind, they are only unused, so a failure is logged: the removal is not undone for it. */
+   *  behind they are only unused, so a failure is just logged. */
   forgetProject(projectId: string): void {
     logFailure("forget the project's SBX settings", () => this.setProject(projectId, emptyLocal()));
   }
 
-  /** The project's values as stored, still encrypted — for `restore` when a Save fails
-   *  (sbx-settings.ts's saveProjectSbx). */
+  /** The project's values as stored, for `restore` when a Save fails (sbx-settings.ts's
+   *  saveProjectSbx). */
   encrypted(projectId: string): StoredSbxLocal {
     return structuredClone(this.projects[projectId] ?? emptyLocal());
   }

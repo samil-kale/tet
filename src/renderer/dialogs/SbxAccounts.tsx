@@ -25,9 +25,8 @@ export function toAccountEdits(rows: AccountRow[]): SbxAccountEdit[] {
   return rows.map((row) => ({ id: row.account, user: row.user, token: row.token }));
 }
 
-/** Each row's mark by id: what SbxAccountStore.update would drop — a row with a user or a token
- *  but not both, or a second row of one user, whose token the first would lose. A blank row is no
- *  row and has none. */
+/** Each row's mark by id: what SbxAccountStore.update would drop, a row with a user or a token but
+ *  not both, or a second row of one user, whose token the first would lose. A blank row has none. */
 export function accountMarks(rows: AccountRow[]): Map<string, string> {
   const marks = new Map<string, string>();
   const users = new Set<string>();
@@ -52,9 +51,9 @@ export function accountMarks(rows: AccountRow[]): Map<string, string> {
 interface SbxAccountsProps {
   rows: AccountRow[];
   setRows: Dispatch<SetStateAction<AccountRow[]>>;
-  /** `accountMarks` of the rows, which the dialog's Save waits for as well. */
+  /** `accountMarks` of the rows, which the dialog's Save waits for too. */
   marks: ReadonlyMap<string, string>;
-  /** Signed in to Docker; `signedInUser` whom sbx names, however signed in. */
+  /** `signedInUser`: whom sbx names, however signed in to Docker. */
   signedIn: boolean;
   signedInUser?: string;
   /** A sign-in, sign-out or check runs: nothing else may start. */
@@ -65,9 +64,9 @@ interface SbxAccountsProps {
 }
 
 /**
- * The General tab's Docker account: who is signed in, and the access tokens kept for every project
- * — sbx has one sign-in per machine. A row's sign-in runs at once and keeps that row; adding or
- * removing one is an edit like any other, written on Save.
+ * The General tab's Docker account: who is signed in, and the access tokens kept for every
+ * project, as sbx has one sign-in per machine. A row's sign-in runs at once and keeps that row;
+ * adding or removing one is written on Save.
  */
 export function SbxAccounts({
   rows,

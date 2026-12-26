@@ -6,7 +6,6 @@ const FETCH_IMAGE_TIMEOUT_MS = 15_000;
 /** As many hops as a badge service needs; past that it is a loop, not a move. */
 const MAX_IMAGE_REDIRECTS = 5;
 
-/** What `requestUnfollowed` takes. */
 interface UnfollowedInit {
   signal: AbortSignal;
   headers?: Record<string, string>;
@@ -52,10 +51,10 @@ export function requestUnfollowed(url: string, init: UnfollowedInit): Promise<Re
 }
 
 /**
- * Fetches `url` with every hop checked to be https, the whole chain and its body under one timeout.
- * Undefined as soon as a hop is not https, names no location, or the chain runs long — a README's
- * image must not become a request to another scheme or to a host behind the machine. `headers`, a
- * token's, go with the first hop alone: where it redirects to has no business with them.
+ * Fetches `url` with every hop checked to be https, the whole chain and its body under one
+ * timeout. Undefined as soon as a hop is not https, names no location, or the chain runs long: a
+ * README's image must not become a request to another scheme or to a host behind the machine.
+ * `headers`, a token's, go with the first hop alone.
  */
 export async function fetchHttpsImage(
   url: string,
@@ -64,7 +63,7 @@ export async function fetchHttpsImage(
   timeoutMs = FETCH_IMAGE_TIMEOUT_MS,
 ): Promise<Response | undefined> {
   const signal = AbortSignal.timeout(timeoutMs);
-  // A relative location resolves against the hop that sent it; undefined where it is no URL at all.
+  // A relative location resolves against the hop that sent it; undefined where it is no URL.
   const resolve = (value: string, base?: string): string | undefined => {
     const resolved = URL.parse(value, base);
     // A `javascript:` or `data:` location resolves to itself and is refused here, like `http:`.
@@ -86,7 +85,7 @@ export async function fetchHttpsImage(
   return undefined;
 }
 
-/** What a response without a type of its own says, as storage that was never told one answers. */
+/** What a response without a type of its own says. */
 const UNLABELED_TYPES = new Set(["", "application/octet-stream", "binary/octet-stream"]);
 
 /** The types a browser's `<img>` tells by a file's first bytes, in hex. */
@@ -112,7 +111,7 @@ export async function imageDataUrl(response: Response, maxBytes: number): Promis
   return image && `data:${image.type};base64,${image.bytes.toString("base64")}`;
 }
 
-/** A response's image, its type and its bytes, as `imageDataUrl` reads it; null where that is. */
+/** A response's image, its type and its bytes; null where `imageDataUrl` is. */
 export async function imageOf(response: Response, maxBytes: number): Promise<{ type: string; bytes: Buffer } | null> {
   const stated = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ?? "";
   if (!response.ok || !(stated.startsWith("image/") || UNLABELED_TYPES.has(stated)) || !response.body) {
@@ -120,7 +119,7 @@ export async function imageOf(response: Response, maxBytes: number): Promise<{ t
     return null;
   }
   // Read in chunks against the cap: a response without a content-length would otherwise be held
-  // whole before it could be measured. Leaving the loop cancels the rest.
+  // whole before it is measured. Leaving the loop cancels the rest.
   const chunks: Uint8Array[] = [];
   let size = 0;
   for await (const chunk of response.body) {

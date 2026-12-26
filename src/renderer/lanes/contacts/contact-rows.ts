@@ -1,7 +1,7 @@
 import { addressWords, CHANNELS, contactName, reaches, type Channel, type Contact } from "../../../shared/types/contacts";
 import { lastMessageWhen, shownName, type ContactShownBy } from "../../editor/contact/contact-words";
 
-/** What the Contacts lane lists: the project's contacts, or the others, to assign and merge them. */
+/** The project's contacts, or the others, to assign and merge them. */
 export type ContactListView = "contacts" | "others";
 
 export const CONTACT_LIST_VIEWS: readonly ContactListView[] = ["contacts", "others"];
@@ -9,7 +9,6 @@ export const CONTACT_LIST_VIEWS: readonly ContactListView[] = ["contacts", "othe
 /** The channels by the names the Channel filter lists. */
 export const CHANNEL_NAMES = { WhatsApp: "whatsapp", Email: "mail" } as const satisfies Record<string, Channel>;
 
-/** A contact as its row shows it. */
 export interface ContactRow {
   contact: Contact;
   name: string;
@@ -38,9 +37,9 @@ function matches(contact: Contact, words: readonly string[]): boolean {
 }
 
 /**
- * The rows of the Contacts lane, in the order of `contacts`: the active project's
- * contacts, or those not in it, of `channel` alone where one is picked; those the filter's words match. Each
- * named as `shownBy` says, its tooltip giving its name and company both.
+ * The rows of the Contacts lane, in the order of `contacts`: the active project's contacts, or those
+ * not in it, of `channel` alone where one is picked, that match the filter's words. Each named as
+ * `shownBy` says, its tooltip giving its name and company both.
  */
 export function contactRows(
   contacts: readonly Contact[],
@@ -85,7 +84,6 @@ export function contactIdOf(row: ContactRow): number {
   return row.contact.id;
 }
 
-/** The contact's projects with the active one added or taken off. */
 export function withProject(contact: Contact, projectId: string, assigned: boolean): string[] {
   const rest = contact.projects.filter((id) => id !== projectId);
   return assigned ? [...rest, projectId] : rest;

@@ -3,8 +3,7 @@ import { type GitProviderAccount, allNodes, type GraphqlPage } from "../provider
 import { sender } from "./api";
 
 export const githubAccount: GitProviderAccount = {
-  /** The names most tools take, gh among them: for github.com its token, for GitHub Enterprise the
-   *  token and which host it is. */
+  /** The names most tools take, gh among them. */
   tokenEnv: (host, token): Record<string, string> =>
     host === "github.com" ? { GITHUB_TOKEN: token } : { GITHUB_ENTERPRISE_TOKEN: token, GH_HOST: host },
 

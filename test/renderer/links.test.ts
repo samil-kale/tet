@@ -14,7 +14,7 @@ interface FakeRow {
   wrapped?: boolean;
 }
 
-/** A cell the fake rows fill, as xterm fills the one it is handed. */
+/** Filled by the fake rows, as xterm fills the one it is handed. */
 class FakeCell implements LinkCell {
   chars = "";
   width = 1;
@@ -60,7 +60,6 @@ function linksAt(provider: ILinkProvider, row: number): ILink[] {
   return found;
 }
 
-/** The texts the file provider finds on the one row of `text`. */
 function fileLinksIn(text: string): string[] {
   return linksAt(
     createFileLinkProvider(fakeTerminal([{ text }]), () => undefined),

@@ -34,9 +34,8 @@ import { onDisk, relativeInside } from "../util/path-inside";
  * copy here.
  *
  * Never anything a sandbox must not see (settings, tokens, SBX settings): an organization governing
- * sbx allows the whole folder with one rule (sbx-status.ts's readSbxBlockers). `archive.json` and the
- * seen and session files of issues and change requests are its files, session ids and issue and
- * change request numbers with timestamps alone.
+ * sbx allows the whole folder with one rule (sbx-status.ts's readSbxBlockers). Its JSON
+ * files hold session ids and issue, change request or contact ids with timestamps alone.
  */
 export function projectsDir(dataRoot: string): string {
   return path.join(dataRoot, "projects");
@@ -46,59 +45,55 @@ export function projectDir(dataRoot: string, projectId: string): string {
   return path.join(projectsDir(dataRoot), projectId);
 }
 
-/** The project's archived session ids (archive.ts). */
+/** archive.ts's. */
 export function archiveFile(dataRoot: string, projectId: string): string {
   return path.join(projectDir(dataRoot, projectId), "archive.json");
 }
 
-/** What the tabs of each kind showed is kept in. */
 const SEEN_FILE_NAMES: Record<TrackedKind, string> = {
   issue: "issues-seen.json",
   "change-request": "change-requests-seen.json",
 };
 
-/** The sessions linked to those of each kind are kept in. */
 const SESSION_FILE_NAMES: Record<LinkKind, string> = {
   issue: "issue-sessions.json",
   "change-request": "change-request-sessions.json",
   contact: "contact-sessions.json",
 };
 
-/** The project's issues or change requests as their tabs last showed them (tracked-seen.ts). */
+/** tracked-seen.ts's. */
 export function seenFile(dataRoot: string, projectId: string, kind: TrackedKind): string {
   return path.join(projectDir(dataRoot, projectId), SEEN_FILE_NAMES[kind]);
 }
 
-/** The session linked to each of the project's issues, change requests or contacts (session-links.ts). */
+/** session-links.ts's. */
 export function sessionLinksFile(dataRoot: string, projectId: string, kind: LinkKind): string {
   return path.join(projectDir(dataRoot, projectId), SESSION_FILE_NAMES[kind]);
 }
 
-/** Where the project's host tabs keep pasted or dropped content without a path; its sandboxed tabs
- *  keep theirs in their agent's folder (sandboxDropsDir). */
+/** For the project's host tabs; a sandboxed tab's lie in its agent's folder (sandboxDropsDir). */
 export function dropsDir(dataRoot: string, projectId: string): string {
   return path.join(projectDir(dataRoot, projectId), "drops");
 }
 
-/** What the project's files call the repository or a worktree: "repository", or a worktree's key
- *  (8 hex digits, never that). Its sandbox folder, and its entries in archive.json and the
+/** What the project's files call the repository or a worktree: "repository", or a worktree's key (8
+ *  hex digits, never that). Names its sandbox folder and its entries in archive.json and the
  *  session files. */
 export function entryKeyOf(ref: ProjectRef): string {
   return ref.worktree ?? "repository";
 }
 
-/** The repository or worktree `entryKeyOf` names. */
+/** The reverse of `entryKeyOf`. */
 export function refOfEntryKey(projectId: string, key: string): ProjectRef {
   return projectRef(projectId, key === "repository" ? undefined : key);
 }
 
-/** The repository's or a worktree's sandbox folders, one per agent: `sandboxes/repository/` or
- *  `sandboxes/<key>/`. */
+/** One folder per agent in it. */
 function sandboxesDir(dataRoot: string, ref: ProjectRef): string {
   return path.join(projectDir(dataRoot, ref.projectId), "sandboxes", entryKeyOf(ref));
 }
 
-/** The git worktree TET made under `key`, in on-disk spelling like the paths git reports. */
+/** In on-disk spelling, like the paths git reports. */
 export function worktreeDir(dataRoot: string, projectId: string, key: string): string {
   return path.join(projectsDirOnDisk(dataRoot), projectId, "worktrees", key);
 }
@@ -119,26 +114,24 @@ export function sandboxDir(dataRoot: string, ref: ProjectRef, agentId: AgentId):
   return path.join(sandboxesDir(dataRoot, ref), agentId);
 }
 
-/** The host side of an agent's session mounts (AgentSandbox.sessions): inside its sandbox folder
- *  (sandboxDir), which sbx-mounts.ts mounts whole. */
+/** The host side of an agent's session mounts (AgentSandbox.sessions), inside its sandbox folder,
+ *  which sbx-mounts.ts mounts whole. */
 export function sandboxSessionDir(agentDir: string): string {
   return path.join(agentDir, "sessions");
 }
 
-/** Where a sandboxed tab finds another agent's session it takes over, copied into the same
- *  mounted folder: that agent's own store is out of the sandbox's sight. */
+/** Where a sandboxed tab finds another agent's session it takes over, copied into the mounted
+ *  folder: that agent's own store is out of the sandbox's sight. */
 export function sandboxHandoverDir(agentDir: string, from: string, sessionId: string): string {
   return path.join(agentDir, "handovers", `${from}-${sessionId}`);
 }
 
-/** Where a sandboxed tab's pasted or dropped content without a path is written, in the same mounted
- *  folder; a host tab's goes to dropsDir. */
+/** For a sandboxed tab, in the mounted folder; a host tab's goes to dropsDir. */
 export function sandboxDropsDir(agentDir: string): string {
   return path.join(agentDir, "drops");
 }
 
-/** Every agent folder (sandboxDir) the project's sandboxes have, the repository's and its
- *  worktrees'. */
+/** Every agent folder (sandboxDir) of the project's sandboxes, the repository's and its worktrees'. */
 export function sandboxDirsOf(dataRoot: string, projectId: string): string[] {
   const folders = (dir: string): string[] => {
     try {
@@ -153,7 +146,7 @@ export function sandboxDirsOf(dataRoot: string, projectId: string): string[] {
   return folders(path.join(projectDir(dataRoot, projectId), "sandboxes")).flatMap(folders);
 }
 
-/** A key no worktree of the project has: 8 hex digits, short enough for a path and a sandbox name. */
+/** Unused in the project: 8 hex digits, short enough for a path and a sandbox name. */
 export function newWorktreeKey(dataRoot: string, projectId: string): string {
   for (;;) {
     const key = crypto.randomBytes(4).toString("hex");
@@ -176,16 +169,16 @@ export function ownedWorktreeKeys(dataRoot: string, projectId: string): string[]
 }
 
 /**
- * The key of a worktree TET made for the project, from its path as git reports it; undefined for any
- * other. A path comparison alone: `Repository.emit` asks it on every refresh.
+ * The key of a worktree TET made for the project, from its path as git reports it; undefined for
+ * any other. A path comparison alone: `Repository.emit` asks it on every refresh.
  */
 export function worktreeKeyOf(dataRoot: string, projectId: string, worktreePath: string): string | undefined {
   const inside = relativeInside(path.join(projectsDirOnDisk(dataRoot), projectId, "worktrees"), worktreePath);
   return inside && !inside.includes(path.sep) ? inside : undefined;
 }
 
-/** `projectsDir` in on-disk spelling per data folder: created and resolved once, as worktreeKeyOf
- *  runs on every refresh. */
+/** `projectsDir` in on-disk spelling per data folder: resolved once, as worktreeKeyOf runs on every
+ *  refresh. */
 const projectsOnDisk = new Map<string, string>();
 
 function projectsDirOnDisk(dataRoot: string): string {

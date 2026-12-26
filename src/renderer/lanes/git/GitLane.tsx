@@ -53,7 +53,7 @@ interface GitLaneProps {
   onSendConflicts: (ref: ProjectRef, agentId: AgentId) => void;
 }
 
-/** The git lane: branches, or their commit graph, over the changed files, nothing else. */
+/** The git lane: branches, or their commit graph, over the changed files. */
 export const GitLane = memo(function GitLane({
   resolved,
   state,
@@ -84,7 +84,7 @@ export const GitLane = memo(function GitLane({
   // Named as GitHub Desktop names them: by the remote, not the branch. A local upstream is pulled
   // from, named by its branch, but pushed to the remote like any other.
   const pullFrom = upstreamOf(state, state.head)?.remote ?? (state.upstream && refName(state.upstream));
-  // The button's action, which the checked-out branch's row offers too.
+  // Offered on the checked-out branch's row too.
   const changeRequest = useChangeRequestButton(resolved.ref, state, branch, locked);
   const changeRequestLabel = changeRequestTitle(changeRequest.kind);
 
@@ -165,8 +165,7 @@ export const GitLane = memo(function GitLane({
       </Section>
       <Sash orientation="horizontal" size={treeHeight} min={MIN_AREA_HEIGHT} minOther={MIN_AREA_HEIGHT} onResize={onTreeHeight} />
       {/* The checked changes, ordered by cost — stash takes all, git stashing no single paths
-          safely. A row's own actions are in the context menu, then the view.
-          This section's bar — everything `act` covers. */}
+          safely — then the view. This section's bar — everything `act` covers. */}
       <Section
         title="Local Changes"
         count={state.changes.length}
@@ -213,8 +212,8 @@ export const GitLane = memo(function GitLane({
           </>
         }
       >
-        {/* Keyed by repository or worktree: the checks and expansions are keyed by paths that repeat
-            across them. */}
+        {/* Keyed by repository or worktree: the checks and expansions are keyed by paths that
+            repeat across them. */}
         <ChangesList
           key={resolved.refKey}
           ref={changesRef}

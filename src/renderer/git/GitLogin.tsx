@@ -5,12 +5,11 @@ import { filled, followUpHeldBack, prompt } from "../ui/Dialog";
 import { TextField } from "../ui/Field";
 import { notify } from "../ui/Notices";
 
-/** A login as the question starts: the url's username, which the fields then leave out. */
+/** A login as the question starts, with the url's username. */
 export function emptyLogin(url: string): GitLogin {
   return { username: urlUsername(url), password: "" };
 }
 
-/** Whether a login can be tried yet. */
 export function loginReady(login: GitLogin): boolean {
   return filled(login.username) && login.password !== "";
 }
@@ -30,8 +29,8 @@ interface GitLoginFieldsProps {
 
 /**
  * A git host's username and password, as GitHub Desktop asks for them: whatever the host, and
- * checked by nothing but git itself. The username is left out where the url carries one. Drawn
- * by the login question (`askLogin`) and under the add-repository dialog's clone url alike.
+ * checked by nothing but git itself. The username is left out where the url carries one. Drawn by
+ * `askLogin` and under the add-repository dialog's clone url.
  */
 export function GitLoginFields({ url, value, onChange, error, busy, field }: GitLoginFieldsProps) {
   const fixedUsername = urlUsername(url) !== "";
@@ -62,10 +61,10 @@ export function GitLoginFields({ url, value, onChange, error, busy, field }: Git
 
 /**
  * Asks for the login a command wanted and runs it again with it (`retry`, handing back what
- * refused it): the question stays up until that second try goes through, showing git's words for
- * a login it refused. Cancelled, or not asked since another question is up, the first try's
- * refusal is notified as it would have been — a delete whose remote half wanted the login has
- * gone only here. Resolves once it is done.
+ * refused it): the question stays up until that try goes through, showing git's words for a login
+ * it refused. Cancelled, or not asked since another question is up, the first try's refusal is
+ * notified — a delete whose remote half wanted the login has gone only here. Resolves once it is
+ * done.
  */
 export async function askLogin(url: string, refused: string, retry: (login: GitLogin) => Promise<string | undefined>): Promise<void> {
   if (followUpHeldBack(refused)) {

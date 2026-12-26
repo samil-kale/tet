@@ -1,7 +1,6 @@
 import { isModifierHeld as isHeldOn, platformOf } from "../shared/platform";
 
-/** The platform the window runs on (src/shared/platform.ts), read off `navigator`: the renderer
- *  has no `process`. */
+/** Read off `navigator`: the renderer has no `process`. */
 export const PLATFORM = platformOf(detectPlatform());
 
 export function detectPlatform(
@@ -14,7 +13,7 @@ export function detectPlatform(
   return reported.includes("win") ? "win32" : "linux";
 }
 
-/** The window's platform's modifier held (src/shared/platform.ts's isModifierHeld). */
+/** src/shared/platform.ts's isModifierHeld for the window's platform. */
 export function isModifierHeld(event: { ctrlKey: boolean; metaKey: boolean }): boolean {
   return isHeldOn(event, PLATFORM);
 }

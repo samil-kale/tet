@@ -17,8 +17,8 @@ import { linkedSessions, offeredKinds, sendTrackedToAgent } from "../tracked";
 import { logFailure } from "../util/json-file";
 import type { IpcDeps } from "./deps";
 
-/** An issue's tab and a change request's alike, by kind (tracked.ts's `trackedOps`): by project, each
- *  answering its failure for the caller to notify. */
+/** What an issue's tab and a change request's do alike, by kind (tracked.ts's `trackedOps`): by
+ *  project, each answering its failure for the caller to notify. */
 export function registerTrackedIpc({ trackedDeps, tracked: ops }: Pick<IpcDeps, "trackedDeps" | "tracked">): void {
   const { dataRoot } = trackedDeps;
 

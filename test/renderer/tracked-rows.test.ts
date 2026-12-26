@@ -24,7 +24,7 @@ const row = (number: number, fields: Partial<TrackedRowItem> = {}): TrackedRowIt
   ...fields,
 });
 
-/** Each row as its number, `+` entering, `-` leaving. */
+/** Its number, `+` entering, `-` leaving. */
 const shape = (rows: TrackedRowItem[]): string[] =>
   rows.map(({ item: { number }, entering, leaving }) => `${number}${entering ? "+" : ""}${leaving ? "-" : ""}`);
 

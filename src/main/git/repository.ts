@@ -43,8 +43,7 @@ import { RepositoryWatcher, settle, type RepositoryWatcherCallbacks } from "./re
 import { directoryMissing } from "../util/watch-dir";
 import type { DiscardTargets, NetworkLogin } from "./git";
 
-/** What the renderer asks the graph's reads about is a commit and nothing git could take for an
- *  option. */
+/** A commit, and nothing git could take for an option. */
 const isObjectId = (value: string): boolean => /^[0-9a-f]{4,64}$/i.test(value);
 
 /** The most files a refused commit names, the rest counted: a merge may leave dozens. */
@@ -52,8 +51,8 @@ const MAX_NAMED_CONFLICTS = 5;
 
 /**
  * What the Graph reads, as VS Code's "Auto": HEAD, the current branch's upstream and the default
- * branch. Only refs the state lists: git fails the whole log for one it lacks, as a remote branch
- * deleted since the last fetch.
+ * branch. Only refs the state lists: git fails the whole log for one it lacks, such as a remote
+ * branch deleted since the last fetch.
  */
 function graphRevisions(state: RepositoryState): string[] {
   const listed = (target: CheckoutTarget): boolean =>
@@ -66,15 +65,13 @@ function graphRevisions(state: RepositoryState): string[] {
   return [...new Set(["HEAD", ...targets.map(fullRefName)])];
 }
 
-/** More often than GitHub Desktop's hourly fetch, which it runs for GitHub repositories only: "Update
- *  from" merges what the last fetch brought, whatever the host. */
+/** "Update from" merges what the last fetch brought. */
 const AUTO_FETCH_INTERVAL_MS = 10 * 60_000;
 /** How long the periodic fetch may hold back a click (runAction waits for it). Well past what git
  *  and ssh give a silent connection (git.ts's NETWORK_ENV): this catches a credential helper
  *  waiting on its own. */
 const AUTO_FETCH_TIMEOUT_MS = 2 * 60_000;
 
-/** What a Repository reports, about its own repository or worktree. */
 export interface RepositoryCallbacks extends Pick<RepositoryWatcherCallbacks, "onCommandsChanged" | "onFilesChanged" | "onFileChanged"> {
   onState: (state: RepositoryState) => void;
   onNotice: (severity: NoticeSeverity, message: string) => void;
@@ -82,7 +79,6 @@ export interface RepositoryCallbacks extends Pick<RepositoryWatcherCallbacks, "o
   onMissing: () => void;
 }
 
-/** What a RepositoryManager reports, of every repository and worktree it opened. */
 export interface RepositoryManagerCallbacks {
   onState: (ref: ProjectRef, state: RepositoryState) => void;
   onNotice: (severity: NoticeSeverity, message: string) => void;
@@ -94,7 +90,7 @@ export interface RepositoryManagerCallbacks {
 }
 
 /** The state of one repository or worktree, the single source of truth for the git lane and the
- *  terminals. Refreshed after filesystem changes, so a branch switched in a terminal shows up. */
+ *  terminals. */
 export class Repository {
   private state: RepositoryState = EMPTY_REPOSITORY_STATE;
   private debounceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -112,15 +108,15 @@ export class Repository {
   private autoFetchTimer: ReturnType<typeof setInterval> | undefined;
   /** The periodic fetch underway; an action waits for it rather than being refused. */
   private autoFetching: Promise<void> | undefined;
-  /** Each remote's url, read on open and after `.git/config` changes — not on every refresh. */
+  /** Each remote's url, read on open and after `.git/config` changes. */
   private remoteUrls: Record<string, string> = {};
-  /** `init.defaultBranch`, or "main": the default branch where no remote names one (GitHub Desktop's
-   *  fallback), handed to each read. Read with the urls, on open and after `.git/config` changes. */
+  /** `init.defaultBranch`, or "main": the default branch where no remote names one. Read with the
+   *  urls. */
   private defaultBranchName = "main";
   /** Each branch's `branch.<name>.base` TET recorded, read with the urls. */
   private branchBases: Record<string, string> = {};
   private configStale = false;
-  /** The running `searchFiles`, aborted by the next one: the readers of one overtaken stop where they are. */
+  /** The running `searchFiles`, aborted by the next one. */
   private search?: AbortController;
   /** Checked once on open; if false, nothing is read or watched. */
   private isGit = false;
@@ -128,7 +124,6 @@ export class Repository {
   private disposed = false;
 
   constructor(
-    /** The repository or worktree it reads and runs git in. */
     readonly at: RuntimeRef,
     /** TET's key of a worktree of this repository, by its path (project-dirs.ts's worktreeKeyOf). */
     private readonly worktreeKeyOf: (worktreePath: string) => string | undefined,
@@ -152,12 +147,12 @@ export class Repository {
     });
   }
 
-  /** The files the project's editor tabs show (RepositoryWatcher.watchFiles). */
+  /** RepositoryWatcher.watchFiles. */
   watchFiles(paths: string[]): void {
     this.watcher.watchFiles(paths);
   }
 
-  /** Reports a read error, named by project, only when it changed — not again on every refresh. */
+  /** Reports a read error, named by project, only when it changed. */
   private reportError(next: RepositoryState): void {
     if (next.error && next.error !== this.state.error) {
       this.callbacks.onNotice("error", `${this.at.name()}: ${next.error}`);
@@ -168,7 +163,7 @@ export class Repository {
     return this.state;
   }
 
-  /** Once the first read is in, however it ended: before it `getState` is the empty state. */
+  /** Resolves once the first read is in, however it ended: before it `getState` is the empty state. */
   async started(): Promise<void> {
     await this.starting?.catch(() => undefined);
   }
@@ -184,8 +179,8 @@ export class Repository {
     if (this.disposed || this.reportMissing()) {
       return;
     }
-    // The check and the config at once, each a git start; the state after them, read once with the
-    // remote names and the default branch the config gives.
+    // The check and the config at once, each a git start; the state after them, as it needs the
+    // config's remote names and default branch.
     const [isGit] = await Promise.all([git.isRepository(this.at.path).catch(() => false), this.loadConfig()]);
     this.isGit = isGit;
     if (!this.isGit) {
@@ -204,7 +199,7 @@ export class Repository {
     }
   }
 
-  /** Everything read out of the repository's config rather than per refresh. */
+  /** Everything read out of the repository's config, not per refresh. */
   private async loadConfig(): Promise<void> {
     this.configStale = false;
     const [urls, branchConfig] = await Promise.all([
@@ -216,9 +211,9 @@ export class Repository {
     this.branchBases = branchConfig.branchBases;
   }
 
-  /** The periodic fetch. Silent on failure, or an offline machine gets a notice at every turn.
-   *  It doesn't take the action slot — a click during it waits, in a worktree too — and skips a
-   *  turn while a command runs anywhere in the project. */
+  /** The periodic fetch. Silent on failure, or an offline machine gets a notice at every turn. It
+   *  doesn't take the action slot (a click during it waits, in a worktree too) and skips a turn
+   *  while a command runs anywhere in the project. */
   private async autoFetch(): Promise<void> {
     const running = this.actionRunning || this.siblings().some((sibling) => sibling.actionRunning);
     if (running || this.autoFetching || this.state.remotes.length === 0) {
@@ -248,24 +243,24 @@ export class Repository {
     }));
   }
 
-  /** Refreshes now — *after* any refresh underway, which may have read a tree still changing: a
-   *  commit's `add --all` wakes the watcher while `commit` runs, reporting the staged state. */
+  /** Refreshes now, *after* any refresh underway, which may have read a tree still changing: a
+   *  commit's `add --all` wakes the watcher while `commit` runs. */
   async refresh(): Promise<RepositoryState> {
     // Until the first read is in, `isGit` says nothing yet and a refresh would answer the empty
-    // state. A failed start leaves `isGit` as it was, which the refresh below answers by.
+    // state. A failed start leaves `isGit` as it was.
     await this.starting?.catch(() => undefined);
     while (this.inflight) {
       await this.inflight;
     }
-    // This run covers whatever the watcher was waiting for, pending or scheduled: an action's own
-    // writes wake the watcher, and its timer would read the same state a second time.
+    // This run covers whatever the watcher was waiting for: an action's own writes wake it, and its
+    // timer would read the same state a second time.
     this.refreshPending = false;
     clearTimeout(this.debounceTimer);
     return this.runRefresh();
   }
 
-  /** A refresh for changes the watcher may have missed (the window regained focus), through the
-   *  watcher's schedule: at least REFRESH_MIN_INTERVAL_MS after the last one. */
+  /** A refresh for changes the watcher may have missed (the window regained focus), through its
+   *  schedule: at least REFRESH_MIN_INTERVAL_MS after the last one. */
   refreshSoon(): void {
     if (this.isGit && !this.disposed) {
       this.scheduleRefresh();
@@ -281,24 +276,23 @@ export class Repository {
         await this.loadConfig();
       }
       this.emit(await this.read());
-      // What the views are given, not the bare read: `emit` lays the config over it (the remotes'
-      // urls, each worktree's base and key).
+      // Not the bare read: `emit` lays the config over it (the remotes' urls, each worktree's base
+      // and key).
       return this.state;
     })().finally(() => {
       this.inflight = undefined;
       this.lastRefreshAt = Date.now();
       if (this.refreshPending && !this.disposed) {
         this.refreshPending = false;
-        // Back through the schedule: a direct rerun bypasses the debounce and chains git processes.
+        // Through the schedule: a direct rerun bypasses the debounce and chains git processes.
         this.scheduleRefresh();
       }
     });
     return this.inflight;
   }
 
-  /** The read's state with remotes completed: each url, and a remote without remote-tracking refs
-   *  (`for-each-ref` can't name it, leaving nothing to push to). `origin` first: commands use the
-   *  first remote. */
+  /** The read's state with remotes completed: each url, and a remote without remote-tracking refs,
+   *  which `for-each-ref` can't name. `origin` first: commands use the first remote. */
   private emit(read: RepositoryState): void {
     if (this.disposed || (read.error !== undefined && this.reportMissing())) {
       return;
@@ -351,12 +345,12 @@ export class Repository {
       return action().catch(failure);
     }
     // The periodic fetch holds the lock too, the repository's for its worktrees as well; a click
-    // waits for it rather than fails.
+    // waits for it.
     for (let fetching = this.fetchUnderway(); fetching; fetching = this.fetchUnderway()) {
       await fetching;
     }
-    // Closed meanwhile: dispose() resolved once the fetch ended, and a worktree's folder may now be
-    // being removed — git started in it would fail it on win32 ("Permission denied").
+    // Closed meanwhile: a worktree's folder may now be being removed, and git started in it would
+    // fail that on win32 ("Permission denied").
     if (this.disposed) {
       return { ok: false, error: "The repository was closed" };
     }
@@ -365,7 +359,7 @@ export class Repository {
     }
     this.actionRunning = true;
     try {
-      // A rejection is the git process gone; reported like any failure.
+      // A rejection is the git process gone.
       const running = action().catch(failure);
       this.action = running;
       const result = await running;
@@ -376,7 +370,7 @@ export class Repository {
     }
   }
 
-  /** `runAction` for a command that may stop on conflicts, its refusal then saying where they are:
+  /** `runAction` for a command that may stop on conflicts, its refusal then saying where they are,
    *  read off the state refreshed after it, never git's words. */
   private async conflictingAction<T extends GitActionResult>(action: () => Promise<T>): Promise<T | GitRefused> {
     const result: GitActionResult = await this.runAction(action);
@@ -390,16 +384,16 @@ export class Repository {
     return this.state.changes.some((change) => change.status === "conflicted");
   }
 
-  /** The periodic fetch underway in this project, its own or the repository's. */
+  /** The periodic fetch underway in this project, its own or a sibling's. */
   private fetchUnderway(): Promise<void> | undefined {
     return this.autoFetching ?? this.siblings().find((sibling) => sibling.autoFetching !== undefined)?.autoFetching;
   }
 
   /**
-   * Several commands, and what happens between them, in one hold of the slot: refused up front when
-   * another command runs, never halfway. projects.ts's worktree delete closes the worktree midway,
-   * which must not be for nothing. This repository's commands called from `steps` run in
-   * the hold; a call from anywhere else meanwhile is refused as usual.
+   * Several commands, and what happens between them, in one hold of the slot: refused up front
+   * when another command runs, never halfway, as projects.ts's worktree delete closes the worktree
+   * midway. This repository's commands called from `steps` run in the hold; a call from anywhere
+   * else meanwhile is refused as usual.
    */
   exclusive<T extends GitActionResult>(steps: () => Promise<T>): Promise<T | ActionRefused> {
     return this.runAction(() => this.holding.run(true, steps));
@@ -419,8 +413,8 @@ export class Repository {
     });
   }
 
-  /** Then, as GitHub Desktop does, the remote's HEAD is asked for again and the other branches only
-   *  behind their upstreams are moved up. */
+  /** Then the remote's HEAD is asked for again and the other branches only behind their upstreams
+   *  are moved up. */
   pull(login?: GitLogin): Promise<GitCommandResult> {
     return this.conflictingAction(async () => {
       const remote = headRemote(this.state);
@@ -430,13 +424,12 @@ export class Repository {
     });
   }
 
-  /** Pushes the current branch (`pushBranch`). */
   push(login?: GitLogin): Promise<GitCommandResult> {
     return this.pushBranch(undefined, login);
   }
 
-  /** Pushes a local branch, the current one unless named, to its upstream, or publishes it to
-   *  `branchRemote` when it has none; one not checked out is pushed without a checkout. */
+  /** Pushes a local branch, the current one unless named, checked out or not, to its upstream, or
+   *  publishes it to `branchRemote` when it has none. */
   pushBranch(name: string | undefined, login?: GitLogin): Promise<GitCommandResult> {
     return this.runAction(() => {
       const branch = name ?? this.state.head;
@@ -453,7 +446,7 @@ export class Repository {
   }
 
   /** A command reaching `remote`, with the login typed for it or the one kept for its url
-   *  (GitLoginStore.run); with no remote, or none whose url is known, the command as it is. */
+   *  (GitLoginStore.run); without a remote of a known url, the command as it is. */
   private network(
     remote: string | undefined,
     login: GitLogin | undefined,
@@ -463,7 +456,6 @@ export class Repository {
     return url === undefined ? command() : this.logins.run(this.at.path, url, login, command);
   }
 
-  /** The config is read again by the refresh after, since only this changes a url. */
   setRemoteUrl(remote: string, url: string): Promise<GitCommandResult> {
     return this.configAction(() => git.setRemoteUrl(this.at.path, remote, url));
   }
@@ -477,13 +469,13 @@ export class Repository {
     });
   }
 
-  /** The refresh after reads the config again, which holds the new branch's base. */
+  /** The config holds the new branch's base. */
   createBranch(name: string, startPoint: CheckoutTarget): Promise<GitCommandResult> {
     return this.configAction(() => git.createBranch(this.at.path, name, startPoint));
   }
 
-  /** A new branch at `base`, checked out at `target` (git.ts's worktreeAdd). The refresh after reads
-   *  the config again: this is what records `branch.<name>.base`, and the new row shows it at once. */
+  /** A new branch at `base`, checked out at `target` (git.ts's worktreeAdd), which records
+   *  `branch.<name>.base` in the config. */
   addWorktree(target: string, branch: string, base: CheckoutTarget): Promise<GitCommandResult> {
     return this.configAction(() => git.worktreeAdd(this.at.path, target, branch, base));
   }
@@ -496,15 +488,14 @@ export class Repository {
     return this.runAction(() => git.worktreePrune(this.at.path));
   }
 
-  /** git moves the branch's whole config section with it, `branch.<name>.base` included, so the
-   *  refresh after reads the config again. */
+  /** git moves the branch's whole config section with it, `branch.<name>.base` included. */
   renameBranch(from: string, to: string): Promise<GitCommandResult> {
     return this.configAction(() => git.renameBranch(this.at.path, from, to));
   }
 
   /** The second half of a rename on the remote, after `renameBranch`: publishes `name` there, which
-   *  makes it the upstream, then deletes `previous` unless it is the same branch. Tried again with a
-   *  login for the same two steps. */
+   *  makes it the upstream, then deletes `previous` unless it is the same branch. The second try
+   *  with a login repeats both steps. */
   renameRemoteBranch(remote: string, name: string, previous: string, login?: GitLogin): Promise<GitCommandResult> {
     return this.configAction(async () => {
       const published = await this.network(remote, login, (networkLogin) => git.push(this.at.path, remote, name, undefined, networkLogin));
@@ -516,7 +507,7 @@ export class Repository {
   }
 
   /** Locally and, if asked, its upstream on the remote. Local first: it can't fail for reasons off the
-   *  machine. The checked-out branch gives way to the default branch first, as in GitHub Desktop. */
+   *  machine. The checked-out branch gives way to the default branch first. */
   deleteBranch(name: string, onRemote: boolean): Promise<GitCommandResult> {
     return this.runAction(async () => {
       const upstream = upstreamOf(this.state, name);
@@ -559,7 +550,7 @@ export class Repository {
   }
 
   /** Unless `confirmed`, refused with `rewrites-pushed` where it would rewrite commits the upstream
-   *  has: the caller asks, since pushing them afterwards takes a force push. */
+   *  has: pushing them afterwards takes a force push. */
   rebase(target: CheckoutTarget, confirmed: boolean): Promise<GitActionResult> {
     return this.conflictingAction(async () => {
       if (!confirmed && (await git.rebaseRewritesPushed(this.at.path, target))) {
@@ -613,7 +604,7 @@ export class Repository {
   }
 
   /** Why these paths, or all changes, cannot be committed, asked before the commit's question: a
-   *  conflict left unresolved among them — `add` would take it as resolved. A read beside the
+   *  conflict left unresolved among them, which `add` would take as resolved. A read beside the
    *  actions, never on the refresh path, and no git process unless the list shows a conflict. */
   commitRefusal(paths?: string[]): Promise<string | undefined> {
     const changes = this.changesByPath();
@@ -623,8 +614,8 @@ export class Repository {
       : Promise.resolve(undefined);
   }
 
-  /** `commitRefusal` asked of git alone: the commit's own check, which a list not yet refreshed
-   *  must not let through. */
+  /** `commitRefusal` asked of git alone: the commit's own check, as the list may not be refreshed
+   *  yet. */
   private async unresolvedRefusal(paths?: string[]): Promise<string | undefined> {
     try {
       const unresolved = await git.unresolvedConflicts(this.at.path, paths);
@@ -639,7 +630,7 @@ export class Repository {
     }
   }
 
-  /** Commits everything, untracked files included. */
+  /** Untracked files included. */
   commitAll(message: string): Promise<GitCommandResult> {
     return this.runAction(async () => {
       const refusal = await this.unresolvedRefusal();
@@ -647,7 +638,7 @@ export class Repository {
     });
   }
 
-  /** Commits only these files, untracked ones included. */
+  /** Untracked files included. */
   commitPaths(message: string, paths: string[]): Promise<GitCommandResult> {
     return this.runAction(async () => {
       const refusal = await this.unresolvedRefusal(paths);
@@ -660,7 +651,7 @@ export class Repository {
     });
   }
 
-  /** Stashes everything, untracked files included. */
+  /** Untracked files included. */
   stashPush(message: string): Promise<GitCommandResult> {
     return this.runAction(() => git.stashPush(this.at.path, message));
   }
@@ -696,13 +687,13 @@ export class Repository {
     return this.conflictingAction(() => git.stash(this.at.path, command, sha));
   }
 
-  /** Throws away changes to these files, each file on disk going to the trash first, as in GitHub
-   *  Desktop, so an edit can be had back. A merge stays in progress: a conflict is only reset to HEAD.
-   *  When the trash fails, what went to it before is still reset and the rest is left
-   *  (`trash-failed`); `permanently` then deletes instead. */
+  /** Throws away changes to these files, each file on disk going to the trash first, so an edit can be
+   *  had back. A merge stays in progress: a conflict is only reset to HEAD. When the trash fails, what
+   *  went to it before is still reset and the rest is left (`trash-failed`); `permanently` then
+   *  deletes instead. */
   discard(paths: string[], permanently: boolean): Promise<GitActionResult> {
-    // Through runAction: `git restore` takes the index lock, and failing on it during a fetch or
-    // checkout would leave the files already trashed.
+    // `git restore` takes the index lock, and failing on it during a fetch or checkout would leave
+    // the files already trashed.
     return this.runAction(async () => {
       const targets: DiscardTargets = { restore: [], drop: [] };
       const byPath = this.changesByPath();
@@ -735,7 +726,7 @@ export class Repository {
               const message = errorMessage(error);
               return reset.ok ? { ok: false, error: message, needsConfirmation: "trash-failed" } : reset;
             }
-            // What HEAD has is written over by the restore; the rest would stay behind untracked.
+            // The restore writes over what HEAD has; the rest would stay behind untracked.
             if (notInHead) {
               await fs.promises.rm(absolute, { recursive: true, force: true });
             }
@@ -756,7 +747,7 @@ export class Repository {
     return this.runAction(() => git.ignorePath(this.at.path, filePath, scope));
   }
 
-  /** The Explorer's listing (explorer.ts): a filesystem walk off the index lock `runAction` holds. */
+  /** A filesystem walk (explorer.ts), off the index lock `runAction` holds. */
   listExplorer(settings: ExplorerSettings): Promise<ExplorerListing> {
     this.watcher.explorerShowsIgnored = !settings.excludeGitIgnore;
     return listExplorer(this.at.path, settings);
@@ -813,7 +804,7 @@ export class Repository {
       .catch(() => []);
   }
 
-  /** What a Graph commit changed against its first parent (`parent` absent for a root commit). */
+  /** What a commit changed against its first parent (`parent` absent for a root commit). */
   commitFiles(sha: string, parent: string | undefined): Promise<FileChange[]> {
     if (!isObjectId(sha) || (parent !== undefined && !isObjectId(parent))) {
       return Promise.resolve([]);
@@ -852,9 +843,9 @@ export class Repository {
   }
 
   /**
-   * Resolves once the git commands this repository started have ended: a running one's working
-   * directory is the folder, which Windows then keeps from being moved or removed — and a
-   * worktree's is, right after it closes (projects.ts).
+   * Resolves once the git commands this repository started have ended: Windows keeps a running
+   * one's working directory from being moved or removed, and a worktree's is removed right after
+   * it closes (projects.ts).
    */
   dispose(): Promise<void> {
     // Read by a refresh whose git call may outlive this.
@@ -863,7 +854,7 @@ export class Repository {
     clearTimeout(this.debounceTimer);
     clearInterval(this.autoFetchTimer);
     const watcherEnded = this.watcher.dispose();
-    // The git process caches per-directory answers; on quit it is stopped after this.
+    // The git process caches per-directory answers.
     void git.forget(this.at.path).catch(() => undefined);
     return Promise.allSettled([this.starting, this.inflight, this.action, this.autoFetching, watcherEnded]).then(() => undefined);
   }
@@ -919,8 +910,8 @@ export class RepositoryManager {
     return this.repositories.get(refKeyOf(ref));
   }
 
-  /** Every open repository and worktree lists its files anew, e.g. after a setting of the Explorer's
-   *  listing changed. */
+  /** Every open repository and worktree lists its files anew, e.g. after an Explorer setting
+   *  changed. */
   announceFilesChanged(): void {
     for (const repository of this.repositories.values()) {
       this.callbacks.onFilesChanged(repository.at.ref);
@@ -936,8 +927,8 @@ export class RepositoryManager {
 
   /**
    * For quitting; all are gone at once. Resolves once every one's action has ended (a commit, a
-   * push): nothing uses their folders again, and a read or a periodic fetch cut short leaves
-   * nothing behind, so unlike `close` this does not wait for those.
+   * push); unlike `close` it does not wait for a read or a periodic fetch, which leave nothing
+   * behind when cut short.
    */
   disposeAll(): Promise<void> {
     const repositories = [...this.repositories.values()];

@@ -57,7 +57,6 @@ export function verbs(deps: ControlDeps): Handlers {
 
   const repository = (ref: ProjectRef) => repositoryOf(deps, ref);
 
-  /** Whether `tabId` of the repository or worktree is the tab the caller runs in. */
   const isOwnTab = (caller: Caller, ref: ProjectRef, tabId: string): boolean =>
     sameProjectRef(ref, callerRef(caller)) && tabId === caller.tabId;
 
@@ -68,10 +67,9 @@ export function verbs(deps: ControlDeps): Handlers {
     }
   };
 
-  /** A tab id checked to exist, with its repository or worktree and terminals, for a verb acting on
-   *  the tab: from a sandbox, only its own tab or one known to run in a sandbox — a host tab is this
-   *  machine's, which a sandbox never reaches, and its output may print the host's control token.
-   *  `own`: the caller's own tab. */
+  /** A tab id checked to exist, with its repository or worktree and terminals: from a sandbox, only
+   *  its own tab or one known to run in a sandbox, never a host tab, whose output may print the
+   *  host's control token. `own`: the caller's own tab. */
   const ownedTab: OwnedTab = (args, caller) => {
     const { ref } = refFrom(args, caller);
     const tabId = text(args, "tabId", "tab id");
@@ -119,7 +117,7 @@ export function verbs(deps: ControlDeps): Handlers {
       const id = text(args, "project", "project: pass --project <id> (see projects-list)");
       const found = projectById(store, id);
       refuseUnsaved(deps, projectRefsOf(found), "nothing was removed");
-      // What the window's question says (ProjectList's remove), here as a flag.
+      // What the window's question says (ProjectList's remove).
       const worktrees = found.worktrees.filter((worktree) => worktree.key !== undefined).length;
       if (worktrees > 0) {
         requireConfirm(args, `removing ${found.name} deletes its ${worktrees} worktree${worktrees === 1 ? "" : "s"} with their branches.`);
@@ -138,7 +136,7 @@ export function verbs(deps: ControlDeps): Handlers {
     "projects-set-env-profile": async (args, caller) => {
       const { project } = refFrom(args, caller);
       const profile = profileByName(deps, text(args, "profile", "profile name"));
-      // Before the answer, which the caller's own project gets before it is acted on (setProjectEnvProfile).
+      // Before the answer, which the caller's own project gets before it is acted on.
       if (project.sandboxed) {
         throw new ControlError("bad_args", `${project.name} runs in no environment profile while SBX is enabled`);
       }
@@ -147,7 +145,7 @@ export function verbs(deps: ControlDeps): Handlers {
         `this restarts every tab of ${project.name} running on this machine, its worktrees' too, and interrupts their agents.`,
       );
       const apply = () => deps.setProjectEnvProfile(project.id, profile.id);
-      // The caller's own tab is one of them — answer first, so what refuses it is a notice, as the window's.
+      // The caller's own tab is one of them — answer first, so what refuses it is a notice.
       if (caller.projectId === project.id) {
         const applyNoticed = async (): Promise<void> => {
           const applied = await apply();
@@ -229,7 +227,6 @@ export function verbs(deps: ControlDeps): Handlers {
         }
         await new Promise((resolve) => setTimeout(resolve, WAIT_POLL_MS));
       }
-      // Answered to no one.
       throw new ControlError("timeout", `stopped waiting for tab ${tabId}: the caller is gone`);
     },
 
@@ -250,7 +247,7 @@ export function verbs(deps: ControlDeps): Handlers {
       return { result: { pressed: tabId } };
     },
 
-    // One write: the Enter that submits it is tabs-keys' own, which a TUI does not read as the paste.
+    // One write: the Enter that submits it is tabs-keys', which a TUI does not read as the paste.
     "tabs-text": (args, caller) => {
       const { tabs, tabId } = ownedTab(args, caller);
       tabs.write(tabId, text(args, "text", "text"));
@@ -267,8 +264,8 @@ export function verbs(deps: ControlDeps): Handlers {
       return { result: { output: output.slice(-kb * 1024) } };
     },
 
-    // From a sandbox, only the events of tabs it reaches, as tabs-list — none of a closed tab, whose
-    // side is no longer known.
+    // From a sandbox, only the events of tabs it reaches — none of a closed tab, whose side is no
+    // longer known.
     "events-tail": (args, caller) => {
       const { ref } = refFrom(args, caller);
       const tabs = terminals(ref);
@@ -330,7 +327,7 @@ export function verbs(deps: ControlDeps): Handlers {
       const { tabs, tabId, ref } = ownedTab(args, caller);
       const handed = await tabs.handOver(tabId, openableAgent(deps, args, caller).id, caller.side.holdsTabs);
       if (!handed.ok) {
-        // A state the tab is in, not a mistyped call — as tabs-rename's refusal.
+        // A state the tab is in, not a mistyped call.
         throw new ControlError("internal", handed.error);
       }
       bringToFront(deps, args, ref, handed.tab.tabId);
@@ -348,7 +345,7 @@ export function verbs(deps: ControlDeps): Handlers {
       const { project: found, ref } = refFrom(args, caller);
       const name = text(args, "name", "command name");
       const commands = await deps.readCommands(found.path);
-      // By name or by the line itself — an agent reading tet.json may hold either.
+      // By name or by the line itself: an agent reading tet.json may hold either.
       const command = commands.find((candidate) => candidate.name === name || candidate.command === name);
       if (!command) {
         throw new ControlError("not_found", `no saved command named ${name} in ${found.name}'s tet.json`);
@@ -376,7 +373,7 @@ export function verbs(deps: ControlDeps): Handlers {
         throw new ControlError("internal", refusal);
       }
       // Archiving the tab the CLI runs in kills the CLI — answer first, so what still refuses it is a
-      // notice, as the window's close.
+      // notice.
       if (own) {
         const archiveNoticed = (): void => {
           const archived = tabs.archiveTab(tabId);
@@ -393,7 +390,7 @@ export function verbs(deps: ControlDeps): Handlers {
       return { result: { archived: tabId } };
     },
 
-    // From a sandbox, only the tabs it reaches, as tabs-list.
+    // From a sandbox, only the tabs it reaches.
     "archive-list": (args, caller) => ({
       result: terminals(refFrom(args, caller).ref)
         .archivedSnapshot()
@@ -455,8 +452,8 @@ export function verbs(deps: ControlDeps): Handlers {
         throw new ControlError("bad_args", "a hook reports for the tab it runs in, and this is not one");
       }
       const payload = typeof args.payload === "string" ? args.payload : "";
-      // The caller's own, never `--project`: the token vouches for its tab in its repository or
-      // worktree only, and a tab id names a tab only there.
+      // The caller's own, never `--project`: the token vouches for its tab only there, and a tab id
+      // names a tab only there.
       const where = refFrom({}, caller).ref;
       const outcome = terminals(where).hookEvent(caller.tabId, event, payload, at, caller.side);
       if (outcome.notification) {

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 
-/** What has come of each avatar's URL, read while rendering: a row shown again draws it at once. */
+/** Each avatar by its URL, read while rendering, so that a row shown again draws it at once. */
 export const avatarImages = new Map<string, string>();
 
 /** Each URL asked for once, however many rows name it; one that failed stays unasked until a restart. */
@@ -20,7 +20,7 @@ export function fetchAvatar(url: string): Promise<void> {
 }
 
 /** Who an issue names: their picture, the login's first letters until or unless it comes, the login
- *  on hover. A picture dragged is the row it stands in. */
+ *  on hover. Dragging the picture drags the row it stands in. */
 export function Person({ login, avatar }: { login: string; avatar: string | undefined }) {
   const [, setFetched] = useState<string>();
   useEffect(() => {

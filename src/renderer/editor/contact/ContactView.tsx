@@ -26,16 +26,14 @@ const OLDER_AT = 80;
 const FOLLOW_WITHIN = 40;
 
 /**
- * A contact in its tab: a bar with its name, sending the contact to an agent or opening its session
- * as an issue's does (`useSessionButton`), the messages of every channel
- * oldest first, the user's notes among them (`NoteCard`), each day named, and beside them what TET keeps
- * of the contact (`ContactSide`). It opens at the newest message and reads older ones as it is
- * scrolled up. While on screen, the contact counts as read. A message of the contact goes to an agent
- * from its row, as an issue does from its own: once the contact has a session in the project, the row
- * opens that instead. Where the project has an issue tracker, it goes to an agent making an issue of
- * it too. A message's media and a mail's attachment open in the system's own app or are saved where
- * the user picks, from their menu. The messages end in the box the user writes to the contact in
- * (`MessageBox`).
+ * A contact in its tab: a bar with its name, sending the contact to an agent or opening its session as
+ * an issue's does (`useSessionButton`); the messages of every channel oldest first, the user's notes
+ * among them (`NoteCard`), each day named; beside them what TET keeps of the contact (`ContactSide`);
+ * at the end the box the user writes in (`MessageBox`). It opens at the newest message and reads older
+ * ones as it is scrolled up. While on screen, the contact counts as read. A message goes to an agent
+ * from its row, or into the contact's session once it has one in the project, and where the project has
+ * an issue tracker to an agent making an issue of it too. A message's media and a mail's attachment
+ * open in the system's own app or are saved where the user picks, from their menu.
  */
 export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef; tabId: string; contactId: number; onScreen: boolean }) {
   const contact = contactOf(useContacts(), contactId);
@@ -108,8 +106,7 @@ export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef
         </div>
       </div>
       {sessionButton.menu}
-      {/* An issue's tab's layout (`TrackedView`): one scroller, the side column under the messages in a
-          narrow pane. */}
+      {/* As `TrackedView`: one scroller, the side column under the messages in a narrow pane. */}
       <div className="tracked-view" ref={scroller} onScroll={onScroll} onContextMenu={selectionMenu.onContextMenu}>
         <div className="tracked-columns">
           <div className="tracked-main">

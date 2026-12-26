@@ -14,8 +14,8 @@ import {
 import { contactRows, withProject } from "../../src/renderer/lanes/contacts/contact-rows";
 import type { Contact, ContactAddress, ContactMessage, MailStatus, WhatsAppStatus } from "../../src/shared/types/contacts";
 
-/** editor/contact/contact-words.ts, contact-order.ts and lanes/contacts/contact-rows.ts: how a contact's tab and the
- *  Contacts lane word a contact and its messages. */
+/** How a contact's tab and the Contacts lane word a contact and its messages
+ *  (editor/contact/contact-words.ts, contact-order.ts, lanes/contacts/contact-rows.ts). */
 
 const WHATSAPP: ContactAddress = { id: 10, channel: "whatsapp", phone: "4915112345678", label: "" };
 

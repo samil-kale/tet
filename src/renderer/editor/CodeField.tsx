@@ -15,8 +15,8 @@ interface CodeFieldProps {
 
 /**
  * A text field colored by shiki: a real `<textarea>` over the colored text, so a dialog's focus,
- * Enter and disabling (`DialogFrame`) treat it as any field. Tab moves the focus, as in any field.
- * Uncolored until the grammar has loaded.
+ * Enter and disabling (`DialogFrame`) and Tab treat it as any field. Uncolored until the grammar
+ * has loaded.
  */
 export function CodeField({ language, value, onChange, placeholder, className }: CodeFieldProps) {
   const [shiki, setShiki] = useState<HighlighterCore | null>(null);

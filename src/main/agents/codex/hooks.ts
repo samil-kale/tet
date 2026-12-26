@@ -9,12 +9,11 @@ import { systemPrompt } from "../system-prompt";
 /**
  * Codex runs only *trusted* hooks: a sha256 over the normalized event name, matcher and command,
  * matched against a `trusted_hash` in its config. An unknown hash opens a blocking "Hooks need
- * review" screen, so TET reproduces the hash and passes it with the hook.
+ * review" screen, so TET passes the hash with the hook.
  *
  * `timeout` is hashed at its effective value: the one an entry sets (HookEntry.timeout), else 600,
  * Codex's default for every other event TET uses. Keys sort recursively alphabetical (`matcher`
- * after `hooks`). `async` stays `false`: Codex refuses async hooks and drops them from the trust
- * listing.
+ * after `hooks`). `async` stays `false`: Codex refuses async hooks.
  *
  * The serialization is Codex's private one; a changed normalization only shows the hook as
  * "Modified" and the review screen once.
@@ -45,8 +44,8 @@ function sortKeysDeep(value: unknown): unknown {
 
 /**
  * The synthetic config path Codex assigns command-line hooks, used only in trust keys. A sandboxed
- * Codex runs on Linux whatever the host, hence `target.posix`, not the host's platform — the win32
- * form would reopen the review screen in a Windows host's sandbox.
+ * Codex runs on Linux whatever the host, hence `target.posix`: the win32 form would reopen the
+ * review screen there.
  */
 function sessionFlagsSource(target: HookTarget): string {
   return target.posix ? "/<session-flags>/config.toml" : String.raw`C:\<session-flags>\config.toml`;
@@ -61,8 +60,8 @@ function trustKey(eventLabel: string, target: HookTarget): string {
 }
 
 /**
- * A TOML literal string (`'...'`), verbatim so backslashes and `"` need no escaping. A value
- * holding `'` (a user or repository name can) falls back to a basic string with `\` and `"` escaped.
+ * A TOML literal string (`'...'`), so backslashes and `"` need no escaping. A value holding `'` (a
+ * user or repository name can) falls back to a basic string with `\` and `"` escaped.
  */
 function tomlValue(value: string): string {
   if (!value.includes("'")) {
@@ -86,7 +85,7 @@ interface HookEntry {
 /**
  * One `-c hooks={…}` value with every hook and its trust entry: separate `-c hooks.…` arguments do
  * not reliably merge, and `-c`'s key path splits on every `.`, corrupting a trust key like
- * `config.toml`. Inside one value, a real TOML parser reads the quoted key.
+ * `config.toml`.
  */
 function buildHooksArg(entries: HookEntry[], target: HookTarget): string {
   const hookGroups = entries
@@ -113,12 +112,11 @@ const ASYNC_QUESTION_TOOL = "request_user_input_async";
  * `tet-ctl hook <event>` (hook-command.ts), and `-c` applies to this process only — Codex's
  * `config.toml` and `hooks.json` are never touched.
  *
- * One command per event; what each prints back is codexHookReply's.
- *
  * TET's system prompt is `SessionStart`'s added context, not `-c developer_instructions`, which
  * replaces the user's own; `-c hooks` adds to the user's hooks.
  *
- * No end-of-turn guard: a subagent-only turn reports through `SubagentStop`, which TET does not hook.
+ * No end-of-turn guard: a subagent-only turn reports through `SubagentStop`, which TET does not
+ * hook.
  */
 export function setupCodexHooks(target: HookTarget = HOST_TARGET): string[] {
   const entries: HookEntry[] = [
@@ -138,9 +136,9 @@ export function setupCodexHooks(target: HookTarget = HOST_TARGET): string[] {
       command: hookCommand("question"),
       matcher: `request_user_input|${ASYNC_QUESTION_TOOL}`,
     },
-    // Every tool run: it is what follows an answered question or approval, which no hook reports.
-    // Only the call the tab waits on counts (AgentTurns.toolCallOf). A declined approval interrupts
-    // the turn instead (`Interrupt`).
+    // Every tool run: it follows an answered question or approval, which no hook reports. Only the
+    // call the tab waits on counts (AgentTurns.toolCallOf). A declined approval interrupts the turn
+    // instead (`Interrupt`).
     { event: "PostToolUse", label: "post_tool_use", command: hookCommand("answered") },
   ];
 
@@ -175,11 +173,10 @@ export function codexStopCutShort(payload: string): boolean {
 }
 
 /**
- * What a hook prints back into Codex (AgentTurns.hookReply). `session-start` carries TET's system
- * prompt as added context, appended to the user's instructions, in the first turn and again on
- * `resume` — a sandbox's without the environment variables (systemPrompt). `prompt-submit`'s stdout
- * would be appended to the prompt: "". Every other hook writes one JSON value, which Codex parses
- * for Stop: `{}`.
+ * AgentTurns.hookReply. `session-start` carries TET's system prompt as added context, appended to
+ * the user's instructions, in the first turn and again on `resume` — a sandbox's without the
+ * environment variables (systemPrompt). `prompt-submit`'s stdout would be appended to the prompt:
+ * "". Every other hook writes one JSON value, which Codex parses for Stop: `{}`.
  */
 export function codexHookReply(event: HookEvent, side: ControlSide): string {
   if (event === "session-start") {

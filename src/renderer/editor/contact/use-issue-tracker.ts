@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 
 /** Whether the project has a tracker to make issues on (`issues.hasTracker`), read again each time the
- *  view comes on screen, so an account or a remote added meanwhile counts from then on; false until
- *  main answered. */
+ *  view comes on screen, for an account or a remote added meanwhile; false until main answered. */
 export function useHasIssueTracker(projectId: string, onScreen: boolean): boolean {
   const [hasTracker, setHasTracker] = useState(false);
   useEffect(() => {

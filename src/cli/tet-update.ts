@@ -8,20 +8,19 @@ import { processAlive, runningUpdater, updateLockPath } from "../shared/release"
 import type { UpdateResult } from "../shared/release";
 
 /**
- * Run after TET quits:
- * `tet-update.js <pid> <version> <unpack root> <install root> <result file> <prepared root>`.
- * Started detached by auto-update.ts under the *new* binary as node from its unpack folder — the
- * installed binary gets replaced, and win32 locks it (and node-pty's native files) until TET's
- * process is gone. Hence the wait first. The prepared root is the version already copied whole
- * beside the install while TET ran, leaving only the two renames. The TET starting this is the older
- * version, so these arguments keep their places: the unpack root is read by nothing here.
+ * Run after TET quits: `tet-update.js <pid> <version> <unpack root> <install root> <result file>
+ * <prepared root>`. Started detached by auto-update.ts under the *new* binary as node from its
+ * unpack folder. It waits first: win32 locks the installed binary (and node-pty's native files)
+ * until TET's process is gone. The prepared root is the version already copied whole beside the
+ * install, leaving only the two renames. The TET starting this is the older version, so these
+ * arguments keep their places, though nothing here reads the unpack root.
  */
 
 const EXIT_WAIT_MS = 60_000;
 const POLL_MS = 250;
 /**
  * A handle briefly outliving the process (a pty's console host) fails a rename with EBUSY, or on
- * win32 with EPERM: retried over a window of time, not a count of tries.
+ * win32 with EPERM: retried over a window of time.
  */
 const RETRY_WINDOW_MS = 30_000;
 const RETRY_MS = 1000;
@@ -53,8 +52,8 @@ interface RunningProgram {
 const PROCESS_TABLE_TIMEOUT_MS = 20_000;
 
 /**
- * The programs running from inside `root`, read from the process table as JSON; none where a
- * running program does not lock its folder, or where the table cannot be read.
+ * The programs running from inside `root`, from the process table; none where a running program
+ * does not lock its folder, or where the table cannot be read.
  */
 function runningIn(root: string): RunningProgram[] {
   if (!PLATFORM.locksRunningPrograms) {
@@ -105,17 +104,16 @@ function install(pid: number, version: string, root: string, resultFile: string,
   while (processAlive(pid) && Date.now() < deadline) {
     sleep(POLL_MS);
   }
-  // Never under a running TET: on macOS a quit can leave a windowless process. The next start finds
-  // the version again, and the next quit installs it.
+  // Never under a running TET: on macOS a quit can leave a windowless process. The next quit
+  // installs it.
   if (processAlive(pid)) {
     writeResult(resultFile, { version, ok: false, output: `tet (pid ${pid}) was still running after ${EXIT_WAIT_MS / 1000}s` });
     return;
   }
 
-  // Complete beside the install before the install is touched: moving it aside and this into
-  // place are two renames, and nothing ever removes the install. A TET started meanwhile holds
-  // its TET.exe and app.asar open, which removing the install under it would leave behind.
-  // Checked before the install is moved aside, which a missing copy would only have to undo.
+  // Must be complete beside the install before the install is touched: moving it aside and this
+  // into place are two renames, and nothing ever removes the install, since a TET started meanwhile
+  // holds its TET.exe and app.asar open and would be left with the rest.
   if (!fs.existsSync(fresh)) {
     writeResult(resultFile, { version, ok: false, output: `${fresh} is missing` });
     return;

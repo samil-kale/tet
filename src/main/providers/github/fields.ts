@@ -15,8 +15,8 @@ import { type GitHubExtras, type GitHubFieldDefinition, type GitHubFieldValue, t
 import { fieldDefinitions, FIELDS_QUERY, PARENT_QUERY, TYPE_QUERY } from "./queries";
 import { ownValue } from "../../../shared/own-value";
 
-/** What a change of an issue's field needs of the issue: its id, and the id of its parent, which
- *  taking the parent off names. */
+/** What a change of an issue's field needs of the issue: its id, and its parent's, which taking the
+ *  parent off names. */
 export interface Target {
   id: string;
   parentId?: string;
@@ -26,7 +26,7 @@ export function updateIssueWrite(input: object): Write {
   return { mutation: "updateIssue", inputType: "UpdateIssueInput", input };
 }
 
-/** The fields of GitHub, by the id `toFields` gives them. */
+/** By the id `toFields` gives them. */
 export const FIELD_HANDLERS: Record<string, FieldHandler<Target>> = {
   assignees: pickHandler({ what: "person to assign", choices: ({ send, path }) => allAssignable(send, path) }, (target, ids) =>
     updateIssueWrite({ id: target.id, assigneeIds: ids }),
@@ -67,7 +67,7 @@ export function issueFieldWrite(definition: GitHubFieldDefinition, target: Targe
   };
 }
 
-/** The handler of one of the organization's issue fields, by the type it is. */
+/** The handler of one of the organization's issue fields, by its type. */
 export function issueFieldOf(definition: GitHubFieldDefinition): FieldHandler<Target> {
   const options = { what: definition.name, choices: () => Promise.resolve(definition.options ?? []) };
   switch (definition.__typename) {
@@ -95,7 +95,6 @@ export function allMilestones(send: GraphqlSend, path: string): Promise<NamedId[
   return repositoryNodes(send, path, "milestones", "id name: title", "states: [OPEN], orderBy: { field: DUE_DATE, direction: ASC }");
 }
 
-/** The issue types a repository offers, by name, with their ids. */
 export async function allIssueTypes(send: GraphqlSend, path: string): Promise<NamedId[]> {
   const types = await repositoryNodes<NamedId & { isEnabled: boolean }>(send, path, "issueTypes", "id name isEnabled");
   return types.filter((type) => type.isEnabled).map(({ id, name }) => ({ id, name }));
@@ -116,7 +115,6 @@ export async function openIssues({ send, path, number }: FieldContext<Target>): 
     .map((entry) => ({ id: entry.id, name: parentName({ ...entry, repository: { nameWithOwner: path } }) }));
 }
 
-/** The issue fields an organization defines for a repository. */
 export async function readFieldDefinitions(send: GraphqlSend, path: string): Promise<GitHubFieldDefinition[]> {
   const query = `query($owner: String!, $name: String!) {
     repository(owner: $owner, name: $name) { issueFields(first: 50) { nodes { ${fieldDefinitions(true)} } } }
@@ -138,7 +136,6 @@ export async function fieldHandlerOf(send: GraphqlSend, path: string, fieldId: s
   return issueFieldOf(definition);
 }
 
-/** The issue a change of a field is made on. */
 export async function readTarget(send: GraphqlSend, path: string, number: number): Promise<Target> {
   type WithParent = { parent?: { id: string } | null };
   // A host without sub-issues refuses the query that asks for the parent.
@@ -159,7 +156,7 @@ export function updatePullRequestWrite(input: object): Write {
   return { mutation: "updatePullRequest", inputType: "UpdatePullRequestInput", input };
 }
 
-/** The fields of a pull request, by the id `toPullRequestFields` gives them. */
+/** By the id `toPullRequestFields` gives them. */
 export const PULL_REQUEST_FIELD_HANDLERS: Record<string, FieldHandler<PullRequestTarget>> = {
   reviewers: pickHandler({ what: "reviewer", choices: ({ send, path }) => allAssignable(send, path) }, (target, ids) => ({
     mutation: "requestReviews",

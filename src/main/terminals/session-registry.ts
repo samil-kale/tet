@@ -18,21 +18,20 @@ export interface SessionRegistryCallbacks extends SessionManagerCallbacks {
   onWorking: (working: boolean) => void;
 }
 
-/** A session manager per open repository and worktree, by `refKey`, and the project's links of
- *  issues and change requests and sessions they share. */
+/** A session manager per open repository and worktree, by `refKey`, and the project's session links
+ *  they share. */
 export class SessionManagerRegistry {
   private readonly managers = new Map<string, TabSessionManager>();
   private readonly trackedLinks: TrackedLinks;
   /** The callbacks the managers get: the window's, and what tells of the issues' sessions. */
   private readonly managerCallbacks: SessionManagerCallbacks;
-  /** What each repository's or worktree's tabs linked to an issue or change request last showed, by
-   *  `refKey`: their sessions change with it alone, not with every turn. */
+  /** What each repository's or worktree's linked tabs last showed, by `refKey`: onLinkedSessions is
+   *  told on a change of it alone, not with every turn. */
   private readonly linkedShown = new Map<string, string>();
-  /** The repositories and worktrees, by `refKey`, of which a tab works a turn. */
+  /** By `refKey`, those of which a tab works a turn. */
   private readonly working = new Set<string>();
 
-  /** The renderer's last report, sent only on change — for a repository or worktree opened after
-   *  it. */
+  /** The renderer's last report, sent only on change, for a repository or worktree opened after it. */
   private onScreen: { refKey: string | null; tabIds: readonly string[] } = { refKey: null, tabIds: [] };
   private readonly hostSetups: HostSetups;
 
@@ -121,19 +120,17 @@ export class SessionManagerRegistry {
     return this.managers.get(refKeyOf(ref));
   }
 
-  /** Those of the project's repository and worktrees that are open. */
+  /** The open ones of the project's repository and worktrees. */
   forProject(projectId: string): TabSessionManager[] {
     return [...this.managers.values()].filter((manager) => manager.at.ref.projectId === projectId);
   }
 
-  /** Takes the project's session linked to one off it, as when a contact is taken off the project
-   *  (TrackedLinks.forget). */
+  /** Takes the session linked to one off it, as when a contact is taken off the project. */
   forgetLink(projectId: string, link: LinkRef): void {
     this.trackedLinks.forget(projectId, link);
   }
 
-  /** Links the project's session of one to another of the kind, as when a contact is merged into
-   *  another (TrackedLinks.move). */
+  /** Links the session of one to another of the kind, as when a contact is merged into another. */
   moveLink(projectId: string, from: LinkRef, to: number): void {
     this.trackedLinks.move(projectId, from, to);
   }
@@ -147,12 +144,10 @@ export class SessionManagerRegistry {
     }
   }
 
-  /** See HostSetups.themeChanged. */
   themeChanged(): void {
     this.hostSetups.themeChanged();
   }
 
-  /** See HostSetups.idleReminderChanged. */
   idleReminderChanged(): void {
     this.hostSetups.idleReminderChanged();
   }

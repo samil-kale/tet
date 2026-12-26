@@ -16,7 +16,6 @@ export interface ConfirmOptions {
   confirmLabel: string;
   /** An option carried along, e.g. "delete it on the remote too". */
   checkboxLabel?: ReactNode;
-  /** Whether that checkbox starts ticked. */
   checkboxChecked?: boolean;
   /** Runs the answer while the question still stands, with the header's bar, as `PromptOptions.submit`
    *  does; it closes once this settles. For an answer that takes the window with it (a restart), or
@@ -34,7 +33,7 @@ interface ConfirmAnswer {
 export interface PromptFields<T> {
   value: T;
   /** Takes an updater for a change that lands later than its render, e.g. a suggestion arriving
-   *  after the user ticked a checkbox beside it. */
+   *  after the user ticked a checkbox. */
   onChange: (value: SetStateAction<T>) => void;
   /** What `submit` refused, for the field it was typed in (`Field`'s `error`); cleared by the next
    *  change (`useSubmit`). */
@@ -42,7 +41,7 @@ export interface PromptFields<T> {
   /** `submit` is underway: the field it may refuse is disabled meanwhile. */
   busy: boolean;
   /** For the field a refusal returns the focus to; the dialog opens on it, selected
-   *  (`DialogFrame`'s `selectField`). A callback, so a line and a box of lines both take it. */
+   *  (`DialogFrame`'s `selectField`). A callback, so an input and a textarea both take it. */
   field: RefCallback<HTMLInputElement | HTMLTextAreaElement>;
   /** A field still fetching its value (`SuggestField`'s wand) holds the answer back meanwhile, and
    *  runs the frame's bar. */
@@ -51,7 +50,7 @@ export interface PromptFields<T> {
 
 export interface PromptOptions<T> {
   title: string;
-  /** What it is for, when the fields do not say — e.g. the branch a new one starts from. */
+  /** When the fields do not say, e.g. the branch a new one starts from. */
   detail?: ReactNode;
   confirmLabel: string;
   /** The answer as the dialog opens. */
@@ -62,15 +61,14 @@ export interface PromptOptions<T> {
   render: (fields: PromptFields<T>) => ReactNode;
   /**
    * Runs the answer while the question still stands, so what refuses it is shown at the field it
-   * was typed in rather than as a notice once the dialog is gone — git's own words for a name it
-   * will not take. A message means refused: the dialog stays up, holding what was typed. Nothing
+   * was typed in. A message means refused: the dialog stays up, holding what was typed. Nothing
    * means done, and it closes. Left out, the answer is simply handed back.
    */
   submit?: (value: T) => Promise<string | undefined>;
   /** Cuts short what a field runs (`hold`), so Cancel is not held back by it: a suggestion changes
    *  nothing. Left out, Cancel waits for it like for `submit` (`DialogFrame`'s `abort`). */
   abort?: () => void;
-  /** The dialog's own class (`DialogFrame`'s `className`), for a look of its own. */
+  /** `DialogFrame`'s `className`. */
   className?: string;
 }
 
@@ -78,26 +76,23 @@ type Question =
   | ({ kind: "confirm"; answer: (answer: ConfirmAnswer) => void } & ConfirmOptions)
   | ({ kind: "prompt"; answer: (answer: unknown) => void } & PromptOptions<unknown>);
 
-/** A question as it is up: `cancel` answers what Escape, × and Cancel all mean. */
+/** `cancel` answers what Escape, × and Cancel all mean. */
 type Pending = Question & { cancel: () => void };
 
 /**
  * Asking the user, as `notify` tells them: a function anything can call, and one mounted component
- * drawing what is pending, in the window rather than Electron's `dialog.showMessageBox`. The main
- * process asks nothing: a question lives in the view offering the action, except an agent's
- * `env-request` (`EnvDialog`). Questions only, a form with two buttons; `SettingsDialog` and the rest
- * of `dialogs/` are not part of this.
+ * drawing what is pending. The main process asks nothing: a question lives in the view offering the
+ * action, except an agent's `env-request` (`EnvDialog`).
  *
- * `confirm` is for the irreversible only. `prompt` is for what is typed — a name, a message, a set
- * of fields drawn by the caller from `Field.tsx`'s components — and is where every rename happens: a
- * tab is too narrow to name inline, and a commit-on-blur field loses typing to a stray click.
+ * `confirm` is for the irreversible only. `prompt` is for what is typed, and is where every rename
+ * happens: a tab is too narrow to name inline, and a commit-on-blur field loses typing to a stray
+ * click.
  */
 const pending = createStore<Pending | null>(null);
 
 /**
- * Whether a follow-up — a question asked once a command came back (a rebase that rewrites pushed
- * commits, a login) — is held back by another question up, which a new one would not be: then
- * `told`, what it was about, is a notice instead.
+ * Whether a follow-up (a question asked once a command came back) is held back by another question
+ * up, which a new one would not be: then `told`, what it was about, is a notice instead.
  */
 export function followUpHeldBack(told: string): boolean {
   if (pending.get() === null) {
@@ -114,7 +109,7 @@ function ask<T>(build: (answer: (value: T) => void) => Question, cancelled: T): 
   }
   return new Promise((resolve) => {
     // Answered once: a second call (an Escape between the click and the listener's removal) would
-    // clear whatever dialog is up by then, possibly the next one.
+    // clear whatever dialog is up by then.
     let answered = false;
     const answer = (value: T): void => {
       if (answered) {
@@ -132,7 +127,7 @@ export function confirm(options: ConfirmOptions): Promise<ConfirmAnswer> {
   return ask<ConfirmAnswer>((answer) => ({ kind: "confirm", ...options, answer }), { confirmed: false, checked: false });
 }
 
-/** Whether the user went through, for a question without a checkbox. */
+/** For a question without a checkbox. */
 export async function confirmed(options: Omit<ConfirmOptions, "checkboxLabel" | "checkboxChecked">): Promise<boolean> {
   return (await confirm(options)).confirmed;
 }
@@ -242,7 +237,6 @@ function PromptDialog({ dialog }: { dialog: Extract<Pending, { kind: "prompt" }>
     field.current = element;
   }, []);
 
-  /** What `submit` refused is handed to the fields (`error`). */
   const { busy, refused, submit, changing } = useSubmit(
     async () => (dialog.submit ? dialog.submit(value) : undefined),
     () => dialog.answer(value),

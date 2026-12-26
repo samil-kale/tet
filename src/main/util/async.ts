@@ -1,4 +1,4 @@
-/** Runs `action` once the one underway under `name` in `queue` is over, however that one ended. */
+/** Runs `action` once the one underway under `name` in `queue` is over, however it ended. */
 export function inTurn<T>(queue: Map<string, Promise<unknown>>, name: string, action: () => Promise<T>): Promise<T> {
   const turn = (queue.get(name) ?? Promise.resolve()).catch(() => undefined).then(action);
   queue.set(name, turn);
@@ -12,7 +12,7 @@ export function inTurn<T>(queue: Map<string, Promise<unknown>>, name: string, ac
 }
 
 /** Waits for `promise` at most `ms`: true where it settled by then, whichever way. Its outcome is
- *  dropped, a rejection too, so one coming after the wait is no unhandled one. */
+ *  dropped, so a rejection after the wait is no unhandled one. */
 export function settledWithin(promise: Promise<unknown>, ms: number): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timedOut = new Promise<boolean>((resolve) => {
@@ -50,7 +50,7 @@ export function coalesced(run: () => Promise<void>): { start: () => void; runnin
   return { start, running: () => current ?? Promise.resolve() };
 }
 
-/** `fn` over `items` with at most `limit` calls pending at once; results in the order of `items`. */
+/** `fn` over `items` with at most `limit` calls pending; results in the order of `items`. */
 export async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array<R>(items.length);
   let next = 0;

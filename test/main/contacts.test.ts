@@ -52,7 +52,7 @@ const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 const ME = "me@example.com";
 
-/** A message of a chat as Baileys hands it, as `M1`. */
+/** As Baileys hands it, as `M1`. */
 function waMessage(remoteJid: string, message: WAMessage["message"], fields: Partial<WAMessage> & { fromMe?: boolean } = {}): WAMessage {
   const { fromMe = false, ...rest } = fields;
   return { key: { remoteJid, id: "M1", fromMe }, messageTimestamp: 1_700_000_000, message, ...rest };
@@ -62,12 +62,11 @@ function waMessage(remoteJid: string, message: WAMessage["message"], fields: Par
 const typedMail = (email: string): TypedAddress => ({ channel: "mail", email });
 const typedPhone = (jids: string[]): TypedAddress => ({ channel: "whatsapp", jids, phone: PHONE });
 
-/** A file the user sends. */
 function outgoingFile(name: string, mimetype: string, content: string): OutgoingFile {
   return { name, mimetype, dataBase64: Buffer.from(content).toString("base64") };
 }
 
-/** A message as Baileys' `sendMessage` makes and answers it, its media uploaded nowhere. */
+/** As Baileys' `sendMessage` makes and answers it, its media uploaded nowhere. */
 function sentMessage(jid: string, content: AnyMessageContent, messageId: string): Promise<WAMessage> {
   return generateWAMessage(jid, content, {
     userJid: "491700000000@s.whatsapp.net",
@@ -253,7 +252,7 @@ function mail(id: string, minutes: number, fields: Partial<StoredMailMessage> = 
 
 const stores: ContactStore[] = [];
 
-/** A store in `dir`, written out and closed after the test. */
+/** Written out and closed after the test. */
 function storeIn(dir: string): ContactStore {
   const store = new ContactStore(dir);
   stores.push(store);
@@ -857,30 +856,29 @@ describe("ContactStore", () => {
   });
 });
 
-/** A mail on the faked server. */
 interface ServerMail {
   folder: string;
   uid: number;
   from: string;
   to?: string[];
   at: Date;
-  /** When it arrived, where that is not its own date. */
+  /** Where that is not its own date. */
   arrived?: Date;
   subject?: string;
   text?: string;
   headers?: string;
-  /** Sent with an attachment, `offer.pdf`, as part 2. */
+  /** Its attachment, `offer.pdf`, is part 2. */
   attachment?: string;
   /** Marked deleted, not yet expunged. */
   deleted?: true;
   draft?: true;
-  /** Its Message-ID in angle brackets; unset, one of where it lies. */
+  /** In angle brackets; unset, one made of where it lies. */
   messageId?: string;
-  /** Gmail's labels, as X-GM-LABELS names them. */
+  /** As X-GM-LABELS names them. */
   labels?: string[];
 }
 
-/** An IMAP server faked as ImapFlow speaks to it: its folders, its mails, what it was asked. */
+/** An IMAP server faked as ImapFlow speaks to it. */
 function fakeServer(folders: { path: string; specialUse?: string }[], mails: ServerMail[], refuse = false) {
   const log: string[] = [];
   const of = (path: string): ServerMail[] => mails.filter((entry) => entry.folder === path);
@@ -898,7 +896,7 @@ function fakeServer(folders: { path: string; specialUse?: string }[], mails: Ser
       getMailboxLock: async (path: string, options?: { readOnly?: boolean }) => {
         log.push(`${options?.readOnly ? "examine" : "select"} ${path}`);
         if (selected === path) {
-          // As ImapFlow: not selected again, so its `uidNext` stays the one of the first time.
+          // As ImapFlow: not selected again, so its `uidNext` stays that of the first time.
           return { path, release: () => undefined };
         }
         selected = path;
@@ -927,7 +925,7 @@ function fakeServer(folders: { path: string; specialUse?: string }[], mails: Ser
         deleted?: boolean;
         draft?: boolean;
       }) => {
-        // Every search leaves out what is marked deleted and drafts, so the log names the rest.
+        // Every search leaves out drafts and what is marked deleted, so the log names the rest.
         assert.deepEqual([query.deleted, query.draft], [false, false]);
         const keys = Object.keys(query).flatMap((key) =>
           key === "deleted" || key === "draft" ? [] : [key === "uid" ? `uid ${query.uid}` : key],
@@ -1006,7 +1004,7 @@ const SIGN_IN = { ...MAIL_ACCOUNT, password: "app-pass" };
 const INBOX = { path: "INBOX", specialUse: "\\Inbox" };
 const SENT = { path: "Sent", specialUse: "\\Sent" };
 
-/** nodemailer's transport faked: how it was made, and the mails it was handed; with `refuse`, every one
+/** nodemailer's transport faked: how it was made, and the mails it was handed; with `refuse`, each
  *  refused in its words. */
 function fakeSmtp(refuse?: string) {
   const made: SMTPTransportOptions[] = [];
@@ -1029,7 +1027,6 @@ function fakeSmtp(refuse?: string) {
   return { made, sent, make };
 }
 
-/** Signs in to the faked server and reads it once, the connection closed after. */
 async function readOnce(store: ContactStore, server: ReturnType<typeof fakeServer>, days = 30): Promise<MailConnectResult> {
   const connection = mailConnection(
     () => store,
@@ -1324,7 +1321,7 @@ describe("mailConnection", () => {
     await connection.disconnect();
   });
 
-  /** Signed in to the faked servers, Mira's one mail read; `failed` what went wrong beside a call. */
+  /** Signed in to the faked servers, Mira's one mail read; `failed`: what went wrong beside a call. */
   const signedIn = async (folders: { path: string; specialUse?: string }[], smtp: ReturnType<typeof fakeSmtp>) => {
     const store = storeIn(tempDir("contacts-mail"));
     const mails: ServerMail[] = [
@@ -1855,19 +1852,19 @@ async function eventuallyRead(store: ContactStore): Promise<void> {
   }
 }
 
-/** The contacts process faked: the calls the channels make of it, and the events it posts. */
+/** The contacts process faked: the calls made of it, and the events it posts. */
 interface FakeHost {
   emit: (event: HostEvent) => void;
   calls: string[];
   mailResult: MailConnectResult;
-  /** What the SMTP server refuses the login with, where it does. */
+  /** What the SMTP server refuses the login with. */
   smtpRefusal?: string;
-  /** What the store keeps of a profile picture, and what WhatsApp answers asked for one. */
+  /** What the store keeps of a profile picture, and what WhatsApp answers when asked for one. */
   picture: PictureLookup;
   pictureAsked: PictureAsked;
 }
 
-/** The mail account's store, kept in memory. */
+/** In memory. */
 function accountsWith(stored?: { account: MailAccount; password: string }): Pick<MailAccountStore, "get" | "password" | "set" | "remove"> {
   let kept = stored;
   return {
@@ -1882,7 +1879,7 @@ function accountsWith(stored?: { account: MailAccount; password: string }): Pick
   };
 }
 
-/** The contacts in a fresh folder, their process served by `FakeHost` in this process. */
+/** In a fresh folder, their process served by `FakeHost` in this process. */
 function contactsWith(
   accounts = accountsWith(),
   newSenderDays = () => 30,
@@ -1982,7 +1979,7 @@ describe("WhatsApp", () => {
     assert.deepEqual(await whatsapp.link(), { ok: true });
     host.emit(whatsappEvent({ type: "qr", qr: "code" }));
     assert.deepEqual(whatsapp.status(), { state: "linking", qr: "code" });
-    // The phone scanned it: the connection restarts once, then opens as a new login.
+    // The phone scanned the code: the connection restarts once, then opens as a new login.
     host.emit(whatsappEvent({ type: "close", reason: "restartRequired" }));
     host.emit(whatsappEvent({ type: "open", account: ACCOUNT, newLogin: true }));
     host.emit(whatsappEvent({ type: "synced" }));
@@ -2214,10 +2211,10 @@ describe("Mail", () => {
   });
 });
 
-/** The first bytes of a JPEG, as a picture WhatsApp's CDN answers with. */
+/** The first bytes of a JPEG. */
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
 
-/** The JPEG answered as WhatsApp's CDN does. */
+/** As WhatsApp's CDN answers. */
 function jpegResponse(): Response {
   return new Response(JPEG, { headers: { "content-type": "image/jpeg" } });
 }

@@ -3,9 +3,8 @@ import type { MailStatus, WhatsAppStatus } from "../../../shared/types/contacts"
 import { createStore, useStore } from "../../ui/store";
 
 /**
- * A channel's status as main last said, for every view alike; undefined until main answered. Followed
- * from the first view asking on, for the window's lifetime: the Navigation Bar asks as long as the
- * window stands.
+ * A channel's status as main last said; undefined until main answered. Followed from the first view
+ * asking on, for the window's lifetime, as the Navigation Bar asks that long.
  */
 function followedStatus<T>(read: () => Promise<T>, subscribe: (listener: (status: T) => void) => void): () => T | undefined {
   const status = createStore<T | undefined>(undefined);
@@ -25,13 +24,11 @@ function followedStatus<T>(read: () => Promise<T>, subscribe: (listener: (status
   };
 }
 
-/** Where linking WhatsApp stands. */
 export const useWhatsAppStatus = followedStatus<WhatsAppStatus>(
   () => window.tet.whatsapp.status(),
   (listener) => window.tet.whatsapp.onStatus(listener),
 );
 
-/** Where the mail account stands. */
 export const useMailStatus = followedStatus<MailStatus>(
   () => window.tet.mail.status(),
   (listener) => window.tet.mail.onStatus(listener),

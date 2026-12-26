@@ -20,7 +20,7 @@ import { eventually, killApp, processAlive, ROOT, runEnv, tempDir, tetCtl } from
  * served from here in place of GitHub's (TET_RELEASES_URL): the archive `npm run dist` built, and
  * the same build packaged again one patch version up.
  *
- * Only with TET_INSTALL_TEST=1, after `npm run dist`. The install lands in a throwaway HOME (or
+ * Only with TET_INSTALL_TEST=1, after `npm run dist`. Installs into a throwaway HOME (or
  * LOCALAPPDATA), but on Windows the Start menu entry, desktop icon and PATH entry are the
  * account's own. Needs a display.
  */
@@ -42,8 +42,8 @@ let next: string;
 let served: string;
 const archives = new Map<string, string>();
 /**
- * Found once before TET starts: asked while TET listens, `findControlPort` names the next free
- * port. Both starts share the profile, so TET takes the same port again.
+ * Found once before TET starts: while TET listens, `findControlPort` names the next free port.
+ * Both starts share the profile, so TET takes the same port again.
  */
 let port: number;
 
@@ -59,7 +59,7 @@ function installedRoot(): string {
   }
 }
 
-/** Async because the releases it fetches are served from this event loop. */
+/** Async: the releases it fetches are served from this event loop. */
 async function install(): Promise<void> {
   const [command, args] =
     PLATFORM.id === "win32"
@@ -73,7 +73,7 @@ async function install(): Promise<void> {
   assert.equal(status, 0, `install script\n${output}`);
 }
 
-/** Both starts' stdout and stderr, for a failure's message. */
+/** Both starts' stdout and stderr. */
 function tetLog(): string {
   try {
     return fs.readFileSync(path.join(work, "tet.log"), "utf8");
@@ -82,7 +82,6 @@ function tetLog(): string {
   }
 }
 
-/** `what`, followed by what TET wrote so far. */
 function withLog(what: string): () => string {
   return () => `${what}\n--- TET's output ---\n${tetLog()}`;
 }
@@ -106,7 +105,7 @@ function startTet(): void {
   fs.closeSync(log);
 }
 
-/** A verb's result, or undefined when TET does not answer. */
+/** Undefined when TET does not answer. */
 async function ask(args: string[]): Promise<unknown> {
   const answer = await tetCtl(args, runEnv(port, TOKEN));
   return answer.status === 0 ? answer.result : undefined;
@@ -117,9 +116,8 @@ async function version(): Promise<{ version: string; pid: number } | undefined> 
 }
 
 /**
- * The update armed for the quit, as TET announces it: its notice is sent only once the update is
- * unpacked and pending. Its files on disk come a moment earlier, and a quit in between installs
- * nothing.
+ * The update armed for the quit: its notice is sent only once the update is unpacked and pending.
+ * Its files are on disk a moment earlier, and a quit in between installs nothing.
  */
 async function updateArmed(): Promise<boolean> {
   const notices = (await ask(["notices-list"])) as NoticeReport[] | undefined;

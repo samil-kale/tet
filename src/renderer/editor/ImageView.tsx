@@ -16,12 +16,12 @@ interface Size {
 }
 
 /**
- * An image next to HEAD's (`sideBySide`) or alone. A side is absent for an added or deleted file;
- * at least one is always there.
+ * An image next to HEAD's (`sideBySide`) or alone. A side is absent for an added or deleted file,
+ * never both.
  */
 export function ImageView({ image, sideBySide }: { image: ImageSides; sideBySide: boolean }) {
   // What each side measured when it loaded, and the source that failed to decode: its box is drawn
-  // at the other side's size instead.
+  // at the other side's size.
   const [sizes, setSizes] = useState<Partial<Record<Side, Size>>>({});
   const [failed, setFailed] = useState<Partial<Record<Side, string>>>({});
 

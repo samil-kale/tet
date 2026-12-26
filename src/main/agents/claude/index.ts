@@ -15,8 +15,8 @@ import { logError } from "../../util/error-log";
 const systemPromptArgs = (side: ControlSide): string[] => ["--append-system-prompt", systemPrompt(side)];
 
 /**
- * Fullscreen, always: Claude Code turns it off machine-wide after launches that died while it
- * booted (terminal-session.ts), and this variable overrides that.
+ * Always fullscreen: Claude Code turns it off machine-wide after launches that died while it
+ * booted (terminal-session.ts), which this variable overrides.
  */
 const FULLSCREEN_ENV = { CLAUDE_CODE_NO_FLICKER: "1" };
 
@@ -41,7 +41,7 @@ export const claudeAgent: SandboxedAgent = {
     shiftEnter: "\x1b\r",
     labelsDrops: true,
   },
-  // Print mode; `--no-session-persistence` leaves no transcript behind (it would become a tab).
+  // `--no-session-persistence` leaves no transcript behind (it would become a tab).
   ask: {
     args: ["-p", "--no-session-persistence", "--tools", ""],
     // Its aliases, each the latest model of its line: the CLI lists none without a session.

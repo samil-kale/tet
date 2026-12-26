@@ -13,7 +13,7 @@ const DEFAULT_KEYBINDINGS: Record<string, string> = {
 
 /**
  * "ctrl+shift+s" as monaco's keybinding number; undefined for anything unknown. The key after the
- * last `+` is read the way VS Code reads keybindings.json (`KeyCodeUtils`, not a public API).
+ * last `+` is read as VS Code reads keybindings.json (`KeyCodeUtils`, not a public API).
  */
 export function parseKeyCombo(monaco: Monaco, combo: string): number | undefined {
   const parts = combo

@@ -14,8 +14,8 @@ import { alignSandbox, applyProjectPorts, inSandboxTurns, readSandboxReads, remo
 
 /**
  * The agent of a sandbox TET made (sandboxName) for this workspace under another id, as for a
- * copied folder given a new one. Nothing reaches it, yet it keeps grants and rules of its own;
- * undefined for any other sandbox.
+ * copied folder given a new one: nothing reaches it, yet it keeps grants and rules. Undefined for
+ * any other sandbox.
  */
 function orphanAgent(name: string, workspaces: string[], target: SbxSaveTarget): AgentId | undefined {
   const agentId = SANDBOXED_AGENTS.find((candidate) => new RegExp(`^tet-${candidate.id}-[0-9a-f]{12}$`).test(name))?.id;
@@ -30,10 +30,10 @@ export interface SbxSaveTarget {
 }
 
 /**
- * Rejects a Save sbx cannot answer for, before it changes anything (saveSbxSettings): what a kept
- * sandbox holds must be readable, or a row sbx merely could not list would go as refused and be
- * taken back from every sandbox. Ports are listed only by a running sandbox (readSandboxPorts),
- * and only those are asked: a Save starts none.
+ * Rejects a Save sbx cannot answer for, before it changes anything: what a kept sandbox holds must
+ * be readable, or a row sbx merely could not list would go as refused and be taken back from every
+ * sandbox. Only a running sandbox lists its ports (readSandboxPorts), so only those are asked: a
+ * Save starts none.
  */
 function assertReadable(reads: SandboxReads, kept: boolean, { ports, hosts, mcp }: { ports: boolean; hosts: boolean; mcp: boolean }): void {
   const unsaved = "Nothing was saved; try again.";
@@ -52,7 +52,6 @@ function assertReadable(reads: SandboxReads, kept: boolean, { ports, hosts, mcp 
   }
 }
 
-/** A sandbox a Save removed, by the repository or worktree it was of. */
 export interface SbxRemoved {
   ref: ProjectRef;
   agentId: AgentId;
@@ -65,11 +64,11 @@ export interface SbxRemoved {
  *   removed rejects, tet.json left as it was; so does a Save sbx cannot read the sandboxes for
  *   (assertReadable), before anything changed.
  * - Kept: brought in line as a tab's start does it (alignSandbox, applyProjectPorts), each against
- *   the sandboxes' own (readSandboxReads), so a hand-set rule deleted as a row goes too and a port
- *   never published is tried again. None is started for it: hosts reach a stopped sandbox, ports and
- *   MCP servers only one that runs, and a stopped one takes them at its next tab's start
- *   (prepareSbxRun). The project's `worktrees` take its tet.json (configRoot), so their sandboxes
- *   follow, all but the ports, which only the repository's forward.
+ *   what the sandbox itself holds (readSandboxReads), so a hand-set rule deleted as a row goes too
+ *   and a port never published is tried again. None is started for it: hosts reach a stopped
+ *   sandbox, ports and MCP servers only a running one, a stopped one taking them at its next tab's
+ *   start (prepareSbxRun). The project's `worktrees` take its tet.json (configRoot), so their
+ *   sandboxes follow, all but the ports, which only the repository's forward.
  * - Refused: a row sbx refuses in any sandbox is left out of tet.json and taken back where it went
  *   through; a port it would not unpublish stays, as the sandbox still has it. Grants are narrowed
  *   last (revokeMounts), as a mount cannot be given back at Save; one sbx would not take back keeps
@@ -99,7 +98,7 @@ export async function saveSbxSettings(
   const targets = [project, ...worktrees];
   const removed: SbxRemoved[] = [];
   const orphans: SbxRemoved[] = [];
-  // Sorted out first, removed only once `assertReadable` passed: a Save that stops changes nothing.
+  // Removed only once `assertReadable` passed: a Save that stops changes nothing.
   const orphaned: (SbxRemoved & { name: string })[] = [];
   for (const [name, { workspaces }] of sandboxes) {
     for (const target of targets) {
@@ -129,8 +128,8 @@ export async function saveSbxSettings(
   }
   const anyPorts = settings.ports.length > 0 || previous.ports.length > 0;
   const anyMcp = settings.enabled && (settings.mcp.length > 0 || previous.mcp.length > 0);
-  // Holding the kept sandboxes' turns, so a tab starting in one meanwhile waits, and finds what
-  // this Save left it.
+  // Holding the kept sandboxes' turns, so a tab starting in one meanwhile waits and finds what this
+  // Save left.
   return inSandboxTurns(
     kept.map(({ name }) => name),
     async () => {
@@ -167,19 +166,18 @@ export async function saveSbxSettings(
         }
         removed.push({ ref, agentId });
       }
-      // Brings every kept sandbox to `target`, against what was read for it (readSandboxReads).
       const apply = async (target: SbxProjectSettings, live: SandboxReads): Promise<SbxProblems> => {
         const refused: SbxProblems = {};
-        // Registered whether or not a sandbox exists yet; a refusal (a policy without a rule for it) is
-        // told at Save, as a row sbx would not take.
+        // Registered whether or not a sandbox exists yet, so a refusal (a policy without a rule for it)
+        // is told at Save.
         const mcpRows = [...previous.mcp, ...settings.mcp];
         const plan = anyMcp ? await planMcp(target.mcp, live.mcp && mcpNamesOf(live.mcp)) : undefined;
         addProblems(refused, "mcp", plan?.refused ?? {});
         if (kept.length === 0) {
           return refused;
         }
-        // Whenever any are configured or were: the rows may match tet.json and still be unpublished
-        // (ports written before the sandbox existed).
+        // Even when the rows match tet.json: they may still be unpublished (ports written before
+        // the sandbox existed).
         if (target.ports.length > 0 || previous.ports.length > 0) {
           const forwarding = kept.filter(({ ports }) => ports);
           addProblems(

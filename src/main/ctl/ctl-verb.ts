@@ -39,8 +39,7 @@ import type { ProjectLookup } from "../store/project-store";
 import { notOpenMessage, PROJECT_NOT_FOUND } from "../store/runtime-ref";
 import type { SettingsAccess } from "../store/settings";
 
-/** What a verb is made of, shared by ctl-server.ts and the verb files beside it: the handler,
- *  its dependencies (ControlDeps) and the lookups every verb file uses. */
+/** What a verb is made of, shared by ctl-server.ts and the verb files beside it. */
 
 export class ControlError extends Error {
   constructor(
@@ -66,15 +65,15 @@ export type Handler<R = unknown> = (
   caller: Caller,
   /** See ControlRequest.at. */
   at: number | undefined,
-  /** Aborted once the CLI is gone (Ctrl+C) before its answer: nothing waits for it any more. */
+  /** Aborted once the CLI is gone (Ctrl+C) before its answer. */
   gone: AbortSignal,
 ) => Promise<Answer<R>> | Answer<R>;
 
-/** Every verb's handler but `help`, which the CLI answers itself, each held to its answer
+/** Every verb's handler but `help`'s, which the CLI answers itself, each held to its answer
  *  (`ControlResults`). */
 export type Handlers = { [V in Exclude<ControlVerbName, typeof HELP_VERB>]: Handler<ControlResults[V]> };
 
-/** The handlers of the verbs whose names start with `prefix`, for the verb files beside this one. */
+/** The handlers of the verbs whose names start with `prefix`. */
 export type HandlersOf<Prefix extends string> = Pick<Handlers, Extract<keyof Handlers, `${Prefix}${string}`>>;
 
 export function text(args: Record<string, unknown>, name: string, what: string): string {
@@ -85,7 +84,7 @@ export function text(args: Record<string, unknown>, name: string, what: string):
   return value;
 }
 
-/** One of `values`, typed as it: anything else is refused with the list to pick from. */
+/** One of `values`; anything else is refused with the list to pick from. */
 export function oneOf<T extends string>(args: Record<string, unknown>, name: string, what: string, values: readonly T[]): T {
   const value = text(args, name, what);
   const known = values.find((candidate) => candidate === value);
@@ -95,12 +94,11 @@ export function oneOf<T extends string>(args: Record<string, unknown>, name: str
   return known;
 }
 
-/** A switch's `on` or `off`, as true or false. */
 export function onOff(args: Record<string, unknown>, name: string): boolean {
   return oneOf(args, name, "value", ["on", "off"]) === "on";
 }
 
-/** Refuses what only the user decides until `--confirm` says they did; `why` is what it does, a sentence. */
+/** Refuses what only the user decides until `--confirm` says they did; `why`: what it does, a sentence. */
 export function requireConfirm(args: Record<string, unknown>, why: string): void {
   if (args.confirm !== true) {
     throw new ControlError("bad_args", `${why} Ask the user, then pass --confirm.`);
@@ -116,10 +114,10 @@ export function optionalText(args: Record<string, unknown>, name: string): strin
 /** The server's lookup of the repository or worktree a verb acts on (resolveCallerRef). */
 export type RefFrom = (args: Record<string, unknown>, caller: ControlRequest["caller"]) => { project: Project; ref: ProjectRef };
 
-/** ctl-verbs.ts's lookup of the tab a verb acts on, checked to exist and to be the caller's to reach. */
+/** ctl-verbs.ts's lookup of the tab a verb acts on: it exists and the caller may reach it. */
 export type OwnedTab = (args: Record<string, unknown>, caller: Caller) => TabRef & { tabs: ControlTerminals; own: boolean };
 
-/** Brings the tab a verb opened or started to the front, unless `--background` leaves it behind. */
+/** Brings the tab a verb opened or started to the front, unless `--background`. */
 export function bringToFront(deps: Pick<ControlDeps, "showTab">, args: Record<string, unknown>, ref: ProjectRef, tabId: string): void {
   if (args.background !== true) {
     deps.showTab(ref, tabId);
@@ -150,12 +148,12 @@ export function list(args: Record<string, unknown>, name: string): string[] {
   return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
 }
 
-/** The `number` positional, the number of the `noun` it names. */
+/** The `number` positional of the `noun` it names. */
 export function numberArg(args: Record<string, unknown>, noun: string): number {
   return positiveIntegerArg(args, "number", `${noun} number`);
 }
 
-/** The positive whole number the argument `name` holds, `what` saying what it is ("contact id"). */
+/** The positive whole number the argument `name` holds; `what` names it ("contact id"). */
 export function positiveIntegerArg(args: Record<string, unknown>, name: string, what: string): number {
   const typed = text(args, name, what);
   const number = positiveInteger(typed);
@@ -173,18 +171,15 @@ export function labelsArg(args: Record<string, unknown>): string[] {
     .filter((label) => label !== "");
 }
 
-/** An issue or change request as the CLI answers it: the pictures of the people it names belong to the
- *  section. */
+/** An issue or change request as the CLI answers it: avatars are for the section alone. */
 export function withoutAvatars<T extends object>(item: T): Omit<T, "avatars"> {
-  // Its own entries but one: what Omit says of it.
   return Object.fromEntries(Object.entries(item).filter(([key]) => key !== "avatars")) as Omit<T, "avatars">;
 }
 
 /**
  * Handed over by main.ts, not imported: no electron or node-pty here, so test/main/ctl.test.ts
- * runs the server under plain node with these faked. The same singletons ipc/ holds: a second
- * transport onto that logic, never a second implementation (projects.ts's
- * addProject/removeProject).
+ * runs the server under plain node with these faked. The same singletons ipc/ holds, never a
+ * second implementation.
  */
 export interface ControlDeps {
   version: string;
@@ -217,20 +212,20 @@ export interface ControlDeps {
   /** A repository's or worktree's folder (project-dirs.ts's projectRefPath); undefined for an
    *  unknown project. */
   projectRefPath(ref: ProjectRef): string | undefined;
-  /** Opens a file in the repository's or worktree's preview tab, or a kept tab, and brings it to
-   *  the front unless `background`. */
+  /** Opens a file in the preview tab, or a kept tab, and brings it to the front unless
+   *  `background`. */
   openEditor(ref: ProjectRef, path: string, keep: boolean, background: boolean): void;
-  /** The active editor tab's text, asked of the window live — the one thing not kept as a report
-   *  (see EditorReport). */
+  /** The active editor tab's text, asked of the window live, not kept as a report (see
+   *  EditorReport). */
   editorContent(ref: ProjectRef): Promise<string | undefined>;
   /** What a tab's terminal shows, asked of the window live: its xterm has parsed the output.
    *  undefined when the window does not answer. */
   terminalText(ref: ProjectRef, tabId: string): Promise<string | undefined>;
-  /** agents/index.ts's listInstalledAgents: the requirements dialog's answer, by id. */
+  /** agents/index.ts's listInstalledAgents. */
   listAgents(): Promise<{ id: AgentId; name: string; installed: boolean }[]>;
-  /** `AGENTS`, so a new agent needs nothing here. */
+  /** `AGENTS`. */
   agents: readonly AgentDefinition[];
-  /** agents/index.ts's listAskModels, the commit prompt's list, in the project's environment. */
+  /** agents/index.ts's listAskModels, in the project's environment. */
   askModels(agent: AgentDefinition, cwd: string, projectId: string): Promise<AskModelsResult>;
   /** projects.ts's, which tell the window their outcome themselves (projectsChanged). */
   addProject(directory: string): Promise<AddRepositoryResult>;
@@ -239,29 +234,26 @@ export interface ControlDeps {
   addWorktree(projectId: string, branch: string): Promise<AddRepositoryResult>;
   deleteWorktree(worktree: ProjectRef, force: boolean): Promise<GitActionResult>;
   readCommands(root: string): Promise<ProjectCommand[]>;
-  /** issues.ts's, the same the window's IPC takes. */
+  /** issues.ts's. */
   issues: IssueOps;
-  /** change-requests/tracker.ts's, the same the window's IPC takes. */
+  /** change-requests/tracker.ts's. */
   changeRequests: ChangeRequestOps;
-  /** change-requests/create.ts's, the same the window's IPC takes. */
+  /** change-requests/create.ts's. */
   changeRequestTarget(ref: ProjectRef, from?: string): ChangeRequestTargetResult;
   findChangeRequest(ref: ProjectRef, from: string): Promise<ChangeRequestFindResult>;
   changeRequestPeople(ref: ProjectRef, from: string): Promise<ChangeRequestPeopleResult>;
   createChangeRequest(ref: ProjectRef, input: ChangeRequestInput): Promise<ChangeRequestCreateResult>;
-  /** tracked.ts's: what an issue and a change request do alike, by kind. */
+  /** tracked.ts's, by kind. */
   tracked: Record<TrackedKind, TrackedOps>;
-  /** Opens the project's issue or change request in the repository's or worktree's preview tab, or a
-   *  kept tab, and brings it to the front unless `background`. */
+  /** Opens it in the preview tab, or a kept tab, and brings it to the front unless `background`. */
   openTracked(ref: ProjectRef, tracked: TrackedRef, keep: boolean, background: boolean): void;
   /** `sandboxOnly` as for `ControlTerminals.createTab`. */
   sendTrackedToAgent(ref: ProjectRef, tracked: TrackedRef, agentId: AgentId, sandboxOnly: boolean): Promise<HandoverResult>;
-  /** tracked.ts's: the session linked to the project's issue, change request or contact, as its tab
-   *  shows it. */
+  /** tracked.ts's: the session linked to the project's issue, change request or contact. */
   linkedSession(projectId: string, link: LinkRef): LinkedSession | undefined;
-  /** contact-sessions.ts's, over the contacts the window's IPC reads. */
+  /** contact-sessions.ts's. */
   contacts: ContactOps;
-  /** Opens the contact in the repository's or worktree's preview tab, or a kept tab, and brings it to
-   *  the front unless `background`. */
+  /** As `openTracked`. */
   openContact(ref: ProjectRef, contactId: number, keep: boolean, background: boolean): void;
   /** contact-sessions.ts's; `sandboxOnly` as for `ControlTerminals.createTab`. */
   sendContactToAgent(
@@ -284,11 +276,10 @@ export interface ControlDeps {
   /** Its process starts with the first resize that draws it. */
   showTab(ref: ProjectRef, tabId: string): void;
   /** A desktop notification from this process, which holds the desktop session (a sandboxed hook has
-   *  none). Must never throw: `hook` notifications on the way to answering a turn. A click brings
+   *  none). Must never throw: `hook` notifies on the way to answering a turn. A click brings
    *  `target` to the front; the notification center lists it with `mark`'s icon. */
   showDesktopNotification(title: string, message: string, target?: TabRef, mark?: NoticeMark, agentId?: AgentId): void;
-  /** A notice in the window (Notices.tsx), as every other one main tells the user; a click on it shows
-   *  `target`. */
+  /** A notice in the window (Notices.tsx); a click on it shows `target`. */
   notice(severity: NoticeSeverity, message: string, title?: string, target?: TabRef): void;
   /** main.ts's, shared with ipc/environment.ts. */
   environment: Pick<EnvStore, "change" | "profile" | "profiles" | "remove">;
@@ -308,7 +299,7 @@ export interface ControlTerminals {
   /** Oldest first. */
   events(): ControlEvent[];
   /** `sandboxOnly`: opened from a sandbox, so it never runs on this machine. `prompt`: its first,
-   *  for an agent that takes one. */
+   *  where the agent takes one. */
   createTab(agentId: AgentId, sandboxOnly: boolean, prompt?: string): TabDescriptor;
   /** The new tab taking over the tab's session, or why there is none. */
   handOver(tabId: string, agentId: AgentId, sandboxOnly: boolean): Promise<HandoverResult>;
@@ -316,7 +307,7 @@ export interface ControlTerminals {
   closeTabs(tabIds: string[]): Promise<void>;
   /** Why the tab cannot be archived, as far as it shows before trying. */
   archiveRefusal(tabId: string): string | undefined;
-  /** Takes the tab out of the open ones, keeping its session; answers what refused it. */
+  /** Keeps its session; answers what refused it. */
   archiveTab(tabId: string): ActionResult;
   /** In the archive's own order. */
   archivedSnapshot(): TabDescriptor[];
@@ -324,13 +315,11 @@ export interface ControlTerminals {
   reopenArchived(tabId: string): Promise<ActionResult>;
   /** Host paths where the tab sees them, mounted into its sandbox where it would not; unquoted. */
   seenPaths(tabId: string, hostPaths: string[]): Promise<string[]>;
-  /** The agent's refusal, or nothing when it went through. */
+  /** Answers the agent's refusal. */
   renameTab(tabId: string, title: string): Promise<ActionResult>;
-  /** Links the tab's session to the project's issue, change request or contact, or the one it gets;
-   *  answers what refused it. */
+  /** Links the tab's session, or the one it gets; answers what refused it. */
   link(tabId: string, link: LinkRef): LinkResult;
-  /** Takes the tab's session off the project's issue, change request or contact; answers what refused
-   *  it. */
+  /** Answers what refused it. */
   unlink(tabId: string, link: LinkRef): ActionResult;
   /** `at` is when the hook fired, not arrived (ControlRequest.at). An unknown tab is no error: it
    *  may have closed while its CLI ended the turn. */
@@ -352,15 +341,15 @@ export function callerTab(
   return terminals && caller.tabId !== undefined ? { terminals, tabId: caller.tabId } : undefined;
 }
 
-/** A path of this machine where the caller's tab sees it (TabPlace.handPaths): mounted into its
- *  sandbox where it would not; as it is where it is not handed, or for a caller outside a tab. */
+/** A path of this machine where the caller's tab sees it (TabPlace.handPaths), mounted into its
+ *  sandbox where it would not; unchanged where it is not handed, or for a caller outside a tab. */
 export async function seenPath(deps: Pick<ControlDeps, "tabManagers">, caller: Caller, hostPath: string): Promise<string> {
   const own = callerTab(deps, caller);
   return (own && (await own.terminals.seenPaths(own.tabId, [hostPath]))[0]) ?? hostPath;
 }
 
-/** A worktree of the project TET made, named as `tet-ctl` names one: by its branch, or else by
- *  its key. One made elsewhere cannot be addressed: TET never opens it. */
+/** A worktree of the project TET made, named by its branch, or else by its key. One made elsewhere
+ *  cannot be addressed: TET never opens it. */
 export function tetWorktree(project: Project, name: string): { worktree: Project["worktrees"][number]; ref: ProjectRef } {
   const worktree = project.worktrees.find((entry) => entry.branch === name) ?? project.worktrees.find((entry) => entry.key === name);
   if (!worktree) {
@@ -395,7 +384,6 @@ export function resolveCallerRef(
   return { project, ref: tetWorktree(project, asked).ref };
 }
 
-/** The project of `id`, one TET has. */
 export function projectById(store: ProjectLookup, id: string): Project {
   const project = store.get(id);
   if (!project) {
@@ -415,7 +403,6 @@ export function profileByName(deps: Pick<ControlDeps, "environment">, name: stri
   return profile;
 }
 
-/** The agent of `id`, one TET has. */
 export function agentById(deps: Pick<ControlDeps, "agents">, id: string): AgentDefinition {
   const agent = deps.agents.find((candidate) => candidate.id === id);
   if (!agent) {
@@ -424,7 +411,6 @@ export function agentById(deps: Pick<ControlDeps, "agents">, id: string): AgentD
   return agent;
 }
 
-/** `--agent`, one TET has. */
 export function agentFlag(deps: Pick<ControlDeps, "agents">, args: Record<string, unknown>): AgentDefinition {
   return agentById(deps, text(args, "agent", "agent: pass --agent <id> (see agents-list)"));
 }
@@ -439,7 +425,7 @@ export async function refusable<T>(call: () => Promise<T>): Promise<T> {
 }
 
 /** `--agent`, one the caller may open a tab of: a shell would run on this machine, so a sandbox
- *  opens only an sbx agent's tab, held to the sandbox (`CallerSide.holdsTabs`). */
+ *  opens only an sbx agent's tab (`CallerSide.holdsTabs`). */
 export function openableAgent(deps: Pick<ControlDeps, "agents">, args: Record<string, unknown>, caller: Caller): AgentDefinition {
   const agent = agentFlag(deps, args);
   if (!caller.side.opens(agent)) {
@@ -448,7 +434,7 @@ export function openableAgent(deps: Pick<ControlDeps, "agents">, args: Record<st
   return agent;
 }
 
-/** The repository's or worktree's terminals; one closed meanwhile is an internal error. */
+/** One closed meanwhile is an internal error. */
 export function terminalsOf(deps: Pick<ControlDeps, "tabManagers" | "store">, ref: ProjectRef): ControlTerminals {
   const terminals = deps.tabManagers.get(ref);
   if (!terminals) {
@@ -457,7 +443,7 @@ export function terminalsOf(deps: Pick<ControlDeps, "tabManagers" | "store">, re
   return terminals;
 }
 
-/** The repository's or worktree's git state; one closed meanwhile is an internal error. */
+/** One closed meanwhile is an internal error. */
 export function repositoryOf(
   deps: Pick<ControlDeps, "repositories" | "store">,
   ref: ProjectRef,

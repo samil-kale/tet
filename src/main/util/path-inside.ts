@@ -3,8 +3,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { PLATFORM } from "./host-platform";
 
-/** Whether two paths are one, as this machine compares them; a `.`, a `..` or a trailing separator is
- *  the caller's to resolve. */
+/** Whether two paths are one, as this machine compares them; the caller resolves a `.`, a `..` or a
+ *  trailing separator. */
 export function samePath(a: string, b: string): boolean {
   return PLATFORM.pathsIgnoreCase ? a.toLowerCase() === b.toLowerCase() : a === b;
 }

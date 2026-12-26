@@ -25,9 +25,8 @@ import { opened, openRepository } from "../helpers/repository";
 
 /**
  * Repository against the real git, for what it composes beyond git.ts: the trash, the branch it
- * switches to, the question it hands back. electron's two pieces are faked: `utilityProcess` serves
- * git.ts and the search in this process as their hosts would, and `shell.trashItem` moves a file into a
- * folder or fails.
+ * switches to, the question it hands back. electron's `utilityProcess` serves git.ts and the search in
+ * this process as their hosts would, and `shell.trashItem` moves a file into a folder or fails.
  */
 
 isolateGitConfig("tet-repository-noglobal");
@@ -50,14 +49,14 @@ Object.assign(shell, {
   },
 });
 
-/** What the trash holds, oldest first. */
+/** Oldest first. */
 const trashContents = (): string[] =>
   fs
     .readdirSync(trash)
     .sort((a, b) => parseInt(a) - parseInt(b))
     .map((name) => fs.readFileSync(path.join(trash, name), "utf8"));
 
-/** What a result refused; nothing for one that went through. */
+/** Undefined for one that went through. */
 function errorOf(result: ActionResult): string | undefined {
   return result.ok ? undefined : result.error;
 }
@@ -117,7 +116,7 @@ describe("a discard, through the trash as in GitHub Desktop", () => {
     try {
       const refused = await repository.discard(["a.txt", "new.txt"], false);
       assert.deepEqual(refused, { ok: false, error: "The trash is not available", needsConfirmation: "trash-failed" });
-      // Asked no further: a.txt is in the trash and back to HEAD, not missing.
+      // a.txt is in the trash and back to HEAD, not missing.
       assert.equal(fs.readFileSync(path.join(dir, "a.txt"), "utf8"), "committed\n");
       assert.equal(fs.existsSync(path.join(dir, "new.txt")), true);
       assert.deepEqual(repository.getState().changes, [{ path: "new.txt", status: "untracked" }]);
@@ -235,7 +234,7 @@ describe("a command clicked during the periodic fetch", () => {
     const dir = initRepository("tet-repository-closed-");
     const repository = await openRepository(dir);
     let fetched = (): void => undefined;
-    // The fetch underway, held and cleared as autoFetch does.
+    // Held and cleared as autoFetch does.
     Object.assign(repository, { autoFetching: new Promise<void>((resolve) => (fetched = resolve)) });
     const clicked = repository.createBranch("late", { name: "main" });
     const closed = repository.dispose();
@@ -251,7 +250,7 @@ describe("a repository closed", () => {
   it("resolves once its read of the ignore list has ended, whose git runs in its folder", async () => {
     const repository = await openRepository(initRepository("tet-repository-closed-ignored-"));
     let read: () => void = () => undefined;
-    // A read underway, as the first read's end starts one.
+    // As the first read's end starts one.
     Object.assign(Reflect.get(repository, "watcher") as object, {
       ignoredReads: new Set([new Promise<void>((resolve) => (read = resolve))]),
     });
@@ -263,7 +262,7 @@ describe("a repository closed", () => {
 });
 
 describe("every repository disposed on quitting", () => {
-  /** An open repository of a manager of its own, its first read done. */
+  /** In a manager of its own, its first read done. */
   async function openInManager(prefix: string): Promise<{ manager: RepositoryManager; repository: Repository }> {
     const dir = initRepository(prefix);
     const manager = new RepositoryManager(tempDir("tet-repository-data-"), new GitLoginStore(tempDir("tet-logins-")), {
@@ -348,7 +347,6 @@ describe("a command stopped on conflicts, which says where they are", () => {
   let dir: string;
   let repository: Repository;
   const write = (text: string): void => fs.writeFileSync(path.join(dir, "a.txt"), text);
-  /** Where a result says the conflicts are. */
   const conflictsOf = (result: GitActionResult) => (result.ok || result.needsConfirmation !== undefined ? undefined : result.conflicts);
 
   before(async () => {
@@ -488,7 +486,7 @@ describe("worktrees, each with a branch of its own", () => {
 
 describe("where a worktree starts without a remote HEAD", () => {
   it("is the repository's branch when no default branch is known", async () => {
-    // No remote, and a branch other than init.defaultBranch's ("main" while unset): as `git init`
+    // No remote, and a branch other than init.defaultBranch's ("main" while unset), as `git init`
     // with an older git or another default leaves it.
     const dir = tempDir("tet-repository-trunk-");
     git(dir, "init", "-q", "--initial-branch=trunk");
@@ -561,7 +559,7 @@ describe("the Explorer's search, VS Code's search in files", () => {
   let dir: string;
   let repository: Repository;
 
-  /** A search with every toggle off but those `query` sets, in this describe's repository unless `on`. */
+  /** Every toggle off but those `query` sets, in this describe's repository unless `on`. */
   const search = (query: Partial<FileSearchQuery>, on = repository): Promise<FileSearchResult> =>
     on.searchFiles({
       text: "",
@@ -570,7 +568,7 @@ describe("the Explorer's search, VS Code's search in files", () => {
       regex: false,
       ...query,
     });
-  /** Files and their matches as `path:line:column`, which is what the row opens. */
+  /** As `path:line:column`, which is what the row opens. */
   const found = (result: FileSearchResult): string[] =>
     result.files.flatMap((file) => file.matches.map((match) => `${file.path}:${match.line}:${match.column}`));
 
@@ -927,7 +925,8 @@ describe("the Explorer's own edits", () => {
     const before = trashed().length;
     assert.deepEqual(await repository.deletePath("gone.txt"), { ok: true });
     assert.equal(fs.existsSync(path.join(dir, "gone.txt")), false);
-    // Earlier tests may have trashed folders, which trashContents would not read as text.
+    // Only those added here: earlier tests may have trashed folders, which trashContents would not
+    // read as text.
     const added = trashed().slice(before);
     assert.equal(added.length, 1);
     assert.equal(fs.readFileSync(path.join(trash, added[0]), "utf8"), "precious\n");
@@ -972,11 +971,11 @@ describe("the watcher under a folder git ignores", () => {
 });
 
 describe("a watcher that failed", () => {
-  /** The watcher on the repository's folder; undefined while it is down. */
+  /** Undefined while it is down. */
   const watching = (repository: Repository): fs.FSWatcher | undefined =>
     Reflect.get(Reflect.get(repository, "watcher") as object, "watcher") as fs.FSWatcher | undefined;
 
-  /** Fails it as the OS does, with an error event. */
+  /** As the OS does, with an error event. */
   const failWatcher = (repository: Repository): void => {
     watching(repository)?.emit("error", new Error("the watcher failed (test)"));
     assert.equal(watching(repository), undefined);

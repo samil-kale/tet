@@ -18,7 +18,7 @@ import { CommandPlace, HostPlace, SandboxPlace, type PlaceContext, type TabPlace
 import { HOST_TAB, SANDBOX_TAB } from "../../src/main/terminals/tab-side";
 import { tempDir } from "../helpers";
 
-/** terminals/tab-place.ts: where a tab's process runs, host or sandbox, and what differs between them. */
+/** terminals/tab-place.ts: where a tab's process runs, and what differs between host and sandbox. */
 
 const SESSION: AgentSessionInfo = { id: "s1", title: "first", updatedAt: 2, createdAt: 1 };
 
@@ -26,7 +26,7 @@ function resolvedRef(folder: string, worktree?: string): RuntimeRef {
   return { ref: { projectId: "p", worktree }, path: folder, name: () => "repo" };
 }
 
-/** A provider recording its calls as "<operation>:<arguments>". */
+/** Records its calls as "<operation>:<arguments>". */
 function recordingProvider(calls: string[], overrides: Partial<HostSessionStore> = {}): SessionProvider {
   return {
     homeEnv: "CLAUDE_CONFIG_DIR",

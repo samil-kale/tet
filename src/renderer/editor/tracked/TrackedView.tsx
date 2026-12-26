@@ -11,11 +11,11 @@ import { ChangeRequestCard } from "./ChangeRequestCard";
 import { useSelectionContextMenu } from "../../ui/use-selection-context-menu";
 
 /**
- * An issue's tab: a bar as a file's, with its actions, title and state, then, as VS Code's GitHub Pull
- * Requests and Issues draws them, the description and comments with a box for one more, and beside
- * them the session linked to it and the fields the tracker keeps of it. Only the viewer's own comments
- * offer to change: what is read of the tracker says nothing of who else may, and a description it
- * refuses says so in a notice, a title in the dialog that asked.
+ * An issue's tab: a bar as a file's, then, as VS Code's GitHub Pull Requests and Issues draws them,
+ * the description and comments with a box for one more, and beside them the linked session and the
+ * tracker's fields. Only the viewer's own comments offer to change: what is read of the tracker says
+ * nothing of who else may, and a description it refuses says so in a notice, a title in the dialog
+ * that asked.
  */
 export function TrackedView({
   detail,

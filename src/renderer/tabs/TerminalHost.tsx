@@ -18,9 +18,9 @@ interface TerminalHostProps {
   waiting: boolean;
   /** The one on screen in its pane; the others keep their layout but stay hidden. */
   active: boolean;
-  /** Whether the pane itself is on screen — the repository or worktree is the active one. */
+  /** Whether the pane itself is on screen: the repository or worktree is the active one. */
   visible: boolean;
-  /** In the repository's or worktree's focused pane, which gets keyboard focus. */
+  /** In the focused pane, which gets keyboard focus. */
   focused: boolean;
 }
 
@@ -28,15 +28,14 @@ interface TerminalHostProps {
  * Where one xterm is mounted. The instance lives outside React in `terminal-views.ts`; attaching
  * moves it into the DOM.
  *
- * Attached the first time the tab is on screen, not on mount: building every tab's
- * xterm at startup would slow the window's start. Nothing is lost: a tab's process starts on its
- * first fit, which needs the view.
+ * Attached the first time the tab is on screen, not on mount: building every tab's xterm at
+ * startup would slow the window's start. A tab's process starts on its first fit, which needs the
+ * view.
  *
  * Once attached it stays attached. A tab moved into another pane gets a fresh host, and its xterm
  * follows at once, active or not: an unmounted container has no layout to take output into.
  *
- * In the annotate mode the host also draws the mode's overlay (`AnnotateOverlay`): its island over
- * the terminal's top edge, which does not resize it.
+ * In the annotate mode the host also draws `AnnotateOverlay`, which does not resize the terminal.
  */
 export function TerminalHost({ at, tabId, shiftEnter, labelsDrops, waiting, active, visible, focused }: TerminalHostProps) {
   const container = useRef<HTMLDivElement>(null);
@@ -58,8 +57,8 @@ export function TerminalHost({ at, tabId, shiftEnter, labelsDrops, waiting, acti
     return () => hideTerminal(at, tabId);
   }, [at, tabId, shiftEnter, labelsDrops, shown]);
 
-  // Keyboard focus follows the focused pane's active tab — only that one, or the last effect wins.
-  // Apart from the refit: a focus change alone must not resize the pty (repaints the CLI).
+  // Keyboard focus follows the focused pane's active tab alone, or the last effect wins. Apart from
+  // the refit: a focus change must not resize the pty (repaints the CLI).
   useEffect(() => {
     if (shown && focused) {
       focusTerminal(at, tabId);
@@ -72,9 +71,9 @@ export function TerminalHost({ at, tabId, shiftEnter, labelsDrops, waiting, acti
       return;
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
-    // Only the debounced pty resize, never an immediate local reflow: xterm reflowed ahead of the
-    // pty has a CLI's redraw land on a ConPTY buffer reflowed for a size it doesn't know yet
-    // (`fitTerminal`). The trade: a dragged sash shows background until it settles.
+    // Only the debounced pty resize, never an immediate local reflow: a CLI's redraw would land on
+    // a ConPTY buffer reflowed for a size it doesn't know yet (`fitTerminal`). A dragged sash shows
+    // background until it settles.
     const observer = new ResizeObserver(() => {
       clearTimeout(timer);
       timer = setTimeout(() => fitTerminal(at, tabId), RESIZE_DEBOUNCE_MS);
@@ -86,7 +85,7 @@ export function TerminalHost({ at, tabId, shiftEnter, labelsDrops, waiting, acti
     };
   }, [at, tabId, shown]);
 
-  // "hidden" is visibility, not display — xterm needs a laid-out element to measure itself.
+  // "hidden" is visibility, not display: xterm needs a laid-out element to measure itself.
   return (
     <>
       <div ref={container} className={`terminal-host${active ? "" : " hidden"}`} />

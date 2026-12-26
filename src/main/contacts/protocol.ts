@@ -17,15 +17,15 @@ export type WhatsAppEvent =
   /** The phone handed over the chats it hands a new device. */
   | { type: "synced" };
 
-/** What the mail connection tells unasked: it closed, not asked to, or a mail sent has no copy in the
- *  sent mail, as it could not be written there. */
+/** What the mail connection tells unasked: it closed, or a mail sent could not be copied into the
+ *  sent mail. */
 export type MailEvent = { type: "close" } | { type: "copyFailed" };
 
 /** What the contacts process tells the main process unasked (`UtilityOptions.onEvent`). */
 export type HostEvent =
   | { type: "whatsapp"; event: WhatsAppEvent }
   | { type: "mail"; event: MailEvent }
-  /** The contacts as they now are, and those whose messages changed. */
+  /** `messages`: the contacts whose messages changed. */
   | { type: "changed"; contacts: Contact[]; messages: number[] }
   /** Something went wrong beside a call, said without a contact's name or a message's text. */
   | { type: "error"; message: string };
@@ -57,8 +57,8 @@ export interface StoredMailMessage extends Omit<MailMessage, "addressId"> {
 export type StoredMessage = StoredWhatsAppMessage | StoredMailMessage;
 
 /**
- * A contact's message sent to an agent, with what it is read with: a WhatsApp message with the
- * messages of its day before it, a mail with the mails of its thread before it, a note alone.
+ * A contact's message sent to an agent, with what it is read with: a WhatsApp message with its
+ * day's before it, a mail with its thread's before it, a note alone.
  */
 export type AgentMessage =
   | { channel: "whatsapp"; contact: Contact; messages: WhatsAppMessage[] }
@@ -71,7 +71,6 @@ export type PictureLookup = { kept: { path: string; type: string } } | { none: t
 /** What asking WhatsApp for a profile picture came to: its URL, none to show, or not connected to ask. */
 export type PictureAsked = { url: string } | { none: true } | { offline: true };
 
-/** A message's media or attachment fetched to a file of its own. */
 export interface FetchedMedia {
   path: string;
   size: number;

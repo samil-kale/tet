@@ -6,14 +6,11 @@ import type { AgentPaths } from "../agent";
 import type { HookEvent } from "../../../shared/ctl";
 
 /**
- * Writes the settings file registering Claude Code's hooks into `paths.agentDir` (the host tabs'
- * one, or a sandbox folder's); returns the `--settings` args. Layered over the user's config;
- * `~/.claude/settings.json` is never touched.
+ * Writes the settings file registering Claude Code's hooks into `paths.agentDir`; returns the
+ * `--settings` args. Layered over the user's config; `~/.claude/settings.json` is never touched.
  *
- * Every hook is a bare `tet-ctl hook <event>`, independent of Claude Code's shell (on win32 a bash,
- * where only the extensionless launcher resolves; ctl-launcher.ts).
- * One `UserPromptSubmit` command marks the session working; its answer is empty, since TET's system
- * prompt goes in once at spawn (index.ts).
+ * Every hook is a bare `tet-ctl hook <event>`, independent of Claude Code's shell (on win32 a
+ * bash, where only the extensionless launcher resolves; ctl-launcher.ts).
  */
 export function setupClaudeHooks(paths: AgentPaths, target: HookTarget = HOST_TARGET): string[] {
   const command = (event: HookEvent): { type: string; command: string }[] => [{ type: "command", command: hookCommand(event) }];
@@ -28,10 +25,9 @@ export function setupClaudeHooks(paths: AgentPaths, target: HookTarget = HOST_TA
     Interrupt: [{ hooks: command("stop") }],
     // Blocked on the user: `PermissionRequest` fires as the dialog opens, with the tool in its
     // payload (the `permission_prompt` notification comes later and names none);
-    // `elicitation_dialog` is an MCP server's question. `idle_prompt` fires after a turn ended (the
-    // bubble's meaning), so it is only a reminder, registered only when wanted
-    // (AgentPaths.idleReminder). No guard on these: they are raised only when Claude Code has
-    // actually stopped.
+    // `elicitation_dialog` is an MCP server's question. `idle_prompt` fires after a turn ended, so
+    // it is only a reminder, registered only when wanted (AgentPaths.idleReminder). No guard on
+    // these: they are raised only when Claude Code has actually stopped.
     PermissionRequest: [{ hooks: command("permission") }],
     Notification: [
       { matcher: "elicitation_dialog", hooks: command("permission") },
@@ -39,9 +35,9 @@ export function setupClaudeHooks(paths: AgentPaths, target: HookTarget = HOST_TA
     ],
     // `AskUserQuestion` is a tool, not a Notification event.
     PreToolUse: [{ matcher: "AskUserQuestion", hooks: command("question") }],
-    // Every tool run, succeeded or failed: it is what follows an answered permission or question,
-    // which no hook reports. Only the call the tab waits on counts (AgentTurns.toolCallOf). A
-    // declined one ends the turn instead (`Interrupt`).
+    // Every tool run, succeeded or failed: it follows an answered permission or question, which no
+    // hook reports. Only the call the tab waits on counts (AgentTurns.toolCallOf). A declined one
+    // ends the turn instead (`Interrupt`).
     PostToolUse: [{ hooks: command("answered") }],
     PostToolUseFailure: [{ hooks: command("answered") }],
   };
@@ -55,17 +51,16 @@ export function setupClaudeHooks(paths: AgentPaths, target: HookTarget = HOST_TA
 }
 
 /** The `background_tasks` types, as Claude Code names them, of work that reports back in a turn of
- *  its own. Not `monitor`: one watches without end, as the two Claude Code starts by itself for an
- *  artifact the session published (its comments, who views it), so its Stop ends the turn and each
- *  of its events is a turn of its own. */
+ *  its own. Not `monitor`: one watches without end, as those Claude Code starts by itself for an
+ *  artifact the session published, so its Stop ends the turn and each of its events is a turn of
+ *  its own. */
 const BACKGROUND_WORK = new Set(["subagent", "shell", "workflow", "teammate", "cloud session", "MCP task"]);
 
 /**
  * AgentTurns.workOutlivesStop. Stop fires when the main turn ends, background work still running;
- * its payload lists it in `background_tasks` (`type` one of BACKGROUND_WORK, `status: "running"`)
- * and each one's end starts a turn of its own (`UserPromptSubmit` with a `<task-notification>`,
- * then Stop). Work that never ends (a server) keeps the tab working until it is stopped; a type not
- * listed ends the turn.
+ * its payload lists it in `background_tasks`, and each one's end starts a turn of its own
+ * (`UserPromptSubmit` with a `<task-notification>`, then Stop). Work that never ends (a server)
+ * keeps the tab working until it is stopped; a type not in BACKGROUND_WORK ends the turn.
  */
 export function claudeWorkOutlivesStop(payload: string): boolean {
   try {
@@ -84,8 +79,7 @@ export function claudeWorkOutlivesStop(payload: string): boolean {
 
 /**
  * AgentTurns.stopCutShort: `Interrupt` reports a turn cut short, its `source` who stopped it. Only
- * the user's ends quietly; one another session or the system stopped ends as a finished turn does,
- * since the user did not stop it.
+ * the user's ends quietly; one another session or the system stopped ends as a finished turn does.
  */
 export function claudeStopCutShort(payload: string): boolean {
   try {
@@ -96,9 +90,9 @@ export function claudeStopCutShort(payload: string): boolean {
   }
 }
 
-/** What a hook prints back into Claude Code (AgentTurns.hookReply): `UserPromptSubmit`'s stdout is
- *  appended to the prompt, so "", and every other hook one JSON value, `{}`. TET's system prompt
- *  goes in at spawn (index.ts), not through a hook. */
+/** AgentTurns.hookReply: `UserPromptSubmit`'s stdout is appended to the prompt, so "", and every
+ *  other hook prints one JSON value, `{}`. TET's system prompt goes in at spawn (index.ts), not
+ *  through a hook. */
 export function claudeHookReply(event: HookEvent): string {
   return event === "prompt-submit" ? "" : "{}";
 }

@@ -27,7 +27,6 @@ import { logError } from "../util/error-log";
 const CHECK_INTERVAL_MS = 4 * 60 * 60_000;
 
 const CHECK_TIMEOUT_MS = 15_000;
-/** Generous for a large archive. */
 const DOWNLOAD_TIMEOUT_MS = 15 * 60_000;
 /** An updater lives for a minute or two at most (tet-update.ts's waits). */
 const UPDATER_POLL_MS = 2000;
@@ -58,8 +57,8 @@ function archivePath(version: string, asset: string): string {
 }
 
 /**
- * Resolves once no updater runs: until then its unpack folder, which the sweep and `stage` would
- * remove, is the one it runs from, and its result is not written yet.
+ * Resolves once no updater runs: until then it runs from its unpack folder, which the sweep and
+ * `stage` would remove, and its result is not written yet.
  */
 async function updaterDone(): Promise<void> {
   while (runningUpdater(updateLockPath(updateDir())) !== undefined) {
@@ -88,10 +87,10 @@ function reportLastUpdate(notice: Notice): void {
 
 /**
  * Removes earlier sessions' unpacked updates and a copy beside the install a quit left unfinished
- * or uninstalled. Best effort: on win32 the updater may still hold its executable briefly after
- * writing its result. Awaited before the first check, whose `stage` may write into the swept
- * folders. Removed with original-fs: electron's fs opens `app.asar` as an archive and fails its rm
- * with EBUSY. A download cut short stays for `stage` to continue.
+ * or uninstalled. Best effort: on win32 the updater may briefly hold its executable after writing
+ * its result. Awaited before the first check, whose `stage` may write into the swept folders. With
+ * original-fs: electron's fs opens `app.asar` as an archive and fails its rm with EBUSY. A
+ * download cut short stays for `stage` to continue.
  */
 async function sweepUpdateDir(asset: string, root: string): Promise<void> {
   await originalFs.promises.rm(preparedRoot(root), { recursive: true, force: true }).catch(() => undefined);
@@ -118,9 +117,8 @@ function isWritable(dir: string): boolean {
 }
 
 /**
- * Read off the redirect of `<releases>/latest` — no API request, no rate limit. `net.request`, not
- * `net.fetch`: the latter throws on `redirect: "manual"` and leaves a followed response's `url`
- * empty.
+ * Read off the redirect of `<releases>/latest`: no API request, no rate limit. `net.request`, as
+ * `net.fetch` throws on `redirect: "manual"` and leaves a followed response's `url` empty.
  */
 function latestVersion(releasesUrl: string): Promise<string | undefined> {
   return new Promise((resolve) => {
@@ -308,9 +306,8 @@ export function startAutoUpdate(
 
 /**
  * Starts the pending update to run after this process exits: at the end of a quit, not a restart
- * (a relaunched TET would hold the folder being replaced). Run by the *new* binary as node from its
- * unpack folder — no node on the machine to count on, and the installed binary gets replaced — and
- * handed the copy beside the install to swap in.
+ * (a relaunched TET would hold the folder being replaced). Run by the *new* binary as node from
+ * its unpack folder, as the machine may have no node and the installed binary gets replaced.
  */
 export function installPendingUpdate(): void {
   if (!pending) {

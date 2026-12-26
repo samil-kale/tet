@@ -4,7 +4,7 @@ import { createStore, useStore } from "./store";
 /** Layout describes the window, not a repository, so it lives in renderer storage. */
 const STORAGE_PREFIX = "tet.layout.";
 
-/** A key in that storage, for what is persisted outside these hooks. */
+/** For what is persisted outside these hooks. */
 export function layoutKey(key: string): string {
   return STORAGE_PREFIX + key;
 }
@@ -16,8 +16,8 @@ function storedChoice<T extends string>(key: string, choices: readonly T[], init
 }
 
 /**
- * A yes or no kept outside React in the same storage — the last answer the user gave, which what
- * opens next takes as its default. Read once; `set` writes through.
+ * A yes or no kept outside React in the same storage: the user's last answer, the default of what
+ * opens next. Read once; `set` writes through.
  */
 export function layoutFlag(key: string): { get(): boolean; set(value: boolean): void } {
   let value = localStorage.getItem(layoutKey(key)) === "true";
@@ -46,8 +46,8 @@ export function layoutChoice<T extends string>(key: string, choices: readonly T[
 const PERSIST_MS = 300;
 
 /**
- * A yes or no the user toggles (Local Changes as a tree, Branches swapped for Graph), in the same
- * layout storage, one for all projects.
+ * A yes or no the user toggles (Local Changes as a tree, Branches swapped for Graph), one for all
+ * projects.
  */
 export function useStoredToggle(key: string, initial: boolean): [boolean, (open: boolean) => void] {
   const [open, setOpen] = useState(() => {
@@ -66,12 +66,12 @@ export function useStoredToggle(key: string, initial: boolean): [boolean, (open:
 }
 
 /**
- * Which of `choices` an area shows (the lane shown), in the same layout storage, kept as
- * `useStoredToggle`'s. Anything stored outside `choices` is `initial`.
+ * Which of `choices` an area shows (the lane shown), one for all projects. Anything stored outside
+ * `choices` is `initial`.
  */
 export function useStoredChoice<T extends string>(key: string, choices: readonly T[], initial: T): [T, (choice: T) => void] {
   const [choice, setChoice] = useState<T>(() => storedChoice(key, choices, initial));
-  // Stable like a setState, as `useStoredToggle`'s.
+  // Stable, as `useStoredToggle`'s.
   const set = useCallback(
     (next: T) => {
       setChoice(next);
@@ -82,8 +82,8 @@ export function useStoredChoice<T extends string>(key: string, choices: readonly
   return [choice, set];
 }
 
-/** A value only this window's views write, restored on the next start, in layout storage; written
- *  with every change. Unreadable storage is `initial`. */
+/** A value only this window's views write, restored on the next start; written with every change.
+ *  Unreadable storage is `initial`. */
 export function useStoredJson<T>(key: string, initial: T): [T, (next: T) => void] {
   const storageKey = layoutKey(key);
   const [value, setValue] = useState<T>(() => {
@@ -105,8 +105,8 @@ export function useStoredJson<T>(key: string, initial: T): [T, (next: T) => void
 }
 
 /**
- * Which groups of a tree the user has collapsed, restored on the next start, in layout storage.
- * `initial` names what starts collapsed; any other group stands expanded until toggled.
+ * Which groups of a tree the user has collapsed, restored on the next start. `initial` names what
+ * starts collapsed; any other group stands expanded until toggled.
  */
 export function useCollapsedGroups(key: string, initial: string[]): [(group: string) => boolean, (group: string) => void] {
   const storageKey = layoutKey(key);
@@ -162,10 +162,10 @@ export function useStoredSize(key: string, initial: number, min: number): [numbe
 }
 
 /**
- * The ref of a textarea whose height the user sets by dragging its corner: the stored height is
- * applied when it mounts, and a drag is written once it settles, as `usePersistedNumber`'s is. One
- * still pending when the textarea unmounts is written then, since a dialog closes at once on its
- * answer. Without a `key` the ref does nothing.
+ * The ref of a textarea whose height the user drags: the stored height is applied when it mounts,
+ * and a drag is written once it settles, as `usePersistedNumber`'s is. One still pending on
+ * unmount is written then, since a dialog closes at once on its answer. Without a `key` the ref
+ * does nothing.
  */
 export function useStoredHeight(key: string | undefined): RefCallback<HTMLTextAreaElement> {
   const storageKey = key === undefined ? undefined : layoutKey(key);
@@ -207,7 +207,7 @@ export function useStoredHeight(key: string | undefined): RefCallback<HTMLTextAr
   );
 }
 
-/** What storage holds as a share, `initial` when outside (0, 1) — see `usePersistedShare`. */
+/** `initial` when outside (0, 1) — see `usePersistedShare`. */
 function restoredShare(stored: number, initial: number): number {
   return Number.isFinite(stored) && stored > 0 && stored < 1 ? stored : initial;
 }
@@ -229,12 +229,11 @@ function storedShare(storageKey: string, initial: number): ReturnType<typeof cre
 /**
  * An area's *share* of its container, restored on the next start, `initial` until dragged. A share,
  * not pixels, so it holds at any container size; the owner multiplies it by a live measurement and
- * turns `Sash`'s pixels back into one. Anything outside (0, 1) is ignored both ways: read, since the
- * user can edit it, and written, since a container too small for two areas has no share.
+ * turns `Sash`'s pixels back into one. Anything outside (0, 1) is ignored both ways: read, since
+ * the user can edit it, and written, since a container too small for two areas has no share.
  *
  * One value for every view using the key at once (each editor tab's preview): a drag in one resizes
- * them all. The write waits for the drag to settle, as `useStoredSize`'s does; one pending when a
- * view unmounts is kept, and the others show it.
+ * them all. Written once the drag settles; a write pending when a view unmounts is kept.
  */
 export function usePersistedShare(storageKey: string, initial: number): [number, (share: number) => void] {
   const store = storedShare(storageKey, initial);

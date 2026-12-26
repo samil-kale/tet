@@ -3,10 +3,10 @@ import * as path from "node:path";
 import type { Platform } from "./platform";
 
 /**
- * Shared by src/main/update/auto-update.ts, src/cli/tet-update.ts and the install scripts
- * (scripts/install.sh, scripts/install.ps1). One archive per platform and architecture on the tag's
- * GitHub Release (electron-builder.yml). The scripts keep their own copy of these names: they run
- * before TET is on the machine. A change to a name updates the scripts too.
+ * Shared by src/main/update/auto-update.ts, src/cli/tet-update.ts and the install scripts. One
+ * archive per platform and architecture on the tag's GitHub Release (electron-builder.yml).
+ * scripts/install.sh and scripts/install.ps1 keep their own copy of these names, as they run
+ * before TET is on the machine: a change to a name updates them too.
  */
 
 /** `<url>/latest` redirects to the newest tag; `<url>/download/v<version>/<asset>` is a file. */
@@ -37,7 +37,6 @@ export function rootIn(entry: string, platform: Platform): string {
   return platform.appBundle ? path.join(entry, "TET.app") : entry;
 }
 
-/** Where the app's resources are inside an install root. */
 export function resourcesDir(root: string, platform: Platform): string {
   return platform.appBundle ? path.join(root, "Contents", "Resources") : path.join(root, "resources");
 }
@@ -53,10 +52,10 @@ export interface UpdateResult {
 }
 
 /**
- * The pid of the running src/cli/tet-update.ts, in `<update dir>/update.lock`: written by
- * auto-update.ts as it starts the updater, removed by the updater when done. While that process
- * lives, a TET started meanwhile leaves the update folder alone — the updater runs from it — and
- * reports its result only once written.
+ * Holds the pid of the running src/cli/tet-update.ts: written by auto-update.ts as it starts the
+ * updater, removed by the updater when done. While that process lives, a TET started meanwhile
+ * leaves the update folder alone — the updater runs from it — and reports its result only once
+ * written.
  */
 export function updateLockPath(updateDir: string): string {
   return path.join(updateDir, "update.lock");
@@ -73,8 +72,8 @@ export function processAlive(pid: number): boolean {
 }
 
 /** Far past the updater's longest run (tet-update.ts's wait for TET to exit, then its retry
- *  windows). An older lock outlived its updater — killed by a shutdown before its
- *  `finally` — and its pid may since name another process, which would hold every later TET back. */
+ *  windows). An older lock outlived its updater, killed before its `finally`, and its pid may since
+ *  name another process, which would hold every later TET back. */
 const UPDATER_MAX_LIFE_MS = 10 * 60_000;
 
 /** The lock's pid while that process lives; a crashed updater's lock counts as none. */

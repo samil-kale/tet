@@ -2,19 +2,17 @@ import { useCallback, useMemo, useState, type DragEvent, type HTMLAttributes } f
 import { useLatest } from "./use-latest";
 
 /** Drag-reordering, shared by the projects, the commands, the Tabs section, the Archive and a dialog's
- *  `RowSection`. Each supplies its own drag type (nothing else may take the drop: no other list,
- *  no terminal), its payload (an id, or the position where an entry can appear twice), and the move
- *  itself. */
+ *  `RowSection`. Each supplies its own drag type (no other list and no terminal may take the drop),
+ *  its payload (an id, or the position where an entry can appear twice), and the move itself. */
 interface DragReorderOptions {
   /** This list's own MIME type, e.g. "application/x-tet-project". */
   dragType: string;
   /** The row count; index `count` stands for the end of the list. */
   count: number;
-  /** What the drag carries for the row at `index`. */
   payloadOf: (index: number) => string;
   /** The row that payload names at drop time, or -1 when gone. */
   indexOf: (payload: string) => number;
-  /** The row at `from` goes to insertion index `to`. See `reorder`. */
+  /** See `reorder`. */
   onMove: (from: number, to: number) => void;
 }
 
@@ -24,12 +22,12 @@ type RowElement = HTMLElement;
 interface DragReorder {
   /** Spread onto each row, with its index: `handleProps` and `targetProps` on one element. */
   rowProps: (index: number) => HTMLAttributes<RowElement> & { draggable: true };
-  /** What starts the row's drag alone, where it takes no drop (the Archive's rows while filtering):
-   *  the same object per index across renders. */
+  /** Starts the row's drag alone, where it takes no drop (the Archive's rows while filtering): the
+   *  same object per index across renders. */
   handleProps: (index: number) => HTMLAttributes<RowElement> & { draggable: true };
-  /** What takes the drop: the row's whole box. */
+  /** Takes the drop: the row's whole box. */
   targetProps: (index: number) => HTMLAttributes<RowElement>;
-  /** Spread onto the rows' container: the empty space below the last row is "the end". */
+  /** Spread onto the rows' container: the empty space below the last row is the end. */
   listProps: HTMLAttributes<RowElement>;
   /** The row's drag classes: "dragging", "drop-before", "drop-after". */
   rowClasses: (index: number) => string[];
@@ -48,9 +46,8 @@ export function useDragReorder({ dragType, count, payloadOf, indexOf, onMove }: 
   /** The insertion index the dragged row would take. */
   const [dropAt, setDropAt] = useState<number | null>(null);
 
-  /** The dragged row takes the place of the row it is over, wherever on it: after it moving down
-   *  or right, before it moving up or left. The drawn line and the drop both use this, so they
-   *  cannot disagree. */
+  /** The dragged row takes the place of the row it is over, wherever on it: after it moving down or
+   *  right, before it moving up or left. The drawn line and the drop both use this. */
   const insertionIndex = (index: number): number => (dragged !== null && index > dragged ? index + 1 : index);
 
   const end = useCallback((): void => {
@@ -119,7 +116,7 @@ export function useDragReorder({ dragType, count, payloadOf, indexOf, onMove }: 
 
   const listProps: HTMLAttributes<RowElement> = {
     ...dropProps(count, isBelowList),
-    // A drag that leaves for another list ends there, never here: its line goes as it leaves.
+    // A drag that leaves for another list never ends here: its line goes as it leaves.
     onDragLeave: (event) => {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
         setDropAt(null);
@@ -132,7 +129,7 @@ export function useDragReorder({ dragType, count, payloadOf, indexOf, onMove }: 
     if (index === dragged) {
       classes.push("dragging");
     }
-    // Either side of the dragged row is where it stands already: no line, as the drop moves nothing.
+    // Either side of the dragged row the drop moves nothing: no line.
     if (dropAt === null || (dragged !== null && (dropAt === dragged || dropAt === dragged + 1))) {
       return classes;
     }

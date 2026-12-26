@@ -36,9 +36,8 @@ import { imageDataUrl } from "./util/image-response";
 
 /**
  * What the issues and change requests share with both transports, built once in main.ts like
- * `ProjectDeps`; it lies here, the lowest of their modules (tracked.ts builds on this one and
- * change-requests/). A project's tracker is read through its repository, never a worktree's: the
- * repository and its worktrees share one.
+ * `ProjectDeps`; it lies here, the lowest of their modules. A project's tracker is read through
+ * its repository, never a worktree's.
  */
 export interface TrackedDeps {
   accounts: TrackerAccounts;
@@ -74,9 +73,9 @@ export function issueSource(deps: Pick<TrackedDeps, "repositories">, projectId: 
 }
 
 /**
- * Saves the project's issue source (`setIssueSource`). What its issue tabs showed (`TrackedSeen`) and
- * the sessions linked to its issues are forgotten once the source changed: their entries are the
- * old source's issue numbers.
+ * Saves the project's issue source (`setIssueSource`). Once it changed, what its issue tabs showed
+ * (`TrackedSeen`) and the sessions linked to its issues are forgotten: their entries are the old
+ * source's issue numbers.
  */
 export async function changeIssueSource(
   deps: Pick<TrackedDeps, "accounts" | "dataRoot" | "repositories">,
@@ -93,8 +92,8 @@ export async function changeIssueSource(
   return saved;
 }
 
-/** The project's issues the tracker created or changed since their tab last showed them (`isUnread`),
- *  among those the Issues section lists until its filter is changed. */
+/** The project's issues created or changed on the tracker since their tab last showed them
+ *  (`isUnread`), among those the Issues section lists until its filter is changed. */
 export async function unreadIssues(deps: Pick<TrackedDeps, "accounts" | "dataRoot" | "repositories">, projectId: string): Promise<Issue[]> {
   const { items } = await onTracker(deps.accounts, trackerRepository(deps, projectId), (provider, tracker) =>
     provider.issues.list(tracker, DEFAULT_ISSUE_FILTER),
@@ -104,8 +103,8 @@ export async function unreadIssues(deps: Pick<TrackedDeps, "accounts" | "dataRoo
 }
 
 /**
- * Counts the issue as its tab shows it, at the update the tracker has now; without a number, every
- * issue created or changed until now.
+ * Counts the issue as seen at the update the tracker has now; without a number, every issue
+ * created or changed until now.
  */
 export async function markIssuesSeen(
   deps: Pick<TrackedDeps, "accounts" | "dataRoot" | "repositories">,
@@ -122,19 +121,19 @@ export async function markIssuesSeen(
   setSeen(deps.dataRoot, projectId, "issue", number, updatedAt, false);
 }
 
-/** More than either tracker takes of one file: past this it does not cross to main's memory, either way. */
+/** More than either tracker takes of one file; past this it does not cross to main's memory, either way. */
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 
 type TrackerDeps = Pick<TrackedDeps, "accounts" | "repositories">;
 
 /**
- * What the Issues section and `tet-ctl` do on the project's tracker beyond the above, each throwing
- * what the tracker or the account refused: the callers tell it as their transport does.
+ * What the Issues section and `tet-ctl` do on the project's tracker beyond the above, each
+ * throwing what the tracker or the account refused.
  */
 
-/** At least the first `limit` issues the filter narrows to, from `after` where given; read from the
- *  start, with what the tracker said of the list just before, so a change made while the list comes
- *  differs from it at the next read, and where the issues are read from. */
+/** At least the first `limit` issues the filter narrows to, from `after` where given, and where
+ *  they are read from. What the tracker says of the list is read just before it, so a change made
+ *  while the list comes differs from it at the next read. */
 export async function readIssuePage(
   deps: TrackerDeps,
   projectId: string,
@@ -155,7 +154,6 @@ export async function readIssuePage(
   return { ...page, latest, tracker: provider === null ? undefined : { provider, url: `https://${host}/${path}`, confidentialIssues } };
 }
 
-/** The project's issues the filter narrows to. */
 export async function listIssues(deps: TrackerDeps, projectId: string, filter: IssueFilter): Promise<Issue[]> {
   const { items } = await onTracker(deps.accounts, trackerRepository(deps, projectId), (provider, tracker) =>
     provider.issues.list(tracker, filter),
@@ -187,7 +185,7 @@ export function readIssue(deps: TrackerDeps, projectId: string, number: number):
 }
 
 /** An image of an issue's text as a data url; null when it takes no token or cannot be read: the text
- *  stands without it, as a preview's does. */
+ *  stands without it. */
 export async function issueImage(deps: TrackerDeps, projectId: string, source: string): Promise<string | null> {
   try {
     const response = await onTracker(deps.accounts, trackerRepository(deps, projectId), (provider, tracker) =>
@@ -331,7 +329,7 @@ export function issuePrompt(text: string, number: number): string {
 }
 
 /** What the Issues section and `tet-ctl` do on the project's tracker beyond an issue's tab, for both
- *  transports alike, as `trackedOps` is for what its tab does. */
+ *  transports alike. */
 export function issueOps(deps: TrackedDeps): IssueOps {
   return {
     tracker: (projectId) => issueTrackerOf(deps, projectId),

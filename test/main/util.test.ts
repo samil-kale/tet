@@ -49,7 +49,7 @@ describe("a directory removed outside TET", () => {
 });
 
 describe("resolveCommand", () => {
-  /** Runs `program` as TET spawns it: resolved, no shell. */
+  /** As TET spawns it: resolved, no shell. */
   const runResolved = (program: string, args: string[], cwd: string) => {
     const resolved = resolveCommand(program, args);
     return spawnSync(resolved.command, resolved.args, {
@@ -104,13 +104,13 @@ describe("resolveCommand", () => {
       'a\\"b',
       "x;y,z",
       "ä€",
-      // Runs of backslashes before a quote and at the end, each one halved by the C runtime.
+      // Runs of backslashes before a quote and at the end, each halved by the C runtime.
       "C:\\out\\\\",
       'a\\\\"b',
       "x\\\\\\",
       'a\\\\\\"b',
     ];
-    // The shim by its path, and by a bare name found on PATH, with its extension or without.
+    // By its path, and by a bare name found on PATH, with its extension or without.
     withEnv({ PATH: `${dir}${path.delimiter}${process.env.PATH}` }, () => {
       for (const program of [shim, "echo-args", "echo-args.cmd"]) {
         const run = runResolved(program, args, dir);
@@ -167,8 +167,8 @@ describe("resolveCommand", () => {
   });
 
   it("takes a name's first folder on PATH, its extension second", { skip: !PLATFORM.spawnsThroughCmd && "win32 only" }, () => {
-    // A shim put in front of an installed program: cmd.exe resolves per folder, every PATHEXT
-    // extension before the next folder, so the earlier .cmd runs and not the later .exe.
+    // cmd.exe tries every PATHEXT extension in a folder before the next folder, so the earlier .cmd
+    // runs and not the later .exe.
     const dir = tempDir("tet-path-");
     const [first, second] = [path.join(dir, "first"), path.join(dir, "second")];
     fs.mkdirSync(first);
@@ -223,7 +223,7 @@ describe("an external terminal", () => {
   });
 
   it("sets the variables from a setup file it reads and removes before the program, never in the line", () => {
-    // A plain word among them: PowerShell would run it as a command unless quoted.
+    // PowerShell would run even a plain word as a command unless quoted.
     const variables = { PLAIN: "mxwell", SPACED: "a b", QUOTE: "it's" };
     assert.equal(WINDOWS.terminalSetup(variables), "$env:PLAIN = 'mxwell'\n$env:SPACED = 'a b'\n$env:QUOTE = 'it''s'\n");
     assert.equal(LINUX.terminalSetup(variables), "export PLAIN=mxwell\nexport SPACED='a b'\nexport QUOTE='it'\\''s'\n");
@@ -359,7 +359,7 @@ describe("two lists as sets", () => {
 });
 
 describe("a module served to another process", () => {
-  /** `module` served as its host would, each answer awaited by its request's id. */
+  /** Served as its host would, each answer awaited by its request's id. */
   const serve = (module: object) => {
     const waiting = new Map<number, (response: UtilityResponse) => void>();
     const handle = serving(module, (response) => waiting.get(response.id)?.(response));
@@ -413,7 +413,7 @@ describe("a module served to another process", () => {
     forkedUtilities[forkedUtilities.length - 1].exit(9);
     await assert.rejects(hanging, /exit code 9/);
     assert.deepEqual(exits, [9]);
-    // A stop is asked for: no exit is told, and the next call starts a fresh process.
+    // After a stop asked for, no exit is told, and the next call starts a fresh process.
     assert.equal(await client.api.ping("two"), 3);
     client.stop();
     await new Promise((resolve) => setImmediate(resolve));
@@ -438,7 +438,7 @@ describe("a desktop notification", () => {
     });
     const target = { ref: projectRef("p1"), tabId: "tab-1" };
     showDesktopNotification("a desktop notification clicked", "", target);
-    // electron-stub.js's fake tracks every instance made, an event emitter as the real one is.
+    // electron-stub.js's fake keeps every instance made.
     const made = (Notification as unknown as { instances: { emit(event: string): void }[] }).instances;
     made[made.length - 1].emit("click");
     assert.equal(revealed.length, 1);
@@ -473,7 +473,7 @@ describe("a desktop notification", () => {
 });
 
 describe("keeping the computer awake", () => {
-  /** A KeepAwake over holds that only say what was done with them. */
+  /** Over holds that only say what was done with them. */
   function keepAwake(wanted: () => boolean) {
     const calls: string[] = [];
     let holds = 0;
@@ -538,8 +538,8 @@ describe("keeping the computer awake", () => {
 });
 
 /**
- * A Markdown preview's images are fetched in main so the page's CSP keeps them off the network.
- * A followed redirect is a fetch of its own, so each hop is checked like the first.
+ * A Markdown preview's images are fetched in main so the page's CSP keeps them off the network. A
+ * followed redirect is a fetch of its own, so each hop is checked like the first.
  */
 describe("a Markdown preview's image fetch", () => {
   /** Answers the chain in `hops`, then "200 ok"; records what was asked for. */
@@ -591,15 +591,15 @@ describe("a Markdown preview's image fetch", () => {
   });
 
   it("stops where a redirect leaves https, without sending that request", async () => {
-    // What the fetch-in-main was meant to prevent: a README's image reaching the machine's network,
-    // the disk, or the page's own scheme.
+    // What a README's image must not reach: the machine's network, the disk, or the page's own
+    // scheme.
     const targets = [
       "http://192.168.1.1/admin",
       "http://localhost:9200/_cat",
       "file:///etc/passwd",
       "javascript:alert(1)",
       "data:text/html,<script>x</script>",
-      // No URL at all — neither followed nor thrown out of the handler.
+      // No URL at all: neither followed nor thrown out of the handler.
       "http://[",
       "//",
     ];

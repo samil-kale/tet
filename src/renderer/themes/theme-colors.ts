@@ -6,8 +6,8 @@ import { capitalized } from "../../shared/types/providers";
 const XTERM_CSS_VARS: Record<string, string> = {
   background: "--tet-editor-background",
   foreground: "--tet-terminal-foreground",
-  // xterm's default cursor and selection are white — invisible on a light background. xterm
-  // thins an opaque selection to 30% itself.
+  // xterm's default cursor and selection are white, invisible on a light background. xterm thins an
+  // opaque selection to 30% itself.
   cursor: "--tet-terminalCursor-foreground",
   selectionBackground: "--tet-terminal-selectionBackground",
   selectionInactiveBackground: "--tet-terminal-inactiveSelectionBackground",
@@ -29,13 +29,12 @@ const XTERM_CSS_VARS: Record<string, string> = {
   brightWhite: "--tet-terminal-ansiBrightWhite",
 };
 
-/** The terminal's own color for a name, so what is drawn in it recolors with the theme; undefined for
- *  none. */
+/** The terminal's own color for a name, so what is drawn in it recolors with the theme. */
 export function labelColorVariable(color: LabelColor | undefined): string | undefined {
   return color && `var(--tet-terminal-ansiBright${capitalized(color)})`;
 }
 
-/** The theme's editor font, resolved for xterm and monaco alike, which take no var(). */
+/** Resolved for xterm and monaco alike, which take no var(). */
 export function editorFontFamily(): string {
   return getComputedStyle(document.documentElement).getPropertyValue("--tet-editor-font-family").trim() || "monospace";
 }
@@ -47,13 +46,11 @@ export function buildXtermTheme(): ITheme {
     ...colors,
     cursorAccent: colors.background,
     // xterm's right-edge lane, invisible. A theme color, not CSS: xterm repaints its own elements
-    // with it. `#00000000`, not `transparent`: it goes through xterm's color parser. The theme's
-    // scrollbar variables are for the app's lists.
+    // with it. `#00000000`, not `transparent`: it goes through xterm's color parser.
     scrollbarSliderBackground: "#00000000",
     scrollbarSliderHoverBackground: "#00000000",
     scrollbarSliderActiveBackground: "#00000000",
-    // The ruler outlines itself every frame (`_renderRulerOutline`); xterm's default draws a
-    // white line down the right of every terminal.
+    // xterm's default draws a white line down the right of every terminal.
     overviewRulerBorder: "#00000000",
   };
 }
@@ -72,8 +69,8 @@ function readCssVars(vars: Record<string, string>): Record<string, string> {
 }
 
 /**
- * The editor surface's VS Code color ids (shiki's theme.colors namespace). Shiki's theme is patched
- * with these at load (`diff-highlight.ts`); monaco inherits them from it (`editor.ts`'s
+ * The editor surface's VS Code color ids (shiki's theme.colors namespace). Shiki's theme is
+ * patched with these at load (`diff-highlight.ts`); monaco inherits them from it (`editor.ts`'s
  * `applyChrome`).
  */
 const EDITOR_CSS_VARS: Record<string, string> = {
@@ -90,26 +87,24 @@ const EDITOR_CSS_VARS: Record<string, string> = {
   "editorIndentGuide.background1": "--tet-editorIndentGuide-background1",
   "editorIndentGuide.activeBackground1": "--tet-editorIndentGuide-activeBackground1",
   "editorWidget.background": "--tet-popup-background",
-  // The find widget's text, its buttons the same variable in `styles.css`: unset, monaco falls back
-  // to the shiki theme's own foreground, which is the one color in the widget not from TET's
-  // stylesheet.
+  // The find widget's text: unset, monaco falls back to the shiki theme's own foreground, the one
+  // color in the widget not from TET's stylesheet.
   "editorWidget.foreground": "--tet-foreground",
   "editorWidget.border": "--tet-app-border",
   "widget.shadow": "--tet-popup-shadow",
 };
 
-/** The editor surface's colors, read for shiki's theme — see `EDITOR_CSS_VARS`. */
+/** The editor surface's colors, read for shiki's theme. */
 export function buildShikiColors(): Record<string, string> {
   return readCssVars(EDITOR_CSS_VARS);
 }
 
 /**
- * monaco colors shiki's theme has no notion of: chrome (menus, inputs, lists) and the diff. The
- * editor surface comes from shiki's theme (`EDITOR_CSS_VARS`).
+ * monaco colors shiki's theme has no notion of: chrome (menus, inputs, lists) and the diff.
  *
  * Not CSS alone: monaco writes its own `--vscode-*` block onto `.monaco-editor,
- * .monaco-diff-editor` (`standaloneThemeService`), shadowing our `:root` inside the widget. Only
- * `defineTheme`'s colors reach it.
+ * .monaco-diff-editor`, shadowing our `:root` inside the widget. Only `defineTheme`'s colors reach
+ * it.
  */
 const MONACO_CSS_VARS: Record<string, string> = {
   "input.background": "--tet-input-background",
@@ -129,8 +124,8 @@ const MONACO_CSS_VARS: Record<string, string> = {
   "list.hoverBackground": "--tet-list-hoverBackground",
   "list.activeSelectionBackground": "--tet-list-activeSelectionBackground",
   "list.activeSelectionForeground": "--tet-list-activeSelectionForeground",
-  // The inline diff: lines, words, gutter, and the overview ruler — how a change is found at all,
-  // so set rather than left to monaco's doubled-alpha fallback.
+  // The inline diff: lines, words, gutter, and the overview ruler, set rather than left to monaco's
+  // doubled-alpha fallback.
   "diffEditor.insertedLineBackground": "--tet-diffEditor-insertedLineBackground",
   "diffEditor.removedLineBackground": "--tet-diffEditor-removedLineBackground",
   "diffEditor.insertedTextBackground": "--tet-diffEditor-insertedTextBackground",
@@ -146,7 +141,7 @@ export function buildMonacoColors(): Record<string, string> {
   const colors = readCssVars(MONACO_CSS_VARS);
   // No border around an active toggle, just its background.
   colors["inputOption.activeBorder"] = "#00000000";
-  // No `.shadow.top` once scrolled — nothing else in the app marks "scrolled" that way.
+  // No `.shadow.top` once scrolled: nothing else in the app marks "scrolled" that way.
   colors["scrollbar.shadow"] = "#00000000";
   return colors;
 }

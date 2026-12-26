@@ -9,7 +9,7 @@ import { type SessionManagerCallbacks, TabSessionManager } from "../../src/main/
 import type { SessionRegistryCallbacks } from "../../src/main/terminals/session-registry";
 import { tempDir, withEnvAsync } from ".";
 
-/** A process that leaves when asked to quit or killed, or with `hang` only when the test says so. */
+/** Exits when asked to quit or killed, or with `hang` only when the test says so. */
 export class FakeProcess {
   exited = false;
   /** What was typed into it, oldest first. */
@@ -24,7 +24,6 @@ export class FakeProcess {
     return { dispose: () => undefined };
   }
 
-  /** Prints `data` as its output. */
   print(data: string): void {
     for (const listener of [...this.dataListeners]) {
       listener(data);
@@ -96,7 +95,7 @@ export function noTrackedLinks(dataRoot: string): TrackedLinks {
 
 /**
  * Runs `use` on project "p" in a folder of its own with PATH empty: no agent's version check
- * passes and sbx is missing, so nothing is set up, listed or spawned. Everything goes after.
+ * passes and sbx is missing, so nothing is set up, listed or spawned. Everything is removed after.
  */
 export async function withEmptyPath(
   callbacks: Partial<SessionRegistryCallbacks>,
@@ -108,7 +107,6 @@ export async function withEmptyPath(
   fs.mkdirSync(project);
   const settings = new SettingsStore(root);
   await withEnvAsync({ PATH: path.join(root, "empty") }, async () => {
-    // The one repository's links, as the registry keeps them.
     const issueLinks = new TrackedLinks(
       root,
       ({ tabId }) => manager.hasTab(tabId),

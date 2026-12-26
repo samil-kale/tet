@@ -6,7 +6,7 @@ import { readRows, writeJson } from "../util/json-file";
 import { readSbxUser, runSbxTokenSignIn } from "./sbx-cli";
 import { seal, unseal } from "../util/sealed";
 
-/** What the file holds: the account plus its token, encrypted by the OS and base64-wrapped. */
+/** `token` is encrypted by the OS and base64-wrapped. */
 interface StoredSbxAccount extends SbxAccount {
   token: string;
 }
@@ -16,8 +16,8 @@ function toAccount(entry: StoredSbxAccount): SbxAccount {
 }
 
 /**
- * The Docker access tokens of the SBX Settings' General tab, one list for every project — sbx has
- * one sign-in per machine. A token leaves this class only decrypted into `sbx login`'s stdin
+ * The Docker access tokens of the SBX Settings' General tab, one list for every project, as sbx
+ * has one sign-in per machine. A token leaves this class only decrypted into `sbx login`'s stdin
  * (sbx-cli.ts's runSbxTokenSignIn); the renderer never sees one.
  */
 export class SbxAccountStore {
@@ -33,14 +33,14 @@ export class SbxAccountStore {
     return this.accounts.map(toAccount);
   }
 
-  /** The decrypted token; undefined when there is none, or it cannot be decrypted. */
+  /** Undefined when there is none, or it cannot be decrypted. */
   async token(accountId: string): Promise<string | undefined> {
     const entry = this.accounts.find((account) => account.id === accountId);
     return entry && (await unseal(entry.token));
   }
 
-  /** Adds the account, or replaces the token of the same user — never two rows. `replacing`, the
-   *  account the token was signed in from, is this one now, under the name sbx gave (signInToSbx).
+  /** Adds the account, or replaces the token of the same user, never two rows. `replacing`, the
+   *  account the token was signed in from, becomes this one, under the name sbx gave (signInToSbx).
    *  Throws before changing anything when the OS offers no encryption (`seal`). */
   async add(user: string, token: string, replacing?: string): Promise<SbxAccount> {
     const encrypted = await seal(token);
@@ -54,7 +54,7 @@ export class SbxAccountStore {
   /**
    * Save's rows: a typed token, else the stored one of the account the row was opened as; a row
    * with neither, or without a user, is dropped, and a later row wins over an earlier one of the
-   * same user. Throws before changing anything when the OS offers no encryption (`seal`).
+   * same user. Throws as `add` does.
    */
   async update(edits: SbxAccountEdit[]): Promise<void> {
     const next = new Map<string, StoredSbxAccount>();
@@ -86,11 +86,10 @@ export class SbxAccountStore {
 }
 
 /**
- * `sbx login` with `typed`, or the token kept for `accountId` when nothing was typed; the account is
- * kept (or its token replaced) once sbx took it, under the name sbx then gives — an email or another
- * case typed is the same account, and its row is marked signed in by that name. The dialog's
- * sign-in and `tet-ctl sbx-sign-in`; never killed, since a stop after `sbx login` would still keep
- * the account.
+ * `sbx login` with `typed`, or the token kept for `accountId` when nothing was typed. The account
+ * is kept once sbx took it, under the name sbx then gives: an email or another case typed is the
+ * same account, and its row is marked signed in by that name. For the dialog and `tet-ctl
+ * sbx-sign-in`; never killed, since a stop after `sbx login` would still keep the account.
  */
 export async function signInToSbx(
   store: SbxAccountStore,

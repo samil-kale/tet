@@ -1,40 +1,32 @@
-# What turns the compiled dist/ into the app the install scripts unpack, per platform. No
-# installer: an archive per platform and architecture, attached to the GitHub Release, which
-# scripts/install.sh and scripts/install.ps1 fetch and unpack, and which the app's own update
-# (src/main/update/auto-update.ts) fetches the same way. The names are src/shared/release.ts's
-# `assetName`, and the scripts' own copy of it.
+# Packages dist/ as an archive per platform and architecture for the GitHub Release: no installer,
+# scripts/install.sh, scripts/install.ps1 and src/main/update/auto-update.ts fetch and unpack them.
+# The names are src/shared/release.ts's `assetName`, and the scripts' own copy of it.
 appId: com.samilkale.tet
 productName: TET
 artifactName: "TET-${os}-${arch}.${ext}"
 
-# Chromium's own UI texts (its menus, dialogs, error pages) — TET draws its own and shows none of
-# them. Chromium falls back to en-US, which it needs to start.
+# Chromium's own UI texts, which TET never shows; it needs en-US to start.
 electronLanguages: [en-US]
 
 directories:
-  # esbuild already owns dist/, and electron-builder would write its archives into the same
-  # folder it is packaging.
+  # Not the default dist/, the folder being packaged.
   output: release
 
-# Everything the app needs at runtime. node_modules is not listed: electron-builder takes the
-# production dependencies by itself, node-pty.
+# electron-builder adds the production dependencies (node-pty) by itself.
 files:
   - dist/**
   - package.json
 
 asarUnpack:
-  # node-pty is a native addon, and a .node inside the asar archive cannot be loaded — the
-  # platform's dynamic linker only opens real files.
+  # A native addon cannot be loaded from inside the asar archive.
   - "**/node_modules/node-pty/**"
-  # The tet-ctl CLI is run by a separate process (electron as node, from a terminal) that
-  # cannot read inside the archive — see src/main/ctl/ctl-launcher.ts. The update is
-  # run the same way, by the new version's binary (src/cli/tet-update.ts).
+  # Run by a separate process (electron as node) that cannot read inside the archive: tet-ctl from a
+  # terminal (src/main/ctl/ctl-launcher.ts), the update by the new version's binary (src/cli/tet-update.ts).
   - dist/tet-ctl.js
   - dist/tet-update.js
 
-# Nothing to compile: node-pty ships prebuilt binaries for all six platform/arch pairs and is
-# built on node-addon-api, so the same file works under Electron's ABI as under Node's. This is
-# also what keeps a rebuild toolchain off the build machine.
+# node-pty ships prebuilt binaries for every platform and arch, which work under Electron's ABI too
+# (node-addon-api).
 npmRebuild: false
 
 win:
@@ -42,8 +34,7 @@ win:
   target:
     - target: zip
       arch: [x64, arm64]
-  # `tet` on the PATH: install.ps1 adds this folder to the user's PATH. Inside the archive, so an
-  # update replacing the folder brings it along.
+  # install.ps1 puts this folder on the user's PATH; inside the archive, so an update brings it along.
   extraFiles:
     - from: build/win/tet.cmd
       to: bin/tet.cmd
@@ -55,10 +46,9 @@ mac:
   target:
     - target: tar.gz
       arch: [arm64, x64]
-  # Ad-hoc: Apple silicon runs no unsigned code, and without a Developer ID this is the signature
-  # there is. Gatekeeper never judges it, since neither curl nor the update marks the download as
-  # quarantined. The hardened runtime would refuse electron's own frameworks under an ad-hoc
-  # signature (library validation), and only notarization asks for it.
+  # Ad-hoc, without a Developer ID: Apple silicon runs no unsigned code. Gatekeeper never judges it, as
+  # neither curl nor the update marks the download as quarantined. The hardened runtime would refuse
+  # electron's own frameworks under an ad-hoc signature (library validation).
   identity: "-"
   hardenedRuntime: false
 

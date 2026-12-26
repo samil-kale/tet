@@ -7,18 +7,17 @@ interface FilterFieldProps {
   placeholder: string;
   value: string;
   onChange: (value: string) => void;
-  /** Focused as it appears: a field in a menu that opens to be typed into (`Dropdown`'s). */
+  /** For a field in a menu that opens to be typed into (`Dropdown`'s). */
   autoFocus?: boolean;
   /** Enter in the field, e.g. to take the first match. */
   onEnter?: () => void;
-  /** Toggles standing inside the field, before the clear button (the Search section's three). */
+  /** Toggles inside the field, before the clear button (the Search section's three). */
   children?: ReactNode;
 }
 
 /**
- * The box a section filters its rows with: a search icon, then the text the rows are matched
- * against, and at its right edge the button clearing it, disabled while there is none — every
- * filter alike, so no header carries one of its own.
+ * The box a section filters its rows with: a search icon, the text, and at its right edge the
+ * button clearing it, disabled while there is none — so no header carries one of its own.
  */
 export function FilterField({ placeholder, value, onChange, autoFocus, onEnter, children }: FilterFieldProps) {
   const input = useRef<HTMLInputElement>(null);

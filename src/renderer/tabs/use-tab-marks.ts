@@ -19,8 +19,8 @@ interface TabMarks {
 
 /**
  * The tab marks of every repository's and worktree's tabs, by `refKey`, decided against
- * `onScreenTabIds`, the active one's (`activeRefKey`, `activeRef`) tabs on screen; `showTab` is how
- * a mark's tab is brought there. A closed one's working cursor goes with it.
+ * `onScreenTabIds`, the active one's tabs on screen; `showTab` is how a mark's tab is brought
+ * there.
  */
 export function useTabMarks(
   tabs: Record<string, TabDescriptor[]>,
@@ -31,7 +31,7 @@ export function useTabMarks(
 ): TabMarks {
   const tabsRef = useLatest(tabs);
 
-  /** The tabs of a repository or worktree on screen: the active one's. */
+  /** Only the active one has any. */
   const onScreenOf = useCallback(
     (refKey: string): readonly string[] => (refKey === activeRefKey ? onScreenTabIds : NO_IDS),
     [activeRefKey, onScreenTabIds],
@@ -48,7 +48,7 @@ export function useTabMarks(
 
   /**
    * The project row's spinner steps through working sessions, one per press. Viewing one does not
-   * stop it, so the position is remembered — in a ref, since nothing on screen depends on it.
+   * stop it, so the position is remembered, in a ref, since nothing on screen depends on it.
    *
    * These three read `tabsRef`/`marksRef`, not `tabs`: a dependency would remake them, and the
    * project list, on every push.
@@ -77,9 +77,9 @@ export function useTabMarks(
   }, [showTab]);
 
   /**
-   * Tabs on screen (`onScreenTabIds`) count as seen, so their finished mark clears — behind a dialog or
-   * another window it stays until the user is back. Main holds the mark but cannot see the screen.
-   * Only the bubble: a question stays until it is answered (`markedTabs`).
+   * Tabs on screen (`onScreenTabIds`) count as seen, so their finished mark clears; behind a dialog or
+   * another window it stays until the user is back. A question stays until it is answered
+   * (`markedTabs`).
    */
   useEffect(() => {
     if (!activeRef) {

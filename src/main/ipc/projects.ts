@@ -71,7 +71,7 @@ export function registerProjectsIpc({
   });
 
   // Separate handler: ["openFile", "openDirectory"] together works only on macOS; Windows and Linux
-  // silently show the directory selector. Hence two buttons in the SBX Settings.
+  // silently show the directory selector.
   handle("projects:pick-file", async (_event, title: string, startPaths: string[] = []): Promise<string | null> => {
     const result = await dialog.showOpenDialog({ title, defaultPath: await openingAt(startPaths), properties: ["openFile"] });
     return result.canceled ? null : (result.filePaths[0] ?? null);
@@ -91,8 +91,7 @@ export function registerProjectsIpc({
 
   handle("projects:open", (_event, directory: string): Promise<AddRepositoryResult> => addProject(projectDeps, directory));
 
-  /** Clone and initialize both end with the new folder added as a project, as `projects:open`
-   *  does. */
+  /** Clone and initialize both end with the new folder added as a project. */
   const addRepository = async (action: Promise<GitCommandResult>, directory: string, label: string): Promise<AddRepositoryResult> => {
     try {
       const result = await action;
@@ -110,9 +109,8 @@ export function registerProjectsIpc({
   handle("projects:clone", async (_event, url: string, directory: string, name: string, accountId?: string, login?: GitLogin) => {
     const target = path.join(directory, name);
     // With an account, its token authenticates the clone, independent of any credential helper;
-    // refused (revoked, expired), it asks for a login too, typed in the token's stead. Else as
-    // any command reaching a remote — from the home folder, there being no repository yet to
-    // read a credential helper from.
+    // refused (revoked, expired), it asks for a login too. Else as any command reaching a remote,
+    // from the home folder, there being no repository yet to read a credential helper from.
     const account = accountId !== undefined ? accounts.get(accountId) : undefined;
     const token = accountId !== undefined ? await accounts.token(accountId) : undefined;
     const action =
@@ -142,7 +140,6 @@ export function registerProjectsIpc({
     }
   });
 
-  // Why it could not be removed, for the dialog to tell.
   handle("providers:remove-account", (_event, accountId: string): ActionResult => {
     try {
       accounts.remove(accountId);
@@ -153,7 +150,7 @@ export function registerProjectsIpc({
     }
   });
 
-  // A convenience remembered for the next opening: not kept, the tab only opens unfiltered.
+  // Not kept, the tab only opens unfiltered.
   handle("providers:set-namespace", (_event, accountId: string, namespace: string): void =>
     logFailure("remember the namespace", () => accounts.setNamespace(accountId, namespace)),
   );
@@ -175,7 +172,7 @@ export function registerProjectsIpc({
 
   handle("providers:cached-repositories", (_event, accountId: string): RemoteRepository[] | undefined => repositoryCache.get(accountId));
 
-  // The project list's order, kept for the next start: not kept, only the order is lost.
+  // Not kept, only the order is lost.
   handle("projects:reorder", (_event, projectIds: string[]): void =>
     logFailure("keep the projects' order", () => store.reorder(projectIds)),
   );
@@ -190,7 +187,7 @@ export function registerProjectsIpc({
 
   handle("projects:remove", (_event, projectId: string): Promise<GitCommandResult> => removeProject(projectDeps, projectId));
 
-  // Each announces its outcome as `projects:changed`, as the control channel's verbs do.
+  // Each announces its outcome as `projects:changed`.
   handle("projects:add-worktree", (_event, projectId: string, branch: string): Promise<AddRepositoryResult> =>
     addWorktree(projectDeps, projectId, branch),
   );

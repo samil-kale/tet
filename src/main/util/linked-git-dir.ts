@@ -31,8 +31,8 @@ export function headBranch(head: string): string | undefined {
   return /^ref: refs\/heads\/(.+?)\s*$/m.exec(head)?.[1];
 }
 
-/** The branch a linked worktree has checked out, off its git directory's HEAD; undefined while
- *  detached or unreadable. Synchronous, for the store's first frame and before a delete. */
+/** The branch a linked worktree has checked out; undefined while detached or unreadable.
+ *  Synchronous, for the store's first frame and before a delete. */
 export function readHeadBranch(root: string): string | undefined {
   const gitDir = readLinkedGitDir(root)?.gitDir;
   try {
@@ -55,7 +55,7 @@ export function readRepositoryPath(root: string): string | undefined {
   try {
     return fs.realpathSync.native(path.dirname(commonDir));
   } catch {
-    // The repository is gone; the worktree is no longer one either.
+    // The repository is gone, so this is no worktree either.
     return undefined;
   }
 }

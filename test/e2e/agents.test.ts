@@ -27,18 +27,17 @@ import type { TabDescriptor } from "../../src/shared/types/terminals";
 import { eventually, sleep, startApp, stopApp, tempDir, tetCtl, type TestApp } from "../helpers";
 
 /**
- * The agents' CLIs and sbx as installed on this machine, driven the way TET drives them — what the
- * AgentDefinitions, sbx.ts and the sbx-*.ts beside it rely on. Run it before relying on an update.
+ * The agents' CLIs and sbx as installed on this machine, driven as TET drives them. Run it before
+ * relying on an update.
  *
  * Only on a machine where they are installed and signed in, each part on its own switch:
  * - TET_AGENT_TEST=1: every agent in a tab of the real app, driven through tet-ctl. Spends model
  *   tokens, one short prompt and one background question per agent.
  * - TET_SBX_TEST=1: sbx's own commands on one throwaway sandbox, then a tab's start and a Save
- *   bringing a throwaway project's sandboxes in line with its tet.json; no agent run in any — the
- *   agents are the other switch's.
+ *   bringing a throwaway project's sandboxes in line with its tet.json; no agent run in any.
  *
- * A version other than `install.verifiedVersion` (SBX_VERIFIED_VERSION) is reported, not failed; once
- * a run passes on it, it goes there.
+ * A version other than `install.verifiedVersion` (SBX_VERIFIED_VERSION) is reported, not failed;
+ * once a run passes on it, it goes there.
  *
  * Leaves behind what the CLIs record themselves: AGENT_REPO as a folder the user trusts (Claude
  * Code, Codex). Sessions go with their tabs, the sandboxes and their rules with `sbx rm`, the MCP
@@ -70,26 +69,26 @@ describe("the agents as installed", { skip: !HOST && "TET_AGENT_TEST=1 only" }, 
   const STARTUP_MS = 60_000;
   const TURN_MS = 3 * 60_000;
   const ASK_MS = 5 * 60_000;
-  /** The same path every run, so the trust a CLI records for it is recorded once. */
+  /** The same path every run, so a CLI records its trust once. */
   const AGENT_REPO = path.join(os.tmpdir(), "tet-agents-test");
 
   /**
-   * The question a CLI asks in a folder it has not been trusted with, as `tabs-output` shows
-   * it, and the keys answering "trust" (`tabs-keys`). Claude Code preselects
-   * "No, exit", Codex "1. Trust and continue"; pi asks nothing.
+   * The question a CLI asks in an untrusted folder, as `tabs-output` shows it, and the keys
+   * answering "trust" (`tabs-keys`). Claude Code preselects "No, exit", Codex "1. Trust and
+   * continue"; pi asks nothing.
    */
   const TRUST_QUESTIONS: Partial<Record<AgentId, { asked: RegExp; keys: string[] }>> = {
     claude: { asked: /Yes,\s*I\s*trust\s*this\s*folder/, keys: ["down", "enter"] },
     codex: { asked: /Trust\s*this\s*folder\?/, keys: ["enter"] },
   };
-  /** How long a CLI's first frame is watched for that question. */
+  /** How long the first frame is watched for that question. */
   const TRUST_WAIT_MS = 15_000;
 
   /** Answerable only from TET's system prompt, which names the tool; the prompt itself does not. */
   const PROMPT = "Which command-line tool does your system prompt say controls TET? Reply with only its name.";
   const RENAMED = "tet agents test";
 
-  /** `tabs-list` answers the manager's inspection, which adds this to a descriptor. */
+  /** What `tabs-list` adds to a descriptor. */
   type ListedTab = TabDescriptor & { reportedSessionId?: string };
 
   let userData: string;
@@ -97,8 +96,8 @@ describe("the agents as installed", { skip: !HOST && "TET_AGENT_TEST=1 only" }, 
   let project: Project | undefined;
 
   /**
-   * The name, in the output with everything but letters and digits taken out: a TUI draws a word in
-   * pieces between its spinner's frames.
+   * In the output with all but letters and digits taken out: a TUI draws a word in pieces between
+   * its spinner's frames.
    */
   function answered(output: string): boolean {
     return output.replace(/[^a-z0-9]/gi, "").includes("tetctl");
@@ -138,7 +137,7 @@ describe("the agents as installed", { skip: !HOST && "TET_AGENT_TEST=1 only" }, 
     return events.filter((event) => event.tabId === tabId && event.kind === "hook" && event.at >= since);
   }
 
-  /** The sessions as TET lists them, read here straight from where the CLI keeps them. */
+  /** Read straight from where the CLI keeps them. */
   function listSessions(agent: AgentDefinition): Promise<AgentSessionInfo[]> {
     assert.ok(agent.sessions, `${agent.displayName} has sessions`);
     const { sessions } = agent;
@@ -161,9 +160,9 @@ describe("the agents as installed", { skip: !HOST && "TET_AGENT_TEST=1 only" }, 
   for (const agent of SANDBOXED_AGENTS) {
     const agentId = agent.id;
 
-    // One tab's life, in order: each step needs the one before.
+    // In order: each step needs the one before.
     describe(agent.displayName, () => {
-      /** `since`: when the tab was opened with its prompt, which its first turn is. */
+      /** `since`: when the tab was opened with its prompt, its first turn. */
       const state: { tabId?: string; sessionId?: string; since?: number } = {};
       const startedTab = (): string => {
         assert.ok(state.tabId, "the tab started");
@@ -330,7 +329,7 @@ describe("the agents as installed", { skip: !HOST && "TET_AGENT_TEST=1 only" }, 
 });
 
 describe("sbx as installed", { skip: !SBX && "TET_SBX_TEST=1 only" }, () => {
-  /** Only ever this test's: removed before and after. */
+  /** Removed before and after. */
   const NAME = "tet-sbx-test";
   const WORKSPACE = path.join(os.tmpdir(), "tet-sbx-test");
   /** Outside the workspace, which is mounted whole and would show the files either way. */
@@ -345,7 +344,6 @@ describe("sbx as installed", { skip: !SBX && "TET_SBX_TEST=1 only" }, () => {
     return sbx("exec", "-i", NAME, "sh", "-c", script);
   }
 
-  /** `sbx ls --json`'s sandboxes. */
   function listedSandboxes(): { name?: string; workspaces?: string[] }[] {
     const listed = sbx("ls", "--json");
     assert.equal(listed.status, 0, `signed in: ${listed.stderr}`);
@@ -443,7 +441,7 @@ describe("sbx as installed", { skip: !SBX && "TET_SBX_TEST=1 only" }, () => {
   });
 
   it("lists its mounts, keeps them over a stop, and starts again once a gone host path is unmounted", () => {
-    // What mountAll relies on: it mounts only what `inspect` lacks and unmounts the rest first.
+    // mountAll mounts only what `inspect` lacks and unmounts the rest first.
     const file = pathMountSpecs({ path: path.join(MOUNTS, "ro", "file.txt"), access: "ro" });
     const gone = pathMountSpecs({ path: path.join(MOUNTS, "gone"), access: "rw" });
     fs.mkdirSync(path.join(MOUNTS, "gone"), { recursive: true });
@@ -555,7 +553,7 @@ describe("sbx as installed", { skip: !SBX && "TET_SBX_TEST=1 only" }, () => {
   });
 
   describe("brought in line with tet.json", () => {
-    /** Only ever this test's: its sandboxes and MCP servers are removed before and after. */
+    /** Its sandboxes and MCP servers are removed before and after. */
     const ref = { projectId: "tet-sbx-test-project" };
     const PROJECT = path.join(os.tmpdir(), "tet-sbx-test-project");
     const AGENT_DIR = path.join(os.tmpdir(), "tet-sbx-test-agent");
@@ -659,7 +657,7 @@ describe("sbx as installed", { skip: !SBX && "TET_SBX_TEST=1 only" }, () => {
         assert.deepEqual([started.problems, started.savedOver], [{}, false], output);
         assert.doesNotMatch(output, /is not loaded/, "sbx's answer for the server that was never loaded stays out of the tab");
         assert.deepEqual([await publishedBy(tabs), await allowedIn(tabs)], [["58124:8080"], ["example.com"]]);
-        // Loaded: sbx lists no sandbox's servers, but unloads only one it holds.
+        // sbx lists no sandbox's servers, but unloads only one it holds.
         const unloaded = await ask("mcp", "unload", row, "--sandbox", tabs);
         assert.equal(unloaded.ok, true, unloaded.stderr);
         assert.equal((await ask("mcp", "load", row, "--sandbox", tabs)).ok, true);
@@ -690,7 +688,7 @@ describe("sbx as installed", { skip: !SBX && "TET_SBX_TEST=1 only" }, () => {
   });
 
   describe("two tabs of one agent starting together", () => {
-    /** Only ever this test's: its sandbox is removed before and after. */
+    /** Its sandbox is removed before and after. */
     const ref = { projectId: "tet-sbx-test-together" };
     const PROJECT = path.join(os.tmpdir(), "tet-sbx-test-together");
     const AGENT_DIR = path.join(os.tmpdir(), "tet-sbx-test-together-agent");
@@ -749,8 +747,8 @@ describe("sbx as installed", { skip: !SBX && "TET_SBX_TEST=1 only" }, () => {
       );
       assert.deepEqual((await readSandboxHosts())?.get(name), ["example.com"]);
       if (runAgent) {
-        // `sbx run` of both at once, the agent asked only for its version, which
-        // sbx prints to a terminal only: the exit code is what tells.
+        // The agent is asked only for its version, which sbx prints to a terminal only: the exit
+        // code is what tells.
         const ran = await Promise.all(
           results.map((result) => (result.status === "fulfilled" ? runSbx(result.value.args) : Promise.reject(new Error("not prepared")))),
         );

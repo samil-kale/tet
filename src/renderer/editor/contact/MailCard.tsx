@@ -2,7 +2,7 @@ import { memo, useState } from "react";
 import type { MailMessage, MailPerson } from "../../../shared/types/contacts";
 import { Attachments, MessageCard, type CardProps } from "./MessageCard";
 
-/** A text longer than this many lines or characters is shown folded until asked for whole. */
+/** A text longer than this many lines or characters is folded until asked for whole. */
 const FOLDED_LINES = 8;
 const FOLDED_CHARS = 800;
 
@@ -11,10 +11,8 @@ function personWords(person: MailPerson): string {
 }
 
 /**
- * One mail in a contact's timeline: its subject, who wrote it to whom, its text — a long one folded
- * until "Show All" — and its attachments, each opened in the system's own app once fetched, a right
- * click opening its menu (`onMediaMenu`). In a card of its own (`MessageCard`), offering Send to Agent
- * as a WhatsApp message does.
+ * One mail in a contact's timeline, in a `MessageCard`: its subject, who wrote it to whom, its text
+ * (a long one folded until "Show All") and its `Attachments`.
  */
 export const MailCard = memo(function MailCard({ onMediaMenu, ...card }: CardProps<MailMessage>) {
   const { contactId, message } = card;

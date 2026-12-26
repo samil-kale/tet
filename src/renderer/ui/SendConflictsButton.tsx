@@ -4,10 +4,9 @@ import { useAnchoredMenu } from "./ContextMenu";
 import { SendIcon } from "./icons";
 import { useAgents } from "./use-agents";
 
-/** Between the button and its list. */
 const LIST_GAP = 4;
 
-/** Sends the conflicts a notice is about to an agent picked from its list. The list opens beside the
+/** Sends the conflicts a notice is about to an agent picked from its list, which opens beside the
  *  button: a toast stands at the window's bottom edge, with no room below it. */
 export function SendConflictsButton({ onSend }: { onSend: (agentId: AgentId) => void }) {
   const agents = useAgents();

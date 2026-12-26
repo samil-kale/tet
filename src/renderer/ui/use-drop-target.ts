@@ -1,16 +1,16 @@
 import { useEffect, useState, type HTMLAttributes } from "react";
 
 interface DropTarget<K> {
-  /** What a drag of the type is held over; undefined while none is. */
+  /** The key a drag of the type is held over. */
   over: K | undefined;
-  /** Spread onto what takes the drop, `key` telling it apart where a view holds several (an issue's
-   *  row, by its number). */
+  /** Spread onto what takes the drop; `key` tells several in one view apart (an issue's row, by its
+   *  number). */
   dropPropsOf: (key: K) => HTMLAttributes<HTMLElement>;
 }
 
 /**
- * Takes the drop of a drag carrying `dragType`, its payload handed to `onDrop` with the key of what
- * it fell on. A type of its own: `dragover` sees the types but cannot read a payload.
+ * Takes the drop of a drag carrying `dragType`, its payload handed to `onDrop` with the key of
+ * what it fell on. A type of its own: `dragover` sees the types but cannot read a payload.
  */
 export function useDropTarget<K = true>(dragType: string, onDrop: (payload: string, key: K) => void): DropTarget<K> {
   // Boxed, so a key that is itself falsy is still one.

@@ -8,8 +8,8 @@ import writeFileAtomic from "write-file-atomic";
  * secret in it. git's question is `$1`: "Username for 'https://host': " or "Password for
  * 'https://user@host': ", the url with its path under `credential.useHttpPath`, and the host as the
  * remote's url spells it, while TET_ASKPASS_ORIGIN (urlOrigin) is lowercase without a default port.
- * It answers only for that origin: a submodule, a pushurl or a redirect on another host gets nothing,
- * and git fails there for want of a login rather than being handed one for elsewhere.
+ * It answers only for that origin, so a submodule, a pushurl or a redirect on another host is never
+ * handed this login.
  */
 const ASKPASS_SCRIPT = [
   "#!/bin/sh",
@@ -29,7 +29,6 @@ const ASKPASS_SCRIPT = [
   "",
 ].join("\n");
 
-/** What ASKPASS_SCRIPT answers with: the one origin, and the login for it. */
 export interface AskpassLogin {
   origin: string;
   username: string;
@@ -46,11 +45,10 @@ export function askpassEnv(askpass: string, login: AskpassLogin): Record<string,
   };
 }
 
-/** The script in `dir` (TET's data folder), written when missing or from another TET — not on
- *  every call: on Windows a rename over the script while an sh reads it fails, and two commands
- *  reaching remotes at once (the periodic fetches) would race. Not the temp directory: git executes
- *  the script itself, which a `noexec` /tmp refuses, and a long-running TET would find it cleaned
- *  away. */
+/** The script in `dir` (TET's data folder), written only when missing or from another TET: on
+ *  Windows a rename over the script while an sh reads it fails, and two commands reaching remotes
+ *  at once would race. Not the temp directory: git executes the script itself, which a `noexec`
+ *  /tmp refuses, and a long-running TET would find it cleaned away. */
 export async function ensureAskpass(dir: string): Promise<string> {
   const file = path.join(dir, "askpass.sh");
   const current = await fs.readFile(file, "utf8").catch(() => undefined);

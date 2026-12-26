@@ -19,7 +19,6 @@ export interface Annotation {
   kind: AnnotationKind;
   /** The marked text as `textOfRange` read it, whitespace collapsed. */
   text: string;
-  /** Set for a `comment`. */
   comment?: string;
   range: CellRange;
   /** The buffer the range lies in: the alternate screen's rows are not the normal buffer's. */
@@ -83,9 +82,8 @@ export function textOfRange(source: RangeSource, range: CellRange): string {
 
 /**
  * Where the text of a range went, once the program redrew: the same rows and columns, moved up or
- * down by the fewest rows. Undefined where it stands nowhere. A program that clears the screen and
- * prints again, or grows its input, moves its text this way; one that wraps it differently does not
- * leave it findable.
+ * down by the fewest rows. Undefined where it stands nowhere, as after the program wrapped it
+ * differently.
  */
 export function relocateRange(source: RangeSource, length: number, range: CellRange, text: string): CellRange | undefined {
   const height = range.endRow - range.startRow;
@@ -129,7 +127,6 @@ const ALL_TRACKING = Object.keys(TRACKING_PARAMS).join(";");
  */
 export const MOUSE_TRACKING_OFF = `\x1b[?${ALL_TRACKING}l`;
 
-/** The sequence that puts a mode back. */
 export function mouseTrackingOn(mode: MouseTracking): string {
   const param = Object.entries(TRACKING_PARAMS).find(([, name]) => name === mode)?.[0];
   return param === undefined ? "" : `\x1b[?${param}h`;

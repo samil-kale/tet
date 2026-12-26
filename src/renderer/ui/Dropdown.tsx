@@ -2,14 +2,12 @@ import { SEPARATOR, useAnchoredMenu, type ContextMenuEntry } from "./ContextMenu
 import { ChevronIcon } from "./icons";
 import { useOptionFilter } from "./use-option-filter";
 
-/** Taller lists scroll. */
 const MAX_LIST_HEIGHT = 300;
 
-/** Gap between the open list and the window's bottom edge. */
 const WINDOW_MARGIN = 8;
 
-/** The cap of a list opened below the button `rect` is of: the room below it, or `ContextMenu` would
- *  clamp it upward over the button. */
+/** The cap of a list opened below the button `rect` is of: beyond the room there, `ContextMenu`
+ *  would clamp it upward over the button. */
 export function listMaxHeight(rect: DOMRect): number {
   return Math.min(MAX_LIST_HEIGHT, window.innerHeight - rect.bottom - WINDOW_MARGIN);
 }
@@ -26,7 +24,7 @@ interface DropdownProps<T extends string> {
   options: DropdownOption<T>[];
   onChange: (value: T) => void;
   disabled?: boolean;
-  /** As wide as its longest option rather than its row, so picking another never resizes it. */
+  /** As wide as its longest option, so picking another never resizes it. */
   fit?: boolean;
 }
 
@@ -52,7 +50,7 @@ export function Dropdown<T extends string>({ value, options, onChange, disabled,
     },
   );
 
-  // The separators set groups apart; a filtered list has none to set apart.
+  // A filtered list has no groups to set apart.
   const entries: ContextMenuEntry[] =
     filter.matching.length === 0
       ? [{ label: "No matches" }]

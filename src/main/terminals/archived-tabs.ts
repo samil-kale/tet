@@ -10,33 +10,31 @@ import type { TabPlace } from "./tab-place";
 import { awaitsClaim, settleWithoutProcess, type TabState } from "./tab-state";
 import type { SessionRemovals } from "./session-removals";
 
-/** What the archived tabs run on, handed in by the session manager. */
 export interface ArchiveTarget {
   agentOf(tab: TabState): AgentDefinition;
-  /** Where the tab's session lives (TabSessionManager.placeOf). */
+  /** TabSessionManager.placeOf. */
   placeOf(tab: TabState): TabPlace;
-  /** The tabs' descriptors, in their order (TabSessionManager.descriptorsOf). */
+  /** TabSessionManager.descriptorsOf. */
   descriptorsOf(tabs: readonly TabState[]): TabDescriptor[];
-  /** The sessions being deleted, which reconcile must not claim again (the session manager's). */
+  /** The session manager's: reconcile must not claim a session being deleted. */
   removals: SessionRemovals;
-  /** The tab leaves the open ones, its process asked to stop: what that stop resolves on, if it has
-   *  one. */
+  /** Takes the tab out of the open ones and asks its process to stop; answers what that stop
+   *  resolves on, if there is one. */
   takeOut(tab: TabState): Promise<void> | undefined;
-  /** The tab goes back at the end of the open ones. */
+  /** Puts the tab back at the end of the open ones. */
   reopened(tab: TabState): void;
-  /** The archived tabs, whole, on every change (SessionManagerCallbacks.onArchived). */
+  /** All archived tabs, on every change (SessionManagerCallbacks.onArchived). */
   onChanged(tabs: TabDescriptor[]): void;
   removeHandoverCopy(dir: string): void;
 }
 
 /**
- * The tabs of a repository or worktree kept archived: their sessions the agent's own, archive.json
- * (store/archive.ts) naming which, shown in the Archive lane with no process until reopened or
- * deleted.
+ * The tabs of a repository or worktree kept archived: archive.json (store/archive.ts) names their
+ * sessions, shown in the Archive lane with no process until reopened or deleted.
  */
 export class ArchivedTabs {
   private tabs: TabState[] = [];
-  /** An archived tab's process still stopping: its session is reopened or deleted only after. */
+  /** Archived tabs' processes still stopping: a session is reopened or deleted only after. */
   private readonly stopping = new Map<string, Promise<void>>();
 
   constructor(
@@ -45,12 +43,11 @@ export class ArchivedTabs {
     private readonly target: ArchiveTarget,
   ) {}
 
-  /** Every archived tab, in no order. */
+  /** In no order. */
   all(): readonly TabState[] {
     return this.tabs;
   }
 
-  /** The session ids archive.json keeps archived here. */
   storedIds(): Set<string> {
     return new Set(archivedIds(this.dataRoot, this.ref));
   }
@@ -64,7 +61,7 @@ export class ArchivedTabs {
     this.post();
   }
 
-  /** The archived tabs in the archive's own order: newest archived, or dragged, first. */
+  /** In the archive's own order: newest archived, or dragged, first. */
   snapshot(): TabDescriptor[] {
     const order = archivedIds(this.dataRoot, this.ref);
     const position = (sessionId: string | undefined): number => (sessionId === undefined ? -1 : order.indexOf(sessionId));
@@ -83,9 +80,8 @@ export class ArchivedTabs {
   }
 
   /**
-   * Takes a tab out of the open ones and stops its process, keeping its session (`sessionId`, its own).
-   * Written down before anything changes, so a refused write leaves the tab as it is. Answers what
-   * refused it.
+   * Takes a tab out of the open ones and stops its process, keeping its session (`sessionId`, its
+   * own). Written down first, so a refused write leaves the tab as it is. Answers what refused it.
    */
   keep(tab: TabState, sessionId: string): ActionResult {
     const refusal = this.refusal(tab);
@@ -114,9 +110,9 @@ export class ArchivedTabs {
     return { ok: true };
   }
 
-  /** Brings an archived tab back at the end of the open ones; its session resumes at its first resize,
-   *  as a restored tab's does. Checked first: a session deleted outside TET is dropped instead,
-   *  answered rather than left to fail at that resize. */
+  /** Brings an archived tab back at the end of the open ones; its session resumes at its first resize.
+   *  Checked first: a session deleted outside TET is dropped and answered, rather than left to fail at
+   *  that resize. */
   async reopen(tabId: string): Promise<ActionResult> {
     const tab = this.tabOf(tabId);
     if (!tab?.sessionId) {
@@ -146,8 +142,8 @@ export class ArchivedTabs {
     return { ok: true };
   }
 
-  /** A drag in the Archive lane: the tabs named by `tabIds`, in that order, become the stored
-   *  order. Answers what refused it; the list stays as it was. */
+  /** A drag in the Archive lane: `tabIds` becomes the stored order. Answers what refused it; the
+   *  list stays as it was. */
   reorder(tabIds: string[]): ActionResult {
     const order = tabIds.map((tabId) => this.tabOf(tabId)?.sessionId).filter((id): id is string => id !== undefined);
     try {
@@ -159,8 +155,8 @@ export class ArchivedTabs {
     return { ok: true };
   }
 
-  /** Renames an archived tab's session, once its process is gone, as `renameTab` does a tab's.
-   *  Answers what the agent refused: the window's question shows it. */
+  /** Renames an archived tab's session, once its process is gone. Answers what the agent refused,
+   *  for the window's question. */
   async rename(tabId: string, title: string): Promise<ActionResult> {
     const tab = this.tabOf(tabId);
     const sessionId = tab?.sessionId;
@@ -205,7 +201,7 @@ export class ArchivedTabs {
     return { ok: true };
   }
 
-  /** Takes tabs off the list alone, whose sessions stay kept archived: another home's, listed again
+  /** Takes tabs off the list alone, their sessions staying archived: another home's, listed again
    *  once it is the project's (TabSessionManager.homesChanged). */
   drop(tabs: ReadonlySet<TabState>): void {
     if (this.tabs.some((tab) => tabs.has(tab))) {

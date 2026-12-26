@@ -8,8 +8,7 @@ import { forgetIgnored, invalidateIgnored, listIgnored } from "./ignored";
 
 /** Filesystem events arrive in bursts (a build, a checkout, an agent editing files). */
 const REFRESH_DEBOUNCE_MS = 250;
-/** Least time between two finished refreshes, or continuous change runs them back to back. The git
- *  starts are the cost (git.ts's `readState`). */
+/** Least time between two finished refreshes, or continuous change runs them back to back. */
 const REFRESH_MIN_INTERVAL_MS = 2000;
 
 /** Replaces `timer` with one running `run` once events settle, and at least REFRESH_MIN_INTERVAL_MS
@@ -25,7 +24,7 @@ const WATCH_RETRY_MAX_MS = 60_000;
 /** Paths that change constantly without affecting the UI; otherwise every object git writes costs a
  *  `git status`. Not the place for status's own index write: `--no-optional-locks` (readStatus).
  *  `ownWorktree` is the name of a linked worktree's admin folder under `.git/worktrees/` (git's, not
- *  an id of TET's), undefined for the repository. */
+ *  TET's key), undefined for the repository. */
 function isIgnoredEvent(relativePath: string, ownWorktree?: string): boolean {
   const normalized = relativePath.replace(/\\/g, "/");
   // Another worktree's admin directory: of it, a refresh reads only `HEAD` and `gitdir`
@@ -50,8 +49,8 @@ function isIgnoredEvent(relativePath: string, ownWorktree?: string): boolean {
 
 /** Whether git ignores the path or a folder above it, as `ignored` lists them (git.ts's
  *  `listIgnored`: an ignored folder is one entry with a trailing "/"). A folder holding a tracked
- *  file is not one entry, so what is tracked inside an otherwise ignored folder is still seen; an
- *  ignored folder's own contents are not, whether tracked or not, once it is listed whole. */
+ *  file is not one entry, so what is tracked inside an otherwise ignored folder is still seen; the
+ *  contents of an ignored folder listed whole are not. */
 function isUnderIgnored(relativePath: string, ignored: ReadonlySet<string>): boolean {
   if (ignored.size === 0) {
     return false;
@@ -79,14 +78,13 @@ function isIgnoreFile(relativePath: string): boolean {
   return /(?:^|[\\/])\.gitignore$|^\.git[\\/]info[\\/]exclude$/.test(relativePath);
 }
 
-/** What a RepositoryWatcher reports to its Repository. */
 export interface RepositoryWatcherCallbacks {
   /** tet.json changed — an editor, an agent or a checkout may rewrite it. */
   onCommandsChanged: () => void;
-  /** A path was created, deleted or renamed — for the Explorer, which also lists ignored files no
+  /** A path was created, deleted or renamed, for the Explorer, which also lists ignored files no
    *  refresh reports. */
   onFilesChanged: () => void;
-  /** A `watchFiles` file was written — an edit to an already "modified" file changes nothing a
+  /** A `watchFiles` file was written: an edit to an already "modified" file changes nothing a
    *  refresh reports, so the editor tab would go stale. */
   onFileChanged: (filePath: string) => void;
   /** Something a refresh reads may have changed; told on every such event, for the caller to debounce. */
@@ -100,9 +98,9 @@ export interface RepositoryWatcherCallbacks {
 }
 
 /** Watches the folder of a repository or worktree, and the git directory where it lies elsewhere, and
- *  sorts what happens there: git state, the project's file, the Explorer's paths, an open file. */
+ *  sorts what happens there. */
 export class RepositoryWatcher {
-  /** What git ignores (ignored.ts), for the watcher to drop events under; empty until first read. */
+  /** What git ignores (ignored.ts); empty until first read. */
   private ignored: ReadonlySet<string> = new Set();
   /** The newest `reloadIgnored`, so an older read finishing late is not taken. */
   private ignoredLoad = 0;
@@ -112,19 +110,18 @@ export class RepositoryWatcher {
   /** The Explorer's last listing showed ignored files: paths appearing under them re-list it. */
   explorerShowsIgnored = false;
   private watcher: fs.FSWatcher | undefined;
-  /** A linked worktree's or submodule's git directory — see watchLinkedGitDir. */
+  /** A linked worktree's or submodule's git directory (watchLinkedGitDir). */
   private gitDirWatcher: fs.FSWatcher | undefined;
   private watchRetryTimer: ReturnType<typeof setTimeout> | undefined;
   private watchRetryDelay = WATCH_RETRY_MS;
   /** Debounce for tet.json, the one watched file that is not git state. */
   private commandsTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Debounce for a path appearing or disappearing. */
   private filesTimer: ReturnType<typeof setTimeout> | undefined;
-  /** When the Explorer was last told, spaced like the refresh: each tells it to walk the tree. */
+  /** When the Explorer was last told, spaced like the refresh: each makes it walk the tree. */
   private lastFilesChangedAt = 0;
-  /** The files the project's editor tabs show, repository-relative with "/" — see watchFiles. */
+  /** The files the project's editor tabs show, repository-relative with "/". */
   private watchedFiles = new Set<string>();
-  /** Debounce for a write, per file: one timer would swallow a second file's write. */
+  /** Per file: one timer would swallow a second file's write. */
   private readonly watchedFileTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private disposed = false;
 
@@ -138,8 +135,7 @@ export class RepositoryWatcher {
     this.reloadIgnored();
   }
 
-  /** The files the project's editor tabs show. A pending report for a file just closed is
-   *  harmless: nothing shows it any more. */
+  /** The files the project's editor tabs show. A pending report for a file just closed is harmless. */
   watchFiles(paths: string[]): void {
     this.watchedFiles = new Set(paths.map((filePath) => filePath.replace(/\\/g, "/")));
   }
@@ -157,10 +153,10 @@ export class RepositoryWatcher {
   }
 
   /**
-   * A linked worktree's or a submodule's `.git` is a file naming the git directory elsewhere, where
-   * a commit or checkout in a terminal writes HEAD, index and refs without an event under the root.
-   * `gitdir`, and for a worktree the `commondir` holding it, whose events are named as the root's
-   * `.git/` ones.
+   * A linked worktree's or a submodule's `.git` is a file naming the git directory elsewhere,
+   * where a commit or checkout in a terminal writes HEAD, index and refs without an event under
+   * the root. Watches `gitdir`, and for a worktree the `commondir` holding it, whose events are
+   * named as the root's `.git/` ones.
    */
   private watchLinkedGitDir(): void {
     const linked = readLinkedGitDir(this.root);
@@ -216,11 +212,11 @@ export class RepositoryWatcher {
       this.commandsTimer = setTimeout(() => this.callbacks.onCommandsChanged(), REFRESH_DEBOUNCE_MS);
     }
     // A path appearing or going is "rename", a write only "change", so an edit never re-lists the
-    // tree. Nothing under .git is in it. An ignore file's edit re-lists whatever the event, as it
-    // hides or shows other paths (listIgnored) — a worktree's exclude file is the common one, which
-    // only the git directory's watcher sees.
+    // tree. An ignore file's edit re-lists whatever the event, as it hides or shows other paths
+    // (listIgnored); a worktree's exclude file is the common one, which only the git directory's
+    // watcher sees.
     if (name && ((rootEvent === "rename" && !/^\.git(?:[\\/]|$)/.test(name)) || isIgnoreFile(name))) {
-      // The ignore list moves with the paths and the ignore files: asked again, for the Explorer too.
+      // The ignore list moves with the paths and the ignore files.
       invalidateIgnored(this.root);
       this.scheduleReloadIgnored();
       this.scheduleFilesChanged();
@@ -232,8 +228,7 @@ export class RepositoryWatcher {
   }
 
   /** Any event on a `watchFiles` file: writing beside and renaming into place reports "rename", not
-   *  "change". The size check first: this runs for every event under the root, mostly with no file
-   *  open. */
+   *  "change". The size check first, as this runs for every event under the root. */
   private notifyWatchedFile(name: string | undefined): void {
     const watchedFile = this.watchedFiles.size > 0 ? name?.replace(/\\/g, "/") : undefined;
     if (watchedFile === undefined || !this.watchedFiles.has(watchedFile)) {
@@ -274,7 +269,7 @@ export class RepositoryWatcher {
     this.ignoredReads.add(read);
   }
 
-  /** A watcher failed, logged, or (no `error`) its directory went: both watchers are put back. */
+  /** A watcher failed, or (no `error`) its directory went: both watchers are put back. */
   private onWatchError(dir: string, error?: unknown): void {
     const missing = this.callbacks.reportMissing();
     if (!missing && error !== undefined) {
@@ -284,7 +279,7 @@ export class RepositoryWatcher {
     this.retryWatching();
   }
 
-  /** Tells the Explorer to re-list, debounced and spaced like the refresh. */
+  /** Debounced and spaced like the refresh. */
   private scheduleFilesChanged(): void {
     this.filesTimer = settle(this.filesTimer, this.lastFilesChangedAt, () => {
       this.lastFilesChangedAt = Date.now();

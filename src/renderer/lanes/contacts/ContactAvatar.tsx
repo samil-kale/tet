@@ -6,11 +6,10 @@ import { useLatest } from "../../ui/use-latest";
 /** How long the pointer rests on an avatar before its large picture shows. */
 const LARGE_PICTURE_DELAY_MS = 1500;
 
-/** How far the large picture stands off the avatar. */
 const LARGE_PICTURE_OFFSET = 8;
 
-/** Each picture that came, by its size and its address's key: a row shown again draws it at once. One not
- *  kept yet is left out: its key names every later picture not kept yet too. */
+/** Each picture that came, by its size and its address's key: a row shown again draws it at once. One
+ *  not kept yet is left out, as its key ("new") names every later such picture too. */
 const pictures = new Map<string, string>();
 
 /** Each picture being asked for, however many rows show its address. */
@@ -21,8 +20,8 @@ function pictureKey(addressId: number, kept: number | "none" | undefined): strin
   return `${addressId}:${kept ?? "new"}`;
 }
 
-/** Asks main for the address's picture of `size`, once however many ask: what does not come is asked
- *  for again on the next call, main answering at once for one it gave up on. */
+/** Asks main for the address's picture of `size`, once however many ask. What does not come is asked
+ *  for again on the next call: main answers at once for one it gave up on. */
 function askPicture(addressId: number, cacheKey: string, size: PictureSize): Promise<string | null> {
   let asked = asking.get(cacheKey);
   if (!asked) {
@@ -40,8 +39,7 @@ function askPicture(addressId: number, cacheKey: string, size: PictureSize): Pro
   return asked;
 }
 
-/** The picture of `size` of the address `key` names, as it came; asked for while `ask` holds and it has
- *  not come, the view drawn again once it does. */
+/** The picture of `size` of the address `key` names, asked for while `ask` holds and it has not come. */
 function usePicture(addressId: number | undefined, key: string | undefined, size: PictureSize, ask: boolean): string | undefined {
   const cacheKey = key === undefined ? undefined : `${size} ${key}`;
   const [came, setCame] = useState<{ cacheKey: string; image: string }>();
@@ -75,10 +73,11 @@ export interface PictureHover {
 
 /**
  * A contact's avatar: the profile picture of its first WhatsApp address that has one to show, else
- * the first letters of its name. A picture is asked for only while its row is shown, and one not kept
- * yet only while WhatsApp is connected (`online`); what does not come is asked for again next time
- * the row is shown. The pointer resting on a picture (`LARGE_PICTURE_DELAY_MS`) is told (`onHover`),
- * for `LargePicture`; leaving it or pressing a button ends it. Its row's tooltip gives way to it.
+ * the first letters of its name. A picture is asked for only while its row is shown, and one not
+ * kept yet only while WhatsApp is connected (`online`); what does not come is asked for again next
+ * time the row is shown. The pointer resting on a picture (`LARGE_PICTURE_DELAY_MS`) is told
+ * (`onHover`), for `LargePicture`; leaving it or pressing a button ends it. Its row's tooltip gives
+ * way to it.
  */
 export function ContactAvatar({
   contact,
@@ -135,9 +134,9 @@ export function ContactAvatar({
 }
 
 /**
- * The large picture of the avatar the pointer rests on (`ContactAvatar`), right of it, on its other
- * side where the window has no room: the small one stands in until the large one came, and stays
- * where it does not (WhatsApp not connected to ask). Placed on the node before it paints, as
+ * The large picture of the avatar the pointer rests on (`ContactAvatar`), right of it, on its
+ * other side where the window has no room: the small one stands in until the large one came, and
+ * stays where it does not (WhatsApp not connected). Placed on the node before it paints, as
  * `ContextMenu` places itself.
  */
 export function LargePicture({ hover }: { hover: PictureHover }) {

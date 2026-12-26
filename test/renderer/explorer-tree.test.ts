@@ -10,7 +10,6 @@ function listing(files: string[], extra: Partial<ExplorerListing> = {}): Explore
   return { files, emptyDirs: [], compactFolders: false, sortOrder: "default", ...extra };
 }
 
-/** The names of one level, in order. */
 const names = (nodes: TreeNode[]): string[] => nodes.map((node) => node.name);
 
 const FILES = ["b.ts", "a.md", "src/z.ts", "src/y.json", "docs/readme.md"];

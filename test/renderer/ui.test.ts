@@ -15,8 +15,6 @@ import {
   type TreeNode,
 } from "../../src/renderer/ui/tree";
 
-/** ui/: what the views share. */
-
 describe("Escape over the window's dialogs", () => {
   it("closes only the last one opened, then the one below it", () => {
     // What the renderer's `document` does with a keydown, enough for the capture listener.
@@ -41,7 +39,7 @@ describe("Escape over the window's dialogs", () => {
   });
 });
 
-/** The rows' names, a folder's children indented under it. */
+/** A folder's children are indented under it. */
 function outline(nodes: TreeNode[], depth = 0): string[] {
   return nodes.flatMap((node) => [`${"  ".repeat(depth)}${node.name}`, ...outline(node.children ?? [], depth + 1)]);
 }

@@ -13,16 +13,15 @@ import { resetMouseModes } from "./tabs/terminal-views";
  * `projectsRef` is the list after an await: the control channel can add a project meanwhile.
  */
 export function useRefFeeds(projectsRef: RefObject<Project[]>, onProjects: (stored: Project[]) => void) {
-  /** Everything here is by `refKey`. */
   const [states, setStates] = useState<Record<string, RepositoryState>>({});
-  /** Every repository's and worktree's tabs: the project list needs all of them at once. */
+  /** Every one's tabs: the project list needs all of them at once. */
   const [tabs, setTabs] = useState<Record<string, TabDescriptor[]>>({});
   /**
-   * Repositories and worktrees with something starting (bootstrap listing, a CLI booting). Read by
-   * the progress bar and the layout persistence.
+   * Something starting there (bootstrap listing, a CLI booting). Read by the progress bar and the
+   * layout persistence.
    */
   const [starting, setStarting] = useState<Record<string, boolean>>({});
-  /** Whether the first load above has landed: the lists the views draw first are filled. */
+  /** Whether the first load has landed: the lists the views draw first are filled. */
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -61,8 +60,7 @@ export function useRefFeeds(projectsRef: RefObject<Project[]>, onProjects: (stor
           return [refKeyOf(ref), state, list, isStarting] as const;
         }),
       );
-      // A repository or worktree closed meanwhile was forgotten already: merging its entries would
-      // revive it.
+      // One closed meanwhile was forgotten already: merging its entries would revive it.
       const open = new Set(projectsRef.current.flatMap(projectRefsOf).map(refKeyOf));
       const loaded = fetched.filter(([refKey]) => open.has(refKey));
       // Pushes that landed meanwhile are newer than what was fetched.

@@ -64,8 +64,8 @@ export function registerRepositoryIpc({
       return repository ? run(repository, ...args) : { ok: false, error: notOpenMessage(store, ref) };
     };
 
-  /** A write to the project's tet.json, which only its repository has (tet-json.ts's configRoot),
-   *  reached through the store as the commands are; the watcher sees the write and re-lists. */
+  /** A write to the project's tet.json, which only its repository has (tet-json.ts's configRoot);
+   *  the watcher sees the write and re-lists. */
   const inProjectFile =
     <A extends unknown[]>(write: (root: string, ...args: A) => Promise<void>) =>
     async (_event: IpcMainInvokeEvent, projectId: string, ...args: A): Promise<ActionResult> => {

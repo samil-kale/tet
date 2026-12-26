@@ -18,8 +18,8 @@ const WIN32_EXTENSIONS = [...WIN32_NATIVE_EXTENSIONS, ...WIN32_BATCH_EXTENSIONS]
  * What `executable` names, searched in its folder or else along PATH, and whether it is a batch
  * file: node-pty's CreateProcessW applies no PATHEXT and cannot launch a .cmd/.bat/.ps1 shim, so
  * only a native one is spawned directly. Every extension is tried per folder before the next
- * folder, as cmd.exe resolves a name — a `.cmd` earlier on PATH beats an `.exe` later, and a shim
- * put in front of a program is what runs. Undefined where nothing (or only a .ps1) resolves.
+ * folder, as cmd.exe does: a `.cmd` earlier on PATH beats an `.exe` later. Undefined where nothing
+ * (or only a .ps1) resolves.
  */
 function resolveWin32Executable(executable: string): { path: string; batch: boolean } | undefined {
   const pathDirs = (): string[] => (process.env.PATH ?? "").split(path.delimiter);
@@ -53,9 +53,8 @@ function resolveWin32Executable(executable: string): { path: string; batch: bool
 }
 
 /**
- * Whether `executable` names a program `resolveCommand` would start — found in its folder or along
- * PATH, on win32 by the extensions cmd.exe tries, elsewhere a file that may be executed — without
- * starting it.
+ * Whether `resolveCommand` would find a program for `executable`, in its folder or along PATH, on
+ * win32 by the extensions cmd.exe tries, elsewhere a file that may be executed. Starts nothing.
  */
 export function findsExecutable(executable: string): boolean {
   if (PLATFORM.spawnsThroughCmd) {
@@ -150,9 +149,9 @@ function writeTerminalSetup(variables: Record<string, string>): string | undefin
 /**
  * Opens the OS's own terminal window in `cwd`, running `executable` with `args` there, `variables`
  * set (Platform.externalTerminals). Each candidate is tried until one starts; false when none did.
- * Not through `resolveCommand`: a missing terminal must fail as ENOENT for the next one to be
- * tried, not as cmd.exe's exit. Detached, so it outlives TET; `cwd` is the spawn's too, for a
- * candidate that takes no folder of its own.
+ * Not through `resolveCommand`: a missing terminal must fail as ENOENT for the next to be tried,
+ * not as cmd.exe's exit. Detached, so it outlives TET; `cwd` is the spawn's too, for a candidate
+ * that takes no folder.
  */
 export async function openExternalTerminal(
   cwd: string,
@@ -200,7 +199,7 @@ export interface RunProcessOptions {
   /** In place of this process's own. */
   env?: NodeJS.ProcessEnv;
   /** Written to stdin, then closed. Without it stdin is closed from the start, so a command waiting
-   *  on it fails rather than waits for input nobody sends. */
+   *  on it fails rather than hangs. */
   stdin?: string;
   /** Past this the process is killed with its children and the run answers at once, `timedOut`. */
   timeoutMs?: number;
@@ -208,8 +207,8 @@ export interface RunProcessOptions {
   onData?: (chunk: string) => void;
   /** Handed the process once started, e.g. to kill it on a Cancel. */
   onSpawn?: (child: ChildProcess) => void;
-  /** Neither pipe is opened: nothing is read, so a grandchild inheriting them cannot hold the run
-   *  open, and an unread pipe cannot fill and block the program. */
+  /** Neither pipe is opened: a grandchild inheriting them cannot hold the run open, and an unread
+   *  pipe cannot fill and block the program. */
   ignoreOutput?: boolean;
 }
 
@@ -227,7 +226,7 @@ export interface ProcessResult {
 export interface Stoppable {
   /** Runs `start`, whose process — handed to the `onSpawn` it is given — `stop` kills until it ends. */
   run<T>(start: (onSpawn: (child: ChildProcess) => void) => Promise<T>): Promise<T>;
-  /** Kills the running one with its children (killProcessTree); a no-op when none runs. */
+  /** Kills the running one with its children; a no-op when none runs. */
   stop(): void;
   /** How often `stop` was called: a chain of runs that began at n was stopped once it is not n. */
   readonly stops: number;

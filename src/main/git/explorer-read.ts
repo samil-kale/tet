@@ -6,17 +6,16 @@ import type { ExplorerRoot, FileSearchFile, FileSearchMatch, FileSearchQuery, Fi
 import { PLATFORM } from "../util/host-platform";
 
 /**
- * What the Explorer and its search read off the disk, in the Explorer's process (explorer-host.ts),
- * without electron. Both are handed what they read of the project — its view and git's ignore
- * list — by explorer.ts, where tet.json and the git process are.
+ * What the Explorer and its search read off the disk, in the Explorer's process
+ * (explorer-host.ts). Both are handed the project's view and git's ignore list by explorer.ts,
+ * where tet.json and the git process are.
  */
 
 /** Above this, the editor shows "too large" instead of reading the file into the renderer
- *  (`Repository.readFile`); a file the tab cannot show is no use as a search result either. */
+ *  (`Repository.readFile`), and the search skips the file. */
 export const MAX_EDIT_BYTES = 4 * 1024 * 1024;
 
-/** A search's cap, counted in matches, since every one of them is a row the renderer draws. A
- *  one-character query in a large repository stops here instead of filling the section. */
+/** A search's cap, counted in matches, since every one of them is a row the renderer draws. */
 const MAX_SEARCH_MATCHES = 2000;
 /** Files read at once; beyond a handful only file handles are spent. */
 const SEARCH_READERS = 8;
@@ -39,8 +38,8 @@ function matchText(line: string, index: number): { text: string; textColumn: num
 }
 
 /**
- * The query as a regex, `flags` on top of the case flag — "g" for the search, which walks a line's
- * matches. Throws on an invalid regex, which `searchFiles` answers as the result's `error`.
+ * The query as a regex, `flags` on top of the case flag. Throws on an invalid regex, which
+ * `searchFiles` answers as the result's `error`.
  */
 function searchPattern(query: FileSearchQuery, flags: string): RegExp {
   const escaped = query.regex ? query.text : query.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -144,9 +143,9 @@ export async function walkExplorer(
 }
 
 /**
- * The Search section's matches, VS Code's "search in files": every line the query matches in the
- * Explorer's own file set, always without what git ignores (VS Code's `search.useIgnoreFiles`, which
- * the tree's `excludeGitIgnore` does not decide: a search must not read `node_modules`).
+ * The Search section's matches: every line the query matches in the Explorer's own file set, always
+ * without what git ignores (VS Code's `search.useIgnoreFiles`), whatever the tree's
+ * `excludeGitIgnore` says: a search must not read `node_modules`.
  *
  * The match cap bounds what is listed, not the reading: a query matching nothing still costs the
  * whole repository. So a search gives up as soon as `signal` says the next one was asked for
@@ -180,7 +179,7 @@ export async function searchFiles(
         lines.length = MAX_SEARCH_MATCHES - matches;
         truncated = true;
       }
-      // Empty, or emptied by the cap another reader reached while this file was being read.
+      // Empty, or emptied by the cap another reader reached meanwhile.
       if (lines.length === 0) {
         continue;
       }
@@ -194,16 +193,16 @@ export async function searchFiles(
 }
 
 /**
- * One file's matches, empty for a file too large, binary or unreadable — none of which the editor
- * would show either. The readers share `matcher`, whose `lastIndex` the loop below carries from
- * one match to the next: nothing in that loop awaits, so no second reader can reach it meanwhile.
+ * One file's matches, empty for a file too large, binary or unreadable, none of which the editor
+ * would show either. The readers share `matcher`, whose `lastIndex` carries from one match to the
+ * next: nothing in the loop below may await, or a second reader would reach it.
  */
 async function matchesIn(root: string, filePath: string, matcher: RegExp): Promise<FileSearchMatch[]> {
   const absolute = path.join(root, filePath);
   let content: string;
   try {
-    // Not through a link, which the walk lists as a file: it may lead out of the repository, where
-    // the editor would not open it either, and one leading inside is read at its own path.
+    // Not through a link: it may lead out of the repository, where the editor would not open it
+    // either, and one leading inside is read at its own path.
     const stat = await fs.promises.lstat(absolute);
     if (!stat.isFile() || stat.size > MAX_EDIT_BYTES) {
       return [];

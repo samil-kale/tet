@@ -1,5 +1,4 @@
-/** Bytes as base64, to cross to main over IPC. In chunks: spreading a large buffer whole overflows
- *  the call's arguments. */
+/** In chunks: spreading a large buffer whole overflows the call's arguments. */
 export function toBase64(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
   let binary = "";

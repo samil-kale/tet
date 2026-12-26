@@ -11,20 +11,20 @@ import { logError } from "../util/error-log";
 interface HostSetup {
   agent: AgentDefinition;
   preparation?: SpawnPreparation;
-  /** The theme and idle reminder `preparation` was written with — see themeChanged. */
+  /** What `preparation` was written with (themeChanged, idleReminderChanged). */
   theme?: string;
   idleReminder?: boolean;
   /** Failed with no earlier setup to fall back to: the agent never starts on the host. */
   failed: boolean;
   /** One setup at a time: two tabs opened at once must not write it twice. */
   running?: Promise<boolean>;
-  /** A rerun was asked for while `running` ran, which read the settings before they changed. */
+  /** A rerun was asked for during `running`, which read the settings before they changed. */
   again?: boolean;
 }
 
 /**
- * Each agent's setup for host tabs (AgentHost.prepare): the same for every repository
- * and worktree (data-root.ts's agentConfigDir), so run once and shared by every TabSessionManager.
+ * Each agent's setup for host tabs (AgentHost.prepare): the same for every repository and worktree
+ * (data-root.ts's agentConfigDir), so run once and shared by every TabSessionManager.
  */
 export class HostSetups {
   private readonly setups = new Map<AgentId, HostSetup>();
@@ -35,8 +35,8 @@ export class HostSetups {
     private readonly onNotice: (severity: NoticeSeverity, message: string) => void,
   ) {}
 
-  /** The agent's setup, run once unless `again`; false when it failed with none to fall back to.
-   *  `again` during a run reruns it once that one is done. */
+  /** Runs the agent's setup once unless `again`; false when it failed with none to fall back to.
+   *  `again` during a run reruns it afterwards. */
   prepare(agent: AgentDefinition, again = false): Promise<boolean> {
     const setup = this.setupOf(agent);
     if (setup.running) {
@@ -68,7 +68,7 @@ export class HostSetups {
     this.redoStale((setup) => setup.theme !== id);
   }
 
-  /** Redoes every setup written with the other idle reminder (AgentPaths.idleReminder — Claude
+  /** Redoes every setup written with the other idle reminder (AgentPaths.idleReminder: Claude
    *  Code's hooks carry it). */
   idleReminderChanged(): void {
     const { idleReminder } = this.settings.get().notifications;

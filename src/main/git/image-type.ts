@@ -16,15 +16,14 @@ function imageType(filePath: string): string | undefined {
   return IMAGE_TYPES[path.extname(filePath).slice(1).toLowerCase()];
 }
 
-/** Tells an image from any other binary, for HEAD's side (git.ts) and the working tree's
- *  (editor-file.ts) alike. Its own module: that one runs in the main process, git.ts in
- *  the git one, and neither should pull in the other for two functions. */
+/** For HEAD's side (git.ts) and the working tree's (editor-file.ts) alike. Its own module: that one
+ *  runs in the main process, git.ts in the git one, and neither should pull in the other. */
 export function isImage(filePath: string): boolean {
   return imageType(filePath) !== undefined;
 }
 
-/** One version of an image, or undefined for an empty file. No size cap of its own: both callers
- *  apply the editor's. */
+/** One version of an image, or undefined for an empty file. No size cap: both callers apply the
+ *  editor's. */
 export function toDataUrl(filePath: string, content: Buffer): string | undefined {
   return content.length > 0 ? `data:${imageType(filePath)};base64,${content.toString("base64")}` : undefined;
 }

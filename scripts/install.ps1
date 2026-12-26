@@ -7,13 +7,12 @@
 # asked: %LOCALAPPDATA%\Programs\TET, a Start menu entry and a desktop icon, and `tet` on the
 # user's PATH. The app updates itself from then on (src/main/update/auto-update.ts), in the same folder.
 #
-# The Start menu entry is TET.lnk pointing at TET.exe, which is also what Electron writes on the
-# first toast (see main.ts's APP_USER_MODEL_ID): it rewrites this very entry with the
-# AppUserModelID and toast activator on it, rather than adding one of its own. TET_RELEASES_URL
-# stands in for GitHub's releases in test/e2e/install.test.ts.
+# The Start menu entry must be TET.lnk pointing at TET.exe: Electron then rewrites this very entry on
+# the first toast instead of adding its own (main.ts's APP_USER_MODEL_ID). TET_RELEASES_URL stands in
+# for GitHub's releases in test/e2e/install.test.ts.
 #
-# Run through iex, in the user's own session: a block, so nothing it defines stays behind, and
-# `throw` rather than `exit`, which would close their window.
+# iex runs it in the user's own session: a block, so nothing it defines stays behind, and `throw`,
+# as `exit` would close their window.
 
 & {
   $ErrorActionPreference = 'Stop'
@@ -63,7 +62,7 @@
       throw "tet: no TET.exe in $asset"
     }
     # The installed one steps aside until the new one stands in its place, and comes back if the
-    # move fails: nothing is left without a TET.
+    # move fails.
     $old = "$dest.old"
     if (Test-Path $old) {
       Remove-Item -Path $old -Recurse -Force
@@ -81,7 +80,7 @@
       }
       throw
     }
-    # Left behind, it is only in the way of nothing: the next install removes it first.
+    # May fail: the next install removes it first.
     Remove-Item -Path $old -Recurse -Force -ErrorAction SilentlyContinue
   } finally {
     Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue
@@ -89,28 +88,27 @@
 
   $shell = New-Object -ComObject WScript.Shell
   foreach ($folder in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {
-    # CreateShortcut opens an entry already there, keeping what this does not set: every field is
-    # set, or an earlier install's arguments and icon stay on it.
+    # CreateShortcut opens an entry already there and keeps what is not set: set every field.
     $link = $shell.CreateShortcut((Join-Path $folder 'TET.lnk'))
     $link.TargetPath = $exe
     $link.Arguments = ''
     $link.IconLocation = "$exe,0"
-    # The folder Electron's own entry names: its entry and this one then agree (main.ts).
+    # As Electron's own entry names it (main.ts).
     $link.WorkingDirectory = $dest
     $link.Description = 'Git workspace for coding agents'
     $link.Save()
   }
 
-  # `tet` in a new console. Read and written as the registry holds it: through [Environment] the
-  # user's PATH comes back expanded and goes back as a plain string, losing every %VARIABLE% in it.
+  # Through the registry: [Environment] would write the user's PATH back expanded, losing every
+  # %VARIABLE% in it.
   $bin = Join-Path $dest 'bin'
   $key = Get-Item -Path 'HKCU:\Environment'
   $userPath = $key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
   if (($userPath -split ';') -notcontains $bin) {
     $entries = @($userPath -split ';' | Where-Object { $_ }) + $bin
     Set-ItemProperty -Path 'HKCU:\Environment' -Name Path -Value ($entries -join ';') -Type ExpandString
-    # A registry write tells no one; a variable set through [Environment] broadcasts the change, so
-    # a console opened from Explorer from now on finds `tet`.
+    # A registry write tells no one; setting a variable through [Environment] broadcasts the change,
+    # so a new console finds `tet`.
     [Environment]::SetEnvironmentVariable('TET_INSTALL_REFRESH', '1', 'User')
     [Environment]::SetEnvironmentVariable('TET_INSTALL_REFRESH', $null, 'User')
     $env:Path = "$env:Path;$bin"

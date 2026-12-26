@@ -12,7 +12,6 @@ export interface TrackedRowItem<T = TrackedRow> {
   leaving: boolean;
 }
 
-/** An issue's or change request's row, by its number. */
 export function trackedNumber(row: TrackedRow): number {
   return row.number;
 }
@@ -22,9 +21,8 @@ function settled<T>(items: readonly T[] | undefined): TrackedRowItem<T>[] {
 }
 
 /**
- * `items` as rows after `previous`, each known by `keyOf`: a row new to the list enters, one gone from
- * it stays leaving after the row it stood behind, one that comes back while leaving unfolds again from
- * where it is.
+ * `items` as rows after `previous`, each known by `keyOf`: a new one enters, one gone stays leaving
+ * after the row it stood behind, one that comes back while leaving unfolds again from where it is.
  */
 export function mergeTrackedRows<T>(
   previous: readonly TrackedRowItem<T>[],
@@ -47,10 +45,10 @@ export function mergeTrackedRows<T>(
 }
 
 /**
- * The rows of the Issues section, the change requests section and the Contacts section, each known by
- * `keyOf`: what the host or the contacts added or removed enters or leaves, in `ROW_MS`.
- * The first list and the first under a changed filter come as they are, as they change nothing on
- * the host. Worked out in render, so a row gone never paints without its leaving.
+ * The rows of the Issues, change requests and Contacts sections, each known by `keyOf`: what was
+ * added or removed enters or leaves, in `ROW_MS`. The first list and the first under a changed
+ * filter come as they are, as nothing changed on the host. Worked out in render, so a row gone never
+ * paints without its leaving.
  */
 export function useTrackedRows<T>(items: readonly T[] | undefined, filter: object, keyOf: (item: T) => number): TrackedRowItem<T>[] {
   const filterKey = JSON.stringify(filter);

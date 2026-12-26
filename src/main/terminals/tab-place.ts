@@ -37,14 +37,13 @@ export interface HandoverFiles {
   from: AgentId;
   sessionId: string;
   files: string[];
-  /** SessionActions.root of the session's place: a copy reads the files only inside it. */
+  /** SessionActions.root of the session's place: a copy reads files only inside it. */
   within?: string;
 }
 
-/** What a start hands its place. */
 export interface LaunchInput {
-  /** The agent's arguments after its setup's: resume and the first prompt, the prompt naming a
-   *  handover's files as `files` gives them. */
+  /** The arguments after the setup's: resume and the first prompt, which names a handover's files
+   *  as `files` gives them. */
   agentArgs(files: string[] | undefined): string[];
   handover?: HandoverFiles;
   /** Setup output, forwarded live to the tab. */
@@ -71,7 +70,7 @@ export interface Launch {
  * both (HostPlace, SandboxPlace).
  */
 export interface TabPlace {
-  /** What the tab's process may do through the control channel and gets at its start (pty.ts). */
+  /** What the tab's process may do through the control channel and gets at its start. */
   readonly side: TabSide;
   /** The sandbox its sessions are listed as (AgentSessionInfo.sandbox); none on this machine. */
   readonly sandbox?: string;
@@ -81,8 +80,8 @@ export interface TabPlace {
   handPaths(hostPaths: string[]): Promise<string[]>;
   /** The agent's sessions living here, oldest first; none where it keeps none here. */
   listSessions(): Promise<AgentSessionInfo[]>;
-  /** Calls `onChange` when they change, so they are listed again without waiting for output;
-   *  returns the stop. Undefined where nothing is watched. */
+  /** Calls `onChange` when they change, so they are listed without waiting for output; returns the
+   *  stop. Undefined where nothing is watched. */
   watchSessions(onChange: () => void): (() => void) | undefined;
   /** Whether a watch started here is armed now; where not, the tab's output schedules the listing. */
   sessionsWatched(): boolean;
@@ -100,7 +99,7 @@ export interface PlaceContext<A extends AgentDefinition = AgentDefinition> {
   at: RuntimeRef;
   dataRoot: string;
   agent: A;
-  /** The agent's host executable (AgentDefinition.executable), for its session operations too. */
+  /** AgentDefinition.executable, for its session operations too. */
   executable: string;
   onNotice: (severity: NoticeSeverity, message: string) => void;
 }
@@ -167,9 +166,8 @@ export class HostPlace implements StartingPlace {
 }
 
 /**
- * A saved command resolved to the program, arguments and variables a tab starts (the session
- * manager's createCommandTab); `ProjectCommand` (shared/types/project.ts) is the tet.json entry it
- * comes from.
+ * A saved command resolved to what a tab starts (the session manager's createCommandTab);
+ * `ProjectCommand` is its tet.json entry.
  */
 export interface SavedCommand {
   executable: string;
@@ -178,8 +176,8 @@ export interface SavedCommand {
 }
 
 /**
- * A saved command: always this machine, started as it is — its own program, arguments and
- * variables over the machine's, no agent setup. Only the launch differs from HostPlace.
+ * A saved command: always this machine, with its own program, arguments and variables over the
+ * machine's, no agent setup. Only the launch differs from HostPlace.
  */
 export class CommandPlace extends HostPlace {
   constructor(
@@ -210,7 +208,7 @@ export interface SbxStart {
   /** This machine's SBX settings for the project (SbxLocalStore). */
   skills: SbxSkillsSettings;
   environmentValues: ReadonlyMap<string, string>;
-  /** What TerminalEnv.sandboxAccount answered for this start, empty with no account passed on. */
+  /** What TerminalEnv.sandboxAccount answered; empty with no account passed on. */
   account: Readonly<Record<string, string>>;
 }
 
@@ -273,8 +271,8 @@ export class SandboxPlace implements TabPlace {
     return false;
   }
 
-  /** Its sessions, each named with this sandbox (AgentSessionInfo.sandbox); none where the agent
-   *  keeps none in a sandbox. Listed whether or not SBX is enabled: they stay resumable there. */
+  /** Its sessions, each named with this sandbox (AgentSessionInfo.sandbox). Listed whether or not
+   *  SBX is enabled: they stay resumable there. */
   async listSessions(): Promise<AgentSessionInfo[]> {
     if (!this.sessions) {
       return [];
@@ -283,7 +281,7 @@ export class SandboxPlace implements TabPlace {
     return listed.map((info) => ({ ...info, sandbox: this.name }));
   }
 
-  /** This place for a start that chose it, with what that start read. */
+  /** This place for a start that chose it. */
   starting(start: SbxStart): StartingPlace {
     return new SandboxStart(this.context, start);
   }
@@ -316,9 +314,9 @@ class SandboxStart extends SandboxPlace implements StartingPlace {
   }
 
   /**
-   * `sbx run` (prepareSbxRun), tet.json as it stands: what could not be applied is said, one
-   * notice per option and reason (sbxProblemNotices). A handover's files are copied into the agent
-   * folder, since the other agent's store is out of the sandbox's sight.
+   * `sbx run` (prepareSbxRun) with tet.json as it stands: one notice per option that could not be
+   * applied and reason (sbxProblemNotices). A handover's files are copied into the agent folder,
+   * the other agent's store being out of the sandbox's sight.
    */
   async launch(input: LaunchInput): Promise<Launch> {
     const { at, onNotice, agent } = this.context;
@@ -327,8 +325,8 @@ class SandboxStart extends SandboxPlace implements StartingPlace {
     const hooks = agent.sandbox.prepare(paths);
     const handoverDir = input.handover && sandboxHandoverDir(this.agentDir, input.handover.from, input.handover.sessionId);
     try {
-      // Said first: sbx prints nothing of its own until its first step answers. The listing predates
-      // the start's warm-up (SbxRunRequest.warm), so it tells what this start does to the sandbox.
+      // Said first: sbx prints nothing until its first step answers. The listing predates the
+      // start's warm-up (SbxRunRequest.warm), so it tells what this start does to the sandbox.
       const listed = start.ready.sandboxes.get(this.name);
       const step = holdsWorkspace(listed, at.path) ? (listed.running ? "Attaching to" : "Starting") : "Creating";
       input.onData(`[TET] ${step} sandbox...\r\n`);
@@ -364,7 +362,7 @@ class SandboxStart extends SandboxPlace implements StartingPlace {
       }
       return { executable: "sbx", args, envOverride: env, handoverDir };
     } catch (error) {
-      // No tab keeps a copy for a start that failed; a restart copies again.
+      // No copy is kept for a start that failed; a restart copies again.
       if (handoverDir) {
         await fs.promises.rm(handoverDir, { recursive: true, force: true }).catch(() => undefined);
       }

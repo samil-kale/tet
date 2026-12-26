@@ -3,22 +3,22 @@ import { ProgressBar } from "./ProgressBar";
 
 interface SectionProps {
   title: string;
-  /** Beside the title in parentheses, dimmed; left out while there is nothing to count yet. */
+  /** In parentheses beside the title; left out while there is nothing to count yet. */
   count?: ReactNode;
   /** The count says something went wrong instead (a Search regex that will not parse). */
   countError?: boolean;
-  /** Draws the section's one progress bar along the header's bottom edge. */
+  /** Draws the section's one progress bar. */
   busy?: boolean;
   /** Given, the sash beside it sizes the section; left out, it takes the rest of the lane. */
   height?: number;
-  /** The section's icon buttons, at the header's right edge. */
+  /** Icon buttons at the header's right edge. */
   actions?: ReactNode;
   children: ReactNode;
 }
 
 /**
  * A titled section of a lane: a header with its title, count and actions, then what it holds, a
- * filter field included where it has one.
+ * filter field included.
  */
 export function Section({ title, count, countError, busy, height, actions, children }: SectionProps) {
   return (

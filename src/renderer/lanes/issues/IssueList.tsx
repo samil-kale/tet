@@ -34,13 +34,11 @@ import { trackedNumber, useTrackedRows } from "../../editor/tracked/use-tracked-
 import { useScrollMore } from "../../ui/use-scroll-more";
 import { useIssues } from "./use-issues";
 
-/** The project's issue of this number, as the tab and session calls name it. */
 function trackedOf(number: number): TrackedRef {
   return { kind: "issue", number };
 }
 
-/** The description's box in the new issue's dialog, in px: taller than the tab's, as it is the
- *  dialog's one big field. */
+/** In px: taller than the tab's, as it is the dialog's one big field. */
 const NEW_ISSUE_BOX_HEIGHT = 220;
 
 interface NewIssue {
@@ -149,11 +147,11 @@ function IssueRow({
 
 /**
  * The project's issues, on its tracker: a click opens one in the preview tab, a double click keeps
- * it, as the Explorer's files, and a drag onto a pane opens it there. All this writes to the
- * tracker is a new issue and a row's title or deletion; its tab changes the rest. A tab with a session
- * dropped on a row is linked to its issue, as `tet-ctl issues-link-session` does. The source is the
- * project's setting, so a worktree, which changes none, offers no button for it. An account is the
- * machine's, so every project sends the user to the Settings' Accounts while its tracker has none.
+ * it, and a drag onto a pane opens it there. All this writes to the tracker is a new issue and a
+ * row's title or deletion; its tab changes the rest. A tab with a session dropped on a row is linked
+ * to its issue, as `tet-ctl issues-link-session` does. The source is the project's setting, so a
+ * worktree, which changes none, offers no button for it. An account is the machine's, so every
+ * project sends the user to the Settings' Accounts while its tracker has none.
  */
 export const IssueList = memo(function IssueList({
   resolved,
@@ -251,7 +249,7 @@ export const IssueList = memo(function IssueList({
       return refusal(result);
     });
 
-  /** The list and, for an issue the list no longer shows too, every open tab read afresh. */
+  /** The list and every open tab read afresh, for an issue the list no longer shows too. */
   const refresh = (): void => {
     reload();
     reloadTrackedTabs("issue", projectId);
@@ -270,7 +268,7 @@ export const IssueList = memo(function IssueList({
   };
 
   const menuEntries = (issue: Issue): ContextMenuEntry[] => {
-    // A closed issue is never unread (`isUnread`), so it has nothing to mark.
+    // A closed issue is never unread (`isUnread`).
     const readEntries: ContextMenuEntry[] = issue.open
       ? [
           SEPARATOR,

@@ -13,9 +13,7 @@ import { mapLimited } from "../util/async";
 import { logError } from "../util/error-log";
 import { latestChangeRequests, openChangeRequests } from "./tracker";
 
-/** How often every open project's change requests are read. */
 const WATCH_MS = 120_000;
-/** How many projects a round reads at once. */
 const WATCH_CONCURRENCY = 2;
 
 /** Everything of a project's open change requests a round tells from, in one text: the host's probe
@@ -30,8 +28,8 @@ export interface WatchWindow {
   onForeground(listener: () => void): void;
 }
 
-/** What a round keeps of an open change request for the next: whether it was a draft, and the head
- *  commit whose failed checks were told. */
+/** What a round keeps of an open change request for the next; the head commit is the one whose
+ *  failed checks were told. */
 interface Watched {
   draft: boolean;
   failedHead?: string;
@@ -67,13 +65,12 @@ export function compareRound(
 }
 
 /**
- * Tells in the window of the change requests of every open project that need the user: one opened or
- * made ready by someone else, and one of the account's whose checks failed, once for each head commit.
- * Each project is probed every `WATCH_MS` and its list read only once the probe differs from the last
- * round's (a host whose probe fails is read in full), its first round after the start only kept; a
- * round never overlaps the one before, reads `WATCH_CONCURRENCY` projects at a time and is held back
- * while the window is out of sight, to run once it is back; nothing is read while both
- * notifications are off. A round's failure is logged once until one succeeds again; a
+ * Tells in the window of the change requests of every open project that need the user
+ * (`compareRound`). Each project is probed every `WATCH_MS` and its list read only once the probe
+ * differs from the last round's (a host whose probe fails is read in full), its first round after the
+ * start only kept; a round never overlaps the one before, reads `WATCH_CONCURRENCY` projects at a
+ * time and is held back while the window is out of sight, to run once it is back; nothing is read
+ * while both notifications are off. A round's failure is logged once until one succeeds again; a
  * project without an account or a remote on a host has nothing to tell.
  */
 export class ChangeRequestWatch {
@@ -101,7 +98,6 @@ export class ChangeRequestWatch {
     void this.round();
   }
 
-  /** One round over every open project. */
   private async round(): Promise<void> {
     if (this.running) {
       return;

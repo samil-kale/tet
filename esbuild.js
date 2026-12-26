@@ -4,15 +4,15 @@ const path = require("node:path");
 
 const production = process.argv.includes("--production");
 const watch = process.argv.includes("--watch");
-// Only `npm test` and `npm run dist` (whose archives CI install-tests) run the tests: a start or a
-// watch would rebundle every test file for nothing.
+// Only `npm test` and `npm run dist` (whose archives CI install-tests) run the tests, so nothing
+// else bundles them.
 const tests = process.argv.includes("--tests");
 const tsconfig = path.join(__dirname, "tsconfig.json");
 const dist = path.join(__dirname, "dist");
 const distTest = path.join(__dirname, "dist-test");
 
-// esbuild only bundles, it never typechecks: an unimported identifier becomes a global and the app
-// dies on load with a ReferenceError. Hence `npm start` runs the typecheck first.
+// esbuild never typechecks: an unimported identifier would kill the app on load with a
+// ReferenceError. Hence `npm start` runs the typecheck first.
 const common = {
   bundle: true,
   sourcemap: !production,
@@ -34,13 +34,13 @@ const mainConfig = {
   ...node,
   entryPoints: [path.join(__dirname, "src", "main", "main.ts")],
   outfile: path.join(dist, "main.js"),
-  // electron (and its original-fs) is provided by the runtime; node-pty is a native addon and
-  // cannot be bundled.
+  // electron (and its original-fs) comes from the runtime; node-pty is a native addon and cannot be
+  // bundled.
   external: ["electron", "original-fs", "node-pty"],
 };
 
 /** Fails the build where anything in a bundle imports electron: resolvable as an npm package, it
- *  would be bundled in without a word, whatever eslint.config.mjs's list of files holds. */
+ *  would be bundled in silently. */
 /** @type {import('esbuild').Plugin} */
 const noElectron = {
   name: "no-electron",
@@ -51,9 +51,9 @@ const noElectron = {
   },
 };
 
-/** Baileys' optional packages, never installed: each is loaded inside a try, and only for what a message
- *  TET sends goes without (a picture's thumbnail) or never is (a link's preview, a voice message); ws's
- *  and pino's own optional ones alike. */
+/** Optional packages of Baileys, ws and pino, never installed: each is loaded inside a try, and only for
+ *  what a message TET sends goes without (a picture's thumbnail) or never is (a link's preview, a voice
+ *  message). */
 const CONTACTS_OPTIONAL = [
   "sharp",
   "jimp",
@@ -66,7 +66,7 @@ const CONTACTS_OPTIONAL = [
 ];
 
 /** baileys-core's CommonJS build: its ES build finds its WebAssembly through `import.meta.url`, which a
- *  CommonJS bundle has not; this one reads it from `wasm/` beside the bundle (`copyStaticAssets`). */
+ *  CommonJS bundle lacks; this one reads it from `wasm/` beside the bundle (`copyStaticAssets`). */
 /** @type {import('esbuild').Plugin} */
 const baileysCore = {
   name: "baileys-core",
@@ -77,8 +77,7 @@ const baileysCore = {
   },
 };
 
-/** A module for a utilityProcess: git's CLI wrapper, the Explorer's walk and search, or the contacts
- *  with their WhatsApp and mail accounts. These modules run without electron (eslint.config.mjs). */
+/** A module for a utilityProcess, which runs without electron (eslint.config.mjs). */
 /** @returns {import('esbuild').BuildOptions} */
 function hostConfig(folder, name, { external = [], plugins = [] } = {}) {
   return {
@@ -87,15 +86,14 @@ function hostConfig(folder, name, { external = [], plugins = [] } = {}) {
     outfile: path.join(dist, `${name}-host.js`),
     plugins: [noElectron, ...plugins],
     external,
-    // import.meta is empty in a CommonJS bundle: whatever read it would fail when run, not here.
+    // import.meta is empty in a CommonJS bundle: whatever read it would fail only when run.
     logOverride: { "empty-import-meta": "error" },
   };
 }
 
-/** The scripts under src/cli, each bundled on its own for plain node, nothing from electron in
- *  them: `tet-ctl`, which an agent runs from a terminal (see src/main/ctl/ctl-launcher.ts), and
- *  `tet-update`, which a new version's binary runs once tet has quit
- *  (src/main/update/auto-update.ts), each under tet's own electron as node. */
+/** The scripts under src/cli, each bundled on its own and run under tet's own electron as node,
+ *  with nothing from electron in them: `tet-ctl` (src/main/ctl/ctl-launcher.ts) and `tet-update`
+ *  (src/main/update/auto-update.ts). */
 /** @returns {import('esbuild').BuildOptions} */
 function cliConfig(name) {
   return {
@@ -105,7 +103,6 @@ function cliConfig(name) {
   };
 }
 
-/** The window's preload under src/preload. */
 /** @returns {import('esbuild').BuildOptions} */
 function preloadConfig(name) {
   return {
@@ -116,10 +113,10 @@ function preloadConfig(name) {
   };
 }
 
-/** esbuild emits the CSS of a lazy chunk beside it and nothing loads it: of the chunks, only the
- *  editor's own (monaco-core, which editor.ts links before importing it) has CSS the page needs. The
- *  language definitions carry monaco's shared CSS again; it is dropped, and a lazy chunk with CSS the
- *  page has neither in the entry's nor in monaco-core's fails the build. */
+/** esbuild emits a lazy chunk's CSS beside it and nothing loads it: only monaco-core's, which
+ *  editor.ts links before importing it, is needed. The language definitions carry monaco's shared CSS
+ *  again; it is dropped, and a lazy chunk with CSS in neither the entry's nor monaco-core's fails the
+ *  build. */
 /** @type {import('esbuild').Plugin} */
 const lazyCss = {
   name: "lazy-css",
@@ -163,12 +160,12 @@ const rendererConfig = {
   outdir: dist,
   // Beside the entry, so a font's url in a chunk resolves against the page like the entry's own.
   chunkNames: "[name]-[hash]",
-  // monaco's CSS pulls in codicon.ttf, and styles.css the Explorer's seti.woff and the app's fonts;
-  // without a loader for them the build fails outright.
+  // Without a loader for monaco's codicon.ttf, the Explorer's seti.woff and the app's fonts the
+  // build fails.
   loader: { ".ttf": "file", ".woff": "file", ".woff2": "file" },
 };
 
-/** The editor's own web worker (tokenization, etc. off the main thread) — see editor.ts. */
+/** The editor's web worker (tokenization, etc. off the main thread) — see editor.ts. */
 /** @type {import('esbuild').BuildOptions} */
 const editorWorkerConfig = {
   ...browser,
@@ -177,8 +174,8 @@ const editorWorkerConfig = {
   outfile: path.join(dist, "editor.worker.js"),
 };
 
-/** The tests, for node's own runner (`npm test`). Bundled like the CLI, so a test imports the
- *  source the way the app does, without a loader of its own. */
+/** The tests, for node's own runner (`npm test`). Bundled, so a test imports the source the way the
+ *  app does. */
 /** @type {import('esbuild').BuildOptions} */
 const testConfig = {
   ...node,
@@ -186,7 +183,7 @@ const testConfig = {
   entryPoints: [path.join(__dirname, "test", "**", "*.test.ts")],
   outbase: path.join(__dirname, "test"),
   outdir: distTest,
-  // node-pty (native) cannot be bundled; esbuild finds its own binary relative to its package, and
+  // node-pty (native) cannot be bundled; esbuild finds its binary relative to its package, and
   // main/agents.test.ts compiles pi's generated extension with it. electron is a stub: node's runner
   // has none (helpers/ finds the binary through its own require).
   alias: { electron: "./test/helpers/electron-stub.js", "original-fs": "node:fs" },
@@ -213,13 +210,13 @@ function copyStaticAssets() {
 }
 
 async function build() {
-  // What electron-builder packages is dist/ whole (electron-builder.yml's `files`), so a production
-  // build must not carry a development build's source maps along.
+  // electron-builder packages dist/ whole (electron-builder.yml's `files`), so a production build
+  // must not carry a development build's source maps.
   if (production) {
     fs.rmSync(dist, { recursive: true, force: true });
   }
   // `npm test` runs every file in dist-test/, so a test deleted or renamed in test/ must not keep
-  // running from its old build.
+  // running from there.
   if (tests) {
     fs.rmSync(distTest, { recursive: true, force: true });
   }

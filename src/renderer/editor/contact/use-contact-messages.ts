@@ -2,10 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ContactMessage } from "../../../shared/types/contacts";
 import { onMessagesChanged } from "./use-contacts";
 
-/** How many messages a read brings: the newest at first, older ones as the timeline scrolls up. */
+/** How many messages a read brings. */
 const PAGE = 100;
 
-/** A contact's messages as its tab shows them, and how it asks for more. */
 export interface ContactMessagesState {
   messages: readonly ContactMessage[];
   /** Older ones are kept than those read. */

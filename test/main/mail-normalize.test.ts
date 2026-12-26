@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import type { MessageStructureObject } from "imapflow";
 import { headersOf, htmlToText, isBulk, mailIdOf, partsOf, replyHeaders, threadOf } from "../../src/main/contacts/mail-normalize";
 
-/** contacts/mail-normalize.ts: what of a fetched mail is read, by its headers and its structure alone. */
+/** contacts/mail-normalize.ts: what is read of a fetched mail, by its headers and structure alone. */
 
 function headers(text: string): Map<string, string> {
   return headersOf(Buffer.from(text));
@@ -48,7 +48,6 @@ describe("a reply to a mail", () => {
   });
 });
 
-/** A part of a mail's structure. */
 function part(type: string, fields: Partial<MessageStructureObject> = {}): MessageStructureObject {
   return { type, ...fields };
 }

@@ -7,9 +7,7 @@ import { resolveTheme, THEMES, themeKey } from "../../src/shared/themes";
 import type { ThemeDefinition } from "../../src/shared/themes";
 import { tempDir } from "../helpers";
 
-/** settings-access.ts: a settings change, handed on to what shows or reads it. */
-
-/** The access over a window showing `shown` (none: no window yet), and what it handed on. */
+/** Over a window showing `shown` (undefined: no window yet), with what it handed on. */
 function access(shown: (settings: SettingsStore) => ThemeDefinition | undefined = currentTheme) {
   const settings = new SettingsStore(tempDir("tet-settings-access-"));
   const calls: string[] = [];

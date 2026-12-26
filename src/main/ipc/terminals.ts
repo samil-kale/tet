@@ -8,8 +8,7 @@ import { effectivePrompt } from "../../shared/prompts";
 import { notOpenMessage } from "../store/runtime-ref";
 import type { IpcDeps } from "./deps";
 
-/** The tabs: the terminals themselves, plus what only the renderer knows about its editor
- *  tabs and shown notices. */
+/** The terminals, plus what only the renderer knows about its editor tabs and shown notices. */
 export function registerTerminalsIpc({
   store,
   settings,
@@ -29,7 +28,7 @@ export function registerTerminalsIpc({
     return manager.createTab(agentId);
   });
 
-  // The window's restore, once its own tabs are back: see `TabSessionManager.restore`.
+  // Once the window's own tabs are back: see `TabSessionManager.restore`.
   on("tabs:restore", (_event, ref: ProjectRef, shellIds: string[]) => {
     tabManagers.get(ref)?.restore(shellIds);
   });
@@ -70,8 +69,8 @@ export function registerTerminalsIpc({
       (await tabManagers.get(ref)?.handOver(tabId, agentId)) ?? { ok: false, error: notOpenMessage(store, ref) },
   );
 
-  // From the notice of a git command stopped on conflicts, which may be resolved by the time it is used,
-  // and from Local Changes.
+  // From Local Changes, and from the notice of a git command stopped on conflicts, which may be resolved
+  // by the time it is used.
   handle("tabs:resolve-conflicts", (_event, ref: ProjectRef, agentId: AgentId): HandoverResult => {
     const manager = tabManagers.get(ref);
     const repository = repositories.get(ref);
@@ -111,7 +110,7 @@ export function registerTerminalsIpc({
     (_event, ref: ProjectRef, tabIds: string[]): ActionResult => tabManagers.get(ref)?.reorderArchived(tabIds) ?? { ok: true },
   );
 
-  // The window's restart (the tab menu, the environment dialog): a running tab quits first.
+  // A running tab quits first.
   handle("tabs:restart", (_event, ref: ProjectRef, tabId: string): void => {
     void tabManagers.get(ref)?.restartTab(tabId, true);
   });
@@ -120,12 +119,12 @@ export function registerTerminalsIpc({
     await tabManagers.get(ref)?.openInTerminal(tabId);
   });
 
-  /** The tab is on screen: clears its finished-turn mark. Only the renderer knows. */
+  /** The tab is on screen: clears its finished-turn mark. */
   on("tabs:seen", (_event, ref: ProjectRef, tabId: string) => {
     tabManagers.get(ref)?.markSeen(tabId);
   });
 
-  /** The editor tabs and shown notices, for tet-ctl — only the renderer knows. */
+  /** For tet-ctl. */
   on("editor:report", (_event, ref: ProjectRef, tabId: string, report: EditorReport | null) => {
     records.setEditor(ref, tabId, report);
   });
@@ -137,7 +136,7 @@ export function registerTerminalsIpc({
     records.addNotice(report);
   });
 
-  /** Tabs on screen get no turn notification. Only the renderer knows them. */
+  /** Tabs on screen get no turn notification. */
   on("tabs:on-screen", (_event, ref: ProjectRef | null, tabIds: string[]) => {
     tabManagers.setOnScreen(ref, tabIds);
   });

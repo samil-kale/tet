@@ -83,10 +83,10 @@ import { PLATFORM } from "./util/host-platform";
 dropOuterKept();
 
 /**
- * A separate profile for tests driving the real app via tet-ctl (test/helpers/): own
- * projects, settings and control port, and — the lock being per profile — a second TET beside the
- * working one. Both Chromium's profile and TET's data folder (data-root.ts), set before either is
- * asked for. Only then is the control token taken from the environment.
+ * A separate profile for tests driving the real app via tet-ctl (test/helpers/): own projects,
+ * settings and control port, and, the lock being per profile, a second TET beside the working one.
+ * Both Chromium's profile and TET's data folder (data-root.ts), set before either is asked for.
+ * Only then is the control token taken from the environment.
  */
 const USER_DATA_ARG = "--user-data-dir=";
 const userDataArg = process.argv.find((arg) => arg.startsWith(USER_DATA_ARG))?.slice(USER_DATA_ARG.length);
@@ -105,16 +105,16 @@ try {
 
 /**
  * Who Windows says a notification is from: name and icon come from the Start menu entry carrying
- * this id, never from the notification. Electron writes that entry on the first notification,
- * named after the executable's ProductName, with the id and the activator CLSID. Installed, the
- * executable is `TET.exe` (electron-builder.yml), so the entry is install.ps1's `TET.lnk` rewritten
- * in place; a development run's electron.exe reads "Electron".
+ * this id, never from the notification. Electron writes that entry on the first notification, named
+ * after the executable's ProductName, with the id and the activator CLSID. Installed, the executable
+ * is `TET.exe` (electron-builder.yml), so the entry is install.ps1's `TET.lnk` rewritten in place; a
+ * development run's electron.exe reads "Electron".
  *
- * Windows remembers what it decided about an id, so `npm start` gets its own id, else one dev
+ * Windows remembers what it decided about an id, so `npm start` gets its own, else one dev
  * notification leaves the installed TET reading "Electron". The CLSID is fixed, not Electron's
- * per-run random one, so a notification clicked after TET quit starts the COM server the entry names.
- * Both are set before the workspace: a hook can report a turn once the first terminal is up. The id
- * is electron-builder.yml's `appId`, which Windows' existing decisions about it are keyed on.
+ * per-run random one, so a notification clicked after TET quit starts the COM server the entry
+ * names. Both are set before the workspace: a hook can report a turn once the first terminal is up.
+ * The id is electron-builder.yml's `appId`, which Windows' existing decisions about it are keyed on.
  */
 const APP_USER_MODEL_ID = "com.samilkale.tet";
 const TOAST_ACTIVATOR_CLSID = "{8DA9BB54-C0A5-4BEC-AF76-BE3568344852}";
@@ -127,13 +127,13 @@ if (PLATFORM.windowsNotifications) {
 }
 
 // Every visible terminal plus the warm hidden ones (webgl-pool.ts) holds a WebGL context. Past its
-// default cap per renderer Blink silently evicts the oldest to the DOM renderer; this leaves room, a
-// leak still shows.
+// default cap per renderer Blink silently evicts the oldest to the DOM renderer; this leaves room,
+// while a leak still shows.
 app.commandLine.appendSwitch("max-active-webgl-contexts", "128");
 
 /**
- * GitHub's releases, except for the install test (test/e2e/install.test.ts) serving its own — read
- * from the environment only with a profile of its own, like the control token.
+ * GitHub's releases; the install test (test/e2e/install.test.ts) serves its own, read from the
+ * environment only with a profile of its own, like the control token.
  */
 const releasesUrl = (userDataArg && process.env.TET_RELEASES_URL) || RELEASES_URL;
 
@@ -169,7 +169,7 @@ const contacts = new Contacts(contactsDir(dataRoot), new MailAccountStore(dataRo
   mailStatus: (status) => send("mail:status-changed", status),
   notice,
 });
-// Held until the window listens (send), like any notice this early.
+// Held until the window listens (send).
 const overriding = new Set(
   environment
     .profiles()
@@ -188,8 +188,8 @@ const envRequests = new EnvRequests(
       return false;
     }
     send("env:request", request);
-    // Out of sight, told as a question is (session-manager's notification): the agent's shell gives up
-    // waiting at some point, and the dialog with it.
+    // Out of sight, told as a question is: the agent's shell gives up waiting at some point, and the
+    // dialog with it.
     if (appWindow.inBackground() && settings.get().notifications.waiting) {
       const tab = request.ref && request.tabId ? findTab(request.ref, request.tabId) : undefined;
       const agent = AGENTS.find((entry) => entry.id === tab?.agentId)?.displayName ?? "An agent";
@@ -203,14 +203,13 @@ const envRequests = new EnvRequests(
   },
   (id) => send("env:withdrawn", id),
 );
-/** What control verbs answer beyond the stores. */
 const records = new ControlRecords();
 const repositories = new RepositoryManager(dataRoot, logins, {
   onState: (ref, state) => {
     send("repository:state-changed", { ref, state });
     // Every repository's and worktree's state lists the project's worktrees; a worktree's own is
-    // the first to see a branch switched in it (the repository's watcher skips a worktree's
-    // events).
+    // the first to see a branch switched in it, as the repository's watcher skips a worktree's
+    // events.
     syncWorktrees(projectDeps, ref.projectId, state);
   },
   onNotice: notice,
@@ -246,7 +245,7 @@ async function keptVariables(projectId?: string): Promise<Record<string, string>
 /** IpcDeps.agentEnv. */
 const projectAgentEnv = async (projectId?: string): Promise<NodeJS.ProcessEnv> => agentEnv(await keptVariables(projectId));
 
-/** An account a tab acts as; a tab starts without one it cannot read, as without an account. */
+/** An account a tab acts as; a tab starts without one it cannot read. */
 async function readAccount(read: () => Promise<TabAccount | undefined>): Promise<TabAccount | undefined> {
   try {
     return await read();
@@ -276,8 +275,8 @@ const tabManagers = new SessionManagerRegistry(dataRoot, settings, sbxLocal, ter
     appWindow.queueOutput(ref, tabId, data);
   },
   onStatus: (ref, tabId, status: TerminalStatus) => {
-    // Output batched before the change goes first, so a status never overtakes it (the mouse reset
-    // in use-ref-feeds.ts would otherwise run before the dying process's last bytes arrive).
+    // Output batched before the change goes first, so a status never overtakes it: the mouse reset
+    // in use-ref-feeds.ts would otherwise run before the dying process's last bytes arrive.
     appWindow.flushOutput();
     send("tabs:status", { ref, tabId, status });
   },
@@ -299,7 +298,7 @@ function openProjectRef(ref: ProjectRef, first?: ProjectRef): void {
   tabManagers.open(resolved, headStart(first && tabManagers.get(first)?.listed()));
 }
 
-/** For opening and closing projects, shared by the window (ipc/) and the control channel. */
+/** Shared by the window (ipc/) and the control channel. */
 const projectDeps: ProjectDeps = {
   store,
   repositories,
@@ -320,12 +319,10 @@ const settingsAccess = settingsAccessOf({ settings, window: appWindow, tabManage
 const trackedDeps: TrackedDeps = { accounts, dataRoot, repositories, settings: settingsAccess, store, tabManagers };
 const contactDeps: ContactDeps = { settings: settingsAccess, store, tabManagers, contacts };
 const changeRequestDeps: ChangeRequestDeps = { accounts, agentEnv: projectAgentEnv, repositories, settings: settingsAccess, store };
-/** What the Issues and change requests sections do and what an issue and a change request do alike,
- *  one of each for both transports (ipc/ and the control channel). */
+/** One of each for both transports (ipc/ and the control channel). */
 const issues = issueOps(trackedDeps);
 const changeRequests = changeRequestOps(trackedDeps);
 const tracked = trackedOps(trackedDeps);
-/** Tells of new change requests and failed checks of the account's (watch.ts). */
 const changeRequestWatch = new ChangeRequestWatch(trackedDeps, (found) => send("app:notice", found), appWindow);
 
 let workspaceOpened: Promise<void> | undefined;
@@ -340,7 +337,7 @@ function openWorkspace(activeRefKey: string | null): Promise<void> {
     await openStoredProjects(projectDeps, activeRefKey);
     void startControl();
   })().catch((error: unknown) => {
-    // A failed open is not kept: the check's next pass runs it again.
+    // Not kept: the check's next pass runs it again.
     workspaceOpened = undefined;
     throw error;
   });
@@ -361,7 +358,7 @@ function findTab(ref: ProjectRef, tabId: string): TabDescriptor | undefined {
 }
 
 /**
- * Brings a notification's tab to the front, found by tab id or by session id — the tab id of a restored
+ * Brings a notification's tab to the front, found by tab id or by session id, the tab id of a restored
  * tab (TabDescriptor). Returns whether it was found.
  */
 function showNotificationTarget(target: TabRef & { sessionId?: string }): boolean {
@@ -382,8 +379,8 @@ startNotifications({
 });
 
 /**
- * Started with the workspace, so an answering port means every project is open: no half-open state
- * for a verb to find. tet-ctl waits a moment for the port.
+ * Started with the workspace, so an answering port means every project is open. tet-ctl waits a
+ * moment for the port.
  */
 async function startControl(): Promise<void> {
   if (!controlChannel) {
@@ -456,16 +453,15 @@ function createWindow(): void {
 }
 
 /**
- * One instance: projects and accounts are rewritten whole from memory (a second instance would drop
- * the first's additions), agent sessions share directories, and `Repository.runAction` serializes
- * git only within a process. Asked before anything opens.
+ * One instance: projects and accounts are rewritten whole from memory (a second instance would
+ * drop the first's additions), agent sessions share directories, and `Repository.runAction`
+ * serializes git only within a process. Asked before anything opens.
  */
 if (!app.requestSingleInstanceLock()) {
   // Logged: even a refused start runs from its install folder until it quits.
   logError(`start: ${app.getVersion()}, pid ${process.pid} from ${process.execPath}, another instance runs, quitting`);
   app.quit();
 } else {
-  // A second start brings the running window to the front.
   app.on("second-instance", appWindow.reveal);
 
   // The GPU or a utility process dying leaves no other trace; the renderer's death is the window's
@@ -481,8 +477,7 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
     // Before anything reads PATH, add the agents' install dirs to the OS's bare GUI PATH. Awaited
-    // only after the window: on macOS/Linux it asks the login shell. The initial requirements
-    // check uses this preparation even when it finishes before the window loads.
+    // only after the window: on macOS/Linux it asks the login shell.
     const pathReady = augmentAgentPath();
     sweepDropFiles(dataRoot);
     store.storeEnvProfiles();
@@ -493,9 +488,9 @@ if (!app.requestSingleInstanceLock()) {
       // The window still opens: tet-ctl then reports nothing to reach (startControl).
       logError("control channel not prepared", error);
     }
-    // The checks overlap the renderer and its fonts; projects still wait for startup:check.
+    // The checks overlap the renderer's loading; projects still wait for startup:check.
     const initialRequirements = pathReady.then(checkRequirements);
-    // The renderer receives the failure through startup:check even if it arrives before the page.
+    // The renderer receives the failure through startup:check.
     void initialRequirements.catch(() => undefined);
     registerIpc({
       store,
@@ -550,15 +545,15 @@ app.on("window-all-closed", () => {
 });
 
 /**
- * Ending tabs is async (TerminalSession.stop) but electron exits once before-quit returns, so
- * the quit is held back and re-asked; `quitting` lets the re-ask through. Bounded so a pty that
- * never reports its exit cannot block the quit.
+ * Ending tabs is async (TerminalSession.stop) but electron exits once before-quit returns, so the
+ * quit is held back and re-asked; `quitting` lets the re-ask through. Bounded so a pty that never
+ * reports its exit cannot block the quit.
  */
 const QUIT_TEARDOWN_TIMEOUT_MS = 5000;
 /**
  * After `app.quit()` the exit is electron's: windows close, then `will-quit`, which on macOS can
- * stall with nothing left to tear down. Everything of ours is written by then, so the process
- * leaves on its own after this — said in the log, since a forced exit is not the normal way out.
+ * stall. Everything of ours is written by then, so the process leaves on its own after this, and
+ * logs it, since a forced exit is not the normal way out.
  */
 const QUIT_EXIT_TIMEOUT_MS = 5000;
 
@@ -576,8 +571,8 @@ function shutdown(relaunch: boolean): void {
   void Promise.race([tabManagers.disposeAll(), new Promise((resolve) => setTimeout(resolve, QUIT_TEARDOWN_TIMEOUT_MS))])
     .catch((error: unknown) => logError("quit: ending tabs failed", error))
     .finally(async () => {
-      // Before the git process stops, so a command still running (a commit, a push) can end;
-      // bounded as the tabs are, and one taking longer dies with the process.
+      // Before the git process stops, so a command still running (a commit, a push) can end; one
+      // taking longer dies with the process.
       await Promise.race([repositories.disposeAll(), new Promise((resolve) => setTimeout(resolve, QUIT_TEARDOWN_TIMEOUT_MS))]);
       // What the contacts process has yet to write goes first, bounded the same way.
       await Promise.race([contacts.stop(), new Promise((resolve) => setTimeout(resolve, QUIT_TEARDOWN_TIMEOUT_MS))]);
@@ -608,9 +603,9 @@ app.on("before-quit", (event) => {
 /**
  * Keeps electron's own handling of these signals, a quit through before-quit. write-file-atomic
  * listens on them during each write, and libuv resets a signal to its default when its last
- * listener goes, after which SIGTERM would kill TET outright — no tabs ended, no update
- * installed. A listener of our own, added before electron installs its handler, keeps libuv from
- * touching the disposition; the quit here is only its fallback.
+ * listener goes, after which SIGTERM would kill TET outright: no tabs ended, no update installed.
+ * A listener of our own, added before electron installs its handler, prevents that; the quit here
+ * is only its fallback.
  */
 for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) {
   process.on(signal, () => app.quit());

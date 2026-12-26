@@ -16,9 +16,8 @@ import {
 } from "./ctl-verb";
 
 /**
- * The issue verbs: those a change request has too (`trackedVerbs`), and the tracker's own. The tracker
- * is the project's, so the verbs asking it act on the project of the repository or worktree `refFrom`
- * finds (resolveCallerRef), whichever of them that is.
+ * The issue verbs: those a change request has too (`trackedVerbs`), and the tracker's own. The
+ * tracker is the project's, whichever repository or worktree `refFrom` finds.
  */
 export function issueVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: OwnedTab): HandlersOf<"issues-"> {
   const shared = trackedVerbs("issue", deps, refFrom, ownedTab);

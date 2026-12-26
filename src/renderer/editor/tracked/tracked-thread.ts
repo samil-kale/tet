@@ -44,7 +44,6 @@ function gathered(last: ThreadEntry | undefined, event: TrackedEvent): ThreadEve
   return undefined;
 }
 
-/** `event` as a line of its own. */
 function shown(event: TrackedEvent): ThreadEvent {
   const happened = { actor: event.actor, createdAt: event.createdAt };
   switch (event.kind) {
@@ -71,8 +70,8 @@ function shown(event: TrackedEvent): ThreadEvent {
   }
 }
 
-/** An issue's comments and events, and a change request's review threads at their first comment, in
- *  the order they happened; a comment made with a change, at the same moment, comes first. */
+/** Comments, events and a change request's review threads (at their first comment) in the order
+ *  they happened; a comment made with a change, at the same moment, comes first. */
 export function trackedThread(comments: TrackedComment[], events: TrackedEvent[], reviews: ReviewThread[] = []): ThreadEntry[] {
   const happened = [
     ...comments.map((comment) => ({ at: comment.createdAt, comment })),

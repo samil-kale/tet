@@ -1,11 +1,10 @@
 /*
  * "Dark Claude": the Dark variant of sathishsk-me.claude-theme-for-vscode (MIT, S K). Values,
- * token colors included, come from dark-claude.json beside this file: the extension's theme file
- * as it ships, renamed and without its semantic* keys, plus its last token rule: a command's
- * options (`constant.other.option`) in the theme's parameter color, which the file leaves to the
- * string around them. See THEMES.md for the layer. Exceptions: the surfaces and their borders are
- * claude.ai's, whose sidebar is darker than its content, not lighter as the theme's; the dimmed
- * text, the selection and the toolbar hover; each marked where it stands.
+ * token colors included, come from dark-claude.json beside this file: the extension's theme file,
+ * renamed and without its semantic* keys, plus its last token rule: a command's options
+ * (`constant.other.option`) in the theme's parameter color. See THEMES.md for the layer.
+ * Exceptions, each marked where it stands: the surfaces and their borders are claude.ai's, whose
+ * sidebar is darker than its content; the dimmed text, the selection and the toolbar hover.
  */
 :root[data-theme="dark-claude"] {
   color-scheme: dark;
@@ -43,7 +42,7 @@
   /* Not the theme's #51504a, unreadable on the darker sidebar surface: claude.ai's dimmed text. */
   --tet-tab-inactiveForeground: #898781;
 
-  /* As Dark Modern's — see the note there. */
+  /* As in dark-modern.css. */
   --tet-toolbar-hoverBackground: #c3c1ba33;
 
   /* Not the theme's #3e3e38 and #c3c1ba: claude.ai's selected sidebar row — as the menu's. */

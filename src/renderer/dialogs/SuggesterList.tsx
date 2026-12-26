@@ -19,7 +19,6 @@ interface SuggesterRowProps {
   hold: (held: boolean) => void;
 }
 
-/** One agent: its name, the model it is asked with, and whether it is asked at all. */
 function SuggesterRow({ entry, name, drag, onChange, hold }: SuggesterRowProps) {
   const { options, error, offered } = useAskModels(entry.agentId, entry.model, hold);
 
@@ -41,7 +40,7 @@ function SuggesterRow({ entry, name, drag, onChange, hold }: SuggesterRowProps) 
 
 interface SuggesterListProps {
   value: SuggesterEntry[];
-  /** What the user changes: the whole list, in the order shown. */
+  /** The whole list, in the order shown. */
   onChange: (entries: SuggesterEntry[]) => void;
   /** The models' listing underway, on the dialog's bar (as `PromptFields.hold`): it asks the agent,
    *  changes nothing and its late answer is dropped, so it holds no Cancel. */
@@ -50,8 +49,7 @@ interface SuggesterListProps {
 
 /**
  * The installed agents that can suggest, in the order they are asked until one answers
- * (`suggestersFor`, as the commit prompt's suggestion takes them): dragged into place, each with its
- * model and a switch that leaves it unasked.
+ * (`suggestersFor`): dragged into place, each with its model and a switch that leaves it unasked.
  */
 export function SuggesterList({ value, onChange, hold }: SuggesterListProps) {
   const agents = useAgents();

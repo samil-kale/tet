@@ -34,13 +34,11 @@ import { trackedNumber, useTrackedRows } from "../../editor/tracked/use-tracked-
 import { ChangeRequestFilterBar } from "./ChangeRequestFilterBar";
 import { useChangeRequests } from "./use-change-requests";
 
-/** The project's change request of this number, as the tab and session calls name it. */
 function trackedOf(number: number): TrackedRef {
   return { kind: "change-request", number };
 }
 
-/** The section's title: the host's word for them, "Pull Requests" or "Merge Requests", until it is
- *  known both. */
+/** The host's word for them, "Pull Requests" or "Merge Requests", until it is known both. */
 function titleOf(kind: ChangeRequestKind | undefined): string {
   return kind ? `${titleCased(kind.noun)}s` : "Pull and Merge Requests";
 }
@@ -110,11 +108,11 @@ function ChangeRequestRow({
 }
 
 /**
- * The pull or merge requests of the project's repository, on its own remote, as the Issues section
- * lists its issues: a click opens one in the preview tab, a double click keeps it, a drag onto a pane
- * opens it there, and a tab with a session dropped on a row is linked to it. A row marks failed checks
- * in the error colour beside the unread dot. One is opened here as from Branches
- * (`useChangeRequestButton`), and then shown in its tab; changed in its tab, and deleted nowhere.
+ * The pull or merge requests of the project's repository, on its own remote: a click opens one in the
+ * preview tab, a double click keeps it, a drag onto a pane opens it there, and a tab with a session
+ * dropped on a row is linked to it. A row marks failed checks in the error colour beside the unread
+ * dot. One is opened here as from Branches (`useChangeRequestButton`), and then shown in its tab;
+ * changed in its tab, and deleted nowhere.
  */
 export const ChangeRequestList = memo(function ChangeRequestList({
   resolved,
@@ -156,7 +154,7 @@ export const ChangeRequestList = memo(function ChangeRequestList({
     void linkTrackedSession(resolved.ref, tabId, trackedOf(number), (linked) => nameOf(kind, linked));
   });
 
-  /** The list and, for one the list no longer shows too, every open tab read afresh. */
+  /** The list and every open tab read afresh, for one the list no longer shows too. */
   const refresh = (): void => {
     reload();
     reloadTrackedTabs("change-request", projectId);

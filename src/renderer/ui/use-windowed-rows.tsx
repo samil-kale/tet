@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from "react";
 import { useElementSize } from "./use-element-size";
 
-/** A list shorter than this draws every row, as an unwindowed one does. */
+/** A list shorter than this draws every row. */
 export const WINDOW_MIN_ROWS = 200;
 
 /** `--list-row-height` of styles.css, where the variable can't be read. */
@@ -10,10 +10,10 @@ export const LIST_ROW_HEIGHT = 26;
 /** `--two-line-row-height` of styles.css, likewise. */
 export const TWO_LINE_ROW_HEIGHT = 52;
 
-/** Rows drawn beyond each edge of the scroller, so a fast scroll shows no gap before the next frame. */
+/** Rows drawn beyond each edge of the scroller, so a fast scroll shows no gap. */
 const OVERSCAN = 20;
 
-/** What the viewport is taken to be before the scroller is measured (a hidden lane measures nothing). */
+/** The viewport's height before the scroller is measured (a hidden lane measures nothing). */
 const FALLBACK_VIEWPORT = 800;
 
 /** The rows `[start, end)` a scroller `scrollTop` down and `viewport` high shows, with `overscan`
@@ -31,8 +31,7 @@ export function windowRange(
   return { start: Math.min(Math.max(first - overscan, 0), count), end: Math.min(first + visible + overscan, count) };
 }
 
-/** The scrollTop that brings row `index` into view with the least movement, or `scrollTop` itself
- *  where it already is. */
+/** The scrollTop that brings row `index` into view with the least movement. */
 export function scrollTopFor(index: number, rowHeight: number, scrollTop: number, viewport: number): number {
   const top = index * rowHeight;
   if (top < scrollTop) {
@@ -41,14 +40,14 @@ export function scrollTopFor(index: number, rowHeight: number, scrollTop: number
   return top + rowHeight > scrollTop + viewport ? top + rowHeight - viewport : scrollTop;
 }
 
-/** A CSS length variable of `element` in px, e.g. `--list-row-height`; `fallback` where unreadable. */
+/** A CSS length variable of `element` in px; `fallback` where unreadable. */
 function readHeight(element: HTMLElement, variable: string, fallback: number): number {
   const value = Number.parseFloat(getComputedStyle(element).getPropertyValue(variable));
   return value > 0 ? value : fallback;
 }
 
 export interface WindowedRows {
-  /** Whether the list is windowed; false draws all of it. */
+  /** False draws the whole list. */
   windowed: boolean;
   /** The rows to draw, `[start, end)`. */
   start: number;
@@ -61,10 +60,10 @@ export interface WindowedRows {
 }
 
 /**
- * Draws only the rows of a long list that the scroller shows, for rows of one fixed height (`heightVariable`
- * of the scroller, e.g. `--list-row-height`), standing in for the rest with the spacers `before` and
- * `after`. Below `WINDOW_MIN_ROWS`, or while `enabled` is false, it draws everything: a short list
- * is unchanged. The scroller holds nothing but the rows, so its scrollTop is the offset into them.
+ * Draws only the rows of a long list that the scroller shows, for rows of one fixed height
+ * (`heightVariable` of the scroller, e.g. `--list-row-height`), standing in for the rest with the
+ * spacers `before` and `after`. Below `WINDOW_MIN_ROWS`, or while `enabled` is false, it draws
+ * everything. The scroller must hold nothing but the rows, so its scrollTop is the offset into them.
  */
 export function useWindowedRows(
   scroller: RefObject<HTMLElement | null>,
@@ -118,7 +117,7 @@ export function useWindowedRows(
   return { windowed, start, end, before: start * rowHeight, after: (count - end) * rowHeight, scrollToRow };
 }
 
-/** Stands in for the rows a windowed list leaves out, `height` px of them. */
+/** Stands in for the rows a windowed list leaves out, `height` in px. */
 export function RowSpacer({ height }: { height: number }) {
   return height > 0 ? <div style={{ height }} aria-hidden /> : null;
 }

@@ -39,11 +39,11 @@ export interface TabState extends TabDescriptor {
   sandboxOnly?: true;
   /** The tool call the standing question is about (AgentTurns.toolCallOf), read only while `waitingAt` is set. */
   waitingFor?: string;
-  /** When the running turn was reported started — what a turn end is dated against. */
+  /** When the running turn was reported started; a turn end is dated against it. */
   turnStartedAt?: number;
   /**
    * When the latest applied turn report was made (ControlRequest.at). Two hooks can race to the
-   * channel (a question just before the turn ends); an older one is dropped (turn-order.ts).
+   * channel; an older one is dropped (turn-order.ts).
    */
   turnReportAt?: number;
   /** A saved command's arguments to the shell running its line. */
@@ -61,9 +61,9 @@ export interface TabState extends TabDescriptor {
   /** Files whose prompts are typed into the running CLI once it looks ready (TabRuns.typeFile), each
    *  written where it runs then; kept for its next start while it runs none. */
   filesToType?: InitialFile[];
-  /** Another agent's session this tab takes over (handOver), handed over as it is — never converted,
-   *  so no format change of the agent's breaks it — and made its first prompt on its first start,
-   *  once it is known where the tab runs. Dropped then, like `initialPrompt`. */
+  /** Another agent's session this tab takes over (handOver), never converted, so no format change of
+   *  the agent's breaks it. Made the first prompt on the first start, once it is known where the tab
+   *  runs, and dropped then, like `initialPrompt`. */
   handover?: HandoverFiles;
   /** A handover's copy its start made (Launch.handoverDir), deleted with the tab. */
   handoverDir?: string;
@@ -90,11 +90,9 @@ export function titleUnsettled(tab: TabState): boolean {
 }
 
 /**
- * A turn started or ended. Either end clears `waitingAt` — a question stands within its turn.
- *
- * `keepQuestion`, for AgentTurns.questionOutlivesTurn: the question stays **and the end
- * leaves no bubble beside it**, the question being the more urgent and actionable of the two.
- *
+ * A turn started or ended. Either end clears `waitingAt`, as a question stands within its turn.
+ * With `keepQuestion` (AgentTurns.questionOutlivesTurn) the question stays and the end leaves no
+ * bubble beside it, the question being the more urgent.
  * A question or permission answered mid-turn is reported as `answered`: by pi's dialog ending, and
  * for Claude Code and Codex by the run of the tool call it waited on (AgentTurns.toolCallOf). One
  * declined reports nothing, so it keeps the mark until the tab is typed into or the turn ends.
@@ -115,14 +113,14 @@ export function setTurn(tab: TabState, inTurn: boolean, at: number, keepQuestion
 }
 
 /**
- * Ends a turn that leaves no mark: `setTurn` would set `finishedAt`, the bubble for a turn that
- * finished out of sight. Either the user was in that tab and cut it short — reconcile, reading the
- * end off the session record, and a `stop` reporting one (AgentTurns.stopCutShort) — or its process
- * is gone, and nothing finished.
+ * Ends a turn that leaves no mark: `setTurn` would set `finishedAt`, the bubble for a turn
+ * finished out of sight. Either the user cut it short in that tab (told by reconcile off the
+ * session record, or by a `stop` reporting it, AgentTurns.stopCutShort), or its process is gone
+ * and nothing finished.
  */
 export function endTurnQuietly(tab: TabState): void {
   tab.inTurn = false;
-  // A question can only stand within a turn, as in setTurn.
+  // As in setTurn.
   tab.waitingAt = undefined;
 }
 
@@ -142,13 +140,12 @@ export function endLeavesQuestion(tab: TabState, agent: AgentDefinition): boolea
 }
 
 /**
- * Whether terminal input can answer a standing question — see `write`. Besides an agent's `answered`,
- * this and either end of the turn (setTurn) are what clear the mark. Enter and a printable
- * character (Claude Code's permission prompt takes a digit without Enter). Not arrows, Tab,
- * Shift+Tab, a bare Escape or the mouse: a mouse report cannot tell an answer from a click that
- * only focuses the terminal or lands on a CLI that ignores it (Codex's dialog), and a click that
- * does answer (Claude Code's) is reported as `answered` by the tool call's run instead, so the mark
- * never goes while the question stands.
+ * Whether terminal input can answer a standing question (see `write`). Besides an agent's
+ * `answered`, only this and either end of the turn (setTurn) clear the mark. Enter and a printable
+ * character count (Claude Code's permission prompt takes a digit without Enter). Arrows, Tab,
+ * Shift+Tab, a bare Escape and the mouse do not: a mouse report cannot tell an answer from a click
+ * that only focuses the terminal or that the CLI ignores (Codex's dialog), and a click that does
+ * answer (Claude Code's) is reported as `answered` by the tool call's run.
  */
 export function answersQuestion(data: string): boolean {
   if (data.includes("\r") || data.includes("\n")) {
@@ -189,7 +186,6 @@ export function isSavedCommandTab(tab: TabState): boolean {
   return tab.runArgs !== undefined;
 }
 
-/** Resumes this tab's session, on the host or in its sandbox alike. */
 export function resumeArgsOf(tab: TabState, agent: AgentDefinition): string[] {
   return tab.sessionId && agent.sessions ? agent.sessions.resumeArgs(tab.sessionId) : [];
 }

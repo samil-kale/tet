@@ -149,32 +149,31 @@ describe("a sandbox's published ports", () => {
 });
 
 /**
- * The dialog's Save against a stand-in `sbx`, the one seam where the whole run is visible: what it
- * publishes is the delta against what the sandbox *has* (`sbx ports --json`), never against
- * tet.json's previous rows — those may list a port sbx refused at the last Save.
+ * The dialog's Save against a stand-in `sbx`: what it publishes is the delta against what the
+ * sandbox *has* (`sbx ports --json`), never against tet.json's previous rows, which may list a
+ * port sbx refused at the last Save.
  */
 describe("saving SBX settings", () => {
   const projectId = "a project with one sandbox";
   const main = { projectId };
   const name = sandboxName(main, "claude");
-  /** A worktree of the project, with a sandbox of its own. */
+  /** With a sandbox of its own. */
   const worktree = { ref: { projectId, worktree: "k1" }, path: path.join(os.tmpdir(), "tet-sbx-save-worktree") };
   const worktreeName = sandboxName(worktree.ref, "claude");
-  /** No skills before or after: nothing of it to revoke. */
+  /** None before or after: nothing to revoke. */
   const NO_SKILLS = { previous: EMPTY_SBX_SKILLS, current: EMPTY_SBX_SKILLS };
   // `sbx ports --publish` of a port another sandbox holds.
   const refusal = "ERROR: publish ports: 409 Conflict: request[0]: port 127.0.0.1:3000/tcp4 is already published\n";
 
   const port = (number: number): SbxPort => ({ host: String(number), container: String(number) });
-  /** One entry of `sbx ports --json` (see "a sandbox's published ports"). */
+  /** One entry of `sbx ports --json`. */
   const listed = (number: number) => ({ host_ip: "127.0.0.1", host_port: number, sandbox_port: number, protocol: "tcp4" });
   const settings = (ports: SbxPort[]): SbxProjectSettings => ({ ...EMPTY_SBX_SETTINGS, enabled: true, ports });
 
   /**
-   * A stand-in `sbx` first on PATH: it appends every
-   * invocation to a log, one line each, and answers the subcommands Save runs. It lists one
-   * sandbox, this project's Claude one, so the other two agents are skipped; `policy ls` answers
-   * no rules, so hosts add nothing to the log.
+   * A stand-in `sbx` first on PATH: it logs every invocation, one line each, and answers the
+   * subcommands Save runs. It lists one sandbox, this project's Claude one, so the other two
+   * agents are skipped; `policy ls` answers no rules, so hosts add nothing to the log.
    */
   function fakeSbx(answers: {
     published: object[];
@@ -194,7 +193,7 @@ describe("saving SBX settings", () => {
     mounts?: object[];
     /** `policy ls --type filesystem`'s rules; none by default, which lets nothing be mounted. */
     filesystemRules?: object[];
-    /** Calls that fail with nothing on stdout, by how their arguments start: sbx that cannot say. */
+    /** Calls that fail with nothing on stdout, by how their arguments start. */
     fail?: string[];
   }): { dir: string; repoFolder: string } {
     const dir = tempDir("tet-sbx-save-");
@@ -251,21 +250,21 @@ if ((answers.fail ?? []).some((prefix) => args.join(" ").startsWith(prefix))) {
   }
 
   /**
-   * Runs `action` with the stand-in first on PATH, which is enough on win32 too (resolveCommand's
-   * "takes a name's first folder on PATH"); answers its result and every `sbx` call it made.
+   * Runs `action` with the stand-in first on PATH; answers its result and every `sbx` call it
+   * made.
    */
   async function withSbx<T>(dir: string, action: () => Promise<T>): Promise<{ result: T; calls: string[] }> {
     const result = await withCommandOn(dir, action);
     return { result, calls: fs.readFileSync(path.join(dir, "calls.log"), "utf8").trim().split(/\r?\n/) };
   }
 
-  /** The listings every Save and aligning start reads the sandboxes with, together (readSandboxReads). */
+  /** Read together by every Save and aligning start (readSandboxReads). */
   const READ_ROUND = ["policy ls --type network --include-inactive --json", "mcp ls --json"];
   const readRound = (call: string): boolean => READ_ROUND.includes(call);
 
   /**
-   * Saves `request` for the project at `repoFolder`, with no skills, under the stand-in in `dir`:
-   * saveSbxSettings as sbx-settings.ts runs it, with the listing taken for its check.
+   * Saves `request` for the project at `repoFolder`, with no skills, under the stand-in in `dir`,
+   * as sbx-settings.ts runs saveSbxSettings, with the listing taken for its check.
    */
   function saveIn(dir: string, repoFolder: string, request: SbxProjectSettings, { worktrees = [] }: { worktrees?: SbxSaveTarget[] } = {}) {
     return withSbx(dir, async () => {
@@ -286,7 +285,7 @@ if ((answers.fail ?? []).some((prefix) => args.join(" ").startsWith(prefix))) {
   it("publishes a port tet.json already listed, because the sandbox never published it", async () => {
     const { result, calls } = await save({ has: [], before: [3000], now: [3000] });
     // Listed again within the sandbox's turn, for which runs now, and read before anything changes
-    // (assertReadable), then worked against.
+    // (assertReadable).
     assert.deepEqual(
       calls.filter((call) => !readRound(call)),
       ["ls --json", "ls --json", `ports ${name} --json`, `ports ${name} --publish 3000:3000`],
@@ -583,7 +582,7 @@ if ((answers.fail ?? []).some((prefix) => args.join(" ").startsWith(prefix))) {
 
     /** Starts a Claude tab of the project at `at`, sbx listing its sandbox at `repoFolder`. */
     const start = (dir: string, repoFolder: string, rows: Partial<SbxProjectSettings>, at = repoFolder, warm?: Promise<boolean>) =>
-      // The first-run marker of sbx goes beside the stand-in, not into this machine's profile.
+      // sbx's first-run marker goes beside the stand-in, not into this machine's profile.
       withEnvAsync({ LOCALAPPDATA: dir, HOME: dir }, () =>
         prepareSbxRun({
           agent: claudeAgent,
@@ -615,7 +614,7 @@ if ((answers.fail ?? []).some((prefix) => args.join(" ").startsWith(prefix))) {
     for (const created of [true, false]) {
       it(`keeps ${created ? "the sandbox it created" : "a sandbox it found"} when it fails afterwards, for the next start to bring in line`, async () => {
         const { dir, repoFolder } = fakeSbx({ published: [], fail: ["policy ls --type filesystem"] });
-        // Listed at another folder, the sandbox is rebuilt: removed, then created at this one.
+        // Listed at another folder, the sandbox is removed, then created at this one.
         const at = created ? path.join(dir, "moved") : repoFolder;
         const { calls } = await withSbx(dir, () =>
           assert.rejects(start(dir, repoFolder, { paths: [{ path: os.tmpdir(), access: "ro" }] }, at), /SBX could not/),

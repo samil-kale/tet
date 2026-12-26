@@ -13,15 +13,15 @@ export interface DiffMenuEntry {
   run: () => void;
 }
 
-/** What monaco's menu gets: the entries of the change whose removed lines the pointer is on. */
+/** The entries of the change whose removed lines the pointer is on, for monaco's menu. */
 let zoneEntries: (() => DiffMenuEntry[]) | undefined;
 
 let extended = false;
 
 /**
- * Offers `entriesOf` a change in the menu of its lightbulb, while the file `takes` any: monaco's own,
- * which stands beside the lines the change removed in an inline diff, and one beside those it put in,
- * on the line under the pointer, which monaco has none for.
+ * Offers `entriesOf` a change in the menu of its lightbulb, while the file `takes` any: monaco's own
+ * beside the lines an inline diff's change removed, and one of ours beside those it put in, on the
+ * line under the pointer.
  */
 export function extendDiffMenu(
   monaco: Monaco,
@@ -111,7 +111,7 @@ export function extendDiffMenu(
   });
 }
 
-/** Monaco builds the menu of its lightbulb without a way in, so it is extended as it is shown. */
+/** Monaco offers no way into its lightbulb's menu, so it is extended as it is shown. */
 function extendMonacoMenu({ contextMenus, Separator, toAction }: Monaco): void {
   if (extended) {
     return;
@@ -126,8 +126,8 @@ function extendMonacoMenu({ contextMenus, Separator, toAction }: Monaco): void {
   };
 }
 
-/** The minus sign under monaco's lightbulb, as the plus sign under ours (`styles.css`): of these two
- *  only their place tells that they share a line. */
+/** The minus sign under monaco's lightbulb, as the plus sign under ours (`styles.css`): only their
+ *  place tells that they share a line. */
 function hideCoveredSigns(editor: MonacoEditor.ICodeEditor): void {
   const bulbs = editor.getDomNode()?.querySelectorAll<HTMLElement>(".inline-deleted-margin-view-zone > .lightbulb-glyph");
   for (const { style, parentElement } of bulbs ?? []) {
@@ -160,7 +160,7 @@ export function zoneLine({ modifiedStartLineNumber, modifiedEndLineNumber }: Mon
   return modifiedEndLineNumber === 0 ? modifiedStartLineNumber : modifiedStartLineNumber - 1;
 }
 
-/** Of a change that put lines in, as the entry of monaco's menu, which it keeps to itself. */
+/** Of a change that put lines in, as the entry of monaco's menu, which monaco does not export. */
 function revertChange(diff: MonacoEditor.IDiffEditor, change: MonacoEditor.ILineChange): void {
   const editor = diff.getModifiedEditor();
   const models = diff.getModel();

@@ -25,7 +25,7 @@ import type { FetchedMedia, MailConnectResult, MailEvent, StoredMailMessage } fr
 const SYNC_EVERY_MS = 5 * 60 * 1000;
 
 /** How long a close waits for the server to answer its LOGOUT: one that no longer answers would hold
- *  it until ImapFlow's socket timeout, minutes. */
+ *  it for minutes, until ImapFlow's socket timeout. */
 const CLOSE_WAIT_MS = 2000;
 
 /** How many kept mails one search asks after: a longer command line is one a server may refuse. */
@@ -37,7 +37,7 @@ const SHOWN = { deleted: false, draft: false };
 /** The port IMAP takes over TLS from the start; on any other, it is turned on before the login. */
 const IMAPS_PORT = 993;
 
-/** The port SMTP takes over TLS from the start; on any other, it is turned on before the login. */
+/** As IMAPS_PORT, for SMTP. */
 const SMTPS_PORT = 465;
 
 /** How long the SMTP server has to answer: someone waits on it in a dialog or a contact's tab. */
@@ -107,11 +107,11 @@ type MailTransport = Pick<ReturnType<typeof createTransport>, "sendMail" | "veri
  * The mail account's connection, in the contacts process (contacts-module.ts): read over IMAP, every
  * folder opened read-only (EXAMINE), so the server marks nothing seen and nothing is moved or changed;
  * sent from over SMTP, only what the user wrote (`send`), whose copy in the sent mail is all it writes
- * over IMAP. What it reads is taken into the store: the mails of every known
- * address, and those of new senders in the inbox for the last `newSenderDays`, but a mailing list's or
- * an automatic mail; one marked deleted and a draft are none (`SHOWN`), and a kept mail gone from its
- * folder or marked deleted there leaves the store again. Idles on the inbox for new mail, and reads the other folders every few
- * minutes. `makeClient` and `makeTransport` stand in for ImapFlow and nodemailer in the tests.
+ * over IMAP. The store takes the mails of every known address, and those of new senders in the inbox
+ * for the last `newSenderDays`, but a mailing list's or an automatic mail; one marked deleted and a
+ * draft are none (`SHOWN`), and a kept mail gone from its folder or marked deleted there leaves the
+ * store again. Idles on the inbox for new mail, and reads the other folders every few minutes.
+ * `makeClient` and `makeTransport` stand in for ImapFlow and nodemailer in the tests.
  */
 export function mailConnection(
   store: () => ContactStore,
@@ -137,7 +137,6 @@ export function mailConnection(
     }
   };
 
-  /** Whether the address is the account's: the one signed in with, or one it sent mail from. */
   const isOwn = (email: string): boolean => email.toLowerCase() === account?.email.toLowerCase() || store().isOwnEmail(email);
 
   /** Whether the account sent the mail: it lies in the sent mail, or carries Gmail's Sent label. */
@@ -163,7 +162,8 @@ export function mailConnection(
       text = (parts.text.html ? htmlToText(read) : read.trim()).slice(0, MAX_MAIL_TEXT);
     }
     const from = personOf(envelope.from?.[0]);
-    // The sender writes the date: one after the mail arrived would keep it the newest, and seen, for good.
+    // The sender writes the date: one after the mail arrived would keep it the newest, and seen, for
+    // good.
     const times = [envelope.date, message.internalDate].flatMap((date) => (date === undefined ? [] : [new Date(date).getTime()]));
     const at = Math.min(...times.filter(Number.isFinite));
     return {
@@ -249,8 +249,8 @@ export function mailConnection(
    */
   const readFolders = async (connected: ImapFlow, reread: boolean): Promise<boolean> => {
     let learned = false;
-    // The sent mail first, naming the account's own addresses before the rest is taken; the first,
-    // idled on, last: its selection stays.
+    // The sent mail first, naming the account's own addresses before the rest is taken; the folder
+    // idled on last, so its selection stays.
     const rest = folders.filter((folder) => folder !== sent).reverse();
     for (const folder of sent === undefined ? rest : [sent, ...rest]) {
       await inFolder(connected, folder, async (mailbox) => {
@@ -278,7 +278,7 @@ export function mailConnection(
   };
 
   /**
-   * The kept mails no longer in the folder they were last read in, or marked deleted there, taken out
+   * Removes the kept mails no longer in the folder they were last read in, or marked deleted there,
    * with their fetched attachments. One whose folder is no longer read, or was numbered anew since
    * (UIDVALIDITY), stays: where it lies now is unknown.
    */
@@ -304,8 +304,8 @@ export function mailConnection(
     }
   };
 
-  /** The older mails of every address whose contact the user touched, searched for once; but the
-   *  account's own, whose mails are all of them. */
+  /** The older mails of every address whose contact the user touched, searched for once; but not of
+   *  the account's own, whose mails are all of them. */
   const readHistory = async (connected: ImapFlow): Promise<void> => {
     for (const address of store().mailAddresses()) {
       if (!address.kept || address.history || isOwn(address.email)) {
@@ -349,9 +349,9 @@ export function mailConnection(
   /** Reads the account again now, or right after the read under way. */
   const syncSoon = sync.start;
 
-  /** A mail sent kept in the sent mail, as a mail client keeps it: but where the server keeps what it
-   *  sends itself, all of it (Gmail, whose one folder leaves `sent` unset) or this one already. Told
-   *  where it could not be, as the mail is sent all the same. */
+  /** Keeps a copy of a mail sent in the sent mail, unless the server keeps what it sends itself, all
+   *  of it (Gmail, whose one folder leaves `sent` unset) or this one already. Told where it could not
+   *  be, as the mail is sent all the same. */
   const keepCopy = async (connected: ImapFlow, messageId: string, raw: Buffer): Promise<void> => {
     const folder = sent;
     try {
@@ -470,7 +470,7 @@ export function mailConnection(
       void keepCopy(connected, message.messageId(), raw);
     },
 
-    /** Signed out: the mails and attachments deleted; the addresses and contacts kept. */
+    /** Signed out: deletes the mails and attachments, keeps the addresses and contacts. */
     async wipe(): Promise<void> {
       await disconnect();
       account = undefined;

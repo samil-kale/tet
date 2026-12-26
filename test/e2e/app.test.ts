@@ -13,8 +13,8 @@ import { eventually, startApp, stopApp, tempDir, tetCtl, type TestApp } from "..
 
 /**
  * The real app, driven through tet-ctl alone, on a profile of its own (`--user-data-dir`) with a
- * token handed in. Nothing looks into the window — the renderer shows in the main process: a tab
- * it never drew never spawns, and stays "ready".
+ * token handed in. Nothing looks into the window; the renderer shows in the main process: a tab it
+ * never drew never spawns, and stays "ready".
  *
  * Needs a display (xvfb on a Linux runner) and git.
  */
@@ -27,7 +27,7 @@ let userData: string;
 let profileDir: string;
 let repo: string;
 let app: TestApp | undefined;
-/** The instance answering right now — a different process after app-restart. */
+/** The instance answering right now: a different process after app-restart. */
 let pid: number | undefined;
 
 function started(): TestApp {
@@ -39,19 +39,17 @@ async function ctl(...args: string[]) {
   return started().ctl(...args);
 }
 
-/** The projects as `projects-list` answers them. */
 async function projects(): Promise<Project[]> {
   return (await ctl("projects-list")).result as Project[];
 }
 
-/** The tab once `tabs-wait` holds for every condition (`--working`, `--status error`, ...); it answers the tab. */
+/** The tab once `tabs-wait` holds for every condition (`--working`, `--status error`, ...). */
 async function tabWaited(projectId: string, tabId: string, ...conditions: string[]): Promise<TabDescriptor> {
   const waited = await ctl("tabs-wait", tabId, ...conditions, "--timeout", String(STARTUP_MS / 1000), "--project", projectId);
   assert.equal(waited.status, 0, waited.stderr);
   return waited.result as TabDescriptor;
 }
 
-/** A project's tabs as `tabs-list` answers them. */
 async function tabsOf(projectId: string): Promise<TabDescriptor[]> {
   return (await ctl("tabs-list", "--project", projectId)).result as TabDescriptor[];
 }
@@ -76,8 +74,8 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
     const added = await ctl("projects-add", repo);
     assert.equal(added.status, 0, added.stderr);
     const project = added.result as Project;
-    // resolveRoot, not realpathSync: addProject stores git's root, which also expands Windows' 8.3
-    // short %TEMP% and macOS's /var -> /private/var symlink.
+    // Not realpathSync: addProject stores git's root, which also expands Windows' 8.3 short %TEMP%
+    // and macOS's /var -> /private/var symlink.
     assert.equal(project.path, await resolveRoot(repo));
     assert.deepEqual(
       (await projects()).map((entry) => entry.id),
@@ -97,7 +95,7 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
       async () => (await tabsOf(project.id)).some((entry) => entry.tabId === tab.tabId && entry.status === "running"),
       STARTUP_MS,
     );
-    // Only a stopped one: a running session is never ended by an agent's tabs-restart.
+    // A running session is never ended by an agent's tabs-restart.
     assert.match((await ctl("tabs-restart", tab.tabId, "--project", project.id)).stderr, /has nothing to restart/);
     assert.equal((await ctl("tabs-rename", tab.tabId, "Build", "--project", project.id)).status, 0);
     assert.equal((await ctl("tabs-close", tab.tabId, "--project", project.id)).status, 0);
@@ -105,7 +103,7 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
   });
 
   // An agent's hook end to end: CLI off the tab's environment, control server, session manager,
-  // tabs-list. A shell tab stands in for the agent — the verb is about the tab, not its program.
+  // tabs-list. A shell tab stands in for the agent.
   it("marks a tab's turn from its own hook, and adds nothing to the prompt", async () => {
     const [project] = await projects();
     const open = async (): Promise<string> =>
@@ -117,8 +115,7 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
       tetCtl(["hook", event], started().asTab(project.id, tab), "{}");
     const state = async (): Promise<TabDescriptor | undefined> => (await tabsOf(project.id)).find((entry) => entry.tabId === tab);
 
-    // A turn reported while the tab is still starting is cleared by its start, as an agent's hook
-    // never is: it runs only once its tab does.
+    // A turn reported while the tab is still starting is cleared by its start.
     await tabWaited(project.id, tab, "--status", "running");
 
     const start = await hook("prompt-submit");
@@ -134,8 +131,8 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
     }
   });
 
-  // The pty's size as its program sees it, the only size tet-ctl can reach: the window's fit is
-  // what sets it, so a tab fitted while hidden, or never, shows here as a size of its own.
+  // The pty's size as its program sees it, the only size tet-ctl can reach: a tab fitted while
+  // hidden, or never, shows here as a size of its own.
   it("fits every tab of a pane to the same size, whether shown new, again or for the first time", async () => {
     const [project] = await projects();
     // Prints its size at start and on every change, and runs until its tab is closed.
@@ -153,7 +150,7 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
     fs.writeFileSync(path.join(repo, "tet.json"), JSON.stringify({ commands: [{ command: `node "${probe}"`, name: "size" }] }));
     const run = async (): Promise<string> =>
       ((await ctl("tabs-run-command", "size", "--project", project.id)).result as TabDescriptor).tabId;
-    // Every size the tab's program saw, in order; a repaint repeating a line is not a new size.
+    // In order; a repaint repeating a line is not a new size.
     const sizes = async (tabId: string): Promise<string[]> => [
       ...new Set([...(await started().output(project.id, tabId)).matchAll(/tet-size (\d+x\d+)/g)].map((match) => match[1])),
     ];
@@ -179,8 +176,8 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
     // Closing the active tab shows its left neighbour again.
     await close(second);
     // Four at once: the window renders once for several of their shows, so one behind the last may
-    // never have been drawn — still "ready", as a process starts on its tab's first fit. The server
-    // takes them in any order; its list is the Tabs section's.
+    // never have been drawn and still be "ready", as a process starts on its tab's first fit. The
+    // server takes them in any order; its list is the Tabs section's.
     const burst = new Set(await Promise.all([run(), run(), run(), run()]));
     const listed = async (): Promise<TabDescriptor[]> => (await tabsOf(project.id)).filter((entry) => burst.has(entry.tabId));
     const activeTab = (await listed()).at(-1)!.tabId;
@@ -206,18 +203,18 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
     fs.writeFileSync(path.join(repo, "tet.json"), JSON.stringify({ commands: [{ command: "tet-ctl tabs-list", name: "list" }] }));
     const list = (await ctl("tabs-run-command", "list", "--project", project.id)).result as TabDescriptor;
     const lines = (): Promise<string> => started().output(project.id, list.tabId);
-    // Its own id in the listing: the server took the tab's token for the ids the tab reported.
+    // The server took the tab's token for the ids the tab reported.
     await eventually("the tab's own listing", async () => (await lines()).includes(list.tabId), STARTUP_MS);
     assert.doesNotMatch(await lines(), /not a terminal of this TET/);
   });
 
   it("runs a saved command in a tab that ends the way the command did", async () => {
     const [project] = await projects();
-    // node is what runs this very test, so it is on the app's PATH too.
+    // node runs this very test, so it is on the app's PATH too.
     const relative = path.join("bin", PLATFORM.executableByExtension ? "tool.exe" : "tool");
     fs.mkdirSync(path.join(repo, "bin"), { recursive: true });
     if (PLATFORM.executableByExtension) {
-      // A native program available on every Windows machine, run through the platform's shell.
+      // A native program on every Windows machine, run through the platform's shell.
       fs.copyFileSync(path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "whoami.exe"), path.join(repo, relative));
     } else {
       fs.writeFileSync(path.join(repo, relative), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
@@ -270,7 +267,7 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
     };
     git("add", "README.md");
     git("commit", "-q", "-m", "first");
-    // tet.json from the test before is still untracked; the committed file is what is gone.
+    // tet.json from the test before is still untracked.
     await eventually("the commit seen", async () => !(await state()).changes.some((change) => change.path === "README.md"), 10_000);
     assert.equal((await state()).localBranches.length, 1);
     // Named like git's own locks, which the watcher skips.
@@ -283,7 +280,7 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
     const added = await ctl("worktrees-add", "from/ctl", "--project", main.id);
     assert.equal(added.status, 0, added.stderr);
     const { worktree, branch, path: files } = added.result as { worktree: string; branch: string; path: string };
-    // Named by its key, which never changes; the branch names only the row.
+    // Named by its key, which never changes, not by the branch.
     assert.equal(files, path.join(fs.realpathSync.native(userData), "projects", main.id, "worktrees", worktree));
     assert.equal(branch, "from/ctl");
     const head = async (named: string): Promise<string | undefined> =>
@@ -327,7 +324,7 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
   });
 
   it("changes a kind's theme without a restart", async () => {
-    // The window starts in "system", so dark may not be on screen; either way no restart is needed.
+    // The window starts in "system", so dark may not be on screen; no restart is needed either way.
     const set = await ctl("settings-set", "general.darkTheme", "dark-slate");
     assert.deepEqual(set.result, { saved: true, restartRequired: false });
     assert.equal(((await ctl("settings-get")).result as AppSettings).general.darkTheme, "dark-slate");

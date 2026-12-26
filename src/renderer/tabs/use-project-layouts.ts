@@ -35,9 +35,9 @@ interface ProjectLayouts {
 
 /**
  * Each repository's or worktree's split state, by `refKey`. Held in `App`: the shortcuts and
- * marks/seen need what is on screen across panes (AGENTS.md, "Split view"). Reconciled against
- * `tabs`, persisted once `starting` first reports a repository or worktree not starting — which
- * main holds until the window has brought back its tabs too (`TabSessionManager.restore`).
+ * marks/seen need what is on screen across panes. Reconciled against `tabs`, persisted once
+ * `starting` first reports a repository or worktree not starting, which main holds until the
+ * window has brought back its tabs too (`TabSessionManager.restore`).
  */
 export function useProjectLayouts(tabs: Record<string, LayoutTab[]>, starting: Record<string, boolean>): ProjectLayouts {
   /**
@@ -47,20 +47,17 @@ export function useProjectLayouts(tabs: Record<string, LayoutTab[]>, starting: R
    */
   const tabsRef = useLatest(tabs);
   const [layouts, setLayouts] = useState<Record<string, ProjectLayout>>({});
-  /** The tab list `layouts` was last normalized against, per repository or worktree — see
-   *  `normalizeLayout`. */
+  /** Last normalized against, per repository or worktree (`normalizeLayout`). */
   const previousTabsRef = useRef<Record<string, LayoutTab[]>>({});
-  /** The tab list each layout was reconciled against (`reconcileLayouts`). */
+  /** Per layout (`reconcileLayouts`). */
   const reconciledRef = useRef(new WeakMap<ProjectLayout, LayoutTab[]>());
-  /** What was last written, and whose bootstrap has finished (`LayoutPersistence`). */
   const persistence = useRef(newLayoutPersistence());
 
   /**
    * Reconciles every layout with its tab list (`collapseClosed`).
    *
    * A layout effect: a repository's or worktree's first tabs are its layout's first sight
-   * (`layoutOf`), and a passive effect would paint one frame of the default layout. An unchanged
-   * layout is the same object.
+   * (`layoutOf`), and a passive effect would paint one frame of the default layout.
    */
   useLayoutEffect(() => {
     // Outside the updater, which may run late and must have no side effect.
@@ -93,7 +90,6 @@ export function useProjectLayouts(tabs: Record<string, LayoutTab[]>, starting: R
     return () => window.removeEventListener("beforeunload", onUnload);
   }, [layoutsRef, tabsRef]);
 
-  /** Makes a tab a pane's active one (`activateIn`). */
   const activateTab = useCallback(
     (refKey: string, tabId: string, paneId?: PaneId) => {
       setLayouts((current) => activateIn(current, refKey, tabId, paneId, tabsRef.current[refKey]));
@@ -101,7 +97,6 @@ export function useProjectLayouts(tabs: Record<string, LayoutTab[]>, starting: R
     [tabsRef],
   );
 
-  /** A tab dropped on a snap zone — see `snapTab`. */
   const snapTab = useCallback(
     (refKey: string, tabId: string, transition: SnapTransition) => {
       setLayouts((current) => ({
@@ -112,7 +107,6 @@ export function useProjectLayouts(tabs: Record<string, LayoutTab[]>, starting: R
     [tabsRef],
   );
 
-  /** A new tab, last in the Tabs section — see `appendTab`. */
   const appendTab = useCallback(
     (refKey: string, tabId: string, paneId: PaneId) => {
       setLayouts((current) => ({
@@ -123,12 +117,11 @@ export function useProjectLayouts(tabs: Record<string, LayoutTab[]>, starting: R
     [tabsRef],
   );
 
-  /** A drag in the Tabs section — see `reorderTabs`. */
   const reorderTabs = useCallback((refKey: string, tabIds: string[]) => {
     setLayouts((current) => ({ ...current, [refKey]: reorderTabsLayout(layoutOf(current, refKey), tabIds) }));
   }, []);
 
-  /** A pane taking focus without its active tab changing — a click on its terminal. */
+  /** A pane taking focus without its active tab changing. */
   const focusPane = useCallback((refKey: string, paneId: PaneId) => {
     setLayouts((current) => {
       const layout = layoutOf(current, refKey);
@@ -137,7 +130,7 @@ export function useProjectLayouts(tabs: Record<string, LayoutTab[]>, starting: R
   }, []);
 
   /**
-   * Shows a tab opened from outside its pane. A saved command's tab goes where it last ran
+   * Shows a tab opened from outside its pane, a saved command's where it last ran
    * (`placeCommandTab`); the line comes with the call, or off the tab list for one the control
    * channel opened (its push precedes the show).
    */
@@ -156,7 +149,7 @@ export function useProjectLayouts(tabs: Record<string, LayoutTab[]>, starting: R
     [activateTab, tabsRef],
   );
 
-  /** Lets go of a removed repository's or worktree's state, what is stored of it too. */
+  /** Forgets a removed repository or worktree, what is stored of it too. */
   useEffect(
     () =>
       onRefClosed((ref) => {

@@ -3,11 +3,10 @@ import { useSyncExternalStore } from "react";
 /**
  * A value outside React that components read: the notices standing, the question up, whether a
  * dialog covers the window. Each is written by a plain function anything can call — `notify`,
- * `confirm`, `prompt` — so no view has to thread a callback for it, and every reader re-renders
- * on the change.
+ * `confirm`, `prompt` — so no view has to thread a callback for it.
  *
- * `set` replaces the value; `useStore` compares by identity, as `useSyncExternalStore` does, so a
- * list or record is replaced whole rather than edited in place.
+ * `useStore` compares by identity, so `set` replaces a list or record whole; never edit it in
+ * place.
  */
 interface Store<T> {
   get: () => T;

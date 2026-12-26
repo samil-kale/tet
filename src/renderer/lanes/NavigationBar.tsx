@@ -15,10 +15,9 @@ import {
   type IconProps,
 } from "../ui/icons";
 
-/** The lanes with a toggle at the bar's top, in `LANES`' fixed order; Notifications has the bell. */
+/** In `LANES`' fixed order; Notifications has the bell. */
 const TOGGLED_LANES = LANES.right.filter((lane) => lane !== "notifications");
 
-/** Their toggles' icons and labels. */
 const LANE_TOGGLES: Record<
   (typeof TOGGLED_LANES)[number],
   { title: string; shortcut?: ShortcutId; Icon: (props: IconProps) => React.ReactNode }
@@ -33,7 +32,7 @@ const LANE_TOGGLES: Record<
 };
 
 /** The right lanes' toggles, full height at the window's right edge (VS Code's Activity Bar), at its
- *  foot settings and below it the bell. A lane the active project has nothing for is left out. */
+ *  foot settings and below it the bell. */
 export const NavigationBar = memo(function NavigationBar({
   shownLane,
   hiddenLanes,

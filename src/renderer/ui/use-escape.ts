@@ -1,9 +1,8 @@
 import { useEffect } from "react";
 import { useLatest } from "./use-latest";
 
-/** Who closes on Escape, the last to open last: an agent's credential dialog can open over the
- *  Settings, a question over either, a menu (`ContextMenu`) over any, and one keystroke must not
- *  close both. */
+/** Who closes on Escape, the last to open last: dialogs and menus (`ContextMenu`) can stand over
+ *  one another, and one keystroke must close only the top one. */
 const closers: { current: () => void }[] = [];
 
 function onCapture(event: KeyboardEvent): void {
@@ -30,9 +29,8 @@ export function holdEscape(close: { current: () => void }): () => void {
 }
 
 /**
- * Closes what is over the window on Escape, caught in the capture phase and swallowed so it never
- * reaches the terminal that had focus. Only the last one opened, which is also the one drawn on
- * top.
+ * Closes what is over the window on Escape, only the last one opened. Caught in the capture phase
+ * and swallowed, so it never reaches the terminal that had focus.
  */
 export function useEscape(onClose: () => void): void {
   // Dialogs pass inline arrows and re-render on every keystroke.

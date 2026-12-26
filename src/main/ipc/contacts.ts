@@ -82,7 +82,7 @@ export function registerContactsIpc({
   );
   handle("contacts:media", (_event, contactId: number, messageId: string) => contacts.media(contactId, messageId));
   handle("contacts:picture", (_event, addressId: number, size: PictureSize) => contacts.picture(addressId, size));
-  /** A contact's file is opened like any other the OS would run: shown in its folder instead. */
+  /** A file the OS would run is shown in its folder instead. */
   handle("contacts:open-media", async (_event, contactId: number, messageId: string, part?: string): Promise<ActionResult> => {
     try {
       const media = await contacts.fetchMedia(contactId, messageId, part);
@@ -97,8 +97,8 @@ export function registerContactsIpc({
       return failure(error);
     }
   });
-  /** Fetched first, then asked where to, in the downloads folder under the sender's file name. Copied
-   *  anew rather than by `copyFile`, which would keep the mode the media is kept with, the user's alone. */
+  /** Fetched first, then asked where to, in the downloads folder under the sender's file name. Not by
+   *  `copyFile`, which would keep the media's mode, the user's alone. */
   handle("contacts:save-media", async (_event, contactId: number, messageId: string, part?: string): Promise<MediaSaveResult> => {
     try {
       const media = await contacts.fetchMedia(contactId, messageId, part);

@@ -6,8 +6,6 @@ import { describe, it } from "node:test";
 import { resumableDownload } from "../../src/main/update/resumable-download";
 import { tempDir } from "../helpers";
 
-/** update/: the download of a new version. */
-
 describe("an update's download, continued after it was cut short", () => {
   const BODY = Buffer.from(Array.from({ length: 512 * 1024 }, (_, i) => i % 251));
 
@@ -46,7 +44,7 @@ describe("an update's download, continued after it was cut short", () => {
     return { url: `http://127.0.0.1:${port}/TET.zip`, ranges, close: () => server.close() };
   }
 
-  /** Runs `use` on a fresh archive path against a server of `mode`, closed once it is done. */
+  /** On a fresh archive path, against a server closed once `use` is done. */
   async function withRelease(
     mode: Parameters<typeof releaseServer>[0],
     use: (server: Awaited<ReturnType<typeof releaseServer>>, file: string) => Promise<void>,

@@ -6,14 +6,13 @@ import { useBusy } from "../ui/use-busy";
 import { askLogin } from "./GitLogin";
 
 /**
- * How a view runs an action, and where its failure is told (AGENTS.md: a dialog on screen carries
- * its own failure). Every runner here hands the failure back as a message, for the question that
- * stays up to show it under the field the answer was typed in (`prompt`'s `submit`); `notifying`
- * turns one into the notice an action with no dialog up needs instead.
+ * How a view runs an action, and where its failure is told. Every runner here hands the failure
+ * back as a message, for the question that stays up to show it under its field (`prompt`'s
+ * `submit`); `notifying` turns it into a notice for an action with no dialog up.
  *
- * A question carries its progress the same way — the dialog header's bar (`DialogFrame`'s `busy`)
- * is the one indicator while it is up. So `ask` leaves the view's bar alone and only `run`/`act`,
- * which have no dialog to show them, raise it.
+ * A question carries its progress the same way, on the dialog header's bar (`DialogFrame`'s
+ * `busy`). So `ask` leaves the view's bar alone and only `run`/`act`, which have no dialog, raise
+ * it.
  *
  * A file action needs no label, as the section's own bar covers the whole section; a git command
  * says what it is doing.
@@ -23,8 +22,8 @@ export type FileAsk = (action: () => Promise<GitActionResult>) => Promise<string
 /** `FileAsk` with its failure notified. */
 export type FileAct = (action: () => Promise<GitActionResult>) => void;
 
-/** A git command, handed the login typed for its remote when its first try answered `loginUrl`. A
- *  command reaching no remote ignores it. */
+/** A git command, handed the login typed for its remote when its first try answered `loginUrl`; one
+ *  reaching no remote ignores it. */
 type GitAction = (login?: GitLogin) => Promise<GitActionResult>;
 
 /** The same pair for a git command, labelled while it runs. `run`'s command asks for a login it
@@ -34,13 +33,13 @@ export interface GitRun {
   ask: (label: string, action: GitAction) => Promise<string | undefined>;
 }
 
-/** One git command at a time per repository or worktree, labelled while it runs (`GitRun`). The tree
- *  asks its questions itself, knowing which remote holds a branch and where HEAD is. */
+/** One git command at a time per repository or worktree (`GitRun`). The tree asks its questions
+ *  itself, knowing which remote holds a branch and where HEAD is. */
 export interface BranchActions extends GitRun {
   /** A command runs in this repository or worktree; no second one is offered. */
   locked: boolean;
   /** That command was started here, so the git lane's bar shows it; one started from the project
-   *  list shows in that list's bar instead. */
+   *  list shows in that list's bar. */
   busy: boolean;
 }
 
@@ -50,8 +49,8 @@ type GitRunner = (action: () => Promise<GitActionResult>) => Promise<GitActionRe
 /**
  * A `GitRun` over App's runner. `run` goes through `onBar`, which raises the view's bar, and
  * notifies a refusal — but one for want of a login asks for it (`askLogin`) and runs the command
- * again with it, through `offBar`, on the question's own bar. `ask` goes through `offBar` for the
- * same reason, handing the refusal back to its question.
+ * again with it, through `offBar`, as the question has its own bar. `ask` goes through `offBar`
+ * for the same reason, handing the refusal back to its question.
  */
 function gitRun(onBar: GitRunner, offBar: GitRunner): GitRun {
   return {
@@ -76,9 +75,9 @@ function gitRun(onBar: GitRunner, offBar: GitRunner): GitRun {
 
 /**
  * An action whose first try may answer `needsConfirmation`: its run ends there, bar and lock
- * released, and the follow-up question comes after it; a yes starts the confirmed action as a new
- * run. The bar shows TET working, never TET waiting on the user. `start` is how the view runs an
- * action (`act`, a `GitRun`'s `run`); `ask` the question, handed the first try's answer.
+ * released, as the bar shows TET working, never TET waiting on the user; a yes to the follow-up
+ * question starts the confirmed action as a new run. `start` is how the view runs an action
+ * (`act`, a `GitRun`'s `run`); `ask` the question, handed the first try's answer.
  */
 export function runWithFollowUp(
   start: (action: () => Promise<GitActionResult>) => void,
@@ -103,9 +102,8 @@ export function runWithFollowUp(
 
 /**
  * `useBusy` per repository or worktree, since one lane serves all: `hold` marks `refKey` while
- * `work` runs. Counted, not flagged: an action the main process refuses while another runs (a
- * context menu entry during a commit) ends first, and must not clear the mark of the one still
- * running. `hold` is stable.
+ * `work` runs. Counted, not flagged: an action the main process refuses while another runs ends
+ * first, and must not clear the mark of the one still running. `hold` is stable.
  */
 function useBusyIn(): { busyIn: ReadonlyMap<string, number>; hold: <T>(refKey: string, work: () => Promise<T>) => Promise<T> } {
   const [busyIn, setBusyIn] = useState<ReadonlyMap<string, number>>(() => new Map());
@@ -149,10 +147,9 @@ export function useFileAct(refKey: string): { acting: boolean; act: FileAct; ask
 }
 
 /**
- * The project list's bar for a branch command, which App runs (`runBranchAction`: one per repository
- * or worktree, whatever started it) while the bar belongs to the view that offered it; one bar over
- * every repository and worktree the list holds, where the git lane's is per one (`useBusyIn`).
- * Wrapped around `run` alone: what a question asked for runs on the question's bar.
+ * The project list's one bar over every repository and worktree, for the branch commands it
+ * offered; the git lane's is per one (`useBusyIn`). Wrapped around `run` alone: what a question
+ * asked for runs on the question's bar.
  */
 function useBusyStart<A extends unknown[], R>(run: (...args: A) => Promise<R>): { busy: boolean; start: (...args: A) => Promise<R> } {
   const { busy, run: hold } = useBusy();
@@ -163,11 +160,10 @@ function useBusyStart<A extends unknown[], R>(run: (...args: A) => Promise<R>): 
 /**
  * App's gate for the branch commands: one per repository or worktree at a time, whoever started it —
  * a second click mid-switch would stack two `git switch`. Mirrors `Repository.runAction`;
- * `BranchActions.run` is the one way in for them, a view asking its own question first (`ask`). Hands
- * out the git lane's actions for the repository or worktree on screen (`activeBranch`, its bar
- * showing what it started, `ask` excepted: the question that asked for it shows that one) and the
- * project list's way of running a command in any repository or worktree it lists (`runIn`, on the
- * list's bar, `projectListBusy`).
+ * `BranchActions.run` is the one way in for them, a view asking its own question first (`ask`).
+ * Hands out the git lane's actions for the repository or worktree on screen (`activeBranch`) and the
+ * project list's way of running a command in any it lists (`runIn`, on the list's bar,
+ * `projectListBusy`).
  */
 export function useBranchActions(activeRefKey: string | null): {
   activeBranch: BranchActions;

@@ -17,8 +17,8 @@ function fileIcon(name: string): FileIcon | null {
 }
 
 /** A Seti font glyph, sized by `.file-icon` in styles.css (`Svg`'s extent-cropping reaches only a
- *  path); its color class maps to the theme's terminal colors. Seti gives every file an icon, so
- *  the slot is kept even where TET draws none. */
+ *  path); its color class maps to the theme's terminal colors. The slot is kept even where TET
+ *  draws none, as Seti gives every file an icon. */
 export function FileIconView({ name }: { name: string }) {
   const [glyph, color] = fileIcon(name) ?? ["", ""];
   return (

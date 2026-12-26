@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 
-/** Whether the window has the focus. */
 export function useWindowFocused(): boolean {
   const [focused, setFocused] = useState(() => document.hasFocus());
   useEffect(() => {

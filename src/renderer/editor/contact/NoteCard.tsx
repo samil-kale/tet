@@ -27,9 +27,9 @@ async function deleteNote(contactId: number, noteId: string): Promise<void> {
 }
 
 /**
- * A note the user posted in a contact's timeline: its text and its files, each opened in the system's
- * own app, a right click opening its menu (`onMediaMenu`). In a card of its own (`MessageCard`), whose
- * head also edits its text, in the card as an issue's comment is, and deletes it.
+ * A note the user posted in a contact's timeline, in a `MessageCard`: its text and its files
+ * (`Attachments`). The head also edits its text, in the card as an issue's comment is, and deletes
+ * it.
  */
 export const NoteCard = memo(function NoteCard({ tabId, onMediaMenu, ...card }: CardProps<NoteMessage> & { tabId: string }) {
   const { contactId, message } = card;

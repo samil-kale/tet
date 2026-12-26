@@ -14,17 +14,18 @@ import { useTextContextMenu } from "./use-text-context-menu";
 /**
  * What refused an answer, where the answer was given, rather than a notice:
  * - under the field to blame (`Field`'s `error`);
- * - in a row of a list, as the error mark's tooltip beside it (`RowMark`, the one mark; on a dialog
- *   tab, `SwitchTab.mark`, repeating its first row's, from the one function that builds the row's);
- * - else on the left of a card's button row, level with the buttons (`DialogFrame`'s `error`), where
- *   the fields are several or across tabs;
+ * - in a row of a list, as the error mark's tooltip beside it (`RowMark`; on a dialog tab,
+ *   `SwitchTab.mark`, repeating its first row's, from the one function that builds the row's);
+ * - else on the left of a card's button row (`DialogFrame`'s `error`), where the fields are several
+ *   or
+ *   across tabs;
  * - in place of the list that could not be loaded, but for Add Repository's remote listing, whose
  *   failure goes in the button row.
  *
- * Words alone, since the colour and the place already say what it is; nothing at all while there is
- * nothing to say. What was typed is held so it can be corrected, and the words are git's own for a
- * name it will not take, never TET's guess at them. What the unsaved edits as a whole lead to goes in
- * the button row too (`DialogFrame`'s `message`, e.g. `RestartNote`).
+ * Words alone, since the colour and the place say what it is. What was typed is held so it can be
+ * corrected, and the words are git's own for a name it will not take, never TET's guess at them.
+ * What the unsaved edits as a whole lead to goes in the button row too (`DialogFrame`'s `message`,
+ * e.g. `RestartNote`).
  */
 export function DialogError({ message }: { message: string | undefined }) {
   return message === undefined ? null : <p className="dialog-error">{message}</p>;
@@ -41,10 +42,9 @@ interface FieldProps {
 }
 
 /**
- * A dialog row: its label above one control. A `<label>`, so clicking the text reaches the control
- * — a row holding a set of them (buttons, a radio group) is a `FieldGroup`, which no single label
- * can point at. With an `action` a div too: a label would hand a click on its text to the action's
- * button, the first control in it.
+ * A dialog row: its label above one control. A `<label>`, so clicking the text reaches the
+ * control; a set of controls (buttons, a radio group) is a `FieldGroup`. With an `action` a div
+ * too: a label would hand a click on its text to the action's button, the first control in it.
  */
 export function Field({ label, children, error, action }: FieldProps) {
   const content = (
@@ -57,7 +57,6 @@ export function Field({ label, children, error, action }: FieldProps) {
   return action ? <div className="dialog-field">{content}</div> : <label className="dialog-field">{content}</label>;
 }
 
-/** A field's or a group's label, with its `action` on the right where it has one. */
 function FieldLabel({ label, action }: { label: ReactNode; action?: ReactNode }) {
   return action ? (
     <div className="dialog-field-head">
@@ -80,25 +79,25 @@ export function FieldGroup({ label, action, children }: { label: string; action?
   );
 }
 
-/** Controls side by side in a dialog — a field and its button, two dropdowns, a status and its
- *  action — every such row spaced alike. `className` adds what only one row needs. */
+/** Controls side by side in a dialog, every such row spaced alike. `className` adds what only one
+ *  row needs. */
 export function FieldRow({ className, children }: { className?: string; children: ReactNode }) {
   return <div className={className ? `dialog-field-row ${className}` : "dialog-field-row"}>{children}</div>;
 }
 
-/** Fields stacked in a dialog, spaced as the dialog's body spaces them. `fill` takes the room its
- *  parent leaves, so a scrollbox inside can shrink into it; `className` adds what only one needs. */
+/** Fields stacked in a dialog, spaced as its body spaces them. `fill` takes the room its parent
+ *  leaves, so a scrollbox inside can shrink into it; `className` adds what only one needs. */
 export function FieldColumn({ className, fill, children }: { className?: string; fill?: boolean; children: ReactNode }) {
   const classes = ["dialog-column", ...(fill ? ["fill"] : []), ...(className ? [className] : [])];
   return <div className={classes.join(" ")}>{children}</div>;
 }
 
-/** Where the picker opens for an empty path field. Renderer storage, shared by every such field:
- *  it describes this window's use, not a project. */
+/** Where the picker opens for an empty path field, shared by every such field. Renderer storage: it
+ *  describes this window's use, not a project. */
 const LAST_DIRECTORY_KEY = "tet.dialog.lastDirectory";
 
-/** The last directory a picker returned, or where a repository added there remembers its parent —
- *  for a field that starts there instead of empty (the clone tab's destination). */
+/** The last directory a picker returned, or the parent of a repository added there — for a field
+ *  that starts there instead of empty (the clone tab's destination). */
 export function lastDirectory(): string {
   return localStorage.getItem(LAST_DIRECTORY_KEY) ?? "";
 }
@@ -113,10 +112,10 @@ interface PathInputProps {
   placeholder?: string;
 }
 
-/** A folder's path with a Browse button beside it; a cancelled pick keeps the path there was. */
+/** A folder's path with a Browse button beside it; a cancelled pick keeps the path. */
 export function PathInput({ value, pickTitle, onChange, pickedOnly, placeholder }: PathInputProps) {
   const browse = async (): Promise<void> => {
-    // The field's own value is more specific, so it wins where it leads anywhere.
+    // The field's own value comes first, so it wins where it leads anywhere.
     const last = localStorage.getItem(LAST_DIRECTORY_KEY) ?? "";
     const picked = await window.tet.projects.pickDirectory(pickTitle, [value.trim(), last]);
     if (picked) {
@@ -145,7 +144,6 @@ export function PathInput({ value, pickTitle, onChange, pickedOnly, placeholder 
   );
 }
 
-/** A `Field` holding a `PathInput`. */
 export function PathField({ label, ...input }: PathInputProps & { label: string }) {
   return (
     <Field label={label}>
@@ -160,22 +158,22 @@ interface TextFieldProps {
   action?: ReactNode;
   value: string;
   onChange: (value: string) => void;
-  /** `password` for a secret entered once and never shown again; `date` for one picked or typed as
-   *  YYYY-MM-DD, empty for none. */
+  /** `password` for a secret entered once and never shown again; `date` is YYYY-MM-DD, empty for
+   *  none. */
   type?: "text" | "password" | "date";
   placeholder?: string;
   maxLength?: number;
   disabled?: boolean;
   /** The field a refusal returns the focus to. */
   ref?: Ref<HTMLInputElement>;
-  /** See `Field`. */
+  /** Enter runs this in place of the dialog's primary button (an account's sign-in under Settings'
+   *  Save). */
   error?: string;
   /** Enter runs this in place of the dialog's primary button, for a field whose own action is not
    *  the dialog's (an account's sign-in under Settings' Save). */
   onEnter?: () => void;
 }
 
-/** A `Field` holding the one-line input the dialogs' fields are built from. */
 export function TextField({
   label,
   action,
@@ -228,7 +226,6 @@ interface TextAreaFieldProps {
   error?: string;
 }
 
-/** A `Field` holding a box for several lines of text, e.g. a note. */
 export function TextAreaField({ label, value, onChange, disabled, sizeKey, error }: TextAreaFieldProps) {
   const textMenu = useTextContextMenu(onChange);
   const sized = useStoredHeight(sizeKey);
@@ -251,18 +248,17 @@ interface SuggestFieldProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  /** An async way to fill the field, shown as a link on its label's row, on the right. Why it had
-   *  none is said under the field, in `error`'s place, until the next suggestion or keystroke.
-   *  Without one, no link. */
+  /** An async way to fill the field, shown as a link on its label's row. Why it had none is said in
+   *  `error`'s place, until the next suggestion or keystroke. Without one, no link. */
   suggestion?: {
     label: string;
     run: () => Promise<SuggestionResult>;
   };
   disabled?: boolean;
-  /** A box of several lines (`dialog-textarea`) in place of one: Enter breaks the line, Ctrl+Enter
-   *  (Cmd on the Mac) answers the dialog. */
+  /** A box of several lines (`dialog-textarea`): Enter breaks the line, Ctrl+Enter (Cmd on the Mac)
+   *  answers the dialog. */
   multiline?: boolean;
-  /** With `multiline`: the layout storage key the height the user drags the box to is kept under
+  /** With `multiline`: the layout storage key of the height the user drags the box to
    *  (`useStoredHeight`). */
   sizeKey?: string;
   /** The field a dialog opens focused (`PromptFields.field`). Stable, as that one is. */
@@ -274,7 +270,7 @@ interface SuggestFieldProps {
   onSuggesting?: (suggesting: boolean) => void;
 }
 
-/** A text field with a link on its label's row that fills it, e.g. a model's commit message. */
+/** A text field with a link that fills it, e.g. a model's commit message. */
 export function SuggestField({
   label,
   value,
@@ -375,8 +371,8 @@ interface ColorFieldProps {
   onChange: (value: LabelColor | undefined) => void;
 }
 
-/** A row label's color picked from swatches, the bright six in the theme's own colors, e.g. a command
- *  row's. A "no color" swatch is always offered first: a color is optional. */
+/** A row label's color picked from swatches, the bright six in the theme's own colors. "No color" is
+ *  always offered first: a color is optional. */
 export function ColorField({ label, value, onChange }: ColorFieldProps) {
   return (
     <FieldGroup label={label}>
@@ -404,7 +400,7 @@ interface CheckboxProps {
   disabled?: boolean;
 }
 
-/** A checkbox with its label beside it; the box itself is drawn by TET, never by Chrome. */
+/** A checkbox with its label beside it; the box is drawn by TET, never by Chrome. */
 export function Checkbox({ label, checked, onChange, disabled }: CheckboxProps) {
   return (
     <label className="checkbox-label">

@@ -33,7 +33,7 @@ import {
   userJid,
 } from "./whatsapp-normalize";
 
-/** Baileys' own log, kept quiet: what TET needs of it arrives as events. */
+/** Silences Baileys' own log: what TET needs of it arrives as events. */
 const SILENT: SocketConfig["logger"] = {
   level: "silent",
   child: () => SILENT,
@@ -59,12 +59,12 @@ const CLOSE_REASONS: Partial<Record<number, CloseReason>> = {
  *  user by the contact's privacy (401), or none set (404). Baileys hands the code as its error's `data`. */
 const PICTURE_NONE = new Set<unknown>([401, 404]);
 
-/** How long a close waits for WhatsApp to answer it: a connection that no longer answers would hold
- *  it for the WebSocket's close handshake, half a minute. */
+/** How long a close waits for WhatsApp to answer it: one that no longer answers would hold it for
+ *  the WebSocket's close handshake, half a minute. */
 const CLOSE_WAIT_MS = 2000;
 
 /** What WhatsApp's media server answers a link past its expiry with. Baileys asks the phone for the
- *  media again only on 404 and 410, so TET asks on this one itself. */
+ *  media again only on 404 and 410, so TET does on this one. */
 const MEDIA_EXPIRED = 403;
 
 /** What the phone answers when asked for a message's media again and no longer has it
@@ -84,7 +84,7 @@ const MAX_FETCHED_BYTES = 20 * 1024 * 1024;
  *  `error`. `sendMessage` is done before it arrives, and tells of no refusal. */
 const MESSAGE_ACK = "CB:ack,class:message";
 
-/** How long a message sent waits for that answer. */
+/** How long a message sent waits for MESSAGE_ACK. */
 const ACK_WAIT_MS = 20 * 1000;
 
 /** The HTTP status a Baileys error carries, as its Boom's `output.statusCode`. */
@@ -100,9 +100,9 @@ function closeReasonOf(error: unknown): CloseReason {
 /**
  * The linked WhatsApp account's connection, in the contacts process (contacts-module.ts): through
  * Baileys, its keys in `authDir`, what it hands over taken into the store. It sends the messages the
- * user writes (`send`) and their reactions (`react`), never a read receipt or a presence. It fetches the recent media of a project's
- * contacts unasked, before WhatsApp's copy expires (`fetchMediaSoon`). `makeSocket` and `download` stand in
- * for Baileys' in the tests.
+ * user writes (`send`) and their reactions (`react`), never a read receipt or a presence. It fetches
+ * the recent media of a project's contacts unasked, before WhatsApp's copy expires (`fetchMediaSoon`).
+ * `makeSocket` and `download` stand in for Baileys' in the tests.
  */
 export function whatsappConnection(
   store: () => ContactStore,
@@ -120,7 +120,7 @@ export function whatsappConnection(
   let own = new Set<string>();
   /** The socket is open: only then does WhatsApp answer a query. */
   let open = false;
-  /** Each media file being fetched, once at a time: asked for while it is fetched unasked. */
+  /** Each media file being fetched: one asked for may be under way unasked already. */
   const fetches = new Map<string, Promise<unknown>>();
   /** The messages whose media could not be fetched unasked, by TET's id: left until asked for, or
    *  connected again. */
@@ -139,7 +139,6 @@ export function whatsappConnection(
     return released;
   };
 
-  /** The socket while it is open. */
   const online = (): ReturnType<typeof makeWASocket> | undefined => (open ? socket : undefined);
 
   /** The open socket and the address's chat there; throws while not connected. */
@@ -212,7 +211,7 @@ export function whatsappConnection(
     }
   };
 
-  /** The recent media of the contacts in a project fetched, one after the other. The phone is not asked
+  /** Fetches the recent media of the contacts in a project, one after the other. The phone is not asked
    *  for what expired: that waits until the user asks. */
   const fetchRecentMedia = async (): Promise<void> => {
     const connected = socket;
@@ -436,7 +435,7 @@ export function whatsappConnection(
       }
     },
 
-    /** The keys, the messages and the media deleted; the addresses and contacts kept. */
+    /** Deletes the keys, the messages and the media; keeps the addresses and contacts. */
     async wipe(): Promise<void> {
       await endSocket();
       fs.rmSync(authDir(), { recursive: true, force: true });
@@ -452,9 +451,9 @@ export function whatsappConnection(
     },
 
     /**
-     * The URL of the address's profile picture: the small one WhatsApp Web shows in its chat list, or
-     * the large one it opens; none where the contact hides it or has none, which is kept so it is not
-     * asked for again until WhatsApp tells of a new one.
+     * The URL of the address's profile picture, the small one or the large one; none where the
+     * contact hides it or has none, which is kept so it is not asked for again until WhatsApp tells
+     * of a new one.
      */
     async pictureUrl(addressId: number, size: PictureSize): Promise<PictureAsked> {
       const jid = store().whatsappJidOf(addressId);

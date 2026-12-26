@@ -5,15 +5,16 @@ import { describe, it } from "node:test";
 import { checkSbxReady, readSbxReading, readSbxSignedIn, sbxListed, type SandboxChannel } from "../../src/main/sbx/sbx-status";
 import { fakeCommandInProcess, tempDir, withCommandOn } from "../helpers";
 
-/** sbx/sbx-status.ts: whether sbx is ready for a sandboxed tab, as its probe reads it. */
+/** sbx/sbx-status.ts: whether sbx is ready for a sandboxed tab. */
 
 interface Answers {
-  /** `sbx version --json`'s client version; none exits 1, as a missing sbx does not answer. */
+  /** `sbx version --json`'s client version; without one it exits 1, as a missing sbx does not
+   *  answer. */
   version?: string;
   /** `sbx ls --json`: the sandboxes, printed as a bare array, or the stderr it fails with. */
   sandboxes?: Record<string, string[]>;
   lsFails?: string;
-  /** `sbx policy ls --type filesystem --json`: its rules, or none for a policy never set up. */
+  /** `sbx policy ls --type filesystem --json`'s rules, or none for a policy never set up. */
   filesystemRules?: object[];
   /** `sbx policy ls`'s whole stdout, where the rules alone do not say it (a governed account). */
   policyStdout?: string;
@@ -24,7 +25,7 @@ const ALLOW_ALL = [{ resource_type: "filesystem", decision: "allow", resources: 
 /** Beside the repository's folder: the stand-in's invocations, one line of arguments each. */
 const CALLS = "calls.log";
 
-/** A stand-in `sbx` answering the probe's commands from `answers`, run with it first on PATH. */
+/** Runs `action` with a stand-in `sbx` first on PATH, answering from `answers`. */
 async function withSbx<T>(answers: Answers, action: (folder: string) => Promise<T>): Promise<T> {
   const dir = tempDir("tet-sbx-status-");
   const folder = path.join(dir, "repo");

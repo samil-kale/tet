@@ -6,8 +6,8 @@ const ASK_TIMEOUT_MS = 5 * 60_000;
 
 /**
  * Asks an agent one question without a terminal; returns its stdout. The question goes on stdin:
- * on win32 an npm CLI is a `.cmd` shim behind cmd.exe, which mangles a multiline argument.
- * `env` is the agent's whole environment (agentEnv). `onSpawn`: handed the process, for a Cancel to
+ * on win32 an npm CLI is a `.cmd` shim behind cmd.exe, which mangles a multiline argument. `env`
+ * is the agent's whole environment (agentEnv). `onSpawn` is handed the process, for a Cancel to
  * kill it.
  */
 export async function askAgent(
@@ -20,8 +20,7 @@ export async function askAgent(
 ): Promise<string> {
   const result = await runProcess(executable, args, { cwd: root, env, stdin: question, timeoutMs: ASK_TIMEOUT_MS, onSpawn });
   const reply = result.stdout.trim();
-  // The exit code, not the text: a CLI refusing (a usage limit) or cut off says so on stdout too,
-  // and that is no answer.
+  // The exit code, not the text: a CLI refusing (a usage limit) or cut off says so on stdout too.
   if (result.code !== 0) {
     const reason = result.timedOut
       ? "The agent did not answer in time"
@@ -32,9 +31,8 @@ export async function askAgent(
 }
 
 /**
- * Runs `<name> <args>` to completion on the host, for an agent's one-offs (`codex delete`,
- * `pi --list-models`). Resolves with stdout on exit 0, rejects with stderr otherwise, or on the
- * timeout.
+ * Runs `<name> <args>` on the host, for an agent's one-offs (`codex delete`, `pi --list-models`).
+ * Resolves with stdout on exit 0, rejects with stderr otherwise, or on the timeout.
  */
 export async function runAgent(
   name: string,

@@ -26,7 +26,7 @@ const PREFIXES: Partial<Record<MarkdownFormat, (index: number) => string>> = {
 
 const LINK_URL = "url";
 
-/** The line breaks that set a block apart from the `text` on its `side`: none where it holds no text. */
+/** The line breaks that set a block apart from the `text` on its `side`: none where that is blank. */
 function apart(text: string, side: "before" | "after"): string {
   if (!/\S/.test(text)) {
     return "";
@@ -38,8 +38,8 @@ function apart(text: string, side: "before" | "after"): string {
 /**
  * The edit a toolbar button makes to `value` with `start`..`end` selected: the selection wrapped
  * (bold, italic, code, link), or each line it touches prefixed (the rest). Nothing selected leaves
- * the cursor in its text: inside the wrapping, or moved on by the prefix. A quote is a paragraph of
- * its own, as GitHub's, and quoting lines already quoted takes the quote off.
+ * the cursor inside the wrapping, or moved on by the prefix. A quote is a paragraph of its own, as
+ * GitHub's, and quoting quoted lines takes the quote off.
  */
 export function markdownEdit(format: MarkdownFormat, value: string, start: number, end: number): MarkdownEdit {
   const prefix = PREFIXES[format];

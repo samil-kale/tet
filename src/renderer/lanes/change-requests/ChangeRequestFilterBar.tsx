@@ -4,8 +4,8 @@ import type { TrackedOptions } from "../../editor/tracked/use-tracked-list";
 
 const STATES = { Open: "open", Merged: "merged", Closed: "closed" } as const;
 
-/** The change requests section's filters, as the Issues section's (IssueFilterBar) and whose review
- *  one asks for beside them. */
+/** The change requests section's filters: the Issues section's (IssueFilterBar), and whose review
+ *  one asks for. */
 export function ChangeRequestFilterBar({
   filter,
   options,

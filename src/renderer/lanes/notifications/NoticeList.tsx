@@ -31,11 +31,10 @@ function wordsOf({ title, message, agentId }: ShownNotice): string {
 }
 
 /**
- * VS Code's notification center as a lane, opened by the Navigation Bar's bell: every notice since it
- * was last cleared, toasts and desktop notifications alike, those that follow their tab's state first
- * (`centerOrder`), else newest first. A click on one with a tab shows the tab, on one about an issue
- * or change request opens its tab (`noticeOpen`); the X removes it, except one that follows its tab
- * (`removable`).
+ * VS Code's notification center as a lane: every notice since it was last cleared, toasts and
+ * desktop notifications alike, those that follow their tab's state first (`centerOrder`), else
+ * newest first. A click on one with a tab shows the tab, on one about an issue or change request
+ * opens its tab (`noticeOpen`); the X removes it, except one that follows its tab (`removable`).
  */
 export const NoticeList = memo(function NoticeList({ shown, ...openers }: NoticeListProps) {
   const notices = useNoticeList();

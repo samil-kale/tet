@@ -1,6 +1,5 @@
-# The release: a tag makes one. tet ships as one archive per platform and architecture on the
-# GitHub Release, which scripts/install.sh and scripts/install.ps1 install from and the app updates
-# itself from. Nothing is released unless every platform passed both the tests and the install
+# A tag makes a release: an archive per platform and architecture, which the install scripts and the
+# app's update fetch. Nothing is released unless every platform passed the tests and the install
 # test of the very archives it built.
 name: Build
 
@@ -15,7 +14,7 @@ permissions:
 jobs:
   test:
     strategy:
-      # All three platforms report, even when one fails: a release waits for every one of them.
+      # All platforms report, even when one fails.
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
@@ -30,29 +29,25 @@ jobs:
 
       - run: npm ci
 
-      # electron fetches its binary on the first `require("electron")`. Left to `npm test`, whose
-      # files run concurrently, several would race to extract the same zip; one fetch here first.
+      # The first `require("electron")` fetches its binary; `npm test`'s concurrent files would race to
+      # extract it.
       - run: node -e "require('electron')"
 
-      # The same four gates the working copy is held to, before anything is packaged. Only the
-      # tests differ per platform; the other three read the same sources everywhere, so one runner
-      # answers for all.
+      # Only the tests differ per platform; one runner answers for the other gates.
       - run: npm run typecheck
         if: runner.os == 'Linux'
       - run: npm run lint
         if: runner.os == 'Linux'
       - run: npm run format:check
         if: runner.os == 'Linux'
-      # test/e2e/app.test.ts starts the real app, which wants a display; the other two runners
-      # have one.
+      # test/e2e/app.test.ts wants a display; the other two runners have one.
       - run: xvfb-run -a npm test
         if: runner.os == 'Linux'
       - run: npm test
         if: runner.os != 'Linux'
 
-  # The archives, one runner per platform, and what a user does with the one for this runner's
-  # architecture: install it with the script, start it, let it update itself on quit, start the
-  # new version (test/e2e/install.test.ts).
+  # The archives, and the install test of the one for this runner's architecture
+  # (test/e2e/install.test.ts).
   package:
     strategy:
       fail-fast: false
@@ -80,8 +75,7 @@ jobs:
       - run: node --test dist-test/e2e/install.test.js
         if: runner.os != 'Linux'
 
-      # Only a handoff to the release job of this same run; the Release itself keeps the archives,
-      # and kept longer here they would count against the account's metered Actions storage.
+      # Only a handoff to the release job; kept longer they count against the metered Actions storage.
       - uses: actions/upload-artifact@v4
         with:
           name: archives-${{ runner.os }}
@@ -91,8 +85,8 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The GitHub Release for the tag, named after the bare version (no "v"), carrying the notes and
-  # every archive. Marked latest: `releases/latest` is what the scripts and the update ask.
+  # Named after the bare version (no "v"). Marked latest, as `releases/latest` is what the install
+  # scripts and the update ask.
   release:
     needs: [test, package]
     runs-on: ubuntu-latest
@@ -108,9 +102,8 @@ jobs:
 
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # The notes are the version's section of CHANGELOG.md, written by hand before the tag
-        # (see "Releasing" in AGENTS.md): everything between its "## <version>" heading and the
-        # next one. A version without a section gets empty notes.
+        # The notes are the version's section of CHANGELOG.md ("Releasing" in AGENTS.md); without
+        # one they are empty.
         run: |
           version="${GITHUB_REF_NAME#v}"
           awk -v v="$version" '/^## /{p = ($2 == v); next} p' CHANGELOG.md > notes.md

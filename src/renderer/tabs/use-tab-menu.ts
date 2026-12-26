@@ -19,10 +19,10 @@ import { keepMoved, kindOf, paneTabKind, type PaneTab, type PaneTabKind } from "
 import { LINK_FACES } from "./tab-face";
 import { clearTerminalOutput, hasTerminal, isTabAnnotating, resetMouseModes, setAnnotating } from "./terminal-views";
 
-/** What VS Code's own tab rename accepts. */
+/** As VS Code's own tab rename. */
 export const MAX_TITLE_LENGTH = 50;
 
-/** An action of a terminal's tab: an entry of its menu, or a button of its bar titled by the label. */
+/** An entry of a terminal's tab menu, or a button of its bar titled by the label. */
 type TerminalAction = ContextMenuAction & { label: string };
 
 /** What a terminal's menu and its bar (`TerminalBar`) both offer. One without `run` or `entries` is
@@ -39,7 +39,6 @@ export interface TerminalActions {
 }
 
 interface TabMenuOptions {
-  /** The repository or worktree the tabs are of. */
   resolved: ResolvedRef;
   /** All of its tabs. */
   tabs: PaneTab[];
@@ -54,10 +53,10 @@ interface TabMenuOptions {
 }
 
 /**
- * A tab's context menu, the same on its row and on its bar: `open` from `onContextMenu`
- * with the tab's id, `render` where the menu goes, `closeTabs` as its close entries close,
- * `terminalActions` those of its actions a terminal's bar offers too, stable for the memoized panes. A view
- * opening it on an issue's or change request's tab watches their sessions (`useWatchedSessions`).
+ * A tab's context menu, the same on its row and on its bar: `open` from `onContextMenu` with the tab's
+ * id, `render` where the menu goes, `closeTabs` as its close entries close, `terminalActions` stable
+ * for the memoized panes. A view opening it on an issue's or change request's tab watches their
+ * sessions (`useWatchedSessions`).
  */
 export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateTab, onCloseEditors, onOpenEditor }: TabMenuOptions) {
   const { ref: at, refKey, path: folder } = resolved;
@@ -65,8 +64,7 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
   const closeTabMenu = tabMenu.close;
   const activate = useCallback((tabId: string, paneId?: PaneId) => onActivateTab(refKey, tabId, paneId), [onActivateTab, refKey]);
 
-  /** A tab's "Open Issue", "Open Pull/Merge Request" or "Open Contact": what its session is linked to,
-   *  in the preview tab. */
+  /** Opens what a tab's session is linked to, in the preview tab. */
   const openLinked = useCallback(
     ({ kind, number }: LinkRef): void => {
       if (kind === "contact") {
@@ -78,13 +76,13 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
     [at, onOpenEditor],
   );
 
-  /** A ref so `closeTabs`, and with it `terminalActions`, stays stable. */
+  /** For a stable `closeTabs`, and with it `terminalActions`. */
   const tabsRef = useLatest(tabs);
 
   /**
-   * Editor tabs close in the renderer, terminals in main. Their unsaved-edit question may keep them
-   * open while the same "Close All"'s terminals go — deleting their sessions for good, a session
-   * still running in a terminal (`openedInTerminal`) asked about first.
+   * Editor tabs close in the renderer, terminals in main. Their unsaved-edit question may keep
+   * them open while the same "Close All"'s terminals go, deleting their sessions for good; a
+   * session still running in a terminal (`openedInTerminal`) is asked about first.
    */
   const closeTabs = useCallback(
     async (tabIds: string[]) => {
@@ -129,7 +127,7 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
     [at],
   );
 
-  /** The tab menu's Archive: keeps the session, to the Archive lane. */
+  /** Keeps the session, to the Archive lane. */
   const archiveTab = useCallback((tabId: string) => void window.tet.tabs.archive(at, [tabId]), [at]);
 
   /** The tab stops for it, so a turn still running is asked about first. */
@@ -150,8 +148,8 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
     [at],
   );
 
-  /** The tab menu's Mount File and Mount Folder: the picked path is mounted like a dropped one
-   *  (handPaths says the mount or its refusal as a notice); nothing is typed into the tab. */
+  /** The picked path is mounted like a dropped one (handPaths says the mount or its refusal as a
+   *  notice); nothing is typed into the tab. */
   const mountPath = useCallback(
     async (tabId: string, kind: "file" | "folder") => {
       const title = `Mount a ${kind === "file" ? "File" : "Folder"} into the Sandbox`;
@@ -165,7 +163,7 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
     [at, folder],
   );
 
-  /** The new tab opens beside this one; no question is up to show a refusal, so it is a notice. */
+  /** No question is up to show a refusal, so it is a notice. */
   const handOver = useCallback(
     async (tabId: string, agentId: AgentId) => {
       const result = await window.tet.tabs.handOver(at, tabId, agentId);
@@ -179,7 +177,7 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
   );
 
   // The menu's tab closed under it (`tet-ctl`): its close entries, counted without that tab, would close
-  // the whole group. Not drawn until the effect closes it.
+  // the whole group.
   const tabMenuOpen = tabMenu.target !== undefined && tabs.some((tab) => tab.tabId === tabMenu.target);
   useEffect(() => {
     if (tabMenu.target !== undefined && !tabMenuOpen) {
@@ -204,7 +202,7 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
     (terminal: TabDescriptor): TerminalActions => {
       const { tabId } = terminal;
       const withSession = terminal.sessionId !== undefined ? terminal : undefined;
-      // A saved command restarts anytime; an agent once started — a running one quits first and its
+      // A saved command restarts anytime; an agent once started: a running one quits first and its
       // session resumes (restartTab), so it takes up what was saved meanwhile (RestartNote).
       const restartable =
         terminal.savedCommand === true || terminal.status === "running" || terminal.status === "stopped" || terminal.status === "error";
@@ -240,12 +238,9 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
   );
 
   /**
-   * Restart, Clear for the shell, the close actions, rename and archive and hand-over for an agent
-   * with sessions, the mounts for a sandboxed tab, and the moves to the other panes. A close acts on the
-   * `listed` tabs of the tab's own kind, so closing the editors deletes no session; with nothing to
-   * close it is disabled. An editor tab gets "Keep Open" while a preview, the close actions
-   * and the moves. First the other side of an issue's link: an issue's tab opens its session, or
-   * sends the issue to an agent while it has none; a session's tab opens its issue.
+   * A close acts on the `listed` tabs of the tab's own kind, so closing the editors deletes no session;
+   * with nothing to close it is disabled. First the other side of an issue's link: an issue's tab opens
+   * its session, or sends the issue to an agent while it has none; a session's tab opens its issue.
    */
   const tabMenuEntries = (tabId: string): ContextMenuEntry[] => {
     const menuTab = tabs.find((tab) => tab.tabId === tabId);
@@ -289,7 +284,7 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
                     sendTabTrackedToAgent(tabId, agentId),
                   ),
             ),
-            // VS Code's wording; a kept tab has nothing to keep.
+            // A kept tab has nothing to keep.
             { label: "Keep Open", run: getEditorSnapshot(tabId).preview ? () => keepEditor(tabId) : undefined },
             SEPARATOR,
             ...closeEntries,
@@ -301,7 +296,7 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
     const withSession = terminal.sessionId !== undefined ? terminal : undefined;
     const info = agentInfo(agents, terminal.agentId);
     const { linked, restart, clear, rename, archive, handOver: handOverTo } = terminalActions(terminal);
-    // Two entries, as the SBX Settings has two buttons: one native picker cannot offer both.
+    // Two entries: one native picker cannot offer both.
     const mountEntries: ContextMenuEntry[] =
       terminal.sandboxed === true
         ? [
@@ -316,7 +311,7 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
       restart,
       ...(clear ? [clear] : []),
       // Where the feedback has a prompt to go to (AgentInfo.takesPrompt); a terminal never shown has
-      // nothing to mark. Its tab comes forward, where the mode's island is, which ends the mode.
+      // nothing to mark. Its tab comes forward, where the mode's island is.
       ...(info?.takesPrompt === true && !annotating
         ? [
             {

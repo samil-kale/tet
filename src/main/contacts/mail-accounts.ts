@@ -3,20 +3,20 @@ import type { MailAccount } from "../../shared/types/contacts";
 import { readRows, writeJson } from "../util/json-file";
 import { seal, unseal } from "../util/sealed";
 
-/** What the file holds: the account plus its password, encrypted by the OS and base64-wrapped. */
+/** The password is encrypted by the OS and base64-wrapped. */
 interface StoredMailAccount extends MailAccount {
   password: string;
 }
 
-/** The account alone, without the password beside it. */
+/** Without the password beside it. */
 export function accountOf({ email, host, port, smtpHost, smtpPort }: MailAccount): MailAccount {
   return { email, host, port, smtpHost, smtpPort };
 }
 
 /**
- * The mail account, in `~/.tet/mail-accounts.json`: one at most, kept as a list as the
- * other accounts' files are. Its password leaves this class only decrypted into the contacts process
- * as it connects; the renderer never sees one. An entry without its SMTP server is none.
+ * The mail account, in `~/.tet/mail-accounts.json`: one at most, a list as the other accounts'
+ * files are. Its password leaves this class only decrypted into the contacts process as it
+ * connects; the renderer never sees one. An entry without its SMTP server is none.
  */
 export class MailAccountStore {
   private readonly file: string;
@@ -36,7 +36,7 @@ export class MailAccountStore {
     return entry && accountOf(entry);
   }
 
-  /** The decrypted password; undefined where there is none or it cannot be decrypted. */
+  /** Undefined where there is none or it cannot be decrypted. */
   async password(): Promise<string | undefined> {
     const [entry] = this.accounts;
     return entry && (await unseal(entry.password));

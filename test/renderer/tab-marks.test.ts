@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { jumpTarget, markedTabs, nextWorking, NO_IDS, refMarks } from "../../src/renderer/tabs/tab-marks";
 import type { TabDescriptor } from "../../src/shared/types/terminals";
 
-/** tabs/tab-marks.ts: which tabs a project row and the Tabs section mark, decided against the screen. */
+/** tabs/tab-marks.ts: which tabs a project row and the Tabs section mark, given what is on screen. */
 
 function tab(tabId: string, fields: Partial<TabDescriptor> = {}): TabDescriptor {
   return { tabId, agentId: "claude", title: "", status: "running", ...fields };

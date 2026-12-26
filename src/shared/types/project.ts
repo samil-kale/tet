@@ -3,42 +3,40 @@ import type { WorktreeInfo } from "./git";
 import type { ChangeRequestPeople } from "./providers";
 
 /** A repository TET has open. Stored in `projects.json` as `{id, path, name, changeRequestPeople,
- *  envProfile}`; `worktrees` and `sandboxed` are read off the disk and never stored. */
+ *  envProfile}`; `worktrees` and `sandboxed` are read off the disk, never stored. */
 export interface Project {
   /** `tet.id` in the repository's git config (projects.ts's resolveProjectId), shared by its
    *  worktrees. */
   id: string;
   /** Absolute path of the repository. */
   path: string;
-  /** The directory's base name. */
   name: string;
   /** Its linked worktrees, by branch (git.ts's readWorktrees). Those TET made carry their `key`;
-   *  the others (made elsewhere) are shown greyed and never opened. */
+   *  the others are shown greyed and never opened. */
   worktrees: ProjectWorktree[];
   /** Whether its tet.json enables SBX, for its worktrees too. */
   sandboxed: boolean;
-  /** Whom its last pull or merge request opened in TET went to, which the next one's dialog picks
-   *  first; absent until one was opened. */
+  /** Whom its last pull or merge request opened in TET went to, preselected for the next one;
+   *  absent until one was opened. */
   changeRequestPeople?: ChangeRequestPeople;
   /** The id of the environment profile it and its worktrees run in (`profileOf`), none while
    *  `sandboxed`. */
   envProfile: string;
 }
 
-/** A linked worktree of a project, as the project list shows it. */
 export type ProjectWorktree = Pick<WorktreeInfo, "path" | "branch" | "key">;
 
 /**
  * Where something runs: a project's repository, or one of the worktrees TET made (`worktree` its
- * key). A worktree has no id of its own — it is always this pair.
+ * key). A worktree has no id of its own.
  */
 export interface ProjectRef {
   projectId: string;
   worktree?: string;
 }
 
-/** A ref, the repository's without a `worktree` key at all: two refs of one repository or worktree
- *  then compare, and print, alike. */
+/** Without a `worktree` key at all for the repository, so that two refs of one place compare and
+ *  print alike. */
 export function projectRef(projectId: string, worktree?: string): ProjectRef {
   return worktree === undefined ? { projectId } : { projectId, worktree };
 }
@@ -60,65 +58,60 @@ export function projectRefsOf(project: Project): ProjectRef[] {
   ];
 }
 
-/** Two refs of one repository or worktree. */
 export function sameProjectRef(a: ProjectRef, b: ProjectRef | undefined): boolean {
   return b !== undefined && refKeyOf(a) === refKeyOf(b);
 }
 
-/** The worktree of the project a ref names; undefined for the repository, and for a key the
- *  project does not list. */
+/** Undefined for the repository, and for a key the project does not list. */
 export function worktreeOf(project: Project, ref: ProjectRef): ProjectWorktree | undefined {
   return ref.worktree === undefined ? undefined : project.worktrees.find((worktree) => worktree.key === ref.worktree);
 }
 
 /** What the window is told of a change to the projects (projects.ts): repositories and worktrees
- *  opened and closed, and the one the user (or tet-ctl) just opened, to make active. */
+ *  opened and closed, and the one just opened by the user or tet-ctl, to make active. */
 export interface ProjectsChange {
   added?: ProjectRef[];
   removed?: ProjectRef[];
   show?: ProjectRef;
 }
 
-/** A worktree's name: its branch, else (detached) TET's key, else its folder's. */
+/** Its branch, else (detached) TET's key, else its folder's name. */
 export function worktreeName(worktree: ProjectWorktree): string {
   return worktree.branch ?? worktree.key ?? worktree.path.split(/[\\/]/).pop() ?? worktree.path;
 }
 
-/** What a notice or notification calls a repository or worktree: the project's name, a worktree's
- *  with it. */
+/** What a notice or notification calls it: the project's name, a worktree's with it. */
 export function projectRefName(project: Project, ref: ProjectRef): string {
   const worktree = worktreeOf(project, ref);
   return worktree ? `${worktreeName(worktree)} (${project.name})` : project.name;
 }
 
-/** Open/clone/initialize/new worktree: the project, or git's message. `worktree` names the worktree
- *  it was about, to make active. */
+/** The project, or git's message. `worktree` names the worktree it was about, to make active. */
 export type AddRepositoryResult =
   | (ActionDone & { project: Project; worktree?: string })
   | (ActionRefused & {
-      /** The clone wants a login for this url; the dialog asks for one (GitActionResult). */
+      /** The clone wants a login for this url, which the dialog asks for (GitActionResult). */
       loginUrl?: string;
       /** The folder holds no git repository or is missing; the dialog offers to initialize one
        *  (`initialize`). */
       notRepository?: boolean;
     });
 
-/** The color of a row's label, stored as the ANSI name so a theme change recolors the rows: it is
- *  drawn in --tet-terminal-ansiBright<Name>. The six hues only — black, white and the greys are
- *  the terminal's own background or foreground in one theme or another. */
+/** The color of a row's label, stored as the ANSI name so a theme change recolors the rows: drawn
+ *  in --tet-terminal-ansiBright<Name>. No black, white or grey: each is the terminal's own
+ *  background or foreground in some theme. */
 export const LABEL_COLORS = ["red", "green", "yellow", "blue", "magenta", "cyan"] as const;
 
 export type LabelColor = (typeof LABEL_COLORS)[number];
 
 /**
- * A saved command as tet.json holds it (the line, label, color, folder and variables);
- * `SavedCommand` (main/terminals/tab-place.ts) is the same command resolved to what a tab starts.
+ * A saved command as tet.json holds it; `SavedCommand` (main/terminals/tab-place.ts) is the same
+ * resolved to what a tab starts.
  */
 export interface ProjectCommand {
   command: string;
-  /** The row's label; the line is what runs. */
   name?: string;
-  /** What the row is drawn in; absent is the list's own foreground. See LABEL_COLORS. */
+  /** Absent is the list's own foreground. */
   color?: LabelColor;
   /** Relative to the project root; absent means the root. */
   cwd?: string;

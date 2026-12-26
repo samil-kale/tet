@@ -1,7 +1,7 @@
 /**
- * What a name kept in TET's environment (src/main/store/environment.ts) may be, and why a row of the
- * Settings' Environment tab cannot be saved — one rule for the tab's marks and the store's refusal.
- * `ignoreCase` is the machine's: win32 takes `a` and `A` for one variable.
+ * What a name kept in TET's environment (src/main/store/environment.ts) may be, and why a row of
+ * the Settings' Environment tab cannot be saved — one rule for the tab's marks and the store's
+ * refusal. `ignoreCase` is the machine's: win32 takes `a` and `A` for one variable.
  */
 
 import type { EnvEdit, EnvProfile, EnvProfileEdit } from "./types/environment";
@@ -11,7 +11,6 @@ export function isEnvName(name: string): boolean {
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name);
 }
 
-/** A name as a machine compares it: the same key for `a` and `A` where it ignores case. */
 export function envNameKey(name: string, ignoreCase: boolean): string {
   return ignoreCase ? name.toUpperCase() : name;
 }
@@ -23,7 +22,7 @@ export function isReservedName(name: string): boolean {
   return upper === "PATH" || upper.startsWith("TET_");
 }
 
-/** Why a name cannot be set — the Settings' Environment rows and a saved command's alike. */
+/** Why a name cannot be set, in the Settings' Environment rows and a saved command alike. */
 export function reservedRefusal(name: string): string | undefined {
   return isReservedName(name) ? `${name} is TET's own to set in a tab (PATH, TET_*)` : undefined;
 }
@@ -47,7 +46,8 @@ export function envRowRefusal(row: EnvEdit, before: EnvEdit[], ignoreCase: boole
   return undefined;
 }
 
-/** A profile's name as two are compared: told apart by more than case, as `tet-ctl` takes it typed. */
+/** A profile's name as two are compared: they must differ by more than case, as `tet-ctl` takes it
+ *  typed. */
 export function profileNameKey(name: string): string {
   return name.trim().toLowerCase();
 }
@@ -65,7 +65,7 @@ export function usedBy(projects: string[]): string {
   return `${projects.join(", ")} ${projects.length === 1 ? "uses" : "use"} it`;
 }
 
-/** Why a profile cannot be removed, for its button and `tet-ctl` to say; undefined where it can. */
+/** Why a profile cannot be removed; undefined where it can. */
 export function profileStaysBecause({ isDefault, projects }: Pick<EnvProfile, "isDefault" | "projects">): string | undefined {
   if (isDefault) {
     return "The default profile cannot be removed";
@@ -73,7 +73,7 @@ export function profileStaysBecause({ isDefault, projects }: Pick<EnvProfile, "i
   return projects.length > 0 ? `Cannot be removed: ${usedBy(projects)}` : undefined;
 }
 
-/** The first refusal among the profiles' names and their rows, or undefined when all can be saved. */
+/** The first refusal among the profiles' names and rows; undefined when all can be saved. */
 export function envEditRefusal(profiles: EnvProfileEdit[], ignoreCase: boolean): string | undefined {
   for (const [index, { name, variables }] of profiles.entries()) {
     const before = profiles.slice(0, index).map((other) => other.name);

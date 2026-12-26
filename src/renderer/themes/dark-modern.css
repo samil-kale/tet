@@ -34,9 +34,9 @@
   --tet-tab-activeForeground: #bfbfbf;
   --tet-tab-inactiveForeground: #8c8c8c;
 
-  /* Translucent on purpose: an action button sits on rows, on a selected row's blue and on
-     plain bars, and only a translucent hover reads on all of them. The theme's foreground at 20%
-     (12% in a light theme), or its own translucent value where it sets one. */
+  /* Translucent on purpose: an action button sits on rows, on a selected row's blue and on plain
+     bars, and only a translucent hover reads on all of them. The theme's foreground at 20% (12% in
+     a light theme), or its own translucent value where it sets one. */
   --tet-toolbar-hoverBackground: #bfbfbf33;
 
   /* Not the theme's #ffffff22, a grey: the accent, #3994bc, at 30% on the editor — as the other

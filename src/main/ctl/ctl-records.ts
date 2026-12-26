@@ -4,14 +4,14 @@ import type { EditorListing, EditorReport, NoticeReport } from "../../shared/typ
 const MAX_NOTICES = 50;
 
 /**
- * Control-verb data no main-process store holds: what the window reports (editor tabs, shown
- * notices). Per repository or worktree.
+ * Control-verb data no main-process store holds: what the window reports, per repository or
+ * worktree.
  */
 export class ControlRecords {
   /** Per `refKey`, per editor tab, in the order first reported. */
   private readonly editorTabs = new Map<string, Map<string, EditorReport>>();
-  /** Per `refKey`: the tab `editor-get` answers for. Kept past that tab's close — no
-   *  report under it then, and the next activation replaces it. */
+  /** Per `refKey`: the tab `editor-get` answers for. Kept past that tab's close, when it has no
+   *  report, until the next activation. */
   private readonly activeEditors = new Map<string, string>();
   private readonly shownNotices: NoticeReport[] = [];
 
@@ -54,7 +54,6 @@ export class ControlRecords {
     return [...this.shownNotices];
   }
 
-  /** A closed repository's or worktree's editor reports. */
   forget(ref: ProjectRef): void {
     const refKey = refKeyOf(ref);
     this.editorTabs.delete(refKey);

@@ -8,13 +8,12 @@ import { accountOf, type MailAccountStore } from "./mail-accounts";
 import type { MailEvent } from "./protocol";
 import { Reconnect } from "./reconnect";
 
-/** What the mail account tells the window. */
 export interface MailEvents {
   status: (status: MailStatus) => void;
   notice: (severity: NoticeSeverity, message: string) => void;
 }
 
-/** What signing in checks before asking the server: each field there. */
+/** What signing in checks of each field before asking the server. */
 function signInRefusal({ email, host, port, smtpHost, smtpPort, password }: MailSignIn): string | undefined {
   if (!isEmailAddress(email.trim())) {
     return "Enter the email address.";
@@ -32,10 +31,10 @@ function signInRefusal({ email, host, port, smtpHost, smtpPort, password }: Mail
 }
 
 /**
- * The mail account, read and sent from in the contacts process (mail-connection.ts), kept in `accounts`: signing
- * in and out, staying connected. Connected at start where an account is kept, and again after every
- * connection lost or a process gone, waiting longer each time; never after the server refused the
- * password, until the user signs in again. What the user is told names no contact and no mail.
+ * The mail account, read and sent from in the contacts process (mail-connection.ts), kept in
+ * `accounts`. Connected at start where an account is kept, and again after every connection lost or a
+ * process gone, waiting longer each time; never after the server refused the password, until the user
+ * signs in again. What the user is told names no contact and no mail.
  */
 export class Mail {
   private current: MailStatus = { state: "signedOut" };
@@ -67,7 +66,7 @@ export class Mail {
     this.setStatus({ state: "signedIn", account, connected: fields.connected, folders, ...(fields.refused && { refused: true }) });
   }
 
-  /** Connects where an account is kept; nothing starts otherwise. */
+  /** Connects where an account is kept. */
   start(): void {
     const account = this.accounts.get();
     if (account) {
@@ -127,7 +126,7 @@ export class Mail {
     }
   }
 
-  /** The contacts process ended unasked: connected again where signed in. */
+  /** The contacts process ended unasked. */
   onExit(): void {
     if (!this.stopped && this.current.state === "signedIn" && !this.current.refused) {
       this.signedIn(this.current.account, { connected: false });
@@ -179,7 +178,7 @@ export class Mail {
     }
   }
 
-  /** The setting changed: new senders are taken that far back, now or as it connects again. */
+  /** New senders are taken that far back, now or as it connects again. */
   newSenderDaysChanged(): void {
     if (this.current.state === "signedIn" && this.current.connected) {
       void this.process

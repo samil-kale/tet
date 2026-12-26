@@ -11,8 +11,8 @@ import { named } from "../../ui/named";
 import { ActionLink } from "../../ui/ActionLink";
 import type { ThreadEvent } from "./tracked-thread";
 
-/** Tells the tab while the box holds text not yet sent (`TrackedActions.draft`), and no longer once
- *  it is sent, dropped or gone. */
+/** Tells the tab while the box holds text not yet sent (`TrackedActions.draft`), and once it is
+ *  sent, dropped or gone. */
 export function useDraft(draft: TrackedActions["draft"], drafting: boolean): void {
   const key = useId();
   useEffect(() => {
@@ -95,7 +95,7 @@ export interface TrackedCardProps {
   /** The Markdown as written. */
   text: string;
   writing: TextWriting;
-  /** A comment the project's members alone see: marked as such. */
+  /** A comment only the project's members see: marked as such. */
   internal?: boolean;
   /** Offered where it can be changed; false keeps the box open. */
   onEdit?: (text: string) => Promise<boolean>;
@@ -161,9 +161,9 @@ export function TrackedCard({ author, avatar, opened, at, text, writing, interna
 }
 
 /**
- * A change request's review thread, as the plugin draws one in a pull request's overview: a card headed
- * by the file and line it was written on, its comments below it, none offered to change. A resolved one
- * is folded to its head until opened.
+ * A change request's review thread, as the plugin draws one in a pull request's overview: headed by
+ * the file and line it was written on, no comment offered to change. A resolved one is folded to its
+ * head until opened.
  */
 export function ReviewThreadCard({
   thread,

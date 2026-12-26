@@ -59,8 +59,7 @@ const SKILLS_SOURCE_OPTIONS: { value: SkillsSource; label: string }[] = [
   { value: "folder", label: "A folder" },
 ];
 
-/** One row per `SbxSkillsKind`, in display order. Labels only; the per-agent host paths are
- *  `AgentSandbox.skills`. */
+/** In display order. Labels only; the per-agent host paths are `AgentSandbox.skills`. */
 const SKILLS_LABELS: { kind: SbxSkillsKind; label: string }[] = [
   { kind: "skills", label: "Skills" },
   { kind: "instructions", label: "CLAUDE.md / AGENTS.md" },
@@ -82,7 +81,6 @@ export interface FieldsState {
   mcp: McpRow[];
   /** This machine's (SbxStoredLocal.accountHost), on the Environment tab. */
   accountHost: string | undefined;
-  /** The setup script as typed. */
   setup: string;
 }
 
@@ -140,8 +138,8 @@ function mcpRefusal(row: McpRow, rows: McpRow[]): string | undefined {
       );
 }
 
-/** An MCP row's mark, or `undefined`, likewise; `failure` is what sbx said on refusing its sign-in,
- *  which the row alone holds. The one source of the row's mark and its tab's. */
+/** An MCP row's mark, or `undefined`, for the row and its tab; `failure` is what sbx said on
+ *  refusing its sign-in, which the row alone holds. */
 function mcpMark(
   row: McpRow,
   rows: McpRow[],
@@ -170,8 +168,8 @@ function variableRefusal(row: VariableRow, state: FieldsState): string | undefin
     : sbxVariableRefusal(named(row), state.environment.filter((other) => other.id !== row.id).map(named), PLATFORM.envNamesIgnoreCase);
 }
 
-/** Why Save waits, or `undefined`: every port row two ports or empty, every variable row complete
- *  or empty — the rows mark which is not — and skills from a folder with one picked. */
+/** Why Save waits, or `undefined`: every port row must be two ports or empty, every variable row
+ *  complete or empty, and skills from a folder need one picked. */
 export function saveBlocked(state: FieldsState): string | undefined {
   if (state.ports.some((row) => portRefusal(row) !== undefined)) {
     return "A port on the Ports tab is not a whole number from 1 to 65535";
@@ -212,8 +210,8 @@ function toLocalEdits(rows: { env: string; value: string; from?: string }[]): Sb
   };
 }
 
-/** The skills as Save stores it: "A folder" with none picked, while skills are off, is each
- *  agent's own (saveBlocked refuses it while they are on). */
+/** The skills as Save stores them: "A folder" with none picked is each agent's own (saveBlocked
+ *  refuses it while skills are on). */
 function toSkills(skills: SbxSkillsSettings): SbxSkillsSettings {
   const { skillsFolder, ...kinds } = skills;
   return skillsFolder ? skills : kinds;
@@ -238,7 +236,7 @@ function skillsEntries(source: SbxSkillsSource, kind: SbxSkillsKind, skills: Sbx
   return folder ? source.skillsTargets.map((target) => ({ host: folder, target })) : [];
 }
 
-/** Whether the row holds a value on this machine: the one of the name it was opened under. */
+/** Whether the row holds a value on this machine, under the name it was opened with. */
 function holdsValue(row: { from?: string }, stored: readonly string[]): boolean {
   return row.from !== undefined && stored.includes(row.from);
 }
@@ -256,12 +254,12 @@ function valueNames(rows: { env: string; value: string; from?: string }[], store
 }
 
 /**
- * What of the rows cannot be applied here (sbx-settings.ts's readProjectSbxProblems), asked as soon
- * as the dialog has its rows (`ready`), whatever tab shows — so a row that cannot be applied is
- * marked from the start, its tab too — then again once typing pauses on a change, since each
- * check is an sbx call. An answer overtaken by an edit is dropped. Save leaves such a row out; its
- * mark says what is wrong, never that it will not be saved.
- * `organization` is the governance the dialog's status read, so no check reads it again.
+ * What of the rows cannot be applied here (sbx-settings.ts's readProjectSbxProblems), asked as
+ * soon as the dialog has its rows (`ready`), whatever tab shows, so a row and its tab are marked
+ * from the start; then again once typing pauses on a change, since each check is an sbx call. An
+ * answer overtaken by an edit is dropped. Save leaves such a row out; its mark says what is wrong,
+ * never that it will not be saved. `organization` is the governance the dialog's status read, so
+ * no check reads it again.
  */
 export function useSbxProblems(
   projectId: string,
@@ -315,7 +313,7 @@ function variableMark(row: VariableRow, state: FieldsState, problems: SbxProblem
   return variableRefusal(row, state) ?? problemOf(problems, "environment", row.env.trim());
 }
 
-/** Each tab's mark: its first marked row's, repeated on the tab so it shows from any tab. */
+/** Each tab's mark: its first marked row's, so it shows from any tab. */
 export function tabMarks(
   state: FieldsState,
   problems: SbxProblems,
@@ -344,7 +342,7 @@ interface SbxSettingsFieldsProps {
   projectAccountHost: string | undefined;
   /** The agents installed here, for the Skills tab's icons (`sbx:skills-sources`). */
   sources: SbxSkillsSource[];
-  /** Asked by the dialog from its opening (useSbxProblems), for the tabs' marks too. */
+  /** Asked by the dialog on opening (useSbxProblems), for the tabs' marks too. */
   problems: SbxProblems;
   /** The repository's folder, where the file picker opens. */
   projectPath: string;
@@ -356,8 +354,7 @@ interface SbxSettingsFieldsProps {
   askMcp: () => void;
 }
 
-/** One tab of the dialog's fields, shown once sbx is ready (see SbxSettingsDialog). State is
- *  shared across tabs. */
+/** One tab of the dialog's fields, shown once sbx is ready (see SbxSettingsDialog). */
 export function SbxSettingsFields({
   state,
   setState,
@@ -387,7 +384,7 @@ export function SbxSettingsFields({
       return next;
     });
   /** A cancelled pick adds nothing. Folder and file are two buttons: Electron shows both kinds in
-   *  one picker only on macOS (see `projects:pick-file`); sbx mounts either the same way. */
+   *  one picker only on macOS (see `projects:pick-file`). */
   const addPath = async (picked: Promise<string | null>): Promise<void> => {
     const chosen = await picked;
     if (chosen) {

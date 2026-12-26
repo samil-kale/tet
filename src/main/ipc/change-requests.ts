@@ -10,9 +10,8 @@ import { NoAccountError } from "../providers/tracker";
 import { readSeen } from "../store/tracked-seen";
 import type { IpcDeps } from "./deps";
 
-/** The change requests section, as the Issues section's registrar: by project, each answering its
- *  failure for the caller to notify. What a change request's tab does as an issue's does is
- *  tracked.ts's. */
+/** The change requests section: by project, each answering its failure for the caller to notify.
+ *  What its tab does as an issue's does is tracked.ts's. */
 export function registerChangeRequestsIpc({ changeRequests, trackedDeps }: Pick<IpcDeps, "changeRequests" | "trackedDeps">): void {
   const { dataRoot } = trackedDeps;
 

@@ -16,7 +16,7 @@ import {
 
 /** tabs/annotate-feedback.ts: what the annotate mode keeps and says, apart from xterm. */
 
-/** Rows of text, as xterm's buffer hands them out: `translateToString` over a column range. */
+/** As xterm's buffer hands them out: `translateToString` over a column range. */
 function rows(...lines: string[]): RangeSource {
   return {
     getLine: (row) =>

@@ -2,8 +2,8 @@ import * as path from "node:path";
 import type { RemoteRepository } from "../../shared/types/providers";
 import { hasStrings, isRecord, logFailure, readJson, writeJson } from "../util/json-file";
 
-/** The last repository listing of each account, shown at once while the next one is fetched. Holds
- *  no secret; a stale list is only ever shown until the fresh one replaces it. */
+/** The last repository listing of each account, shown until the fresh one replaces it. Holds no
+ *  secret. */
 export class RepositoryCache {
   private readonly file: string;
   private lists: Record<string, RemoteRepository[]> = {};

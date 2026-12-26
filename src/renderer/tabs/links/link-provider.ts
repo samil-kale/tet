@@ -12,14 +12,10 @@ export interface LinkLine {
   readonly isWrapped: boolean;
   readonly length: number;
   translateToString(trimRight?: boolean): string;
-  /** Fills `cell` with the cell at `x`. */
   getCell(x: number, cell?: LinkCell): LinkCell | undefined;
 }
 
-/**
- * What the providers read of a terminal: its size, element and active buffer. xterm's `Terminal` is
- * one; a test builds the rest without a terminal.
- */
+/** What the providers read of xterm's `Terminal`; a test builds it without a terminal. */
 export interface LinkTerminal {
   readonly cols: number;
   readonly rows: number;
@@ -58,14 +54,14 @@ export function createModifierGatedLinkProvider(
   terminal: LinkTerminal,
   regex: RegExp,
   /**
-   * A substring every match contains. Both regexes backtrack quadratically through a long
-   * space-free run (a wrapped base64 blob), on every render; a linear `includes` rules it out first.
+   * A substring every match contains. The regexes backtrack quadratically through a long space-free
+   * run (a wrapped base64 blob), on every render; a linear `includes` rules it out first.
    */
   anchor: string,
   onActivate: (text: string) => void,
 ): ILinkProvider {
-  // Built once: provideLinks runs on every render while the pointer is over the terminal — nothing
-  // expensive, and no logging, in that path.
+  // provideLinks runs on every render while the pointer is over the terminal: nothing expensive,
+  // and no logging, in that path.
   const rex = new RegExp(regex.source, regex.flags + "g");
   return {
     provideLinks(bufferLineNumber, callback) {
@@ -86,7 +82,7 @@ function computeLinks(y: number, terminal: LinkTerminal, rex: RegExp, anchor: st
   while ((match = rex.exec(line))) {
     const text = match[0];
 
-    // Map string positions back to buffer positions (values are 0-based, right side excluding).
+    // 0-based, right side excluding.
     const [startY, startX] = mapStrIdx(terminal, startLineIndex, offsets[0] ?? 0, match.index, startLineIndex, offsets);
     const [endY, endX] = mapStrIdx(terminal, startY, startX, text.length, startLineIndex, offsets);
 
@@ -113,7 +109,7 @@ function computeLinks(y: number, terminal: LinkTerminal, rex: RegExp, anchor: st
     // (Linkifier._removeIntersectingLinks), dropping a per-row link's later rows. The range is
     // what's clickable, `segments` what's underlined.
     const end = segments[segments.length - 1];
-    // range expects values 1-based, right side including, thus +1 except for ex.
+    // 1-based, right side including, thus +1 except for ex.
     const range = {
       start: { x: first.sx + 1, y: first.row + 1 },
       end: { x: end.ex, y: end.row + 1 },
@@ -125,13 +121,13 @@ function computeLinks(y: number, terminal: LinkTerminal, rex: RegExp, anchor: st
   return result;
 }
 
-/** Per terminal, the `leave` of the link under the pointer — see endLinkHover. */
+/** Per terminal, the `leave` of the link under the pointer (`endLinkHover`). */
 const hovered = new WeakMap<LinkTerminal, () => void>();
 
 /**
  * Ends the hover of a terminal about to be disposed: xterm's dispose calls no link's `leave`, so a
- * tab closed under the pointer (`tet-ctl tabs-close`) would keep its window key listeners, and with
- * them the disposed terminal.
+ * tab closed under the pointer would keep its window key listeners, and with them the disposed
+ * terminal.
  */
 export function endLinkHover(terminal: LinkTerminal): void {
   hovered.get(terminal)?.();
@@ -159,8 +155,8 @@ function buildLink(
    * xterm's own underline runs start to end across rows, gaps and wrap indents included; one rule
    * per segment sits exactly under the characters.
    *
-   * Not terminal.registerDecoration(): xterm's BufferDecorationRenderer hides decorations on the
-   * alternate screen, i.e. in a full-screen agent TUI. Nothing outlives the hover.
+   * Not terminal.registerDecoration(): xterm hides decorations on the alternate screen, i.e. in a
+   * full-screen agent TUI.
    */
   const drawUnderline = () => {
     clearUnderline();
@@ -168,7 +164,7 @@ function buildLink(
     if (!(screen instanceof HTMLElement)) {
       return;
     }
-    // xterm sizes the screen to exactly cols x rows cells, so dividing gives the cell size.
+    // xterm sizes the screen to exactly cols x rows cells.
     const cellWidth = screen.clientWidth / terminal.cols;
     const cellHeight = screen.clientHeight / terminal.rows;
     for (const segment of segments) {
@@ -252,14 +248,13 @@ function buildLink(
   return link;
 }
 
-// Adapted from @xterm/addon-web-links's LinkComputer (not exported): stitches wrapped rows into
-// one string and maps a match's string index back to buffer cells.
+// Adapted from @xterm/addon-web-links's LinkComputer (not exported): stitches wrapped rows into one
+// string and maps a match's string index back to buffer cells.
 //
-// Beyond xterm's soft wrap (`isWrapped`): a CLI wrapping itself (Claude Code's Ink writes a real
-// newline per visual row) leaves `isWrapped` false, so `isContinuation()` also takes a row whose
+// Beyond xterm's soft wrap (`isWrapped`): a CLI wrapping itself (Claude Code writes a real newline
+// per visual row) leaves `isWrapped` false, so `isContinuation()` also takes a row whose
 // predecessor filled the last column, and `readLine()` drops such a CLI's continuation indent.
 
-/** Whether the row at `lineIndex` continues the text of the row above it. */
 function isContinuation(terminal: LinkTerminal, lineIndex: number): boolean {
   const line = terminal.buffer.active.getLine(lineIndex);
   if (!line) {

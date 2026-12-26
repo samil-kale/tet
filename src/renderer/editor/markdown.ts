@@ -5,17 +5,17 @@ import { BlockMarks, lineOfTop, topOfLine, type Mark } from "./block-marks";
 import styles from "./markdown-preview.css" with { type: "text" };
 
 /**
- * A Markdown file as its preview shows it (VS Code's "Open Preview to the Side"): VS Code's own
- * engine and options, with the raw HTML a README carries, sanitized — the page holds `window.tet`.
- * It lands in a shadow root, so the page's stylesheet and the file's classes never meet; `style`
- * still goes, since `position: fixed` would lay an element over the whole window.
+ * A Markdown file as its preview shows it: VS Code's own engine and options, with the raw HTML a
+ * README carries, sanitized — the page holds `window.tet`. It lands in a shadow root, so the
+ * page's stylesheet and the file's classes never meet; `style` still goes, since `position: fixed`
+ * would lay an element over the whole window.
  */
 const SANITIZE = { FORBID_TAGS: ["style"], FORBID_ATTR: ["style"] };
 
 /**
  * What makes an element load something. The page's `img-src 'self'` would let a relative one reach
  * the disk beside the app, so all go but a link's target and an image's source, which
- * `resolveImage` vets: a `<picture>` falls back to its `<img>`, a `<video>` shows no poster.
+ * `resolveImage` vets.
  */
 const LOADING_ATTRIBUTES = ["src", "srcset", "poster", "background", "href", "xlink:href", "data"];
 
@@ -59,8 +59,8 @@ export function createMarkdownPreview(): { scroller: HTMLDivElement; body: HTMLD
  * The preview of the Markdown file at `path`, in an inert document that has loaded nothing: code
  * blocks colored by shiki, images replaced by `loadImage`'s data URL — asked for a repository path
  * or an https URL, which main fetches, so the page's CSP keeps it off the network. An inline
- * `data:image` stays; any other source is dropped: `file:` never reaches the disk. `previous` is the
- * preview's last render's `colored`; the one returned is what its next render is handed.
+ * `data:image` stays; any other source is dropped: `file:` never reaches the disk. `previous` is
+ * the last render's `colored`.
  */
 export async function renderMarkdown(
   text: string,
@@ -78,9 +78,9 @@ export async function renderMarkdown(
 }
 
 /**
- * Markdown already made HTML (`trackedTextHtml`) into `body` at once, for a text shown once rather
- * than rendered anew on every keystroke: its code blocks color and its images arrive there, each
- * holding its place until then. A failure leaves the text standing.
+ * Markdown already made HTML (`trackedTextHtml`) into `body` at once, for a text shown once: its
+ * code blocks color and its images arrive there, each holding its place until then. A failure
+ * leaves the text standing.
  */
 export async function renderHtmlInto(
   body: HTMLElement,
@@ -95,7 +95,8 @@ export async function renderHtmlInto(
   await Promise.all([...codeBlocks.map((code) => highlightBlock(code, new Map(), new Map())), ...images]);
 }
 
-/** `source` sanitized, in a document that loads nothing and with nothing left to load but what `resolveImage` vets. */
+/** `source` sanitized, in a document that loads nothing, with nothing left to load but what
+ *  `resolveImage` vets. */
 function inertDocument(source: string): Document {
   const html = DOMPurify.sanitize(source, SANITIZE);
   const doc = new DOMParser().parseFromString(html, "text/html");
@@ -110,8 +111,8 @@ function inertDocument(source: string): Document {
   return doc;
 }
 
-/** `resolveImage` with the element marked until the image can be drawn: a source only just set
- *  has no size yet, and one that failed leaves its alt text. */
+/** `resolveImage` with the element marked until the image can be drawn: a source just set has no
+ *  size yet, and one that failed leaves its alt text. */
 async function holdPlace(img: HTMLImageElement, loadImage: (source: string) => Promise<string | undefined>): Promise<void> {
   img.setAttribute(PENDING_ATTRIBUTE, "");
   try {
@@ -131,8 +132,7 @@ function measureBlocks(scroller: HTMLElement, body: HTMLElement): Mark[] {
   }));
 }
 
-/** The marks of a preview, kept while it is neither rendered again nor resized: `marks.invalidate()`
- *  tells them. */
+/** The marks of a preview, kept until `marks.invalidate()` tells of a new render or size. */
 export function blockMarksOf(scroller: HTMLElement, body: HTMLElement): BlockMarks {
   return new BlockMarks(() => measureBlocks(scroller, body));
 }
@@ -143,19 +143,18 @@ export function scrollToLine(scroller: HTMLElement, marks: BlockMarks, line: num
 }
 
 /**
- * The other way round: the source line at the top of the preview, 0-based and fractional, for the
- * editor to follow. Undefined while nothing is rendered.
+ * The source line at the top of the preview, 0-based and fractional, for the editor to follow.
+ * Undefined while nothing is rendered.
  */
 export function lineAtScroll(scroller: HTMLElement, marks: BlockMarks): number | undefined {
   return lineOfTop(marks.get(), scroller.scrollTop);
 }
 
 /**
- * The colored HTML of a render's code blocks, by theme, language and text. The preview is rendered
- * again on every keystroke, and shiki would tokenize every block of the file each time, though only
- * the one being typed in changed. Carried one render forward, so it holds a document rather than
- * the history of one being written; a theme change misses every key and falls out. Held per
- * preview, so two previews never evict each other's.
+ * The colored HTML of a render's code blocks, by theme, language and text, so that a keystroke
+ * re-tokenizes only the block being typed in. Carried one render forward, so it does not grow with
+ * every version typed; a theme change misses every key. Held per preview, so two previews never
+ * evict each other's.
  */
 export type ColoredBlocks = Map<string, string>;
 
@@ -173,8 +172,7 @@ async function highlightBlock(code: Element, previous: ColoredBlocks, current: C
   code.innerHTML = html;
 }
 
-/** shiki with the block's grammar loaded. Spans alone: the block's surface is the preview's, not
- *  the theme's editor background. */
+/** Spans alone: the block's surface is the preview's, not the theme's editor background. */
 async function colorBlock(text: string, language: string, theme: string): Promise<string> {
   const shiki = await highlighter();
   await loadGrammar(shiki, language);
@@ -199,10 +197,10 @@ async function resolveImage(
 }
 
 /**
- * A link or image source relative to the Markdown file at `from`, as a repository-relative path;
- * a leading "/" is the repository root, as on GitHub. Undefined for a URL, or a path leaving the
- * repository. A backslash separates too: main joins the path with the platform's rules, where
- * Windows reads `..\` as a step up.
+ * A link or image source relative to the Markdown file at `from`, as a repository-relative path; a
+ * leading "/" is the repository root, as on GitHub. Undefined for a URL, or a path leaving the
+ * repository. A backslash separates too, as Windows reads `..\` as a step up when main joins the
+ * path.
  */
 export function resolveLink(from: string, href: string): string | undefined {
   const target = href.replace(/[?#].*$/, "");

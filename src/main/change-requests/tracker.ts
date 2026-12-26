@@ -27,8 +27,9 @@ import { imageDataUrl } from "../util/image-response";
 
 /**
  * What the change requests section and `tet-ctl`'s change request verbs share: the project's pull or
- * merge requests, read on its repository's own remote (`trackerRemote`) through that host's accounts,
- * never from the issue source tet.json may name. Each throws what the host or the account refused.
+ * merge requests, read on its repository's own remote (`trackerRemote`) through that host's
+ * accounts, never from the issue source tet.json may name. Each throws what the host or the account
+ * refused.
  */
 type TrackerDeps = Pick<TrackedDeps, "accounts" | "repositories">;
 
@@ -66,7 +67,6 @@ export function readChangeRequestPage(
   });
 }
 
-/** Every one of the project's change requests the filter narrows to. */
 export async function listChangeRequests(deps: TrackerDeps, projectId: string, filter: ChangeRequestFilter): Promise<ChangeRequestRow[]> {
   const { items } = await onRemote(deps, projectId, (provider, tracker) => provider.changeRequests.list(tracker, filter));
   return items;
@@ -76,7 +76,6 @@ export function latestChangeRequests(deps: TrackerDeps, projectId: string, filte
   return onRemote(deps, projectId, (provider, tracker) => provider.changeRequests.readLatest(tracker, filter));
 }
 
-/** What the filters offer. */
 export function changeRequestFilterOptions(deps: TrackerDeps, projectId: string): Promise<Required<Omit<TrackedFilterOptions, "error">>> {
   return onRemote(deps, projectId, async (provider, tracker) => {
     const [labels, people] = await Promise.all([provider.repository.listLabels(tracker), provider.repository.listPeople(tracker)]);
@@ -183,7 +182,7 @@ export async function markChangeRequestsSeen(
 }
 
 /** What the change requests section and `tet-ctl` do on the repository's own remote beyond a change
- *  request's tab, for both transports alike, as `trackedOps` is for what its tab does. */
+ *  request's tab (`trackedOps`), for both transports alike. */
 export function changeRequestOps(deps: Pick<TrackedDeps, "accounts" | "dataRoot" | "repositories">): ChangeRequestOps {
   return {
     kind: (projectId) => changeRequestKind(deps, projectId),
@@ -205,8 +204,8 @@ function threadText(thread: ReviewThread): string {
   );
 }
 
-/** The change request as text, for an agent (`trackedMarkdown`): where it stands, and the review threads
- *  not yet resolved after its comments. */
+/** The change request as text, for an agent (`trackedMarkdown`): where it stands, and after its comments
+ *  the unresolved review threads. */
 export function changeRequestMarkdown(request: ChangeRequestDetail): string {
   const { status } = request;
   const failed = status.checks.filter((check) => check.state === "failed").map((check) => check.name);
@@ -247,8 +246,8 @@ export function checkoutSentence(worktrees: WorktreeInfo[], ref: ProjectRef, hea
   return `Its branch \`${head}\` is checked out ${where}.`;
 }
 
-/** The first prompt of a tab opened on a change request in the repository or worktree `ref`: the
- *  settings' text, then which one it is and where its branch is checked out, ended by its file's path. */
+/** The first prompt of a tab opened on a change request in the repository or worktree `ref`, ended by
+ *  its file's path. */
 export function changeRequestPrompt(
   deps: Pick<TrackedDeps, "repositories" | "settings">,
   ref: ProjectRef,

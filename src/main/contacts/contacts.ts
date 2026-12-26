@@ -30,17 +30,15 @@ import type { MailAccountStore } from "./mail-accounts";
 import type { AgentMessage, FetchedMedia, HostEvent } from "./protocol";
 import { WhatsApp } from "./whatsapp";
 
-/** The largest media shown in its tab; a larger one opens in the system's own app. */
+/** A larger one opens in the system's own app. */
 export const MAX_SHOWN_MEDIA_BYTES = 20 * 1024 * 1024;
 
 /** The most the files of one message or note may come to, held in memory on their way. */
 const MAX_SENT_BYTES = 100 * 1024 * 1024;
 
-/** The largest profile picture taken: the small one WhatsApp hands out is a few kilobytes, the large
- *  one well below it too. */
+/** The small one WhatsApp hands out is a few kilobytes, the large one well below this too. */
 const MAX_PICTURE_BYTES = 1024 * 1024;
 
-/** One address's picture of one size, as `Contacts` holds what it asks for. */
 function pictureKey(addressId: number, size: PictureSize): string {
   return `${addressId} ${size}`;
 }
@@ -66,9 +64,9 @@ export interface ContactsEvents {
 
 /**
  * The contacts and the channels they write on, kept in `~/.tet/contacts` (`dir`) by a process of its
- * own (contacts-module.ts), started on the first call and again after it ended: WhatsApp and the mail
- * account each connect it (`whatsapp`, `mail`), and everything of the contacts themselves is asked of
- * it here.
+ * own (contacts-module.ts), started on the first call and again after it ended: WhatsApp and the
+ * mail account each connect it (`whatsapp`, `mail`), and everything of the contacts themselves is
+ * asked of it here.
  */
 export class Contacts implements ContactsProcess {
   readonly whatsapp: WhatsApp;
@@ -79,7 +77,7 @@ export class Contacts implements ContactsProcess {
   /** The profile pictures being asked for, each once however many rows show its address, by
    *  `pictureKey`. */
   private readonly pictures = new Map<string, Promise<string | null>>();
-  /** Asking WhatsApp, one picture after the other. */
+  /** Asks WhatsApp for one picture after the other. */
   private pictureQueue: Promise<unknown> = Promise.resolve();
   /** The pictures that could not be fetched, by `pictureKey`: not asked for again until a restart. */
   private readonly picturesFailed = new Set<string>();
@@ -184,13 +182,13 @@ export class Contacts implements ContactsProcess {
     await (await this.api()).setDone(contactId, messageId, done);
   }
 
-  /** Sends the user's message to the contact's address; throws where its channel did not take it. */
+  /** Throws where its channel did not take it. */
   async send(contactId: number, message: OutgoingMessage): Promise<void> {
     checkSize(message.channel === "mail" ? message.files : message.file ? [message.file] : [], "send");
     await (await this.api()).send(contactId, message);
   }
 
-  /** Posts the user's note among the contact's messages, sent nowhere; answers its id. */
+  /** Kept here and sent nowhere; answers its id. */
   async addNote(contactId: number, note: NewNote): Promise<string> {
     checkSize(note.files, "keep");
     return (await this.api()).addNote(contactId, note);
@@ -204,8 +202,7 @@ export class Contacts implements ContactsProcess {
     await (await this.api()).deleteNote(contactId, noteId);
   }
 
-  /** Sends the user's reaction to the WhatsApp message, "" taking it back; throws where WhatsApp did not
-   *  take it. */
+  /** "" takes the reaction back; throws where WhatsApp did not take it. */
   async react(contactId: number, messageId: string, emoji: string): Promise<void> {
     await (await this.api()).react(contactId, messageId, emoji);
   }
@@ -236,9 +233,9 @@ export class Contacts implements ContactsProcess {
 
   /**
    * A WhatsApp address's profile picture of `size` as a data URL: the one kept, else asked of
-   * WhatsApp, one picture after the other, fetched here and kept by the process. Null where there is
-   * none to show, WhatsApp is not connected to ask (asked again on the next call), or it could not be
-   * fetched (not asked for again until a restart).
+   * WhatsApp, fetched here and kept by the process. Null where there is none to show, WhatsApp is
+   * not connected to ask (asked again on the next call), or it could not be fetched (not asked for
+   * again until a restart).
    */
   picture(addressId: number, size: PictureSize): Promise<string | null> {
     const key = pictureKey(addressId, size);

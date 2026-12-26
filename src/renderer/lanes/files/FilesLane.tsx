@@ -45,8 +45,8 @@ function useDelayed(active: boolean, delayMs: number): boolean {
 }
 
 /**
- * The files lane, VS Code's Explorer: the tree over the Search section.
- * The listing is read only while on screen.
+ * The files lane, VS Code's Explorer: the tree over the Search section. The listing is read only
+ * while on screen.
  */
 export const FilesLane = memo(function FilesLane({ resolved, shown, openPath, onOpenFile, searchHeight, onSearchHeight }: FilesLaneProps) {
   const { acting, act, ask } = useFileAct(resolved.refKey);
@@ -60,7 +60,6 @@ export const FilesLane = memo(function FilesLane({ resolved, shown, openPath, on
   // A file action shows at once, as the git lane's changes list does.
   const explorerBusy = useDelayed(listing, PROGRESS_DELAY_MS) || acting;
   const searchBusy = useDelayed(searching, PROGRESS_DELAY_MS);
-  /** A match row: the file at the match, which its editor selects. */
   const onOpenMatch = useCallback(
     (path: string, match: FileSearchMatch) =>
       onOpenFile(resolved.ref, path, { reveal: { line: match.line, column: match.column, length: match.length } }),

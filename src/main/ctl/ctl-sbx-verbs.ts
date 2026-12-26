@@ -29,12 +29,11 @@ import { PLATFORM } from "../util/host-platform";
 
 /**
  * The SBX Settings verbs: `sbx-get` and one `sbx-set-*` per field, each a Save as the dialog's
- * (ControlDeps.sbx). `refFrom` is the server's lookup of the repository or worktree a verb acts on
- * (resolveCallerRef).
+ * (ControlDeps.sbx).
  */
 export function sbxVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"sbx-"> {
   /** What the SBX Settings dialog waits for before it shows its fields (SbxSettingsDialog's setup),
-   *  which only the user can set up there. Returns what it read, for the Save to take the
+   *  which only the user can set up there. Returns the reading, which the Save takes the
    *  organization from. */
   const readySbx = async (found: Project): Promise<SbxReading> => {
     const reading = await deps.sbx.status(found);
@@ -51,11 +50,11 @@ export function sbxVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"sbx-"
   };
 
   /**
-   * One SBX Settings field changed, then saved as the dialog's Save does, everything else as it
-   * stands: a row that cannot be applied here is left out and answered as `notApplied`. As the
-   * dialog's tabs: only once sbx is ready (readySbx), and nothing but the switch while SBX is disabled.
-   * A stored value stays with its row's name; a removed row's goes. Refused for a worktree
-   * before anything is read, as it takes its project's (tet-json.ts's configRoot).
+   * One SBX Settings field changed, then saved as the dialog's Save does: a row that cannot be applied
+   * here is left out and answered as `notApplied`. As the dialog's tabs: only once sbx is ready
+   * (readySbx), and nothing but the switch while SBX is disabled. A stored value stays with its row's
+   * name; a removed row's goes. Refused for a worktree before anything is read, as it takes its
+   * project's (tet-json.ts's configRoot).
    */
   const editSbx = async (
     args: Record<string, unknown>,
@@ -81,7 +80,7 @@ export function sbxVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"sbx-"
     if (!settings.enabled && !switching) {
       throw new ControlError("bad_args", `SBX is disabled for ${found.name}: sbx-set-enabled on first`);
     }
-    // Spread last: an `accountHost` given as undefined passes none on any more.
+    // Spread last: an `accountHost` given as undefined stops passing one on.
     const next = { settings, environmentValues: {}, ...stored, ...edit({ settings, skills: stored.skills }) };
     const saved = await deps.sbx.save(
       found,
@@ -113,7 +112,7 @@ export function sbxVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"sbx-"
     });
   };
 
-  /** An absolute path of this machine, as the dialog's folder picker gives one. */
+  /** Absolute, as the dialog's folder picker gives one. */
   const absolute = (value: string): string => {
     if (!path.isAbsolute(value)) {
       throw new ControlError("bad_args", `not an absolute path: ${value}`);
@@ -122,7 +121,7 @@ export function sbxVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"sbx-"
   };
 
   return {
-    // The machine's, not a project's: one sbx ls says whether it is signed in (readSbxSignedIn).
+    // The machine's, not a project's (readSbxSignedIn).
     "sbx-accounts-list": async () => {
       const signedIn = await deps.sbx.signedIn();
       const account = signedIn ? await deps.sbx.signedInUser() : undefined;
@@ -188,7 +187,7 @@ export function sbxVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"sbx-"
 
     "sbx-set-paths": (args, caller) => {
       const paths = list(args, "paths").map((entry) => {
-        // The last colon: a Windows path has one of its own.
+        // The last colon: a Windows path has its own.
         const at = entry.lastIndexOf(":");
         const access = SBX_ACCESS.find((candidate) => candidate === entry.slice(at + 1));
         if (at < 0 || access === undefined) {
@@ -208,9 +207,9 @@ export function sbxVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"sbx-"
 
     "sbx-set-environment": (args, caller) => {
       // `NAME=value` types a value as the dialog's field does (an empty one keeps the stored one);
-      // the first `=` splits, so a value may hold more. Typing one here is no hole, from a sandbox
-      // either: an agent there can already set any variable for its own processes, and these reach
-      // only its project's sandboxes.
+      // the first `=` splits, so a value may hold more. Safe from a sandbox too: an agent there can
+      // already set any variable for its own processes, and these reach only its project's
+      // sandboxes.
       const entries = list(args, "environment").map((entry) => {
         const at = entry.indexOf("=");
         return at < 0 ? { env: entry.trim(), value: "" } : { env: entry.slice(0, at).trim(), value: entry.slice(at + 1) };
@@ -239,8 +238,8 @@ export function sbxVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"sbx-"
       if (args.auth !== true) {
         return saved;
       }
-      // Of what the Save kept, the servers that still want a sign-in, one browser flow after the
-      // other: each waits on the user.
+      // Of what the Save kept, the servers that still want a sign-in, one after the other: each
+      // browser flow waits on the user.
       const found = refFrom(args, caller).project;
       const kept = (await deps.sbx.settings(found)).mcp.map((server) => server.name);
       const registered = await deps.sbx.mcpRegistered();

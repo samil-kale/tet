@@ -53,7 +53,7 @@ interface HostReact {
   useEffect: (run: () => void, deps: unknown[]) => void;
 }
 
-/** The demo as a component of a page with a React of its own, which only holds the box TET's draws into. */
+/** The demo as a component of a page with a React of its own, which only holds the box TET draws into. */
 function Window({ scene = "overview", live = true }: { scene?: string; live?: boolean | string }): unknown {
   const { createElement, useEffect, useRef } = (window as unknown as { React: HostReact }).React;
   const box = useRef(null);

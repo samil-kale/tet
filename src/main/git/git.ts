@@ -47,9 +47,9 @@ interface GitOptions {
   timeoutMs?: number;
   /** Written to git's stdin: a list of paths (`runOnPaths`). */
   input?: string;
-  /** The output past which git is killed, in bytes; MAX_BUFFER unless given. */
+  /** In bytes; MAX_BUFFER unless given. */
   maxBuffer?: number;
-  /** Starts at once instead of waiting for a free slot (`MAX_QUEUED`): a run that may wait on
+  /** Starts at once instead of waiting for a free slot (`MAX_QUEUED`): for a run that may wait on
    *  something outside git — a hook, the network, a credential helper — and would hold one. */
   unqueued?: true;
 }
@@ -60,9 +60,9 @@ interface GitBufferOptions extends GitOptions {
 }
 
 /**
- * How many git processes run at once; one more waits for a free slot (`unqueued` excepted): dozens
- * started together slow each other down. A folder git already ran in goes before one it has not: at the
- * start each repository is read to its end, rather than all of them begun and none done.
+ * How many git processes run at once (`unqueued` excepted): dozens started together slow each other
+ * down. A folder git already ran in goes before one it has not, so at the start each repository is
+ * read to its end, rather than all of them begun and none done.
  */
 const MAX_QUEUED = 6;
 let queuedRunning = 0;
@@ -92,8 +92,8 @@ function endQueued(): void {
 
 /**
  * Runs the local git CLI. Resolves for any exit code; rejects only when git could not be started.
- * Past `timeoutMs` git is killed and this resolves at once as a failure — not on the callback,
- * which waits for every pipe, and a credential helper or ssh started by git holds them past git's end.
+ * Past `timeoutMs` git is killed and this resolves at once as a failure — not on the callback, which
+ * waits for every pipe, and a credential helper or ssh started by git holds them past git's end.
  */
 function git(cwd: string, args: string[], options: GitBufferOptions): Promise<GitResult<Buffer>>;
 function git(cwd: string, args: string[], options?: GitOptions): Promise<GitResult>;
@@ -149,8 +149,7 @@ function spawnGit(
   });
 }
 
-/** git's version as it prints it; undefined when the CLI cannot be started. Asked once, in the
- *  temp directory. */
+/** As git prints it; undefined when the CLI cannot be started. Asked once, in the temp directory. */
 let gitVersion: Promise<string | undefined> | undefined;
 export function version(): Promise<string | undefined> {
   gitVersion ??= (async () => {
@@ -175,8 +174,8 @@ export async function isRepository(cwd: string): Promise<boolean> {
 
 /**
  * The repository root of `cwd`, or undefined outside one; git reports paths relative to it. Any
- * other failure — a repository git will not open, as one of another owner — rejects with git's
- * words, so it is not taken for a folder without one.
+ * other failure (a repository of another owner) rejects with git's words, so it is not taken for a
+ * folder without one.
  */
 export async function resolveRoot(cwd: string): Promise<string | undefined> {
   // Untranslated: its message is matched as text.
@@ -195,7 +194,7 @@ export function writeProjectId(cwd: string, id: string): Promise<GitCommandResul
   return run(cwd, ["config", "--local", "tet.id", id]);
 }
 
-/** Exit 5 is git's "no such key": already gone is gone. */
+/** Exit 5 is git's "no such key", which is fine. */
 export async function unsetProjectId(cwd: string): Promise<GitCommandResult> {
   const result = await git(cwd, ["config", "--local", "--unset-all", "tet.id"]).catch(failure);
   if ("ok" in result) {
@@ -204,13 +203,12 @@ export async function unsetProjectId(cwd: string): Promise<GitCommandResult> {
   return result.code === 0 || result.code === 5 ? { ok: true } : { ok: false, error: result.stderr.trim() || "git config failed" };
 }
 
-/** What the status header says about HEAD. */
 type HeadState = Pick<RepositoryState, "head" | "detached" | "ahead" | "behind">;
 
 /**
- * The `--branch` status headers, by key: branch, commit and drift — one process instead of a
- * `rev-parse` plus a `rev-list`, a detached HEAD included. Not the upstream, which they shorten
- * to `remotes/origin/main` beside a tag `origin/main`: `readRefs` has it.
+ * The `--branch` status headers, by key: branch, commit and drift, saving a `rev-parse` plus a
+ * `rev-list`. Not the upstream, which they shorten to `remotes/origin/main` beside a tag
+ * `origin/main`: `readRefs` has it.
  */
 function readHead(headers: Map<string, string>): HeadState {
   const oid = headers.get("branch.oid") ?? "";
@@ -264,7 +262,7 @@ async function readTrackCount(
 
 /**
  * The branches merged into the default branch, per working directory, with the refs they were read
- * off: they change only when a ref moves.
+ * off, as they change only when a ref moves.
  */
 const mergedBranches = new Map<string, { refs: string; merged: Set<string> }>();
 
@@ -290,11 +288,11 @@ async function readMerged(cwd: string, refs: string, target: string, excluded: S
 }
 
 /**
- * Every ref the tree shows, from one `for-each-ref`. A local branch `%(upstream:trackshort)` reports
- * as diverged gets its own `rev-list --left-right --count` — except the checked-out one (`readHead`
- * has its numbers) and one whose upstream is not among these refs. The branches merged into the
- * default branch take one more `for-each-ref`, only when a branch ref moved (`readMerged`).
- * `fallbackDefault` is the default branch where no remote names one (`readBranchConfig`).
+ * Every ref the tree shows, from one `for-each-ref`. A local branch `%(upstream:trackshort)`
+ * reports as diverged gets its own `rev-list --left-right --count` — except the checked-out one
+ * (`readHead` has its numbers) and one whose upstream is not among these refs. The merged branches
+ * take one more `for-each-ref`, only when a branch ref moved (`readMerged`). `fallbackDefault` is
+ * the default branch where no remote names one (`readBranchConfig`).
  */
 async function readRefs(
   cwd: string,
@@ -328,17 +326,16 @@ async function readRefs(
   const remotes = new Map<string, string[]>();
   // Each remote-tracking ref's commit, so a diverged branch is counted by hash, not name.
   const remoteHeads = new Map<string, string>();
-  // Each local branch's commit, for the default branch's.
   const localHeads = new Map<string, string>();
   // Per remote: refs come sorted, and "backup/HEAD" would otherwise beat "origin/HEAD".
   const defaultBranches = new Map<string, string>();
   const diverged: { name: string; head: string; upstream: string }[] = [];
   const branchUpstreams: Record<string, BranchUpstream> = {};
-  /** The local branches tracking each full upstream ref, for the default branch. */
+  /** The local branches tracking each full upstream ref. */
   const trackers = new Map<string, string[]>();
   let headCommit: string | undefined;
-  /** The checked-out branch's upstream: its full ref, and the branch once that ref is met — one
-   *  the remote no longer has counts as none. */
+  /** The checked-out branch's upstream: its full ref, and the branch once that ref is met; one the
+   *  remote no longer has counts as none. */
   let headUpstreamRef = "";
   let headUpstream: CheckoutTarget | undefined;
 
@@ -379,8 +376,8 @@ async function readRefs(
     // ref is cut at its first "/".
     const known = remoteNames.filter((name) => remoteRef.startsWith(`${name}/`));
     const separator = known.length > 0 ? Math.max(...known.map((name) => name.length)) : remoteRef.indexOf("/");
-    // "origin/HEAD" only points at the default branch — not listed, but what it points at is what
-    // "Update from ..." merges in.
+    // "origin/HEAD" only points at the default branch: not listed, but "Update from ..." merges in
+    // what it points at.
     if (separator < 0 || remoteRef.endsWith("/HEAD")) {
       const remote = remoteRef.slice(0, separator);
       const prefix = `refs/remotes/${remote}/`;
@@ -456,18 +453,17 @@ async function readRefs(
       ...[...defaultBranches].map(([remote, branch]) => remoteBranchRef(remote, branch)),
     ]);
     const commit = target.remote ? remoteHeads.get(targetRef) : localHeads.get(target.name);
-    // The branch refs' commits and what is left out decide the answer; a checkout, a tag or a
-    // changed track count does not.
+    // Only the branch refs' commits and what is left out decide the answer.
     const refs = JSON.stringify([[...excluded], [...localHeads], [...remoteHeads]]);
     return commit ? readMerged(cwd, refs, commit, excluded) : Promise.resolve(undefined);
   }
 }
 
 /**
- * GitHub Desktop's `findDefaultBranch`, for the remote's HEAD branch: the local branch tracking it
- * (the one of the same name if several do), else the local branch of that name, else the remote
- * branch itself. `origin`'s HEAD first, else any remote's. Without a remote HEAD `Repository` falls
- * back to `init.defaultBranch`.
+ * GitHub Desktop's `findDefaultBranch`: the local branch tracking the remote's HEAD branch (the
+ * one of the same name if several do), else the local branch of that name, else the remote branch
+ * itself. `origin`'s HEAD first, else any remote's. Without a remote HEAD `Repository` falls back
+ * to `init.defaultBranch`.
  */
 function findDefaultBranch(
   defaultBranches: Map<string, string>,
@@ -516,10 +512,10 @@ function letterStatus(letter: string): ChangeStatus {
   }
 }
 
-/** The changed files and, from the `--branch` headers, HEAD — in one git process. */
+/** The changed files and, from the `--branch` headers, HEAD. */
 async function readStatus(cwd: string): Promise<HeadState & { changes: FileChange[] }> {
   // --no-optional-locks: otherwise `git status` writes its stat cache, the watcher reports it, and
-  // the refresh runs this again — forever. core.quotePath=false: non-ASCII paths unescaped.
+  // the refresh runs again, forever. core.quotePath=false: non-ASCII paths unescaped.
   const result = await git(cwd, [
     "--no-optional-locks",
     "-c",
@@ -558,8 +554,8 @@ const PATH_FIELDS = new Map([
   ["?", 1],
 ]);
 
-/** A v2 status record's path: what follows its first `fields` space-separated fields — the path
- *  itself may hold spaces. */
+/** A v2 status record's path: all after its first `fields` space-separated fields, as it may hold
+ *  spaces itself. */
 function pathAfter(entry: string, fields: number): string {
   let at = -1;
   for (let field = 0; field < fields; field++) {
@@ -594,8 +590,9 @@ function readChanges(entries: string[]): FileChange[] {
       continue;
     }
     if (status === "untracked") {
-      // After `git rm --cached` a path is deleted in the index and untracked too; one row, the
-      // untracked one, as in GitHub Desktop. Untracked entries come last, so the deleted one is in.
+      // After `git rm --cached` a path is deleted in the index and untracked too: only the
+      // untracked row stays, as in GitHub Desktop. Untracked entries come last, so the deleted one
+      // is in.
       const index = tracked.get(filePath);
       if (index !== undefined) {
         dropped.add(index);
@@ -611,7 +608,7 @@ function readChanges(entries: string[]): FileChange[] {
 
 interface GitDirs {
   gitDir: string;
-  /** Where the worktrees are kept: for a linked worktree the repository's `.git`, else `gitDir`. */
+  /** For a linked worktree the repository's `.git`, else `gitDir`. */
   commonDir: string;
 }
 
@@ -622,8 +619,7 @@ function resolveGitDirs(cwd: string): GitDirs {
   return { gitDir, commonDir: linked?.commonDir ?? gitDir };
 }
 
-/** A merge or rebase stopped midway, for the "Abort" entry: three stats instead of a git process,
- *  as GitHub Desktop reads it. */
+/** A merge or rebase stopped midway, for the "Abort" entry: three stats instead of a git process. */
 async function readOperation(gitDir: string): Promise<GitOperation | undefined> {
   const exists = (name: string): Promise<boolean> =>
     fs.stat(path.join(gitDir, name)).then(
@@ -638,9 +634,9 @@ async function readOperation(gitDir: string): Promise<GitOperation | undefined> 
 }
 
 /**
- * The worktrees, read off the common git directory as git keeps them — no `git worktree list` per
- * refresh: its `HEAD` for the repository, and per linked one under `worktrees/<id>` a `gitdir`
- * naming the worktree's `.git` (relative with `--relative-paths`) and its own `HEAD`.
+ * The worktrees, read off the common git directory, not by a `git worktree list` per refresh: its
+ * `HEAD` for the repository, and per linked one under `worktrees/<id>` a `gitdir` naming the
+ * worktree's `.git` (relative with `--relative-paths`) and its own `HEAD`.
  */
 async function readWorktrees(cwd: string, { gitDir, commonDir }: GitDirs): Promise<WorktreeInfo[]> {
   const linkedRoot = path.join(commonDir, "worktrees");
@@ -648,7 +644,7 @@ async function readWorktrees(cwd: string, { gitDir, commonDir }: GitDirs): Promi
   const worktree = async (worktreePath: string, adminDir: string, repository: boolean): Promise<WorktreeInfo> => {
     const head = await fs.readFile(path.join(adminDir, "HEAD"), "utf8").catch(() => "");
     return {
-      // On-disk spelling, which a project's path has (git's --show-toplevel); as named while it is gone.
+      // On-disk spelling, as a project's path has; as named while it is gone.
       path: await fs.realpath(worktreePath).catch(() => worktreePath),
       branch: headBranch(head),
       isRepository: repository,
@@ -670,22 +666,22 @@ async function readWorktrees(cwd: string, { gitDir, commonDir }: GitDirs): Promi
     await worktree(repositoryPath, commonDir, true),
     ...linked
       .filter((entry): entry is WorktreeInfo => entry !== undefined)
-      // By branch: every worktree TET made is a folder named by its key (project-dirs.ts).
+      // By branch: the folder of a worktree TET made is named by its key (project-dirs.ts).
       .sort((a, b) => (a.branch ?? "").localeCompare(b.branch ?? "") || a.path.localeCompare(b.path)),
   ];
 }
 
 /**
  * `init.defaultBranch`, else "main": GitHub Desktop's default branch where no remote names one. And
- * every `branch.<name>.base` TET recorded (createBranch, worktreeAdd), by branch. One process for
- * both, asked of git, not parsed out of the config file: git owns that format. Off the refresh path — Repository
- * reads this on open, after a `.git/config` change, and after the actions that write a base.
+ * every `branch.<name>.base` TET recorded (createBranch, worktreeAdd), by branch. One process for both,
+ * not parsed out of the config file: git owns that format. Off the refresh path: Repository reads this
+ * on open, after a `.git/config` change, and after the actions that write a base.
  */
 export async function readBranchConfig(cwd: string): Promise<{ defaultBranchName: string; branchBases: Record<string, string> }> {
   const branchBases: Record<string, string> = {};
   let defaultBranchName = "";
-  // Exit 1 where nothing matches, which `run` would turn into an error; the empty stdout is right,
-  // as it is for a broken config. Keys come lowercased but for the branch name.
+  // Exit 1 where nothing matches: the empty stdout is right, as it is for a broken config. Keys
+  // come lowercased but for the branch name.
   const result = await git(cwd, ["config", "--get-regexp", "^(init\\.defaultbranch|branch\\..*\\.base)$"]).catch(() => undefined);
   for (const line of result?.stdout.split("\n") ?? []) {
     // The last one wins, as `--get` has it; a key without a value is an empty one.
@@ -694,7 +690,7 @@ export async function readBranchConfig(cwd: string): Promise<{ defaultBranchName
       defaultBranchName = initial[1]?.trim() ?? "";
       continue;
     }
-    // Greedy, so a branch named "x.base" keeps its dot: the last `.base` is the key's.
+    // Greedy, so a branch named "x.base" keeps its dot.
     const entry = /^branch\.(.+)\.base (.*)$/.exec(line.trim());
     if (entry) {
       branchBases[entry[1]] = entry[2];
@@ -710,18 +706,17 @@ export async function hasChanges(cwd: string): Promise<boolean> {
   return result.code !== 0 || result.stdout.trim() !== "";
 }
 
-/** `remoteNames`: the remotes as last read, which `for-each-ref` can't tell apart from the branch
- *  part of a remote-tracking ref (`readRefs`). */
+/** `remoteNames`: the remotes as last read, since `for-each-ref` can't tell a remote's name from
+ *  the branch part of a remote-tracking ref (`readRefs`). */
 export async function readState(cwd: string, remoteNames: string[] = [], fallbackDefault?: string): Promise<RepositoryState> {
   try {
-    // No `isRepository` check: Repository asks once on open. Status, refs and the stash list are
-    // the three git processes, run at once (readRefs adds one only for a diverged branch or a moved
-    // ref); anything added here has to earn its process too. Operation and worktrees are file reads.
+    // Status, refs and the stash list are the three git processes, run at once (readRefs adds one
+    // only for a diverged branch or a moved ref); anything added here has to earn its process too.
+    // No `isRepository` check: Repository asks once on open.
     const statusOf = readStatus(cwd);
     const refsOf = readRefs(cwd, remoteNames, fallbackDefault);
     const stashesOf = readStashes(cwd);
-    // One resolution of the git directory for both file readers, synchronous and so read only once
-    // the three git processes have started: it never delays one.
+    // Synchronous, so read only once the three git processes have started: it never delays one.
     const gitDirs = resolveGitDirs(cwd);
     const [status, refs, stashes, operation, worktrees] = await Promise.all([
       statusOf,
@@ -739,20 +734,20 @@ export async function readState(cwd: string, remoteNames: string[] = [], fallbac
 const MAX_ERROR_CHARS = 600;
 
 /** One git command for the UI: a non-zero exit carries git's message, a failed start the error's.
- *  Unqueued: a command changing the repository may run a hook, or reach a remote. */
+ *  Unqueued: it may run a hook, or reach a remote. */
 async function run(cwd: string, args: string[], options?: GitOptions): Promise<ActionResult> {
   try {
     const result = await git(cwd, args, { ...options, unqueued: true });
     if (result.code === 0) {
       return { ok: true };
     }
-    // Without the "hint:" lines: terminal advice a notice has no room for.
+    // "hint:" lines are terminal advice a notice has no room for.
     const message = (result.stderr || result.stdout)
       .split("\n")
       .filter((line) => !line.startsWith("hint:"))
       .join("\n")
       .trim();
-    // git lists every file in the way; a long list must not fill the screen.
+    // git lists every file in the way, which must not fill the screen.
     return { ok: false, error: message.length <= MAX_ERROR_CHARS ? message : `${message.slice(0, MAX_ERROR_CHARS).trimEnd()}...` };
   } catch (error) {
     return failure(error);
@@ -761,36 +756,35 @@ async function run(cwd: string, args: string[], options?: GitOptions): Promise<A
 
 /** The env of every command reaching a remote. git must never ask for a password: there is no
  *  terminal, and a waiting command holds the repository's one action slot forever. Credentials come
- *  from the user's credential helper, else a login typed into TET (`NetworkLogin`), which git then
- *  stores in that helper itself; TET writes nothing into it. */
+ *  from the user's credential helper, else a login typed into TET (`NetworkLogin`), which git
+ *  itself then stores in that helper; TET writes nothing into it. */
 const NETWORK_ENV: NodeJS.ProcessEnv = {
   GIT_TERMINAL_PROMPT: "0",
   // Set but empty: unset, git falls back to the terminal.
   GIT_ASKPASS: "",
   SSH_ASKPASS: "",
   // Git Credential Manager ignores GIT_TERMINAL_PROMPT and waits on a window of its own. Told never
-  // to, it gives up at once, git fails for want of a login and TET asks; a login that then works
-  // through askpass it still stores.
+  // to, it gives up at once, git fails for want of a login and TET asks; it still stores a login
+  // that then works through askpass.
   GCM_INTERACTIVE: "never",
-  // A stalled connection is given up: git's http transport aborts below the limit for the time. The
-  // ssh equivalent is in networkEnv.
+  // git's http transport gives up a stalled connection: below the limit for the time. The ssh
+  // equivalent is in networkEnv.
   GIT_HTTP_LOW_SPEED_LIMIT: "1000",
   GIT_HTTP_LOW_SPEED_TIME: "60",
   // AUTH_FAILURES matches git's messages as text into `authRequired`, on which TET asks for a login,
-  // and git translates them (LANG=de_DE: "Authentifizierung fehlgeschlagen").
+  // and git translates them.
   LC_ALL: "C",
 };
 
 /**
- * The messages meaning git stopped for want of credentials. No exit code says so (every fatal clone
- * error is 128), so the message is read, as GitHub Desktop does: `GIT_TERMINAL_PROMPT=0` produces
- * the first, a 401 or 403 the second. Not "repository not found": both hosts answer 404 for a
- * private one *and* for a typo.
+ * The messages meaning git stopped for want of credentials. No exit code says so (every fatal
+ * clone error is 128), so the message is read: `GIT_TERMINAL_PROMPT=0` produces the first, a 401
+ * or 403 the second. Not "repository not found": both hosts answer 404 for a private one *and* for
+ * a typo.
  */
 const AUTH_FAILURES = [/could not read (?:Username|Password)/i, /Authentication failed/i];
 
-/** Drops the track-count and merged caches for a working directory whose project closed, and that git
- *  ran in it; this process outlives it. */
+/** Drops what is kept for a working directory whose project closed; this process outlives it. */
 export function forget(cwd: string): void {
   begun.delete(cwd);
   mergedBranches.delete(cwd);
@@ -800,8 +794,8 @@ export function forget(cwd: string): void {
 /**
  * `NETWORK_ENV` plus an ssh that never asks (`-oBatchMode=yes`, e.g. about an unknown host key) and
  * never hangs: unanswered keepalives end it. Only where the user chose no ssh of their own:
- * `GIT_SSH_COMMAND` outranks `GIT_SSH` and `core.sshCommand`, so setting it blindly breaks a plink or
- * `ssh -i work_key` setup. `core.sshCommand` is read per network command, not cached: the global
+ * `GIT_SSH_COMMAND` outranks `GIT_SSH` and `core.sshCommand`, so setting it blindly breaks a plink
+ * or `ssh -i work_key` setup. `core.sshCommand` is read per network command, not cached: the global
  * config changes unwatched, and a stale "none" would override the user's ssh. `sshCommand` is its
  * value where the caller read it already (`pull`), "" for none.
  */
@@ -832,15 +826,15 @@ interface NetworkOptions {
   login?: NetworkLogin;
   /** For a command nobody waits on (see `git`). */
   timeoutMs?: number;
-  /** `loginEnv`'s environment, built already, in place of `login`: for a caller running more than
-   *  one command with it. */
+  /** `loginEnv`'s environment, built already, in place of `login`: for a caller running several
+   *  commands with it. */
   env?: NodeJS.ProcessEnv;
 }
 
 /**
  * The login goes through askpass, which git asks only when no credential helper answered: the
  * user's own login still comes first. The helpers stay on, so git stores a login that worked in
- * the user's helper and erases one the host refused, as for any login typed at git's prompt.
+ * the user's helper and erases one the host refused.
  */
 async function loginEnv(cwd: string, login?: NetworkLogin, sshCommand?: string): Promise<NodeJS.ProcessEnv> {
   const askpass = login && askpassEnv(await ensureAskpass(login.askpassDir), login);
@@ -856,7 +850,7 @@ async function runNetwork(cwd: string, args: string[], { login, timeoutMs, env }
 }
 
 /** `--prune`, like GitHub Desktop: a branch deleted on the remote leaves the tree. `remote` names
- *  the one whose login is given, else git's default. `timeoutMs` is for a fetch nobody waits on. */
+ *  the one whose login is given, else git's default. */
 export function fetch(cwd: string, remote?: string, login?: NetworkLogin, timeoutMs?: number): Promise<GitCommandResult> {
   const args = remote === undefined ? ["fetch", "--prune"] : ["fetch", "--prune", "--", remote];
   return runNetwork(cwd, args, { login, timeoutMs });
@@ -865,8 +859,8 @@ export function fetch(cwd: string, remote?: string, login?: NetworkLogin, timeou
 /** `git pull`, so the user's configured merge or rebase applies — plus `--ff` where `pull.ff` is
  *  unset, as GitHub Desktop does: without it git refuses to pull into a diverged branch until told
  *  how to reconcile. `core.sshCommand` is read in the same process, for networkEnv. Pulled, the
- *  HEAD of `remote` is asked for again (updateRemoteHead) with the same login: on a host that wants
- *  one, without it it always fails. */
+ *  HEAD of `remote` is asked for again (updateRemoteHead) with the same login, without which it
+ *  fails on a host that wants one. */
 export async function pull(cwd: string, login?: NetworkLogin, remote?: string): Promise<GitCommandResult> {
   // Exit 1 where neither is set; a broken config counts as neither.
   const result = await git(cwd, ["config", "--get-regexp", "^(pull\\.ff|core\\.sshcommand)$"]);
@@ -896,7 +890,7 @@ export async function updateRemoteHead(cwd: string, remote: string, options?: Ne
 }
 
 /**
- * Moves every local branch that is only behind its upstream up to it, after a fetch or pull, as
+ * After a fetch or pull, moves every local branch that is only behind its upstream up to it, as
  * GitHub Desktop does: "Update from" merges the local default branch, which would otherwise lag.
  * `fetch .` refuses anything but a fast-forward. A branch checked out in any worktree is left out,
  * since git refuses the whole fetch for one of them.
@@ -953,24 +947,24 @@ export async function hasCredentialHelper(cwd: string, url: string): Promise<boo
   return helper.code === 0 && helper.stdout.trim() !== "";
 }
 
-/** `git init`, which creates the folder with its parents, like clone. Its first branch is
- *  `init.defaultBranch`'s, else "main" (readBranchConfig), as GitHub Desktop has it: git's own
- *  "master" would not be the default branch TET takes it for. */
+/** `git init`, which creates the folder with its parents. Its first branch is
+ *  `init.defaultBranch`'s, else "main" (readBranchConfig): git's own "master" would not be the
+ *  default branch TET takes it for. */
 export async function init(directory: string): Promise<GitCommandResult> {
   const { defaultBranchName } = await readBranchConfig(os.homedir());
   return run(os.homedir(), ["init", `--initial-branch=${defaultBranchName}`, "--", directory]);
 }
 
-/** A clone with a provider account's token, handed to git as a login. `credential.helper=`
- *  empties the helper list for this command: a stale login on the machine would otherwise answer
- *  first and 403, and the token is the account's to keep, not the helper's. */
+/** A clone with a provider account's token, handed to git as a login. `credential.helper=` empties
+ *  the helper list for this command: a stale login on the machine would otherwise answer first and
+ *  403, and the helper must not keep the account's token. */
 export function cloneWithToken(url: string, directory: string, user: string, token: string, askpassDir: string): Promise<GitCommandResult> {
   return runNetwork(os.homedir(), ["-c", "credential.helper=", "clone", "--", url, directory], {
     login: { username: user, password: token, askpassDir, origin: urlOrigin(url) },
   });
 }
 
-/** Each remote's fetch url, keyed by remote name. */
+/** Each remote's fetch url, by remote name. */
 export async function readRemoteUrls(cwd: string): Promise<Record<string, string>> {
   const urls: Record<string, string> = {};
   const result = await git(cwd, ["remote", "--verbose"]);
@@ -992,10 +986,9 @@ export function setRemoteUrl(cwd: string, remote: string, url: string): Promise<
   return run(cwd, ["remote", "set-url", "--", remote, url]);
 }
 
-/** Creates the branch and switches to it, as GitHub Desktop does: tracking nothing, since git would
- *  track a remote start point and a push would then go to that branch — the first push publishes.
- *  Its start point is recorded as its base, as a worktree's is (worktreeAdd): where its pull or
- *  merge request goes. */
+/** Creates the branch and switches to it, tracking nothing: git would track a remote start point
+ *  and a push would then go to that branch. The first push publishes. Its start point is recorded
+ *  as its base, as a worktree's is (worktreeAdd): where its pull or merge request goes. */
 export async function createBranch(cwd: string, name: string, startPoint: CheckoutTarget): Promise<GitCommandResult> {
   const created = await run(cwd, ["switch", "--create", name, "--no-track", fullRefName(startPoint)]);
   if (created.ok) {
@@ -1004,8 +997,8 @@ export async function createBranch(cwd: string, name: string, startPoint: Checko
   return created;
 }
 
-/** A rename changing only case fails where refs are files on a case-insensitive filesystem: the old
- *  one "already exists". GitHub Desktop then forces it, unless a branch of exactly that name exists. */
+/** A rename changing only case fails where refs are files on a case-insensitive filesystem: the old one
+ *  "already exists". It is then forced, unless a branch of exactly that name exists. */
 export async function renameBranch(cwd: string, from: string, to: string): Promise<GitCommandResult> {
   // `--`: a name starting with "-" is git's to refuse, not an option (`-f` would force the move).
   const moved = await run(cwd, ["branch", "--move", "--", from, to]);
@@ -1022,9 +1015,9 @@ export function deleteBranch(cwd: string, name: string): Promise<GitCommandResul
   return run(cwd, ["branch", "--delete", "--force", name]);
 }
 
-/** A branch already gone from the remote only loses its remote-tracking ref, as in GitHub Desktop.
- *  Gone is `ls-remote --exit-code`'s 2 ("no matching refs"), asked only after the delete failed:
- *  the push's exit code is 1 for any refusal. */
+/** A branch already gone from the remote only loses its remote-tracking ref. Gone is `ls-remote
+ *  --exit-code`'s 2 ("no matching refs"), asked only after the delete failed: the push's exit code
+ *  is 1 for any refusal. */
 export async function deleteRemoteBranch(cwd: string, remote: string, name: string, login?: NetworkLogin): Promise<GitCommandResult> {
   const env = await loginEnv(cwd, login);
   const deleted = await runNetwork(cwd, ["push", remote, "--delete", localBranchRef(name)], { env });
@@ -1039,7 +1032,7 @@ export async function deleteRemoteBranch(cwd: string, remote: string, name: stri
 }
 
 /** `fastForwardOnto`: only a fast-forward, and only while that branch is checked out here — read
- *  now, not off the last refresh, so a switch since cannot take the merge onto another branch. */
+ *  now, so a switch since the last refresh cannot take the merge onto another branch. */
 export async function merge(cwd: string, target: CheckoutTarget, fastForwardOnto?: string): Promise<GitCommandResult> {
   const ref = fullRefName(target);
   if (fastForwardOnto === undefined) {
@@ -1056,8 +1049,8 @@ export async function merge(cwd: string, target: CheckoutTarget, fastForwardOnto
 /** A conflict marker line. `=======` alone is left out: Markdown underlines a heading with it. */
 const CONFLICT_MARKER = "^(<<<<<<<|>>>>>>>) ";
 
-/** The files differing between `base` and HEAD that still hold a conflict marker line, text files
- *  only. Thrown when git fails: its empty output would read as no markers. */
+/** The text files differing between `base` and HEAD that still hold a conflict marker line. Throws
+ *  when git fails: its empty output would read as no markers. */
 export async function conflictMarkers(cwd: string, base: CheckoutTarget): Promise<string[]> {
   const diff = await git(cwd, ["diff", "--name-only", "-z", `${fullRefName(base)}...HEAD`]);
   if (diff.code !== 0) {
@@ -1076,9 +1069,9 @@ export async function conflictMarkers(cwd: string, base: CheckoutTarget): Promis
 }
 
 /** Which of these paths, or of all, hold an unresolved conflict, as GitHub Desktop counts them: a
- *  text file both sides changed while it holds a marker line — deleting it resolves it — and any
- *  other conflict, binary or deleted on one side, always, since TET picks no side. Thrown when git
- *  fails: its empty output would read as none. */
+ *  text file both sides changed while it holds a marker line, and any other conflict, binary or
+ *  deleted on one side, always, since TET picks no side. Throws when git fails: its empty output
+ *  would read as none. */
 export async function unresolvedConflicts(cwd: string, paths?: string[]): Promise<string[]> {
   const unmerged = await gitOnPaths(cwd, ["ls-files", "--unmerged", "-z"], paths);
   if (unmerged.code !== 0) {
@@ -1112,8 +1105,8 @@ export function rebase(cwd: string, target: CheckoutTarget): Promise<GitCommandR
   return run(cwd, ["rebase", fullRefName(target)]);
 }
 
-/** Whether rebasing HEAD onto `ref` rewrites commits its upstream already has, by GitHub Desktop's
- *  measure: the upstream holds commits `ref` lacks. False without an upstream. */
+/** Whether rebasing HEAD onto `target` rewrites commits its upstream already has: the upstream holds
+ *  commits `target` lacks. False without an upstream. */
 export async function rebaseRewritesPushed(cwd: string, target: CheckoutTarget): Promise<boolean> {
   const result = await git(cwd, ["rev-list", "--count", `${fullRefName(target)}..HEAD@{upstream}`]);
   return result.code === 0 && Number(result.stdout.trim()) > 0;
@@ -1152,7 +1145,7 @@ export async function commitAll(cwd: string, message: string): Promise<GitComman
 
 /** The same for these files: `commit -- <paths>` takes their working-tree state regardless of what
  *  is staged, but only for paths git knows, so untracked ones are added first. Not `add --all --
- *  <paths>`: a rename's old path is in neither index nor tree, and `add` refuses it. */
+ *  <paths>`: `add` refuses a rename's old path, which is in neither index nor tree. */
 export async function commitPaths(cwd: string, message: string, paths: string[], untracked: string[]): Promise<GitCommandResult> {
   if (untracked.length > 0) {
     const added = await runOnPaths(cwd, ["add"], untracked);
@@ -1170,15 +1163,15 @@ export async function commitPaths(cwd: string, message: string, paths: string[],
  */
 const LITERAL_PATHSPECS = "--literal-pathspecs";
 
-/** `run` with the paths on stdin, NUL-separated so any name survives: GitHub Desktop's way, for
- *  every command that reads them there. */
+/** `run` with the paths on stdin, NUL-separated so any name survives, for every command that reads
+ *  them there. */
 function runOnPaths(cwd: string, args: string[], paths: string[]): Promise<GitCommandResult> {
   return run(cwd, [LITERAL_PATHSPECS, ...args, "--pathspec-from-file=-", "--pathspec-file-nul"], {
     input: paths.join("\0"),
   });
 }
 
-/** A batch's paths stay under this, well inside the cap with the rest of the command line. */
+/** Well inside the cap with the rest of the command line. */
 const MAX_BATCH_CHARS = 24_000;
 
 /** `git` for a command that cannot read its paths from stdin: once per batch short enough, the
@@ -1193,7 +1186,7 @@ async function gitOnPaths(cwd: string, args: string[], paths?: string[], emptyCo
   const batches: string[][] = [[]];
   let length = 0;
   for (const entry of paths) {
-    // Its separator and the quotes a space brings.
+    // The separator and the quotes a space brings.
     const cost = entry.length + 3;
     if (length + cost > MAX_BATCH_CHARS && batches[batches.length - 1].length > 0) {
       batches.push([]);
@@ -1219,7 +1212,7 @@ async function gitOnPaths(cwd: string, args: string[], paths?: string[], emptyCo
 /** Enough subjects to read the repository's commit style off. */
 const RECENT_SUBJECTS = 20;
 /** The budget for diff plus untracked files in a commit-message question; the tail past it is cut
- *  and marked as cut. */
+ *  and marked so. */
 const MAX_COMMIT_CONTEXT = 128 * 1024;
 /** Enough of an untracked file to see what it is; a new lockfile mustn't eat the budget. */
 const MAX_UNTRACKED_CONTEXT = 16 * 1024;
@@ -1229,10 +1222,10 @@ function capped(text: string, budget: number): string {
 }
 
 /**
- * Everything an agent needs for a commit message up front: recent subjects for the style, and what
- * the commit would take — every change, or only `selection`: faster than the agent running git
- * itself, a round trip each. Without HEAD there are no subjects and the diff is the staged one: a
- * file added before the first commit is neither untracked nor in a diff against HEAD.
+ * Everything an agent needs for a commit message up front, faster than it running git itself:
+ * recent subjects for the style, and what the commit would take, every change or only `selection`.
+ * Without HEAD there are no subjects and the diff is the staged one: a file added before the first
+ * commit is neither untracked nor in a diff against HEAD.
  */
 export async function readCommitContext(cwd: string, selection?: string[]): Promise<string> {
   const [subjects, againstHead, untracked] = await Promise.all([
@@ -1257,9 +1250,8 @@ export async function readCommitContext(cwd: string, selection?: string[]): Prom
       sections.push(`=== untracked: ${relative} ===\n[not read: the files above filled the budget]`);
       continue;
     }
-    // A buffer, so a NUL byte marks a binary, which is only named: as text it is noise the agent
-    // pays for. Inside only, as the editor reads: a link an agent left would hand the asked agent
-    // any file of this machine.
+    // A buffer, so a NUL byte marks a binary, which is only named. Inside only: a link an agent
+    // left would hand the asked agent any file of this machine.
     const content = await readInside(cwd, path.join(cwd, relative)).catch(() => undefined);
     if (!content) {
       sections.push(`=== untracked: ${relative} ===\n[could not be read]`);
@@ -1277,10 +1269,9 @@ export async function readCommitContext(cwd: string, selection?: string[]): Prom
 }
 
 /**
- * Everything an agent needs for a pull or merge request's text up front, as `readCommitContext` for a
- * commit: the subjects and bodies of the local branch `branch`'s commits since `base` (a remote
- * branch, "origin/main") and their diff, from where the branch left it, checked out or not. Committed
- * alone: the request takes no local change.
+ * Everything an agent needs for a pull or merge request's text up front: the subjects and bodies of
+ * the local branch `branch`'s commits since `base` (a remote branch, "origin/main") and their diff,
+ * from where the branch left it, checked out or not. No local change: the request takes none.
  */
 export async function readRangeContext(cwd: string, base: string, branch: string): Promise<string> {
   const range = `${base}...${localBranchRef(branch)}`;
@@ -1299,14 +1290,14 @@ export async function readRangeContext(cwd: string, base: string, branch: string
   return sections.join("\n\n");
 }
 
-/** `--include-untracked`, so "stash all changes" covers the files the list shows. All only, as in
- *  GitHub Desktop: `stash push -- <paths>` mishandles a staged rename. */
+/** `--include-untracked`, as the list shows those files too. All only: `stash push -- <paths>`
+ *  mishandles a staged rename. */
 export function stashPush(cwd: string, message: string): Promise<GitCommandResult> {
   return run(cwd, ["stash", "push", "--include-untracked", ...(message ? ["--message", message] : [])]);
 }
 
-/** A stash command on the entry with this commit, its ref looked up now, as GitHub Desktop does: a
- *  stash made in a terminal since the last refresh renumbers the refs the list shows. */
+/** A stash command on the entry with this commit, its ref looked up now: a stash made in a terminal
+ *  since the last refresh renumbers the refs the list shows. */
 export async function stash(cwd: string, command: StashCommand, sha: string): Promise<GitCommandResult> {
   const found = (await readStashes(cwd)).find((entry) => entry.sha === sha);
   return found ? run(cwd, ["stash", command, found.ref]) : { ok: false, error: "The stash no longer exists" };
@@ -1323,20 +1314,19 @@ export async function checkout(cwd: string, target: CheckoutTarget, localBranche
     return tracked;
   }
   // The local branch may have appeared since the last refresh. Any other failure is the switch's
-  // own — local changes in the way — and said as git said it.
+  // own (local changes in the way).
   const local = await git(cwd, ["show-ref", "--verify", "--quiet", localBranchRef(target.name)]);
   return local.code === 0 ? run(cwd, ["switch", target.name]) : tracked;
 }
 
 /**
  * A worktree always with a new branch of its own at `base`, the default branch: TET couples the
- * two, so deleting one does the other, and the worktree is named by its branch. `--no-track`, as
- * `createBranch`: the first push publishes it. `--relative-paths` links the two `.git`s relatively,
- * so the link holds in an sbx sandbox, where the paths differ from the host's on Windows. It sets
+ * two. `--no-track`, as `createBranch`. `--relative-paths` links the two `.git`s relatively, so
+ * the link holds in an sbx sandbox, where the paths differ from the host's on Windows. It sets
  * `extensions.relativeWorktrees` in the repository's config.
  *
- * git keeps no branch's origin, so the base is recorded as `branch.<name>.base`:
- * `branch -m` carries the key along and `branch -D` drops it. A failed write loses only that.
+ * git keeps no branch's origin, so the base is recorded as `branch.<name>.base`: `branch -m`
+ * carries the key along and `branch -D` drops it. A failed write loses only that.
  */
 export async function worktreeAdd(cwd: string, target: string, branch: string, base: CheckoutTarget): Promise<GitCommandResult> {
   const added = await run(cwd, ["worktree", "add", "--relative-paths", "--no-track", "-b", branch, "--", target, fullRefName(base)]);
@@ -1357,7 +1347,7 @@ export function worktreePrune(cwd: string): Promise<GitCommandResult> {
 }
 
 async function readStashes(cwd: string): Promise<StashEntry[]> {
-  // %gd is the ref the stash commands take ("stash@{0}"), %H the stash's commit, %gs the message.
+  // %gd is the ref the stash commands take ("stash@{0}"), %gs the message.
   const result = await git(cwd, ["stash", "list", "--format=%gd%x00%H%x00%gs"]);
   if (result.code !== 0) {
     return [];
@@ -1373,9 +1363,9 @@ async function readStashes(cwd: string): Promise<StashEntry[]> {
 
 /**
  * Which of these paths HEAD has, for a discard: a conflict may be one side's addition, and a file
- * untracked by `git rm --cached` has HEAD's version to restore — the status tells neither. At
- * discard time only, never on the refresh path. All of HEAD read once and matched here, as GitHub
- * Desktop reads the index: `ls-tree` takes no paths on stdin, and they may be thousands.
+ * untracked by `git rm --cached` has HEAD's version to restore; the status tells neither. Never on
+ * the refresh path. All of HEAD is read and matched here: `ls-tree` takes no paths on stdin, and
+ * they may be thousands.
  */
 export async function readHeadPaths(cwd: string, paths: string[]): Promise<string[]> {
   const listed = await git(cwd, ["ls-tree", "-r", "-z", "--name-only", "HEAD"]);
@@ -1393,15 +1383,15 @@ export async function readHeadPaths(cwd: string, paths: string[]): Promise<strin
 }
 
 export interface DiscardTargets {
-  /** Paths in HEAD — index and worktree are restored from it, a conflict's stages included. */
+  /** Paths in HEAD: index and worktree are restored from it, a conflict's stages included. */
   restore: string[];
   /** Paths not in HEAD, already trashed; this drops a staged addition's index entry, or a conflict's
    *  stages — `restore` refuses an unmerged path HEAD lacks. */
   drop: string[];
 }
 
-/** Throws away local changes. The caller trashes files HEAD lacks first (GitHub Desktop's rule) and
- *  hands over sorted targets. */
+/** Throws away local changes. The caller trashes files HEAD lacks first and hands over sorted
+ *  targets. */
 export async function discard(cwd: string, targets: DiscardTargets): Promise<GitCommandResult> {
   if (targets.drop.length > 0) {
     // --ignore-unmatch: a never-staged path has no index entry, which is fine.
@@ -1422,9 +1412,8 @@ function escapeIgnorePattern(pattern: string): string {
 }
 
 /** Adds the file, or its extension, to .gitignore unless the rule is already there. Written in
- *  place: a temp file beside it would show up in the changes list this was started from. Inside
- *  only, as the editor writes: the rule is a file's name, and a link in `.gitignore`'s place would
- *  take it as a line of any file of this machine. */
+ *  place: a temp file beside it would show up in the changes list. Inside only: through a link in
+ *  `.gitignore`'s place the rule, a file's name, would become a line of any file of this machine. */
 export async function ignorePath(cwd: string, filePath: string, scope: "file" | "extension"): Promise<GitCommandResult> {
   const extension = path.extname(filePath);
   if (scope === "extension" && !extension) {
@@ -1459,7 +1448,7 @@ export async function ignorePath(cwd: string, filePath: string, scope: "file" | 
 }
 
 interface BlobOptions {
-  /** A rename's source path — the one the earlier revision has. */
+  /** A rename's source path, the one the earlier revision has. */
   origPath?: string;
   /** Past this the blob counts as binary: the editor's own cap, since both sides share the editor. */
   maxBytes: number;
@@ -1470,15 +1459,14 @@ interface BlobOptions {
  * unborn branch) is `missing`, not an error: it diffs as all new.
  *
  * `cat-file --filters`, not `show`: it applies the smudge filters and eol conversion of
- * `.gitattributes` and `core.autocrlf`, so the text reads like the working tree. `show` returns the
- * stored blob, which under an LFS or `ident` filter is not the file.
+ * `.gitattributes` and `core.autocrlf`, so the text reads like the working tree. `show` returns
+ * the stored blob, which under an LFS or `ident` filter is not the file.
  */
 export async function readBlobAt(cwd: string, revision: string, filePath: string, options: BlobOptions): Promise<HeadBlob> {
-  // A rename is one entry over two paths, and only the old one is in the earlier revision.
   const at = (options.origPath ?? filePath).replace(/\\/g, "/");
   const read = await git(cwd, ["cat-file", "--filters", `${revision}:${at}`], {
     encoding: "buffer",
-    // One byte over the cap: git is killed and the result `overflowed`, which tells a blob too large
+    // One byte over the cap, git is killed and the result `overflowed`, which tells a blob too large
     // from one the revision lacks.
     maxBuffer: options.maxBytes + 1,
     // `--filters` runs the repository's smudge filter, and an LFS one fetches: never ask for
@@ -1486,7 +1474,7 @@ export async function readBlobAt(cwd: string, revision: string, filePath: string
     env: NETWORK_ENV,
     unqueued: true,
   }).catch(() => undefined);
-  // Too large, an image, or a NUL byte: no text side, and the editor tab says so.
+  // Too large, an image, or a NUL byte: no text side.
   if (read?.overflowed) {
     return { content: "", binary: true, missing: false };
   }
@@ -1513,10 +1501,10 @@ const LOG_FIELD = "\x1f";
 
 /**
  * The commits reachable from `revisions` (full ref names, or HEAD), newest first in topological
- * order — a child before its parents, which the lane layout relies on. `--decorate=full` so a local
- * branch and a remote's are told apart by their prefix, not guessed from a slash. A `search` keeps
- * only the commits it finds. `skip` leaves out that many of the newest, so a page follows the one
- * before it (applied after the search's filtering).
+ * order: a child before its parents, which the lane layout relies on. `--decorate=full` so a local
+ * branch and a remote's are told apart by their prefix. A `search` keeps only the commits it
+ * finds. `skip` leaves out that many of the newest, applied after the search's filtering, so a
+ * page follows the one before it.
  */
 export async function readLog(cwd: string, limit: number, revisions: string[], search?: CommitSearch, skip = 0): Promise<GraphCommit[]> {
   const result = await git(cwd, [
@@ -1560,10 +1548,8 @@ export async function readLog(cwd: string, limit: number, revisions: string[], s
 }
 
 /**
- * `log`'s options for a search: the text as a fixed string, case ignored. A path is any containing
- * the text — a pathspec without `glob` magic lets `*` match across `/` — its own wildcards each put
- * in a class of their own: Git for Windows reads a backslash as a separator, not an escape. The text
- * is always part of an `--option=` or after `--`, never taken for an option itself.
+ * `log`'s options for a search: the text as a fixed string, case ignored. The text is always part
+ * of an `--option=` or after `--`, never taken for an option itself.
  */
 function searchArgs({ text, field }: CommitSearch): string[] {
   switch (field) {
@@ -1576,7 +1562,9 @@ function searchArgs({ text, field }: CommitSearch): string[] {
   }
 }
 
-/** A path search's pathspec: the text anywhere in the path, ignoring case, its glob characters literal. */
+/** A path search's pathspec: the text anywhere in the path, ignoring case; without `glob` magic `*`
+ *  matches across `/`. Its own wildcards are each put in a class of their own: Git for Windows reads a
+ *  backslash as a separator, not an escape. */
 function searchPathspec(text: string): string {
   return `:(icase)*${text.replace(/[*?[]/g, "[$&]")}*`;
 }
@@ -1607,8 +1595,8 @@ function readDecoration(commit: GraphCommit, decoration: string): void {
 }
 
 /**
- * The files a commit changed against its first parent, renames detected; a root commit against
- * nothing (`--root`). A merge's files are what it brought in over its first parent, as in VS Code.
+ * The files a commit changed against its first parent, also for a merge, renames detected; a root
+ * commit against nothing (`--root`).
  */
 export async function readCommitFiles(cwd: string, sha: string, parent: string | undefined): Promise<FileChange[]> {
   const result = await git(cwd, [
@@ -1642,7 +1630,7 @@ export async function readCommitFiles(cwd: string, sha: string, parent: string |
 
 /** Every path the exclude chain hides, repository-relative with forward slashes; `--directory`
  *  collapses an ignored directory to one entry with a trailing `/`, so the walk can skip it. Throws
- *  on a failed read rather than answer "nothing ignored": the answer is cached (ignored.ts). */
+ *  on a failed read rather than answer "nothing ignored", as the answer is cached (ignored.ts). */
 export async function listIgnored(cwd: string): Promise<string[]> {
   const result = await git(cwd, ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"]);
   if (result.code !== 0) {

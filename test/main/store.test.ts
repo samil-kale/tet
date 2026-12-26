@@ -128,7 +128,7 @@ describe("the archived sessions", () => {
     assert.deepEqual([...archivedIds(root, repository)], ["s3", "s2", "s1"]);
     setArchivedOrder(root, repository, ["s1", "s3", "s2"]);
     assert.deepEqual([...archivedIds(root, repository)], ["s1", "s3", "s2"]);
-    // s2 released since, s9 never archived: both dropped rather than resurrected.
+    // s2 released since, s9 never archived: both dropped.
     setArchived(root, repository, "s2", false);
     setArchivedOrder(root, repository, ["s2", "s1", "s9", "s3"]);
     assert.deepEqual([...archivedIds(root, repository)], ["s1", "s3"]);
@@ -274,7 +274,7 @@ describe("the session linked to an issue", () => {
     fs.mkdirSync(path.dirname(sessionLinksFile(root, "p", "issue")), { recursive: true });
     fs.writeFileSync(sessionLinksFile(root, "p", "issue"), "{ nope");
     assert.equal(sessionOf(root, 3), undefined);
-    // What was read stands until the project's folder goes: only TET writes the file.
+    // What was read stands until the project's folder goes, as only TET writes the file.
     dropCachedLinks(root, "p");
     fs.writeFileSync(
       sessionLinksFile(root, "p", "issue"),
@@ -302,7 +302,7 @@ describe("the session linked to an issue", () => {
 describe("the environment variables kept in TET", () => {
   const tempRoot = (): string => tempDir("tet-environment-");
   const row = (name: string, value: string): { name: string; value: string } => ({ name, value });
-  /** The checkbox unticked: what these rows are about is not how their values lie. */
+  /** Values in the clear: these tests are not about how they are kept. */
   const clearStore = (root: string): EnvStore =>
     new EnvStore(
       root,
@@ -313,9 +313,9 @@ describe("the environment variables kept in TET", () => {
   const fileOf = (root: string): string => fs.readFileSync(path.join(root, "environment.json"), "utf8");
   /** The file's variables of the start profile. */
   const rowsOf = (root: string): unknown => (JSON.parse(fileOf(root)) as { variables: unknown }[])[0].variables;
-  /** The start profile as the Settings' tab saves it. */
+  /** As the Settings' tab saves it. */
   const standard = (variables: EnvEdit[]): EnvProfileEdit => ({ id: START_PROFILE, name: "Standard", isDefault: true, variables });
-  /** Saves `store` with a second profile, and answers its id. */
+  /** Answers the second profile's id. */
   const addWork = async (store: EnvStore, variables: EnvEdit[] = []): Promise<string> => {
     const kept = store.profile(START_PROFILE).variables.map(({ name }) => ({ name, from: name }));
     await store.edit([standard(kept), { name: "Work", isDefault: false, variables }], false);
@@ -331,7 +331,8 @@ describe("the environment variables kept in TET", () => {
       { name: "GITLAB_TOKEN", overridesMachine: false },
       { name: "STRIPE_KEY", overridesMachine: false },
     ]);
-    // Its own name: the first one in process.env may be one a TET this runs in kept (KEPT_ENV_NAME).
+    // A name of its own: the first one in process.env may be one a TET this runs in kept
+    // (KEPT_ENV_NAME).
     await withEnvAsync({ TET_TEST_MACHINE: "machine" }, async () => {
       await store.set(START_PROFILE, [row("TET_TEST_MACHINE", "x")]);
       const machines = store.profile().variables.find((variable) => variable.name === "TET_TEST_MACHINE");

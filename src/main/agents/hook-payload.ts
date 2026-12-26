@@ -1,8 +1,8 @@
 import { nonEmptyString } from "./transcript";
 
 /**
- * The session a hook payload names. Claude Code and Codex put `session_id` — their transcript's
- * id — into every hook's stdin; pi's extension sends the same field. Undefined for non-JSON or no
+ * The session a hook payload names. Claude Code and Codex put `session_id`, their transcript's id,
+ * into every hook's stdin; pi's extension sends the same field. Undefined for non-JSON or no
  * session.
  */
 export function hookSessionId(payload: string): string | undefined {
@@ -15,10 +15,10 @@ export function hookSessionId(payload: string): string | undefined {
 
 /**
  * The tool call a hook payload is about (AgentTurns.toolCallOf): who made it (`agent_id`, present
- * only on a subagent's), the tool, and what it works on — a command or a file. The same call reads
- * alike in the hook that asks about it and the one that follows its run: Claude Code's
- * `tool_input` is the same there, Codex's differs (a description beside the command), so only the
- * command and the file are taken. Undefined for non-JSON or no tool.
+ * only on a subagent's), the tool, and what it works on, a command or a file. Only those are
+ * taken, so the same call reads alike in the hook that asks about it and the one that follows its
+ * run: Codex's `tool_input` differs between them (a description beside the command). Undefined for
+ * non-JSON or no tool.
  */
 export function hookToolCall(payload: string): string | undefined {
   try {

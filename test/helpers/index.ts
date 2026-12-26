@@ -23,9 +23,9 @@ import { HOST_SIDE } from "../../src/shared/ctl-side";
 import type { GitLogin } from "../../src/shared/types/git";
 
 /**
- * Stands in for the OS's encryption (electron-stub.js's `safeStorage`): "sealed:" is the cipher,
- * and anything else was sealed under another keychain, which decrypting throws on as the real
- * thing does. `available` false is a machine with no keyring.
+ * Stands in for the OS's encryption (electron-stub.js's `safeStorage`): "sealed:" is the cipher;
+ * anything else was sealed under another keychain, which decrypting throws on as the real thing
+ * does. `available` false is a machine with no keyring.
  */
 export function fakeSafeStorage(available = true): void {
   Object.assign(safeStorage, {
@@ -41,7 +41,7 @@ export function fakeSafeStorage(available = true): void {
   });
 }
 
-/** Stands in for the renderer's `localStorage`, answering the map it keeps its items in. */
+/** Answers the map it keeps its items in. */
 export function fakeLocalStorage(): Map<string, string> {
   const storage = new Map<string, string>();
   setGlobal("localStorage", {
@@ -51,7 +51,6 @@ export function fakeLocalStorage(): Map<string, string> {
   return storage;
 }
 
-/** Stands in for the renderer's `window`, which its code reads off the global object. */
 export function fakeWindow(fake: object): void {
   setGlobal("window", fake);
 }
@@ -62,7 +61,7 @@ function setGlobal(name: string, value: unknown): void {
 
 /**
  * Puts the globals `names` (`fakeLocalStorage`, `fakeWindow`) back to what they are now after each
- * test of the describe, or of the file, it is called in: gone where there was none.
+ * test of the describe or file it is called in: gone where there was none.
  */
 export function keepGlobals(...names: string[]): void {
   const before = names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
@@ -77,7 +76,6 @@ export function keepGlobals(...names: string[]): void {
   });
 }
 
-/** Whether a process is still there. */
 export function processAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
@@ -91,8 +89,8 @@ const tempDirs: string[] = [];
 
 /**
  * A new folder in the OS's temp folder, named after `prefix` and removed once the test file is
- * done: a test run must leave nothing behind there. Each test file runs in a process of its own,
- * so this root hook runs once per file, after all its tests.
+ * done. Each test file runs in a process of its own, so this root hook runs once per file, after
+ * all its tests.
  */
 export function tempDir(prefix: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -128,13 +126,13 @@ export function fakeCommand(dir: string, name: string, script: string): void {
 const inProcess = new Map<string, string>();
 
 /**
- * `fakeCommand` without its processes, for a stand-in run many times: the script runs in this process
- * where TET spawns the command, with a `process` of its own. It must run through without waiting; the
- * command's arguments reach it unescaped, which util.test.ts covers over real processes.
+ * `fakeCommand` without its processes, for a stand-in run many times: the script runs in this
+ * process where TET spawns the command, with a `process` of its own. It must run through without
+ * waiting; the arguments reach it unescaped, which util.test.ts covers over real processes.
  */
 export function fakeCommandInProcess(dir: string, name: string, script: string): void {
   const file = path.join(dir, PLATFORM.executableByExtension ? `${name}.exe` : name);
-  // What the command is looked up by; never run.
+  // Only looked up; never run.
   fs.writeFileSync(file, "", { mode: 0o755 });
   if (inProcess.size === 0) {
     const real = childProcess.spawn;
@@ -184,7 +182,7 @@ function runInProcess(script: string, file: string, args: string[], options: Spa
   return child as unknown as ChildProcess;
 }
 
-/** Sets `vars` in the environment (undefined: unset), and answers what puts them back. */
+/** Undefined: unset. Answers what puts them back. */
 function setEnv(vars: Record<string, string | undefined>): () => void {
   const before = Object.keys(vars).map((name) => [name, process.env[name]] as const);
   const apply = (name: string, value: string | undefined): void => {
@@ -204,8 +202,8 @@ function setEnv(vars: Record<string, string | undefined>): () => void {
   };
 }
 
-/** Runs `action` with `vars` set in the environment (undefined: unset), and puts back each one's
- *  value as it was, whatever `action` did to it meanwhile and however it ended. */
+/** Runs `action` with `vars` set in the environment (undefined: unset), and puts each one's value
+ *  back, whatever `action` did to it and however it ended. */
 export function withEnv<T>(vars: Record<string, string | undefined>, action: () => T): T {
   const restore = setEnv(vars);
   try {
@@ -215,7 +213,7 @@ export function withEnv<T>(vars: Record<string, string | undefined>, action: () 
   }
 }
 
-/** `withEnv` for an action that waits: the values stay until its promise settles. */
+/** `withEnv` until the action's promise settles. */
 export async function withEnvAsync<T>(vars: Record<string, string | undefined>, action: () => Promise<T>): Promise<T> {
   const restore = setEnv(vars);
   try {
@@ -227,7 +225,7 @@ export async function withEnvAsync<T>(vars: Record<string, string | undefined>, 
 
 /**
  * Puts the environment variables `names` back to their value now after each test of the describe
- * it is called in, for tests that set them as part of their setup.
+ * it is called in.
  */
 export function keepEnv(...names: string[]): void {
   const before = Object.fromEntries(names.map((name) => [name, process.env[name]]));
@@ -255,7 +253,7 @@ export const ROOT = (() => {
   return dir;
 })();
 
-/** The built CLI — the tests run what ships, not the source. */
+/** The built CLI: the tests run what ships, not the source. */
 export const CLI = path.join(ROOT, "dist", "tet-ctl.js");
 
 export interface Run {
@@ -267,15 +265,15 @@ export interface Run {
 }
 
 /**
- * Runs the built CLI with the channel in its environment, as a TET terminal would. Async because
- * in ctl.test.ts the server runs on this event loop, which a `spawnSync` would block.
+ * Runs the built CLI with the channel in its environment, as a TET terminal would. Async: in
+ * ctl.test.ts the server runs on this event loop.
  */
 export function tetCtl(args: string[], env: Record<string, string | undefined>, input = ""): Promise<Run> {
   return new Promise((resolve) => {
     // Never the host a sandboxed shell dials (TET_CONTROL_HOST): the CLI would reach the TET it
     // runs in, not the test's. A test asking for one passes it.
     const child = spawn(process.execPath, [CLI, ...args], { env: { ...process.env, [CONTROL_ENV.host]: undefined, ...env } });
-    // Always closed: a hook reads its payload here, and would wait forever on an open stdin.
+    // A hook reads its payload here, and would wait forever on an open stdin.
     child.stdin.end(input);
     let stdout = "";
     let stderr = "";
@@ -294,8 +292,9 @@ export function tetCtl(args: string[], env: Record<string, string | undefined>, 
 }
 
 /**
- * `tetCtl` in a worker thread instead of a process, for the hundreds of runs of ctl.test.ts: the same
- * built CLI with arguments, environment, output and exit code of its own, at a fraction of the start.
+ * `tetCtl` in a worker thread instead of a process, for the hundreds of runs of ctl.test.ts: the
+ * same built CLI with arguments, environment, output and exit code of its own, but a much faster
+ * start.
  */
 export async function tetCtlInWorker(args: string[], env: Record<string, string | undefined>, input = ""): Promise<Run> {
   const own = Object.entries({ ...process.env, [CONTROL_ENV.host]: undefined, ...env }).filter(([, value]) => value !== undefined);
@@ -321,7 +320,7 @@ export async function tetCtlInWorker(args: string[], env: Record<string, string 
   return { status, stdout, stderr, result };
 }
 
-/** Runs `run` on every item, a few at a time: for commands that do not depend on each other's order. */
+/** A few at a time: for commands that do not depend on each other's order. */
 export async function inParallel<T>(items: readonly T[], run: (item: T) => Promise<void>): Promise<void> {
   const left = [...items];
   const worker = async (): Promise<void> => {
@@ -332,7 +331,6 @@ export async function inParallel<T>(items: readonly T[], run: (item: T) => Promi
   await Promise.all(Array.from({ length: 4 }, worker));
 }
 
-/** A promise and what settles it. */
 export function deferred(): { promise: Promise<void>; resolve: () => void } {
   let resolve = (): void => undefined;
   const promise = new Promise<void>((settle) => {
@@ -362,17 +360,17 @@ export async function eventually(what: string | (() => string), check: () => boo
 
 /**
  * The real app on a profile of its own (`--user-data-dir`) with a token handed in, driven through
- * tet-ctl alone (app.test.ts, agents.test.ts).
+ * tet-ctl alone.
  */
 export interface TestApp {
-  /** The electron started here — not the instance a `app-restart` leaves. */
+  /** The electron started here, not the instance an `app-restart` leaves. */
   child: ChildProcess;
-  /** Everything that electron wrote to stderr so far. */
+  /** So far. */
   stderr(): string;
   ctl(...args: string[]): Promise<Run>;
   /** The environment a tab of `projectId` is started with: its ids and the token made for them. */
   asTab(projectId: string, tabId: string): Record<string, string | undefined>;
-  /** The tab's latest output, read as that tab: `tabs-output` answers only within its project. */
+  /** Read as that tab: `tabs-output` answers only within its project. */
   output(projectId: string, tabId: string): Promise<string>;
   /** The pid of the instance answering right now, if any. */
   alive(): Promise<number | undefined>;
@@ -381,8 +379,8 @@ export interface TestApp {
 /** Hidden when run locally, so no window takes the screen; CI runs it shown. */
 export const WINDOW_ARGS: string[] = process.env.CI ? [] : ["--hide-window"];
 
-/** A `tetCtl` environment reaching the TET on `port` as the run itself: it speaks for no tab, since
- *  the run's token takes no caller ids, and a run from a TET tab inherits some. */
+/** A `tetCtl` environment reaching the TET on `port` as the run itself: it names no tab, since the
+ *  run's token takes no caller ids, and a run from a TET tab inherits some. */
 export function runEnv(port: number, token: string): Record<string, string | undefined> {
   return {
     [CONTROL_ENV.port]: String(port),
@@ -402,7 +400,7 @@ export async function startApp(userData: string, token: string, startupMs: numbe
   }
   args.push(...WINDOW_ARGS);
   const electronPath: string = createRequire(__filename)("electron") as string;
-  // Not a Claude Code session's own variables, when the tests run inside one (an agent tab): an
+  // Without a Claude Code session's own variables, when the tests run inside one (an agent tab): an
   // interactive `claude` started with them answers but writes no transcript.
   const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^CLAUDE(CODE$|_CODE_|_PID$|_EFFORT$)/.test(key)));
   const child = spawn(electronPath, args, {
@@ -451,9 +449,9 @@ export async function startApp(userData: string, token: string, startupMs: numbe
 /**
  * Ends the app started by `startApp`, `pid` the instance answering, and removes `dirs`. A pty's
  * conhost can hold a file a moment longer than the app; in the temp dir that's fine. Then an
- * unhandled exception fails the run even when every assertion passed — otherwise it shows only as
- * what it broke (e.g. a timeout behind Electron's frozen dialog). Covers the spawned instance only;
- * the one `app-restart` leaves is not on this pipe.
+ * unhandled exception fails the run even when every assertion passed; otherwise it shows only as
+ * what it broke. Covers the spawned instance only; the one `app-restart` leaves is not on this
+ * pipe.
  */
 export async function stopApp(app: TestApp | undefined, pid: number | undefined, dirs: string[]): Promise<void> {
   if (pid !== undefined) {
@@ -470,7 +468,7 @@ export async function stopApp(app: TestApp | undefined, pid: number | undefined,
   }
 }
 
-/** Ends the app; on win32 always by force, as the signal is not a thing there. */
+/** On win32 always by force, as the signal does not exist there. */
 export function killApp(target: number, signal: "SIGTERM" | "SIGKILL" = "SIGTERM"): void {
   if (PLATFORM.killsWithTaskkill) {
     // The whole tree: a shell tab is a process of its own under the app.
@@ -484,8 +482,9 @@ export function killApp(target: number, signal: "SIGTERM" | "SIGKILL" = "SIGTERM
   }
 }
 
-/** The global config of the tests: no hook samples copied into each new repository, no maintenance
- *  started after a commit, and no waiting for the disk. None of it changes what git answers. */
+/** The global config of the tests, for speed: no hook samples copied into each new repository, no
+ *  maintenance started after a commit, and no waiting for the disk. None of it changes what git
+ *  answers. */
 const GIT_CONFIG = "[init]\n\ttemplateDir =\n[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n[core]\n\tfsync = none\n";
 
 /**
@@ -505,14 +504,14 @@ export function isolateGitConfig(name: string): void {
   fs.writeFileSync(identity.GIT_CONFIG_GLOBAL, GIT_CONFIG);
 }
 
-/** Runs git in `cwd`, failing the test on a non-zero exit; answers stdout, trimmed. */
+/** Fails the test on a non-zero exit; answers stdout, trimmed. */
 export function git(cwd: string, ...args: string[]): string {
   const result = spawnSync("git", args, { cwd, encoding: "utf8" });
   assert.equal(result.status, 0, `git ${args.join(" ")}: ${result.stderr}`);
   return result.stdout.trim();
 }
 
-/** Writes `files` (name to content) into `dir` and commits them with what is already staged. */
+/** `files` is name to content; commits what is already staged too. */
 export function commitFiles(dir: string, message: string, files: Record<string, string>): void {
   for (const [name, content] of Object.entries(files)) {
     fs.writeFileSync(path.join(dir, name), content);
@@ -524,7 +523,7 @@ export function commitFiles(dir: string, message: string, files: Record<string, 
 const templates = new Map<string, string>();
 
 /** A temporary folder named after `prefix`, holding what `build` makes: made once per `key` and
- *  copied from then on, since a copy costs far less than the git processes it stands for. */
+ *  copied from then on, which costs far less than the git processes. */
 export function copyOf(key: string, prefix: string, build: (dir: string) => void): string {
   let template = templates.get(key);
   if (template === undefined) {
@@ -537,8 +536,8 @@ export function copyOf(key: string, prefix: string, build: (dir: string) => void
   return dir;
 }
 
-/** A repository on main with one commit, "base", of `files` (name to content), in a temporary
- *  folder named after `prefix`. */
+/** On main with one commit, "base", of `files` (name to content), in a temporary folder named after
+ *  `prefix`. */
 export function initRepository(prefix: string, files?: Record<string, string>): string {
   const build = (dir: string): void => {
     git(dir, "init", "-q", "--initial-branch=main");
@@ -552,7 +551,7 @@ export function initRepository(prefix: string, files?: Record<string, string>): 
   return dir;
 }
 
-/** A bare repository on main, for a test that needs something to push to. */
+/** On main, for a test that needs something to push to. */
 export function initBare(prefix: string): string {
   return copyOf("bare", prefix, (dir) => git(dir, "init", "-q", "--bare", "--initial-branch=main"));
 }
@@ -634,12 +633,13 @@ export interface FakeUtility {
   exit: (code: number) => void;
 }
 
-/** Every utility process the fake forked, oldest first. */
+/** Oldest first. */
 export const forkedUtilities: FakeUtility[] = [];
 
 /**
  * The electron stub's `utilityProcess` serving each module in this process, as its host would, and
- * `modules` beside them (a test's own module for a bundle, an emitting one made fresh per fork).
+ * `modules` beside them (a test's own module for a bundle; an emitting one is made fresh per
+ * fork).
  */
 export function forkUtilitiesInProcess(modules: Record<string, object | EmittingModule> = {}): void {
   Object.assign(utilityProcess, {

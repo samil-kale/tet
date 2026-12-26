@@ -34,24 +34,21 @@ import { readChanged, tetJsonProblem } from "./store/tet-json";
 import { logError } from "./util/error-log";
 import { directoryMissing } from "./util/watch-dir";
 
-/** What opening and closing projects and their worktrees takes — the same singletons ipc/ holds. */
+/** What opening and closing projects and their worktrees takes, the same singletons ipc/ holds. */
 export interface ProjectDeps {
   store: ProjectStore;
   repositories: RepositoryManager;
-  /** What closing a repository or worktree takes of them. */
   tabManagers: Pick<SessionManagerRegistry, "close" | "forProject">;
   records: Pick<ControlRecords, "forget">;
   sbxLocal: SbxLocalStore;
-  /** The contacts, which a removed project is taken off. */
+  /** A removed project is taken off its contacts. */
   contacts: Pick<Contacts, "forgetProject">;
-  /** The environment profiles, one of which a project runs in (`Project.envProfile`). */
   environment: Pick<EnvStore, "profile" | "profiles" | "values">;
-  /** Starts the git and terminals of the repository or a worktree; its project is the store's. With
-   *  `first`, they read once that one's have. */
+  /** Starts the git and terminals of the repository or a worktree. With `first`, they read once
+   *  that one's have. */
   openProjectRef: (ref: ProjectRef, first?: ProjectRef) => void;
-  /** TET's data folder (data-root.ts), holding each project's (project-dirs.ts). */
+  /** TET's data folder (data-root.ts). */
   dataRoot: string;
-  /** Tells the window, as the control channel does. */
   projectsChanged: (change: ProjectsChange) => void;
   /** Tells the window what a project's tet.json says now. */
   commandsChanged: (projectId: string, commands: ProjectCommand[]) => void;
@@ -60,19 +57,18 @@ export interface ProjectDeps {
 }
 
 /**
- * One change to the projects at a time — an add, a removal, a new worktree: two adds of one folder
- * would each mint an id, and an add meeting a removal of the same folder would have its id unset and
- * its folder deleted underneath it.
+ * One change to the projects at a time: two adds of one folder would each mint an id, and an add
+ * meeting a removal of the same folder would have its id unset and its folder deleted underneath
+ * it.
  */
 const changes = new Map<string, Promise<unknown>>();
-/** The one key under `changes`: every change waits on every other. */
+/** The one key under `changes`. */
 const CHANGE = "projects";
 
 /**
- * Opens a repository as a project, shared by the add-repository dialog (`projects:open`, clone,
- * create) and the control channel, and tells the window (`projectsChanged`), as every change to the
- * list here does: the window keeps no list of its own, so both transports lead to one behaviour.
- * A worktree's folder opens its repository's project, and — one TET made — shows that worktree.
+ * Opens a repository as a project and tells the window (`projectsChanged`), as every change to the
+ * list here does: the window keeps no list of its own. A worktree's folder opens its repository's
+ * project and, where TET made it, shows that worktree.
  */
 export function addProject(deps: ProjectDeps, directory: string): Promise<AddRepositoryResult> {
   return inTurn(changes, CHANGE, () => addNow(deps, directory));
@@ -139,10 +135,10 @@ async function addNow(deps: ProjectDeps, directory: string): Promise<AddReposito
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * The repository's project id, `tet.id` in its own config (a linked worktree reads the repository's,
- * which is the point), read off the file: starting git once per project would hold the start.
- * Undefined where it has none, or none valid; rejects where the file cannot be read (the folder
- * gone): no answer is not "none", which would replace it.
+ * The repository's project id, `tet.id` in its own config (a linked worktree reads the
+ * repository's), read off the file: starting git once per project would hold the start. Undefined
+ * where it has none, or none valid; rejects where the file cannot be read (the folder gone): taken
+ * for "none", that would replace the id.
  */
 export async function readProjectId(repositoryPath: string): Promise<string | undefined> {
   const id = (await readLocalConfig(repositoryPath, "tet", "id")) ?? "";
@@ -151,7 +147,7 @@ export async function readProjectId(repositoryPath: string): Promise<string | un
 
 /**
  * The project id from the repository's `tet.id` as read (`stored`), written where it has none. A
- * value another project holds at another path — a copied folder — is replaced: two folders never
+ * value another project holds at another path (a copied folder) is replaced: two folders never
  * share a project's data. One git will not take is used for this run alone, and said: what TET
  * keeps of the project is lost with it.
  */
@@ -177,7 +173,7 @@ async function resolveProjectId(
 /**
  * Each stored project's id as its repository says, before anything of it opens: read at once, then
  * settled in order, so a copied folder is told apart from the one it was copied from. A repository
- * whose config cannot be read keeps the stored id — no answer is not "none", which would replace it.
+ * whose config cannot be read keeps the stored id.
  */
 export async function resolveStoredIds(deps: Pick<ProjectDeps, "store" | "notice">): Promise<void> {
   const projects = deps.store.list();
@@ -201,10 +197,9 @@ export async function resolveStoredIds(deps: Pick<ProjectDeps, "store" | "notice
 
 /**
  * Opens the stored projects, the repository and every worktree of each. One whose tet.json is
- * broken stays closed this run, as adding it would be refused, and is said: nothing of it is used
- * without that file, and nothing of it is lost — added again once the file is fixed, it opens. The
- * one the window will show (`activeRefKey`, else the first) goes ahead: read all at once, it would
- * share git's queue and the transcripts' reading with every other.
+ * broken stays closed this run, and is said; added again once the file is fixed, it opens with
+ * nothing lost. The one the window will show (`activeRefKey`, else the first) goes ahead: read all
+ * at once, it would share git's queue and the transcripts' reading with every other.
  */
 export async function openStoredProjects(deps: ProjectDeps, activeRefKey: string | null): Promise<void> {
   const projects = deps.store.list();
@@ -247,7 +242,6 @@ export async function projectVariables(
   return project?.sandboxed ? {} : environment.values(project?.envProfile);
 }
 
-/** The agents' homes among the project's variables. */
 async function projectHomes(deps: Pick<ProjectDeps, "store" | "environment">, projectId: string): Promise<AgentHomes> {
   return homesOf(await projectVariables(deps, projectId));
 }
@@ -269,7 +263,7 @@ async function applyProjectFile(deps: Pick<ProjectDeps, "store" | "environment">
 }
 
 /** SBX was enabled or disabled for the project, which changes its variables (projectVariables): the
- *  agents whose home that moves show that one's sessions at once, the rest a tab takes at its start. */
+ *  agents whose home that moves show that one's sessions at once; a tab takes the rest at its start. */
 function sandboxedChanged(deps: ProjectDeps, projectId: string): Promise<void> {
   return inTurn(changes, CHANGE, async () => {
     const moved = moveHomes(projectId, await projectHomes(deps, projectId));
@@ -287,9 +281,10 @@ async function removeWorktreeSessions({ environment }: Pick<ProjectDeps, "enviro
 }
 
 /**
- * The project and its worktrees run in the environment profile from here on: kept first, so a refused
- * write changes nothing, then every tab of theirs takes it (`TabSessionManager.profileChanged`). The
- * one they run in already applies what was saved of its homes since.
+ * The project and its worktrees run in the environment profile from here on: kept first, so a
+ * refused write changes nothing, then every tab of theirs takes it
+ * (`TabSessionManager.profileChanged`). Given the one they run in already, applies what was saved of
+ * its homes since.
  */
 export function setProjectEnvProfile(deps: ProjectDeps, projectId: string, profileId: string): Promise<ActionResult> {
   return inTurn(changes, CHANGE, async () => {
@@ -301,7 +296,8 @@ export function setProjectEnvProfile(deps: ProjectDeps, projectId: string, profi
     if (project.sandboxed) {
       return { ok: false, error: `${project.name} runs in no environment profile while SBX is enabled` };
     }
-    // Nothing waits from here to the write: it is deleted under no project that has it (EnvStore.edit).
+    // Nothing may be awaited from here to the write: it is deleted under no project that has it
+    // (EnvStore.edit).
     if (deps.environment.profile(profileId).id !== profileId) {
       return { ok: false, error: PROFILE_DELETED };
     }
@@ -341,16 +337,16 @@ export async function homesToApply(deps: Pick<ProjectDeps, "store" | "environmen
   return changed.filter((change) => change !== undefined);
 }
 
-/** Stops a repository's or worktree's tabs and git; resolves once its tabs and git
- *  commands have ended, so a worktree's folder is removed only then. Its records go once the
- *  tabs have ended: a stopping tab still prints. */
+/** Stops a repository's or worktree's tabs and git; resolves once its tabs and git commands have
+ *  ended, as a worktree's folder is removed only then. Its records go once the tabs have ended: a
+ *  stopping tab still prints. */
 function closeProjectRef({ repositories, tabManagers, records }: ProjectDeps, ref: ProjectRef): Promise<void> {
   const tabsEnded = tabManagers.close(ref).finally(() => records.forget(ref));
   return Promise.all([tabsEnded, repositories.close(ref)]).then(() => undefined);
 }
 
 /** The sandboxes of closed repositories and worktrees and a folder of TET's data; what cannot go is
- *  logged, not thrown: the repositories and worktrees are gone either way. */
+ *  logged, not thrown, as the repositories and worktrees are gone either way. */
 async function deleteRefData(refs: ProjectRef[], folders: string[]): Promise<void> {
   await removeRefSandboxes(refs);
   for (const folder of folders) {
@@ -373,17 +369,17 @@ async function deleteWorktreeData(dataRoot: string, refs: ProjectRef[], projectI
 }
 
 /**
- * Removes the project: the worktrees TET made are deleted with their branches, one after another
- * through the repository's Repository, and the first that fails stops it with the project left
- * open. Then its sandboxes, its SBX settings, its `tet.id` and TET's folder of it; the repository's
- * own folder stays, and so do worktrees made elsewhere. A repository whose folder is gone has no git
- * to ask: its worktrees are only closed, their folders going with TET's.
+ * Removes the project: the worktrees TET made are deleted with their branches, one after another,
+ * and the first that fails stops it with the project left open. Then its sandboxes, its SBX
+ * settings, its `tet.id` and TET's folder of it; the repository's own folder stays, and so do
+ * worktrees made elsewhere. A repository whose folder is gone has no git to ask: its worktrees are
+ * only closed, their folders going with TET's.
  */
 export function removeProject(deps: ProjectDeps, projectId: string): Promise<GitCommandResult> {
   return inTurn(changes, CHANGE, () => removeNow(deps, projectId));
 }
 
-/** A repository deleted outside TET leaves the projects list through the same cleanup as Remove. */
+/** A repository deleted outside TET goes through the same cleanup as Remove. */
 export function removeMissingProject(deps: ProjectDeps, projectId: string): Promise<void> {
   return inTurn(changes, CHANGE, async () => {
     const project = deps.store.get(projectId);
@@ -443,8 +439,8 @@ async function removeNow(deps: ProjectDeps, projectId: string): Promise<GitComma
 
 /**
  * Creates a worktree of the project's repository with a new branch of its own under
- * `projects/<id>/worktrees/<key>`, and opens it with its project. The branch names it, and
- * starts at the default branch (`worktreeBase`), as most worktree tools start it.
+ * `projects/<id>/worktrees/<key>`, and opens it with its project. The branch names it, and starts
+ * at the default branch (`worktreeBase`).
  */
 export function addWorktree(deps: ProjectDeps, projectId: string, typed: string): Promise<AddRepositoryResult> {
   return inTurn(changes, CHANGE, async () => {
@@ -460,7 +456,7 @@ export function addWorktree(deps: ProjectDeps, projectId: string, typed: string)
     if (!base) {
       return { ok: false, error: "There is no branch to start a worktree at" };
     }
-    // Asked here too, not only in the menus: `tet-ctl worktrees-add` has none.
+    // Asked here too: `tet-ctl worktrees-add` has no menu.
     if (!worktreesSupported(await git.version())) {
       return { ok: false, error: `Adding a worktree ${WORKTREES_NEED_GIT}` };
     }
@@ -478,18 +474,18 @@ export function addWorktree(deps: ProjectDeps, projectId: string, typed: string)
     deps.store.setWorktrees(projectId, [...others, { key, path: target, branch }]);
     deps.openProjectRef(ref);
     deps.projectsChanged({ added: [ref], show: ref });
-    // Read again for the worktree just stored; nothing removes the project within this turn.
+    // Read again for the worktree just stored.
     const project = deps.store.get(projectId);
     return project ? { ok: true, project, worktree: key } : { ok: false, error: PROJECT_NOT_FOUND };
   });
 }
 
 /**
- * Deletes a worktree TET made and its branch, which TET couples: its changes are asked about first —
- * answered as `uncommitted` before anything is closed — and forced once confirmed; a folder already
- * gone is pruned. The branch goes after the worktree (git refuses one checked out), and with
- * `onRemote` its upstream too, as a branch's own delete does. On failure the worktree opens again;
- * its sandboxes, removed with its terminals, are made anew at its next tab. Forced, it never asks.
+ * Deletes a worktree TET made and its branch: its changes are asked about first, answered as
+ * `uncommitted` before anything is closed, and forced once confirmed; a folder already gone is
+ * pruned. The branch goes after the worktree (git refuses one checked out), and with `onRemote` its
+ * upstream too. On failure the worktree opens again; its sandboxes, removed with its terminals, are
+ * made anew at its next tab. Forced, it never asks.
  */
 export async function deleteWorktree(
   deps: ProjectDeps,
@@ -525,7 +521,7 @@ async function deleteNow(
     return { ok: false, error: "Worktree not found" };
   }
   const gone = !fs.existsSync(worktree.path);
-  // As git has it now: renamed in a shell, the store's name may lag behind.
+  // As git has it now: after a rename in a shell the store's name may lag behind.
   const branch = readHeadBranch(worktree.path) ?? worktree.branch;
   const uncommitted = async (): Promise<boolean> => !gone && !force && (await git.hasChanges(worktree.path));
   if (await uncommitted()) {
@@ -533,8 +529,8 @@ async function deleteNow(
   }
   // One hold of the repository: a command running elsewhere refuses this before the worktree closes.
   return repository.exclusive(async () => {
-    // A throw (the git process gone, a session refusing to close) is a failure like git's own:
-    // the worktree must open again rather than linger half-closed.
+    // A throw (the git process gone, a session refusing to close) is a failure like git's own: the
+    // worktree must open again rather than linger half-closed.
     let result: GitActionResult;
     try {
       // An open terminal holds the folder on Windows, and git would delete it half.
@@ -543,8 +539,7 @@ async function deleteNow(
       // Held by other sandboxes: a worktree handed to a merging tab (worktrees-agent-merge), or a path in
       // it dropped into one.
       await releaseDropped(worktree.path);
-      // Asked again with its terminals gone: one may have written meanwhile, and git would refuse
-      // without the question being put.
+      // Asked again with its terminals gone: one may have written meanwhile.
       result = (await uncommitted())
         ? { ok: false, needsConfirmation: "uncommitted" }
         : gone
@@ -558,8 +553,8 @@ async function deleteNow(
       return result;
     }
     await deleteWorktreeData(deps.dataRoot, [], ref.projectId, ref.worktree!);
-    // Only once it is gone: a worktree that stays keeps its sessions. Not waited on — each may
-    // start its agent's CLI, and nothing here needs them gone.
+    // Only once it is gone: a worktree that stays keeps its sessions. Not waited on: each may start
+    // its agent's CLI, and nothing here needs them gone.
     void removeWorktreeSessions(deps, ref.projectId, worktree.path);
     const left = deps.store.get(ref.projectId)?.worktrees.filter((entry) => entry.key !== ref.worktree) ?? [];
     deps.store.setWorktrees(ref.projectId, left);
@@ -568,9 +563,8 @@ async function deleteNow(
   });
 }
 
-/** A project's tet.json was written, by anyone. Read once here for every listener; the repository's
- *  file serves its worktrees too. Written broken, it still counts as its last readable version
- *  (tet-json.ts's `read`). */
+/** A project's tet.json was written, by anyone. Read once here for every listener. Written broken,
+ *  it still counts as its last readable version (tet-json.ts's `read`). */
 export async function projectFileChanged(deps: ProjectDeps, projectId: string): Promise<void> {
   const project = deps.store.get(projectId);
   if (!project) {
@@ -590,19 +584,20 @@ export async function projectFileChanged(deps: ProjectDeps, projectId: string): 
       logError("could not apply the SBX change to the agents' homes", error),
     );
   }
-  // tet.json also holds whether SBX is enabled, which sbx-only agents must hear (sbxSettingsChanged) — in
-  // every repository and worktree of the project.
+  // tet.json also holds whether SBX is enabled, which sbx-only agents must hear in every repository and
+  // worktree of the project.
   for (const manager of deps.tabManagers.forProject(projectId)) {
     void manager.sbxSettingsChanged(sbx.enabled).catch((error: unknown) => logError("could not apply the SBX settings change", error));
   }
 }
 
 /**
- * The project's worktrees as git lists them in any of its repositories' and worktrees' state, every
- * branch name as it now is. One TET made that git no longer lists and whose folder is gone was
- * deleted outside TET: it closes, and its data and sandboxes go. One still on disk stays whatever a
- * read says — another repository's or worktree's refresh may predate its add. It never opens one:
- * only the start, addProject and addWorktree do. Not on a failed read, which lists none.
+ * The project's worktrees as git lists them in any of its repositories' and worktrees' state,
+ * every branch name as it now is. One TET made that git no longer lists and whose folder is gone
+ * was deleted outside TET: it closes, and its data and sandboxes go. One still on disk stays
+ * whatever a read says: another repository's or worktree's refresh may predate its add. It never
+ * opens one: only the start, addProject and addWorktree do. Not on a failed read, which lists
+ * none.
  */
 export function syncWorktrees(deps: ProjectDeps, projectId: string, state: RepositoryState): void {
   const project = deps.store.get(projectId);

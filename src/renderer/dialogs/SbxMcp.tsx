@@ -27,7 +27,6 @@ interface SbxMcpSectionProps {
   /** What sbx has registered, asked by the dialog for the tab's mark too: `null` until asked,
    *  `undefined` when sbx could not say. */
   registered: SbxRegisteredMcp[] | undefined | null;
-  /** Asks sbx for its registered servers again. */
   ask: () => void;
   setRows: (change: (rows: McpRow[]) => McpRow[]) => void;
   /** A row's mark, or `undefined`, given what sbx said on refusing its sign-in. */
@@ -41,8 +40,8 @@ interface SbxMcpSectionProps {
 
 /**
  * The MCP tab: a row per server, typed (name and URL, registered with sbx at Save when it is not
- * yet) or picked from those sbx has registered already, which only show. The picker's list is
- * asked each time it opens, as servers are registered outside TET.
+ * yet) or picked from those sbx has registered, which only show. The picker's list is asked each
+ * time it opens, as servers are registered outside TET.
  */
 export function SbxMcpSection({ rows, registered, ask, setRows, markOf, onSignIn, signingIn }: SbxMcpSectionProps) {
   /** What sbx said on refusing a sign-in, by server: the row's mark until one succeeds. */

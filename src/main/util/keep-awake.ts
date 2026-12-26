@@ -4,17 +4,16 @@ import { logError } from "./error-log";
 import { PLATFORM } from "./host-platform";
 import { killProcessTree, runProcess } from "./process";
 
-/** A hold ends this long after the last turn did, so turns following one another (a queued prompt)
- *  keep it rather than start another program (Platform.sleepHoldCommand). */
+/** A hold ends this long after the last turn did, so turns in succession (a queued prompt) keep it
+ *  rather than start another program (Platform.sleepHoldCommand). */
 export const RELEASE_GRACE_MS = 60_000;
 
-/** A hold on the computer's idle sleep. */
 export interface SleepHold {
   release(): void;
 }
 
 /** Electron's blocker, or the platform's program where that holds none (Platform.sleepHoldCommand).
- *  "prevent-app-suspension" keeps the system running and lets the display turn off. */
+ *  "prevent-app-suspension" lets the display turn off. */
 export function holdSleep(): SleepHold {
   const command = PLATFORM.sleepHoldCommand(process.pid);
   if (command === undefined) {
@@ -24,8 +23,8 @@ export function holdSleep(): SleepHold {
   let child: ChildProcess | undefined;
   let released = false;
   void runProcess(command.executable, command.args, { onSpawn: (spawned) => (child = spawned) }).then(({ code, stderr, error }) => {
-    // Not started again while the hold lasts: refused once (a policy), it would be again. A start
-    // that failed runProcess logged itself.
+    // Not started again while the hold lasts: refused once (a policy), it would be again.
+    // runProcess logs a failed start itself.
     if (!released && error === undefined) {
       logError(`the computer could not be kept awake: ${command.executable} ended with ${code}`, stderr);
     }
@@ -41,8 +40,9 @@ export function holdSleep(): SleepHold {
 }
 
 /**
- * Keeps the computer from going to sleep while a tab works a turn and the System tab wants it
- * (`GeneralSettings.keepAwake`), and for `RELEASE_GRACE_MS` after; switched off, it lets go at once.
+ * Keeps the computer awake while a tab works a turn and the System tab wants it
+ * (`GeneralSettings.keepAwake`), and for `RELEASE_GRACE_MS` after; switched off, it lets go at
+ * once.
  */
 export class KeepAwake {
   private hold: SleepHold | undefined;
@@ -60,7 +60,6 @@ export class KeepAwake {
     this.update();
   }
 
-  /** The setting was written. */
   settingChanged(): void {
     this.update();
   }

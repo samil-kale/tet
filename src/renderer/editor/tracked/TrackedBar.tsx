@@ -12,7 +12,6 @@ import { openLinkedSession } from "../editor-tab";
 import type { TrackedActions } from "./tracked-actions";
 import { changeRequestOf, numberOf, stateOf, trackedNoun } from "./tracked-words";
 
-/** The question renaming an issue asks, wherever it is offered. */
 export function askTrackedTitle(
   current: string,
   submit: (title: string) => Promise<string | undefined>,
@@ -22,7 +21,6 @@ export function askTrackedTitle(
   return askName({ title: `Rename ${noun}`, label: "Title", current, confirmLabel: "Rename", submit });
 }
 
-/** The question deleting an issue asks, wherever it is offered. */
 export function confirmDeleteIssue(number: number): Promise<boolean> {
   return confirmed({
     title: "Delete Issue",
@@ -32,7 +30,7 @@ export function confirmDeleteIssue(number: number): Promise<boolean> {
   });
 }
 
-/** The question deleting a comment or a time entry asks: it is deleted on the tracker for good. */
+/** Asked because the tracker deletes it for good. */
 export function confirmDeleteOnTracker(what: string): Promise<boolean> {
   return confirmed({
     title: `Delete ${titleCased(what)}`,
@@ -42,8 +40,8 @@ export function confirmDeleteOnTracker(what: string): Promise<boolean> {
   });
 }
 
-/** A menu's entry for an issue: its session opened where it has one, as an issue has one, else the
- *  agents to send it to. */
+/** A menu's entry for an issue: opening its session where it has one, else the agents to send it
+ *  to. */
 export function trackedSessionEntry(
   session: LinkedSession | undefined,
   agents: readonly AgentInfo[],
@@ -77,8 +75,8 @@ export function useSessionButton(
   };
 }
 
-/** The tab's bar, as a file's: its icon, the issue's title, state and number, then what can be done to it. An issue
- *  with a session offers to open it, by its agent's icon, in place of sending it to an agent. */
+/** The tab's bar, as a file's: its icon, the issue's title, state and number, then what can be done to
+ *  it. */
 export function TrackedBar({
   detail,
   session,

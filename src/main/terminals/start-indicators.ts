@@ -1,12 +1,13 @@
 /**
  * How many things are still starting in a repository or worktree, in all and per tab: the Tabs
- * section's bar stays up while any is. Without a tab id it is the bootstrap's. Every acquire needs one release with the same tab id.
+ * section's bar stays up while any is. Without a tab id it is the bootstrap's. Every acquire needs one
+ * release with the same tab id.
  */
 export class StartIndicators {
   private total = 0;
   /**
-   * Those per tab (`TabDescriptor.starting`). A count: a tab's setup and first frame overlap,
-   * and a release for a closed tab must balance its acquire (`closeTabs` can put a tab back).
+   * For `TabDescriptor.starting`. A count: a tab's setup and first frame overlap, and a release
+   * for a closed tab must balance its acquire (`closeTabs` can put a tab back).
    */
   private readonly perTab = new Map<string, number>();
   private disposed = false;
@@ -52,17 +53,15 @@ export class StartIndicators {
     }
   }
 
-  /** Whether anything is still starting. */
   any(): boolean {
     return this.total > 0;
   }
 
-  /** Whether something of this tab is still starting. */
   has(tabId: string): boolean {
     return this.perTab.has(tabId);
   }
 
-  /** Zeroes the counts; a release after it balances nothing. */
+  /** A release after it is ignored. */
   dispose(): void {
     this.disposed = true;
     this.perTab.clear();

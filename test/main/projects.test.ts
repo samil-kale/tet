@@ -41,10 +41,8 @@ import { copyOf, eventually, forkUtilitiesInProcess, git, initRepository, isolat
 import { readLocalConfig } from "../../src/main/util/linked-git-dir";
 
 /**
- * projects.ts against the real git and real Repositories, the tab managers faked: a project's id in its
- * git config, the worktrees TET makes under the project's folder, what closing their terminals may
- * leave behind, what a delete and a project's removal take along. electron's `utilityProcess` serves
- * git.ts in this process, as in repository.test.ts.
+ * projects.ts against the real git and real Repositories, the tab managers faked. electron's
+ * `utilityProcess` serves git.ts in this process.
  */
 
 isolateGitConfig("tet-projects-noglobal");
@@ -52,7 +50,7 @@ forkUtilitiesInProcess();
 
 const real = (folder: string): string => fs.realpathSync.native(folder);
 
-/** `git config --local --get tet.id`, or undefined without one. */
+/** Undefined without one. */
 function tetId(folder: string): string | undefined {
   const result = spawnSync("git", ["config", "--local", "--get", "tet.id"], { cwd: folder, encoding: "utf8" });
   return result.status === 0 ? result.stdout.trim() : undefined;
@@ -88,8 +86,8 @@ const managers: RepositoryManager[] = [];
 after(() => Promise.all(managers.map((manager) => manager.disposeAll())));
 
 /**
- * The deps main.ts hands projects.ts. `onClose` runs as the tabs of the repository or a
- * worktree end — where a quitting agent could still write.
+ * The deps main.ts hands projects.ts. `onClose` runs as the tabs of the repository or a worktree
+ * end, where a quitting agent could still write.
  */
 function open(onClose: (ref: ProjectRef) => void = () => undefined) {
   const dataRoot = tempDir("tet-projects-data-");
@@ -140,7 +138,7 @@ function open(onClose: (ref: ProjectRef) => void = () => undefined) {
     commandsChanged: () => undefined,
     notice,
   };
-  /** Adds the repository and waits for its repository's first read. */
+  /** Adds the repository and waits for its first read. */
   const add = async (folder: string): Promise<string> => {
     const added = done(await addProject(deps, folder));
     await repositories.get({ projectId: added.project.id })!.refresh();
@@ -149,13 +147,13 @@ function open(onClose: (ref: ProjectRef) => void = () => undefined) {
   return { deps, store, repositories, environment, switches, moves, changes, told, notices, dataRoot, add, contactsForgotten };
 }
 
-/** What an add answered, failing the test where it was refused. */
+/** Fails the test where the add was refused. */
 function done(result: AddRepositoryResult): Extract<AddRepositoryResult, { ok: true }> {
   assert.ok(result.ok, result.ok ? undefined : result.error);
   return result;
 }
 
-/** What an add refused, failing the test where it added. */
+/** Fails the test where the repository was added. */
 function refused(result: AddRepositoryResult): Extract<AddRepositoryResult, { ok: false }> {
   assert.ok(!result.ok, "added");
   return result;
@@ -170,7 +168,7 @@ describe("a project added", () => {
     const id = await add(repo.main);
     assert.equal(tetId(repo.main), id);
     assert.deepEqual(changes, [{ added: [{ projectId: id }], show: { projectId: id } }]);
-    // Removed and added again, by this TET or another: the same id as long as the config keeps it.
+    // The same id as long as the config keeps it, whichever TET adds it again.
     store.remove(id);
     assert.equal(done(await addProject(deps, repo.main)).project.id, id);
   });
@@ -287,7 +285,7 @@ describe("a project's environment profile", () => {
       { name: "STRIPE_KEY", value: "sk" },
     ],
   });
-  /** Agents' homes the machine may set, out of the way. */
+  /** Agents' homes the machine may set. */
   keepEnv("CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR");
   before(() => {
     for (const name of ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR"]) {
@@ -698,7 +696,7 @@ describe("a project removed", () => {
 });
 
 describe("a project's tet.json written", () => {
-  /** `open`'s deps recording what the window and each repository's or worktree's manager hear. */
+  /** `open`'s deps, recording what the window and each repository's or worktree's manager hear. */
   const listening = (deps: ProjectDeps, managers = 1) => {
     const commands: unknown[] = [];
     const sbx: boolean[] = [];

@@ -6,7 +6,7 @@ import type { StoredMailMessage } from "./protocol";
  *  automatic mail apart, and the ids it answers. */
 export const MAIL_HEADERS = ["list-unsubscribe", "list-id", "precedence", "auto-submitted", "references"];
 
-/** The most of a mail's text kept: a pasted log cut there, never an address's whole store. */
+/** The most of a mail's text kept: a pasted log must not fill the store. */
 export const MAX_MAIL_TEXT = 100 * 1024;
 
 /** A fetched header block, by lower-case name: each value unfolded, the first of a name kept. */
@@ -34,8 +34,8 @@ export function headersOf(raw: Buffer | undefined): Map<string, string> {
 }
 
 /**
- * A mail no person wrote to the user alone: a mailing list's or a newsletter's, which say so in their
- * headers (RFC 2369, 2919, 3834), never told by its words.
+ * A mail no person wrote to the user alone: a mailing list's or a newsletter's, told by its headers
+ * (RFC 2369, 2919, 3834), never by its words.
  */
 export function isBulk(headers: Map<string, string>): boolean {
   if (headers.has("list-unsubscribe") || headers.has("list-id")) {
@@ -121,10 +121,7 @@ export function partsOf(structure: MessageStructureObject | undefined): MailPart
 
 const ENTITIES: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
-/**
- * An HTML mail as text, never loading anything it names: what is not shown dropped, a line break for
- * every block and `<br>`, a list's items marked, every other tag gone, entities read.
- */
+/** An HTML mail as text, never loading anything it names. */
 export function htmlToText(html: string): string {
   return html
     .replace(/<!--[\s\S]*?-->/g, "")

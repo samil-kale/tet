@@ -18,12 +18,12 @@ const systemPromptArgs = (side: ControlSide): string[] => ["--append-system-prom
 
 /**
  * pi (`@earendil-works/pi-coding-agent`): a minimal TUI read through JSONL transcripts, reporting
- * turns through a generated extension. Its TUI is fullscreen by default: it enters the alternate
- * screen and owns the viewport, so a resize redraws in place, and turns on mouse reporting: pi
- * scrolls, selects and pastes on a right click itself (terminal-views.ts).
+ * turns through a generated extension. It is fullscreen by default: it owns the viewport on the
+ * alternate screen, so a resize redraws in place, and turns on mouse reporting: pi scrolls,
+ * selects and pastes on a right click itself (terminal-views.ts).
  *
  * Deliberately unset: `PI_CODING_AGENT_DIR` (would move the user's sessions and auth) and
- * `PI_OFFLINE`. Sandboxed through Docker's kit (`sandbox.kit`).
+ * `PI_OFFLINE`.
  */
 export const piAgent: SandboxedAgent = {
   id: "pi",
@@ -47,12 +47,10 @@ export const piAgent: SandboxedAgent = {
     shiftEnter: "\x1b\r",
     labelsDrops: true,
   },
-  // Print mode: the prompt on stdin, the answer on stdout. `--no-session` leaves no transcript
-  // behind.
+  // The prompt on stdin, the answer on stdout. `--no-session` leaves no transcript behind.
   ask: { args: ["-p", "--no-session", "--no-tools"], models: listPiModels, modelArgs: (model) => ["--model", model] },
   sessions: piSessionProvider,
   // The extension sends the session manager's id with every report.
-  // See AgentTurns.stopCutShort.
   turns: { sessionIdOf: hookSessionId, stopCutShort: piStopCutShort },
   host: {
     prepare: (_executable, paths) => {
@@ -73,12 +71,12 @@ export const piAgent: SandboxedAgent = {
   },
   sandbox: {
     prepare: (paths) => {
-      // `-a`/`--approve` skips the project-trust dialog (pi's only gate): the sandbox is the
-      // safety boundary, as for Claude Code, and the pi kit does not set it.
+      // `-a`/`--approve` skips the project-trust dialog (pi's only gate): the sandbox is the safety
+      // boundary, and the pi kit does not set it.
       const args = ["--use-theme", paths.theme.kind, "-a", ...systemPromptArgs(SANDBOX_SIDE)];
       try {
         const extension = writePiExtension(paths.agentDir);
-        // Written at the host path, read at the sandbox's: the sandbox's agentDir is mounted whole
+        // Written at the host path, read at the sandbox's: agentDir is mounted whole
         // (sbx-mounts.ts's fixedMountSpecs). On a failed write pi starts without `-e`.
         return { args: ["-e", SANDBOX_TARGET.embed(extension), ...args] };
       } catch (error) {
@@ -100,7 +98,7 @@ export const piAgent: SandboxedAgent = {
     },
     sharedSkillsTarget: `${SANDBOX_HOME}/.agents/skills`,
     // pi has no built-in kit, so it is Docker's, whose image sbx pulls on the first create; home is
-    // SANDBOX_HOME like every built-in. It is `create`'s first positional (`--kit` means a mixin);
+    // SANDBOX_HOME like every built-in's. It is `create`'s first positional (`--kit` means a mixin);
     // `sbx run` reattaches by `--name` alone, the agent read from the sandbox. Auth is not TET's: the
     // kit takes an Anthropic credential from sbx's store, without which every model call fails.
     kit: "docker.io/docker/sbx-kit-pi:latest",

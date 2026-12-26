@@ -20,7 +20,7 @@ export async function openMedia(contactId: number, messageId: string, part?: str
 }
 
 /** Saves a copy of a message's media, or of a mail's attachment by its `part`, where the user picks; a
- *  notice of the file saved, or of what refused it. */
+ *  notice either way. */
 export async function saveMedia(contactId: number, messageId: string, part?: string): Promise<void> {
   const result = await window.tet.contacts.saveMedia(contactId, messageId, part);
   if (!result.ok) {
@@ -119,20 +119,17 @@ export interface CardProps<Message extends ContactMessage> {
   /** The contact's session in the project. */
   session: LinkedSession | undefined;
   agents: readonly AgentInfo[];
-  /** The project has an issue tracker. */
   hasTracker: boolean;
   onMediaMenu: (event: React.MouseEvent, media: MediaRef) => void;
 }
 
 /**
  * A message's card, drawn as an issue's comment is (`.tracked-card`): headed by its channel and time,
- * the contact's on the left, the user's own on the right. A message of the contact offers in its head
- * to go to an agent of `agents`, picked from a list below the button, as an issue's bar offers it
- * (`TrackedBar`), or by the same button, with its agent's icon, into the contact's session where it has
- * one, and, where the project has an issue tracker (`hasTracker`), to an agent making an issue of it,
- * picked alike. Every message but a deleted one, the user's own too, is marked done there, and one of
- * WhatsApp reacted to.
- * A note goes to an agent as the contact's messages do, with `actions` of its own.
+ * the contact's on the left, the user's own on the right. The head of a contact's message or a note
+ * offers to send it to an agent of `agents`, picked from a list as in an issue's bar (`TrackedBar`),
+ * or into the contact's session where it has one, and with `hasTracker` to an agent making an issue of
+ * it. Every message but a deleted one, the user's own too, is marked done there, and one of WhatsApp
+ * reacted to. A note has `actions` of its own.
  */
 export function MessageCard({
   at,

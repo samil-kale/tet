@@ -32,20 +32,16 @@ import { TerminalSession } from "./terminal-session";
 // How long after a fresh tab's Enter its close waits for the hook naming its session
 // (reportBeforeQuit).
 const REPORT_WAIT_MS = 3000;
-// Readiness fires on the CLI's first full frame, a moment before the terminal looks settled.
+// Readiness fires on the CLI's first full frame, just before the terminal looks settled.
 const INDICATOR_LINGER_MS = 700;
 
-/** What a tab's process holds, by tab id. Each part ends at its own point (endRun), the entry with
- *  its last. */
+/** What a tab's process holds. Each part ends at its own point (endRun), the entry with its last. */
 interface TabRun {
-  /** Its process; held past the tab's close until it has stopped, so a dispose meanwhile stops it. */
+  /** Held past the tab's close until it has stopped, so a dispose meanwhile stops it. */
   session?: TerminalSession;
-  /**
-   * The last size it was fitted to, used by every spawn — a restart comes after the fit, and no
-   * new fit follows.
-   */
+  /** The last size it was fitted to, used by every spawn: no new fit follows a restart. */
   size?: { cols: number; rows: number };
-  /** Its session is being constructed; a second resize must not start a second one. */
+  /** Its session is being constructed; a second resize must not start another. */
   starting?: true;
   /** Running and quitting for a restart (restartTab), so a second click starts nothing more. */
   restarting?: true;
@@ -53,21 +49,19 @@ interface TabRun {
   reportWaiter?: () => void;
 }
 
-/** What the session manager tells the window of a tab's process. */
 export interface RunCallbacks {
   onOutput: (ref: ProjectRef, tabId: string, data: string) => void;
   onStatus: (ref: ProjectRef, tabId: string, status: TerminalStatus) => void;
   onNotice: (severity: NoticeSeverity, message: string) => void;
 }
 
-/** What a tab's process runs on, handed in by the session manager. */
 export interface RunsTarget {
   tabOf(tabId: string): TabState | undefined;
   /** Whether the tab is open: closed or archived, its process is only ending. */
   isOpen(tab: TabState): boolean;
   runtimeFor(agentId: TabState["agentId"]): AgentRuntime;
   canStart(runtime: AgentRuntime): boolean;
-  /** Where the tab runs (TabSessionManager.placeOf). */
+  /** TabSessionManager.placeOf. */
   placeOf(tab: TabState): TabPlace;
   /** PlaceResolver.resolvePlace. */
   resolvePlace(tab: TabState, places: AgentPlaces): Promise<StartingPlace | "stranded">;
@@ -81,7 +75,7 @@ function handoverPrompt(text: string, handover: HandoverFiles, files: string[]):
   return `${text}\n\nThe previous agent: ${getAgent(handover.from).displayName}. Its session files: ${files.join(", ")}`;
 }
 
-/** One line, as cmd.exe passes a multi-line argument cut short (ask.ts puts its question on stdin). */
+/** One line, as cmd.exe cuts a multi-line argument short (ask.ts puts its question on stdin). */
 function singleLine(text: string): string {
   return text
     .split(/\r?\n/)
@@ -90,10 +84,9 @@ function singleLine(text: string): string {
     .join(" ");
 }
 
-/** `file` written where `place` keeps what has no path of its own, and its prompt naming the path as
- *  the tab sees it, then its attachments as it sees them, an existing file handed over as any dropped
- *  one is, each path as `word` puts it. Undefined where the tab is refused a sight of the file; an
- *  attachment refused is left out. */
+/** Writes `file` where `place` keeps what has no path of its own. Answers its prompt naming the path
+ *  as the tab sees it, then its attachments, handed over as any dropped file, each path as `word`
+ *  puts it. Undefined where the tab is refused a sight of the file; a refused attachment is left out. */
 async function filePrompt(place: TabPlace, file: InitialFile, word = (seen: string) => seen): Promise<string | undefined> {
   const { text, attachments } = typeof file.content === "string" ? { text: file.content, attachments: [] } : await file.content();
   const written = await writeDropFile(place.dropsDir(), file.name, Buffer.from(text));
@@ -111,17 +104,16 @@ export function removeHandoverCopy(dir: string): void {
 }
 
 /**
- * The processes behind a repository's or worktree's tabs: starting, restarting and stopping them, and
- * what the window types into them. The session manager keeps the tabs and asks here for what becomes
- * of their processes.
+ * The processes behind a repository's or worktree's tabs: starting, restarting and stopping them,
+ * and what is typed into them. The session manager keeps the tabs.
  */
 export class TabRuns {
-  /** By tab id, of the tabs open, archived, or closing. */
+  /** By tab id, of tabs open, archived or closing. */
   private readonly runs = new Map<string, TabRun>();
   /** How often the environment profile changed: a start that began before one read the old one's
    *  variables and home, and is begun again (startTab). */
   private profileChanges = 0;
-  /** The processes whose CLI looked ready (createIsCliReady): what is typed into them goes in at once. */
+  /** The processes whose CLI looked ready (createIsCliReady): text for them is typed at once. */
   private readonly readySessions = new WeakSet<TerminalSession>();
 
   constructor(
@@ -134,7 +126,6 @@ export class TabRuns {
     private readonly spawnProcess: typeof spawnAgentProcess = spawnAgentProcess,
   ) {}
 
-  /** The tab's run, begun where it has none. */
   private runOf(tabId: string): TabRun {
     let run = this.runs.get(tabId);
     if (!run) {
@@ -184,7 +175,7 @@ export class TabRuns {
 
   handleResize(tabId: string, cols: number, rows: number): void {
     const tab = this.target.tabOf(tabId);
-    // A fit sent as its tab closed: a closed tab gets no run, nothing would end it.
+    // A fit sent as its tab closed; no run, as in `restart`.
     if (!tab) {
       return;
     }
@@ -194,9 +185,9 @@ export class TabRuns {
       existing.ensureStarted(cols, rows);
       return;
     }
-    // A failed start (`error`) waits for Restart, which reads the size kept above; retried here,
-    // every resize would rerun the whole setup, sbx's checks and notice included. Likewise a tab
-    // opened in a terminal before its first start.
+    // A failed start (`error`) waits for Restart, which reads the size kept above: retried here,
+    // every resize would rerun the whole setup, notices included. Likewise a tab opened in a
+    // terminal before its first start.
     if (tab.status === "error" || tab.openedInTerminal) {
       return;
     }
@@ -204,8 +195,8 @@ export class TabRuns {
   }
 
   /**
-   * A tab's first spawn: setup, sandbox, then the process at its run's `size`, which `handleResize`
-   * and `restartTab` set first.
+   * A tab's first spawn: setup, sandbox, then the process at its run's `size`, which the caller
+   * sets first.
    */
   private startTab(tab: TabState): void {
     const tabId = tab.tabId;
@@ -296,7 +287,7 @@ export class TabRuns {
     if (!files || !session || !this.readySessions.has(session) || tab.status !== "running") {
       return;
     }
-    // Taken at once, so a second call meanwhile types none of them again.
+    // Taken at once, so a second call types none of them again.
     tab.filesToType = undefined;
     const { agent } = this.target.runtimeFor(tab.agentId);
     const place = this.target.placeOf(tab);
@@ -318,7 +309,7 @@ export class TabRuns {
     }
   }
 
-  /** The variables kept in TET, read for a start on `side`: only where they reach it. */
+  /** The variables kept in TET, only where they reach `side`. */
   private storedOf(side: TabPlace["side"]): Promise<Record<string, string>> {
     return side.storedEnv ? this.terminalEnv.stored(this.at.ref.projectId) : Promise.resolve({});
   }
@@ -338,7 +329,7 @@ export class TabRuns {
 
   private setTabStatus(tab: TabState, status: TerminalStatus): void {
     tab.status = status;
-    // With the restarted process running, the old one's output is over: its kill writes a trailing "^C".
+    // The restarted process runs, so the old one's output is over: its kill writes a trailing "^C".
     if (status === "running" && tab.restarted) {
       tab.restarted = undefined;
       this.clearOutput(tab);
@@ -346,7 +337,6 @@ export class TabRuns {
     this.callbacks.onStatus(this.at.ref, tab.tabId, status);
   }
 
-  /** What a start hands its place: this tab's arguments, its handover, where its output goes. */
   private launchInput(tab: TabState): LaunchInput {
     const { agent } = this.target.runtimeFor(tab.agentId);
     return {
@@ -364,10 +354,7 @@ export class TabRuns {
     return prompt !== undefined && agent.terminal ? agent.terminal.initialPromptArgs(singleLine(prompt)) : [];
   }
 
-  /**
-   * A closed tab's session keeps printing while it quits (closeTabs lists the tab as gone first);
-   * that output reaches nobody.
-   */
+  /** A closed tab's session keeps printing while it quits; that output reaches nobody. */
   private reportOutput(tab: TabState, data: string): void {
     if (this.target.isOpen(tab)) {
       this.callbacks.onOutput(this.at.ref, tab.tabId, data);
@@ -415,8 +402,8 @@ export class TabRuns {
     tab.handover = undefined;
     const moved = this.target.placeOf(tab).sandbox !== place.sandbox;
     tab.place = place;
-    // A new process is in no turn; a late report of the last one may have marked a tab waiting for
-    // this start (applyTurnReport's `exited` is about a process gone, not a start to come).
+    // A new process is in no turn, but a late report of the last one may have marked a tab waiting
+    // for this start (applyTurnReport's `exited` covers only a process gone).
     if (turnMarked(tab)) {
       endTurnQuietly(tab);
       this.target.postTabs();
@@ -436,7 +423,7 @@ export class TabRuns {
         // A saved command's variables, or those `sbx run -e NAME` passes on — never both, as a saved
         // command never runs in a sandbox. Over the machine's, so the sandbox gets the row's value.
         envOverride: launch.envOverride,
-        // What `tet-ctl` in this tab reports as its caller — see src/shared/ctl.ts.
+        // What `tet-ctl` in this tab reports as its caller (src/shared/ctl.ts).
         own: {
           [CONTROL_ENV.projectId]: this.at.ref.projectId,
           ...(this.at.ref.worktree !== undefined && { [CONTROL_ENV.worktree]: this.at.ref.worktree }),
@@ -512,8 +499,8 @@ export class TabRuns {
 
   /**
    * For a tab closed right after its first prompt, resolves once it named its session (bounded).
-   * Codex takes the quitting Ctrl+C as an abort of a still-running `UserPromptSubmit` hook, and its
-   * hooks are the only reports naming the session, which would then come back as a tab of its own.
+   * Codex takes the quitting Ctrl+C as an abort of a running `UserPromptSubmit` hook, and only its
+   * hooks name the session, which would then come back as a tab of its own.
    */
   private reportBeforeQuit(tab: TabState): Promise<void> {
     const waited = tab.submittedAt === undefined ? 0 : Date.now() - tab.submittedAt;
@@ -533,14 +520,13 @@ export class TabRuns {
 
   /**
    * A saved command respawns in place (`TerminalSession.restart`). An agent tab with no process
-   * (`stopped`, or `error` incl. a start that gave up) takes the whole start path: the sandbox and
-   * its mounts may have changed outside TET, so checks, sandbox and mounts are redone and the
-   * session resumed. With `running`, a running one quits first, then takes the same path. Only the
-   * window asks that (the tab menu, the environment dialog), never `tabs-restart`, which would let an
-   * agent end another's session or its own; and the environment profile's change. A tab not fitted yet
-   * waits for its first fit. Undefined where there was nothing to restart, else resolves once the old
-   * process is gone and the new one's start is underway. One whose process outlives the quit stays as
-   * it is, said in a notice.
+   * (`stopped`, or `error` incl. a start that gave up) takes the whole start path, resuming its
+   * session: the sandbox and its mounts may have changed outside TET. With `running`, a running one
+   * quits first, then takes the same path. Only the window (the tab menu, the environment dialog) and
+   * the environment profile's change ask that, never `tabs-restart`, which would let an agent end
+   * another's session or its own. A tab not fitted yet waits for its first fit. Undefined where there
+   * was nothing to restart, else resolves once the old process is gone and the new one's start is
+   * underway. One whose process outlives the quit stays as it is, with a notice.
    */
   restartTab(tabId: string, running = false): Promise<void> | undefined {
     const tab = this.target.tabOf(tabId);
@@ -548,7 +534,7 @@ export class TabRuns {
       return undefined;
     }
     if (isSavedCommandTab(tab)) {
-      // Its process ends in `restart()`: a running one only when the window asks.
+      // `restart()` ends its process: a running one only when the window asks.
       if (!running && tab.status === "running") {
         return undefined;
       }
@@ -569,8 +555,8 @@ export class TabRuns {
       return undefined;
     }
     if (running && tab.status === "running") {
-      // Asked to quit first, so its exit handlers run, then the start path below — as the
-      // environment dialog's Save does it, so the tab takes up what was saved meanwhile (pty.ts).
+      // Asked to quit first, so its exit handlers run, then the start path below, so the tab takes
+      // up what was saved meanwhile (pty.ts).
       if (this.runs.get(tabId)?.restarting) {
         return undefined;
       }
@@ -654,8 +640,8 @@ export class TabRuns {
     }
     // The window asks before closing it (TabDescriptor.openedInTerminal).
     this.target.postTabs();
-    // An intentional `stop` prints nothing of its own, so the tab says why it stopped, on a screen
-    // wiped of the stopped TUI's last frame.
+    // An intentional `stop` prints nothing, so the tab says why it stopped, on a screen wiped of
+    // the TUI's last frame.
     this.clearOutput(tab);
     this.reportOutput(tab, "[TET] Opened in an external terminal. Restart the tab from its menu to take it back.\r\n");
   }

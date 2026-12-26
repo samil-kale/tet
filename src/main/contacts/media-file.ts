@@ -23,8 +23,8 @@ const EXTENSIONS: Record<string, string> = {
   "text/plain": ".txt",
 };
 
-/** Where a message's media or attachment is kept once fetched, in its address's folder: its id
- *  (letters and digits kept, the rest made `_`) and the extension its file name or type names. */
+/** Where a message's media or attachment is kept once fetched, in its address's folder: its id (all
+ *  but letters and digits made `_`) and the extension its file name or type names. */
 export function mediaFileName(id: string, mimetype: string | undefined, fileName: string | undefined): string {
   const fromName = fileName ? path.extname(fileName) : "";
   const extension = /^\.[A-Za-z0-9]{1,8}$/.test(fromName) ? fromName : (EXTENSIONS[(mimetype ?? "").split(";")[0].trim()] ?? ".bin");
@@ -45,7 +45,7 @@ export function attachmentFile(dir: string, { part, fileName }: MailAttachment):
   return path.join(dir, safeFileName(part), safeFileName(fileName ?? `attachment-${part}`));
 }
 
-/** Media fetched, written beside its file first and renamed into place, readable by the user alone. */
+/** Written beside its file first and renamed into place, readable by the user alone. */
 export async function writeMedia(file: string, content: Buffer | Readable): Promise<void> {
   await fs.promises.mkdir(path.dirname(file), { recursive: true });
   const partial = `${file}.part`;

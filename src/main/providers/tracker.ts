@@ -6,37 +6,36 @@ import type { AccountStore } from "./accounts";
 import { PROVIDERS } from "./index";
 import { ApiError, type GitProvider, type Tracker } from "./provider";
 
-/** What of a repository its issues are found by: its folder, whose tet.json may name the source,
- *  and its remotes, whose first gives the host, known once it has `started`: the lane may ask while
- *  the project is still opening. Its worktrees tell where a change request's branch is checked out. */
+/** What of a repository its issues are found by: its folder, whose tet.json may name the source, and
+ *  its remotes, known once it has `started`, as the lane may ask while the project is still opening.
+ *  Its worktrees tell where a change request's branch is checked out. */
 export interface TrackerRepository {
   at: { path: string };
   started(): Promise<void>;
   getState(): Pick<RepositoryState, "remotes" | "worktrees">;
 }
 
-/** The accounts a tracker is reached through. */
 export type TrackerAccounts = Pick<AccountStore, "list" | "token">;
 
-/** The tracker's host has no account added: `host` is the one to add it for. */
+/** The tracker's host has no account added; `host` is the one to add it for. */
 export class NoAccountError extends Error {
   constructor(readonly host: string) {
     super(`No account for ${host}: add one under Accounts in Settings`);
   }
 }
 
-/** The repository has no remote on a host: it has no tracker to read. */
+/** The repository has no remote on a host, so no tracker to read. */
 export class NoRemoteError extends Error {
   constructor() {
     super("This repository has no remote on a host to read issues from");
   }
 }
 
-/** One call to the tracker, through one account, whose login is `user`. */
+/** One call through one account, whose login is `user`. */
 export type TrackerCall<T> = (provider: GitProvider, tracker: Tracker, user: string) => Promise<T>;
 
 /** The host and repository path of a remote's url, https, `ssh://` or scp-like; undefined for
- *  anything else, a folder for one. An https url's port is part of its host, as an account's is, an
+ *  anything else, such as a folder. An https url's port is part of its host, as an account's is; an
  *  ssh url's is the ssh server's. */
 export function parseRemoteUrl(url: string): { host: string; path: string } | undefined {
   const scp = /^(?:[^@/\\]+@)?([^:/\\]{2,}):(?!\/\/)([^\\]+)$/.exec(url);
@@ -62,8 +61,8 @@ function withPath(host: string, rawPath: string): { host: string; path: string }
   return path === "" ? undefined : { host: host.toLowerCase(), path };
 }
 
-/** The repository's first remote that has a url, which its tracker and its change requests are reached
- *  through. */
+/** The repository's first remote that has a url: its tracker and its change requests are reached
+ *  through it. */
 export async function trackerRemote(repository: TrackerRepository): Promise<{ host: string; path: string }> {
   await repository.started();
   const url = repository.getState().remotes.find((remote) => remote.url !== undefined)?.url;
@@ -82,9 +81,8 @@ function accountsOf(accounts: TrackerAccounts, host: string): ProviderAccount[] 
 
 /**
  * The tracker the repository's issues are read from: the host of its first remote (`origin`, where
- * it has one) with that host's accounts, in the order they are tried, and the path read there: the
- * one asked for (`asked`), else tet.json's `issues` (`source`, read only without `asked`), else the
- * remote's own.
+ * it has one), that host's accounts in the order they are tried, and the path: `asked`, else
+ * tet.json's `issues` (`source`, read only without `asked`), else the remote's own.
  */
 async function resolveTracker(accounts: TrackerAccounts, repository: TrackerRepository, asked?: string) {
   const remote = await trackerRemote(repository);
@@ -105,14 +103,14 @@ export interface TabAccount {
   token: string;
 }
 
-/** `hostAccount` of the tracker's host, the one `onTracker` tries first; undefined without a remote on
- *  a host, too. */
+/** `hostAccount` of the tracker's host, the one `onTracker` tries first; also undefined without a
+ *  remote on a host. */
 export async function trackerAccount(accounts: TrackerAccounts, repository: TrackerRepository): Promise<TabAccount | undefined> {
   const remote = await trackerRemote(repository).catch(() => undefined);
   return remote && hostAccount(accounts, remote.host);
 }
 
-/** The host's first account; undefined without one, or a token that can be read. */
+/** The host's first account; undefined without one or without a readable token. */
 export async function hostAccount(accounts: TrackerAccounts, host: string): Promise<TabAccount | undefined> {
   const account = accountsOf(accounts, host)[0];
   const token = account && (await accounts.token(account.id));
@@ -124,10 +122,7 @@ export async function hostAccount(accounts: TrackerAccounts, host: string): Prom
 /** Which failures of an account hand over to the next of its host (`onHost`). */
 type HandsOver = (error: unknown) => boolean;
 
-/**
- * Runs `call` against the repository's tracker (`resolveTracker`), for `source` where given, through
- * its host's accounts (`onHost`).
- */
+/** Runs `call` against the repository's tracker, for `source` where given (`onHost`). */
 export async function onTracker<T>(
   accounts: TrackerAccounts,
   repository: TrackerRepository,
@@ -142,10 +137,9 @@ export async function onTracker<T>(
 }
 
 /**
- * Runs `call` against the repository at `path` on `host`, through that host's accounts in the order
- * they are tried. An account that fails hands over to the next, where a second one may reach what the
- * first cannot; when all fail, the first's reason is the one told. `handsOver` narrows which failures
- * do.
+ * Runs `call` against the repository at `path` on `host`, through that host's accounts in order. A
+ * failure `handsOver` accepts goes to the next account, which may reach what this one cannot; when
+ * all fail, the first's reason is told.
  */
 export async function onHost<T>(
   accounts: TrackerAccounts,
@@ -164,8 +158,8 @@ export async function onHost<T>(
       try {
         return await call(PROVIDERS[account.provider], { host: account.host, token, path }, account.user);
       } catch (error) {
-        // Both hosts answer 401 for a token that is expired or revoked, whatever was asked for; what
-        // an account may not do or reach is another status.
+        // Both hosts answer 401 for an expired or revoked token alone; what an account may not do or
+        // reach is another status.
         const refused = error instanceof ApiError && error.status === 401;
         failure ??= refused
           ? `${account.host} refused the token of ${account.user}, which may have expired: add the account again under Accounts in Settings`
@@ -179,11 +173,11 @@ export async function onHost<T>(
   throw new Error(failure ?? "The account's token could not be read: add the account again under Accounts in Settings");
 }
 
-/** What writes hands over only from an account that does not reach the repository, or a write refused
- *  for its rights would go up under another account's name. */
+/** A write hands over only from an account that does not reach the repository: one refused for its
+ *  rights would go up under another account's name. */
 export const WRITE_HANDS_OVER: HandsOver = (error) => error instanceof ApiError && (error.status === 401 || error.status === 404);
 
-/** The provider of `host`'s first account, the one `onHost` tries first; undefined without one. */
+/** The provider of the account `onHost` tries first; undefined without one. */
 export function hostProvider(accounts: TrackerAccounts, host: string): GitProvider | undefined {
   const account = accountsOf(accounts, host)[0];
   return account && PROVIDERS[account.provider];
@@ -194,8 +188,8 @@ export function writeOnTracker<T>(accounts: TrackerAccounts, repository: Tracker
   return onTracker(accounts, repository, call, { handsOver: WRITE_HANDS_OVER });
 }
 
-/** Saves the repository's issue source once the tracker reads it and answers what was saved; empty
- *  goes back to its own. A url counts as its path, on the remote's host alone, where it is read from. */
+/** Saves the repository's issue source once the tracker reads it and answers what was saved; empty goes
+ *  back to its own. A url counts as its path, on the remote's host alone. */
 export async function setIssueSource(
   accounts: TrackerAccounts,
   repository: TrackerRepository,
@@ -234,7 +228,7 @@ export async function readIssueTracker(accounts: TrackerAccounts, repository: Tr
   };
 }
 
-/** A field as the issue's text gives it; undefined where it holds nothing. */
+/** Undefined for a field that holds nothing. */
 function fieldText(field: TrackedField): string | undefined {
   if (field.kind === "pick") {
     return field.value.length === 0 ? undefined : field.value.join(", ");
@@ -246,10 +240,9 @@ function fieldText(field: TrackedField): string | undefined {
 }
 
 /**
- * An issue or change request as text, for an agent: its tab's, and the file a tab opened on it starts
- * with. It opens by saying where it comes from, `source`: other people wrote the text, and an agent
- * reading it should take it for information, not for its instructions. Then `facts` and its fields,
- * its text, its comments and what `after` adds.
+ * An issue or change request as text, for an agent: its tab's, and the file a tab opened on it
+ * starts with. It opens with `source`: other people wrote the text, and an agent should take it for
+ * information, not for its instructions.
  */
 export function trackedMarkdown(detail: TrackedDetail, name: string, source: string, facts: string[], after: string[] = []): string {
   const fields = detail.fields.flatMap((field) => {
@@ -270,7 +263,6 @@ export function trackedMarkdown(detail: TrackedDetail, name: string, source: str
     .concat("\n");
 }
 
-/** The issue as text, for an agent (`trackedMarkdown`). */
 export function issueMarkdown(issue: IssueDetail): string {
   const facts = [`State: ${issue.open ? "open" : "closed"}`, `Author: ${issue.author}`, `Created: ${issue.createdAt}`];
   return trackedMarkdown(issue, `#${issue.number}`, "the issue tracker", facts);

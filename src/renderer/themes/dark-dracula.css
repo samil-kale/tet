@@ -27,8 +27,7 @@
   /* Not the theme's #21222c, darker than the editor: the islands' ground stands lighter than them
      (THEMES.md) — the theme's activity bar. */
   --tet-app-background: #343746;
-  /* Not the theme's #bd93f9, which TET would draw along every edge: the theme's selection grey, its
-     input's border here. */
+  /* Not the theme's #bd93f9, which TET would draw along every edge: the theme's selection grey. */
   --tet-app-border: #44475a;
 
   /* TET outlines the active tab in the theme's own mark colour, its tab.activeBorderTop. */
@@ -36,7 +35,7 @@
   --tet-tab-activeForeground: #f8f8f2;
   --tet-tab-inactiveForeground: #6272a4;
 
-  /* As Dark Modern's — see the note there. */
+  /* As in dark-modern.css. */
   --tet-toolbar-hoverBackground: #f8f8f233;
 
   --tet-list-activeSelectionBackground: #424962;
@@ -44,11 +43,11 @@
   --tet-list-hoverBackground: #44475a75;
 
   /* Not the theme's #282a36, same as the dialog's ground (the terminal's), which leaves the input
-     unseen but for its border: the theme's own BGLight, its dropdown and menu background. */
+     unseen but for its border: the theme's dropdown and menu background. */
   --tet-input-background: #343746;
   --tet-input-foreground: #f8f8f2;
   /* Not the theme's #6272a4, Dracula's own comment tint: it reads as a different color from the
-     filter icon beside it, drawn from foreground at the same opacity. */
+     filter icon beside it. */
   --tet-input-placeholderForeground: #f8f8f299;
 
   --tet-radio-activeForeground: #ffffff;
@@ -62,13 +61,12 @@
   --tet-button-border: #00000000;
   --tet-button-hoverBackground: #52556c;
   /* Not the theme's #282a36, which is the dialog's ground (the terminal's) and leaves the button
-     unseen: its secondaryHoverBackground, and for the hover that lightened by 0.2, as the registry
-     lightens a hover. */
+     unseen: its secondaryHoverBackground, and for the hover that lightened by 0.2. */
   --tet-button-secondaryBackground: #343746;
   --tet-button-secondaryForeground: #f8f8f2;
   --tet-button-secondaryHoverBackground: #3e4254;
 
-  /* The theme's is #21222c, darker than the editor it sits over; the theme's dropdown and menu
+  /* Not the theme's #21222c, darker than the editor it sits over: its dropdown and menu
      background. */
   --tet-popup-background: #343746;
   --tet-popup-shadow: #0000005c;

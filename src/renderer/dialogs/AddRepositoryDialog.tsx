@@ -36,7 +36,7 @@ interface Namespace {
   path: string;
   /** Repositories covered, subgroups included. */
   count: number;
-  /** Nesting level, the entry's indent. */
+  /** Nesting level. */
   depth: number;
 }
 
@@ -67,10 +67,9 @@ function inNamespace(fullName: string, namespace: string): boolean {
 interface RemoteTabProps {
   /** Opens the clone tab with url, name and account filled in. */
   onClone: (repository: RemoteRepository, accountId: string) => void;
-  /** The listing underway, on the dialog's bar (as `PromptFields.hold`): the header's progress bar
-   *  is the only one. */
+  /** The listing underway, on the dialog's bar (as `PromptFields.hold`), the only one. */
   hold: (held: boolean) => void;
-  /** An account is being added or removed: the dialog holds its tabs and Cancel until it is done. */
+  /** An account is being added or removed: the dialog holds its tabs and Cancel meanwhile. */
   onBusy: (busy: boolean) => void;
   /** Why the selected account's listing failed, for the frame's button row; undefined once listed. */
   onError: (message: string | undefined) => void;
@@ -79,7 +78,7 @@ interface RemoteTabProps {
 function RemoteTab({ onClone, hold, onBusy, onError }: RemoteTabProps) {
   /** Loaded lists by account, kept while the dialog is open. */
   const [repositories, setRepositories] = useState<Record<string, RemoteRepository[]>>({});
-  /** The accounts whose list was fetched in this dialog; a kept list in `repositories` alone is still stale. */
+  /** The accounts whose list was fetched in this dialog; one in `repositories` alone is still stale. */
   const [listed, setListed] = useState<Record<string, true>>({});
   const accountRows = useAccountRows(onBusy, (account) => {
     // A re-entered token may reach further, so the cached list is stale.
@@ -89,8 +88,8 @@ function RemoteTab({ onClone, hold, onBusy, onError }: RemoteTabProps) {
   /** The stored account shown, whose repositories are listed; none while a new one is. */
   const selected = accountRows.shown?.account;
   const selectedId = selected?.id ?? null;
-  /** Why the last listing failed, reported on the button row (`onError`). Tagged with its account:
-   *  another account's failure is not this one's. */
+  /** Why the last listing failed (`onError`), tagged with its account: another account's failure is
+   *  not this one's. */
   const [listFailure, setListFailure] = useState<{ accountId: string; message: string } | undefined>(undefined);
   const listError = listFailure?.accountId === selectedId ? listFailure.message : undefined;
   useEffect(() => {
@@ -98,8 +97,8 @@ function RemoteTab({ onClone, hold, onBusy, onError }: RemoteTabProps) {
     return () => onError(undefined);
   }, [listError, onError]);
   const [filter, setFilter] = useState("");
-  /** The groups picked in this dialog by account, "" for all: groups are per account, so one pick
-   *  would filter another's list to nothing. */
+  /** The groups picked in this dialog by account, "" for all: one pick for all accounts would
+   *  filter another's list to nothing. */
   const [picked, setPicked] = useState<Record<string, string>>({});
   const namespace: string | undefined = selectedId !== null ? picked[selectedId] : undefined;
 
@@ -205,8 +204,7 @@ interface AddRepositoryDialogProps {
   onClose: () => void;
 }
 
-/** The one place TET talks to a host rather than a repository, so provider accounts are added and
- *  removed here, as in the Settings' Accounts tab. */
+/** Provider accounts are added and removed here too, as in the Settings' Accounts tab. */
 export function AddRepositoryDialog({ onClose }: AddRepositoryDialogProps) {
   const [mode, setMode] = useState<Mode>("remote");
   const [url, setUrl] = useState("");
@@ -224,11 +222,10 @@ export function AddRepositoryDialog({ onClose }: AddRepositoryDialogProps) {
   /** null until an add found no repository (`notRepository`), then the folder it found none in, or
    *  found missing. */
   const [uninitialized, setUninitialized] = useState<string | null>(null);
-  /** The remote tab's listing underway, on the header's bar. */
   const [listing, setListing] = useState(false);
   /** Why the remote tab's listing failed; beside the buttons, as `refused` is for the other tabs. */
   const [listError, setListError] = useState<string | undefined>(undefined);
-  /** An account is being added or removed in the remote tab (`RemoteTabProps.onBusy`). */
+  /** `RemoteTabProps.onBusy`. */
   const [accountBusy, setAccountBusy] = useState(false);
   const loginField = useRef<HTMLInputElement>(null);
 
@@ -257,8 +254,8 @@ export function AddRepositoryDialog({ onClose }: AddRepositoryDialogProps) {
       loginUrl === null ? undefined : { username: login.username.trim(), password: login.password },
     );
 
-  /** What refused the add goes beside the buttons: which field is to blame depends on the tab — a
-   *  url, a path, a folder name — so none of them carries it. */
+  /** What refused the add goes beside the buttons: the field to blame depends on the tab (a url, a
+   *  path, a folder name), so none carries it. */
   const {
     busy: adding,
     refused,

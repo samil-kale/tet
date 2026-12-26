@@ -44,7 +44,7 @@ export function splitWords(command: string): string[] {
   return tokens;
 }
 
-/** Saved alike: every field the same, variable order aside — a name or a color makes another row. */
+/** Every field the same, variable order aside: a name or a color makes another row. */
 export function isSameCommand(one: ProjectCommand, other: ProjectCommand): boolean {
   const envKey = (entry: ProjectCommand): string => JSON.stringify(Object.entries(entry.env ?? {}).sort());
   return (

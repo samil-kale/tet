@@ -12,15 +12,14 @@ import { saveSbxSettings, type SbxSaveTarget } from "./sbx-save";
 import { listSandboxes, readPolicy, type SandboxList, type SbxReading } from "./sbx-status";
 import type { SbxLocalStore } from "./sbx-local";
 
-/** What the caller read of sbx already: its status's organization, and with tet-ctl's reading the
- *  sandboxes and rules read on the way (sbx-status.ts's readSbxReading). Read now what it lacks. */
+/** What the caller read of sbx already, with tet-ctl's reading (sbx-status.ts's readSbxReading) the
+ *  sandboxes and rules too. What it lacks is read now. */
 type Known = Omit<SbxReading, "status"> & { status: Pick<SbxStatus, "organization"> };
 
-/** What a Save takes of it: the organization alone, as the sandboxes and rules it must read in its
- *  own turn — a Save queued behind another would work from what that one changed. */
+/** What a Save takes of it: the organization alone. The sandboxes and rules it must read in its own
+ *  turn, or a Save queued behind another would work from what that one changed. */
 type KnownOrganization = Pick<Known, "status">;
 
-/** What a Save stores into and tells through. */
 interface SaveDeps {
   sbxLocal: SbxLocalStore;
   notice: (severity: NoticeSeverity, message: string) => void;
@@ -31,7 +30,7 @@ interface ValueNames {
   environment: Iterable<string>;
 }
 
-/** A Save's check, for every agent's sandbox: all of it is applied now. */
+/** A Save's check, for every agent's sandbox. */
 function checkProject(
   project: Project,
   settings: SbxProjectSettings,
@@ -54,15 +53,15 @@ function checkProject(
   });
 }
 
-/** The organization managing sbx's policy: as the caller's status read it, else read now. */
+/** As the caller's status read it, else read now. */
 async function organizationOf(known: KnownOrganization | undefined): Promise<string | undefined> {
   return known ? known.status.organization : (await readPolicy())?.organization;
 }
 
 /**
  * What of a project's SBX Settings a Save would leave out (sbx.ts's readSbxProblems), for the
- * dialog's live marks and `tet-ctl sbx-get`. `values`: the env names holding a value, as the rows
- * have them — stored, or typed and not saved yet.
+ * dialog's live marks and `tet-ctl sbx-get`. `values`: the env names holding a value, stored, or
+ * typed and not saved yet.
  */
 export async function readProjectSbxProblems(
   project: Project,
@@ -78,14 +77,13 @@ export async function readProjectSbxProblems(
 const saves = new Map<string, Promise<unknown>>();
 
 /**
- * The SBX Settings' Save, for both transports: the dialog (ipc/sbx.ts) and `tet-ctl`'s `sbx-set-*`
- * verbs. Stores the typed values first, so a machine without a keyring changes nothing. A row that
- * cannot be applied here (readSbxProblems) is neither saved nor applied, the rest is; what sbx then
- * refuses is left out too (saveSbxSettings), and only rows in tet.json keep a value here. `problems`
- * says what was left out; sbx's refusals are the error as well, as nothing marked them before.
- * Notices for the sandboxes it removed. One Save at a time per project, each after the last however
- * that one ended: two at once would apply their rows to the same sandboxes interleaved, and leave
- * them matching neither's tet.json.
+ * The SBX Settings' Save, for the dialog (ipc/sbx.ts) and `tet-ctl`'s `sbx-set-*` verbs. Stores the
+ * typed values first, so a machine without a keyring changes nothing. A row that cannot be applied
+ * here (readSbxProblems) is neither saved nor applied, the rest is; what sbx then refuses is left
+ * out too (saveSbxSettings), and only rows in tet.json keep a value here. `problems` says what was
+ * left out; sbx's refusals are the error as well, as nothing marked them before. Notices for the
+ * sandboxes it removed. One Save at a time per project, each after the last however that one ended:
+ * two at once would leave the sandboxes matching neither's tet.json.
  */
 export function saveProjectSbx(
   deps: SaveDeps,
@@ -156,7 +154,7 @@ async function saveNow(
     const unexpected = [...sbxProblemNotices(refused), ...failures];
     return unexpected.length > 0 ? { ok: false, error: unexpected.join("\n\n"), problems: left } : { ok: true, problems: left };
   } catch (error) {
-    // What was stored before; failing that too, the first failure is still the one to tell.
+    // Should this fail too, the first failure is still the one to tell.
     logFailure("restore the SBX settings", () => sbxLocal.restore(project.id, stored));
     return { ok: false, error: errorMessage(error) };
   }

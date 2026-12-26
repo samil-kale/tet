@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
-/** How far the popup stands off the pointer. */
+/** From the pointer. */
 const POPUP_OFFSET = 14;
 
-/** Below and right of the pointer, on its other side where the window has no room: placed on the
- *  node before it paints, as `ContextMenu` places itself. */
+/** Below and right of the pointer, on its other side where the window has no room: placed before it
+ *  paints, as `ContextMenu` places itself. */
 export function AnnotatePopup({ x, y, children }: { x: number; y: number; children: ReactNode }) {
   const popup = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {

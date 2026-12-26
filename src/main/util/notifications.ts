@@ -8,8 +8,7 @@ import type { ProjectRef } from "../../shared/types/project";
 import { logError } from "./error-log";
 import { PLATFORM } from "./host-platform";
 
-/** What the desktop notifications need of the app around them (the window, AppWindow, and the tabs;
- *  handed in by main.ts). */
+/** What the desktop notifications need of the app around them, handed in by main.ts. */
 interface NotificationDeps {
   /** Only an installed TET asks for the notification presenter: in a checkout it would write a
    *  Start menu entry reading "Electron". */
@@ -18,7 +17,7 @@ interface NotificationDeps {
   revealWindow(): void;
   /** Flashes the taskbar until the window is focused. */
   attractAttention(): void;
-  /** Brings a notification's tab to the front; false while that tab is not restored yet. */
+  /** Brings a notification's tab to the front; false while it is not restored yet. */
   showTab(target: TabRef & { sessionId?: string }): boolean;
   /** The target tab's session id, which outlives a quit (see `windowsToastXml`). */
   sessionIdOf(target: TabRef): string | undefined;
@@ -57,7 +56,7 @@ function repeatedNotification(title: string, message: string, target?: TabRef): 
 
 /**
  * Clickable notifications, held so their click handlers are not garbage-collected. Not released on
- * `close`: that can be the move to the notification center, where a click still arrives. Capped.
+ * `close`: that can be the move to the notification center, where a click still arrives.
  */
 const LIVE_NOTIFICATIONS_MAX = 50;
 const liveNotifications = new Set<Notification>();
@@ -96,8 +95,8 @@ export function startNotifications(started: NotificationDeps): void {
   }
   void app.whenReady().then(() => {
     // Electron registers the COM activator only once its notification presenter exists, which the
-    // first Notification or this call creates — asked at once, or a click that started TET reaches
-    // no one. Installed only: the presenter also writes the Start menu entry ("Electron" in dev).
+    // first Notification or this call creates: asked at once, or a click that started TET reaches
+    // no one. Installed only, see `NotificationDeps.installed`.
     if (deps.installed) {
       Notification.isSupported();
     }
@@ -177,8 +176,7 @@ export function showDesktopNotification(title: string, message: string, target?:
       deps.showTab(target);
     }
   });
-  // The only trace of notifications being off in Windows' settings: "Settings prevent the
-  // notification from being delivered".
+  // The only trace of notifications being off in Windows' settings.
   notification.on("failed", (_event, error) => {
     liveNotifications.delete(notification);
     logError(`notification not delivered: ${error}`);

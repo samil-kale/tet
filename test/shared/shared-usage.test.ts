@@ -4,8 +4,8 @@ import * as path from "node:path";
 import { describe, it } from "node:test";
 import { ROOT } from "../helpers";
 
-/** src/shared holds only what two processes use (AGENTS.md, "Where things live"): a file one process
- *  alone reaches, directly or through another shared file, belongs in that process. */
+/** src/shared holds only what two processes use (AGENTS.md, "Where things live"): a file only one
+ *  process reaches, directly or through another shared file, belongs in that process. */
 
 const SRC = path.join(ROOT, "src");
 
@@ -16,7 +16,7 @@ function sourcesIn(dir: string): string[] {
   });
 }
 
-/** The file a relative import names, or undefined for a package or a type-only module. */
+/** Undefined for a package or a type-only module. */
 function resolveImport(from: string, specifier: string): string | undefined {
   if (!specifier.startsWith(".")) {
     return undefined;
