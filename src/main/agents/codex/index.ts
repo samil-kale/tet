@@ -42,7 +42,7 @@ export const codexAgent: SandboxedAgent = {
     modelArgs: (model) => ["--model", model],
   },
   sessions: codexSessionProvider,
-  turns: { sessionIdOf: hookSessionId, hookReply: codexHookReply },
+  turns: { hooks: { sessionIdOf: hookSessionId, reply: codexHookReply } },
   host: {
     // Nothing is written (setupCodexHooks), so nothing can fail.
     prepare: () => Promise.resolve({ args: [...BASE_ARGS, ...setupCodexHooks()] }),

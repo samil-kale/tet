@@ -124,7 +124,7 @@ export function setupCodexHooks(target: HookTarget = HOST_TARGET): string[] {
 }
 
 /**
- * AgentTurns.hookReply. `session-start` carries TET's system prompt as added context, appended to
+ * AgentHooks.reply. `session-start` carries TET's system prompt as added context, appended to
  * the user's instructions, in the first turn and again on `resume` — a sandbox's without the
  * environment variables (systemPrompt). `prompt-submit`'s stdout would be appended to the prompt:
  * "". The question's writes one JSON value, `{}`.

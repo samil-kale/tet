@@ -135,9 +135,9 @@ export interface ControlVerb {
 }
 
 /**
- * What an agent's hooks report, in TET's own vocabulary: what its program status
- * does not say. `session-start` and `prompt-submit` name the session, `prompt-submit` also answers a
- * `question`, one the status leaves out.
+ * What an agent's hooks report, in TET's own vocabulary: what its output does not say.
+ * `session-start` and `prompt-submit` name the session, `prompt-submit` also answers a `question`, one
+ * the program status leaves out.
  */
 export const HOOK_EVENTS = ["session-start", "prompt-submit", "question"] as const;
 
@@ -640,7 +640,7 @@ const VERBS = [
     verb: "tabs-list",
     group: "tabs",
     usage: "tabs-list [TARGET]",
-    summary: "The tabs of the repository or a worktree with their state, the session each tab's hooks named and its sandbox.",
+    summary: "The tabs of the repository or a worktree with their state, the session each tab's CLI named and its sandbox.",
     positionals: [],
     flags: [...TARGET],
     sandbox: "ownProject",

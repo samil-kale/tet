@@ -20,10 +20,10 @@ export interface FetchedContent {
 }
 
 export interface TabState extends TabDescriptor {
-  /** The session this tab's CLI named (AgentTurns.sessionIdOf, resumedSession), claimed as `sessionId`
+  /** The session this tab's CLI named (AgentTurns), claimed as `sessionId`
    *  once listed. */
   reportedSessionId?: string;
-  /** When the latest report naming a session was made (ControlRequest.at) — see bindReportedSession. */
+  /** When the latest report naming a session was made (a hook's: ControlRequest.at) — see bindReportedSession. */
   sessionReportAt?: number;
   /** Mirrors AgentSessionInfo.provisionalTitle. */
   provisionalTitle?: boolean;
@@ -63,7 +63,7 @@ export interface TabState extends TabDescriptor {
   restarted?: true;
 }
 
-/** This tab's hooks named a session it has not claimed: its first, or one it moved on to. */
+/** This tab's CLI named a session it has not claimed: its first, or one it moved on to. */
 export function awaitsClaim(tab: TabState): boolean {
   return tab.reportedSessionId !== undefined && tab.reportedSessionId !== tab.sessionId;
 }

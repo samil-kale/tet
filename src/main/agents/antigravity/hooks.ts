@@ -26,7 +26,7 @@ export function setupAntigravityHooks(agentDir: string): string[] {
   return ["--add-dir", agentDir];
 }
 
-/** AgentTurns.sessionIdOf: a subagent's hooks run too, naming the conversation it works for as its
+/** AgentHooks.sessionIdOf: a subagent's hooks run too, naming the conversation it works for as its
  *  root. */
 export function antigravitySessionId(payload: string): string | undefined {
   try {
@@ -37,7 +37,7 @@ export function antigravitySessionId(payload: string): string | undefined {
   }
 }
 
-/** AgentTurns.hookReply: `session-start` carries TET's system prompt as a system message, which stays
+/** AgentHooks.reply: `session-start` carries TET's system prompt as a system message, which stays
  *  in the conversation, a resumed one included. */
 export function antigravityHookReply(event: HookEvent, side: ControlSide): string {
   return event === "session-start" ? JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: systemPrompt(side) } }] }) : "{}";

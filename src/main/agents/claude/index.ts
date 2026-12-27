@@ -49,7 +49,7 @@ export const claudeAgent: SandboxedAgent = {
     modelArgs: (model) => ["--model", model],
   },
   sessions: claudeSessionProvider,
-  turns: { sessionIdOf: hookSessionId },
+  turns: { hooks: { sessionIdOf: hookSessionId } },
   host: {
     prepare: (_executable, paths) => {
       let args: string[] = [];

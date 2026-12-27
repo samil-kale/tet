@@ -171,25 +171,28 @@ export interface AgentAsk {
   modelArgs(model: string): string[];
 }
 
+/** How an agent's hook reports (`tet-ctl hook <event>`) are read, for what its output does not say. */
+export interface AgentHooks {
+  /** The session a report is about. */
+  sessionIdOf(payload: string): string | undefined;
+  /**
+   * What its hook command prints back into the CLI for a report: the CLI's own contract, per event.
+   * Omitted: nothing, for an agent whose output would be added to the prompt (Claude Code).
+   */
+  reply?(event: HookEvent, side: ControlSide): string;
+}
+
+/** The session an agent's CLI brings back with `command`, which it reports in its output (OSC 7577,
+ *  terminals/program-resume.ts). */
+type ResumedSession = (command: string[]) => string | undefined;
+
 /**
  * An agent whose CLI says how its turn stands in its own output (OSC 7501,
- * terminals/program-status.ts), which marks the tab, and how what that protocol does not say is
- * read: the session, by one of the two below, and a question it leaves out.
+ * terminals/program-status.ts), which marks the tab, and names its session: by its hooks, by
+ * `resumedSession`, or both. That alone binds a new tab to its session, as a listing carries no pid or
+ * tab.
  */
-export interface AgentTurns {
-  /** The session a hook report (`tet-ctl hook <event>`) is about. That or `resumedSession` alone binds
-   *  a new tab to its session: a listing carries no pid or tab. */
-  sessionIdOf?(payload: string): string | undefined;
-  /** The session its CLI brings back with `command`, which it reports in its output (OSC 7577,
-   *  terminals/program-resume.ts). Only an agent with this gets the token that needs. */
-  resumedSession?(command: string[]): string | undefined;
-  /**
-   * What its hook command prints back into the CLI for a report (`tet-ctl hook <event>`): the
-   * CLI's own contract, per event. Omitted: nothing, for an agent without a hook
-   * command (pi) or whose output would be added to the prompt (Claude Code).
-   */
-  hookReply?(event: HookEvent, side: ControlSide): string;
-}
+export type AgentTurns = { hooks: AgentHooks; resumedSession?: ResumedSession } | { hooks?: undefined; resumedSession: ResumedSession };
 
 /** The agent's setup for host tabs (HostSetups, HostPlace). */
 export interface AgentHost {

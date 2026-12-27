@@ -125,7 +125,7 @@ export function typedKeys(text: string, shiftEnter: string | undefined): string 
 
 /** A `tabs-list` entry: the window's descriptor plus what only the session manager knows. */
 export interface InspectedTab extends TabDescriptor {
-  /** The session this tab's hooks named, claimed or not. */
+  /** The session this tab's CLI named, claimed or not. */
   reportedSessionId?: string;
   sandbox?: string;
   /** Opened from a sandbox, so it runs there or not at all. */

@@ -322,7 +322,7 @@ class SandboxStart extends SandboxPlace implements StartingPlace {
     const { at, onNotice, agent } = this.context;
     const { start } = this;
     const paths = this.paths(start.theme);
-    const hooks = agent.sandbox.prepare(paths);
+    const preparation = agent.sandbox.prepare(paths);
     const handoverDir = input.handover && sandboxHandoverDir(this.agentDir, input.handover.from, input.handover.sessionId);
     try {
       // Said first: sbx prints nothing until its first step answers. The listing predates the
@@ -347,7 +347,7 @@ class SandboxStart extends SandboxPlace implements StartingPlace {
         rules: start.ready.rules,
         warm: start.warm,
         paths,
-        agentArgs: [...hooks.args, ...input.agentArgs(files)],
+        agentArgs: [...preparation.args, ...input.agentArgs(files)],
         env: agent.sandbox.env ?? [],
         tabEnv: agent.turns?.resumedSession ? [PROGRAM_RESUME_TOKEN] : [],
         sessionMounts: this.sessionMounts(),

@@ -69,7 +69,7 @@ export interface SessionManagerCallbacks extends RunCallbacks {
 }
 
 export interface HookOutcome {
-  /** What the hook prints back into its agent (AgentTurns.hookReply). */
+  /** What the hook prints back into its agent (AgentHooks.reply). */
   stdout: string;
   /** None where the notification settings say so. */
   notification?: HookNotification;
@@ -193,7 +193,7 @@ export class TabSessionManager {
     });
   }
 
-  /** What `events-tail` answers: the latest hook reports, status changes, claims and closes, oldest first. */
+  /** What `events-tail` answers: the latest hook reports, status changes, sessions named, claims and closes, oldest first. */
   events(): ControlEvent[] {
     return [...this.recorded];
   }
@@ -706,7 +706,7 @@ export class TabSessionManager {
     this.postTabs();
 
     // A fresh tab (or one whose session was just replaced, bindReportedSession) may have persisted
-    // a session: detachedTabs lets a hook name it and reconcile claim it for deletion. Joined
+    // a session: detachedTabs lets its CLI name it and reconcile claim it for deletion. Joined
     // before any stop: a tab closed right after its prompt reports during the stop's grace period.
     for (const tab of tabs) {
       if (getAgent(tab.agentId).sessions && (!tab.sessionId || awaitsClaim(tab)) && this.runs.hasSession(tab.tabId)) {
@@ -914,7 +914,7 @@ export class TabSessionManager {
     const tab = this.disposed ? undefined : listed;
     const bound = tab ?? this.detachedTab(tabId);
     const replying = listed ?? bound;
-    const stdout = (replying && getAgent(replying.agentId).turns?.hookReply?.(event, side)) ?? "";
+    const stdout = (replying && getAgent(replying.agentId).turns?.hooks?.reply?.(event, side)) ?? "";
     return { ...this.applyHook(tabId, tab, bound, event, payload, reportedAt), stdout };
   }
 
@@ -928,7 +928,7 @@ export class TabSessionManager {
     payload: string,
     reportedAt: number | undefined,
   ): Omit<HookOutcome, "stdout"> {
-    const sessionId = bound ? getAgent(bound.agentId).turns?.sessionIdOf?.(payload) : undefined;
+    const sessionId = bound ? getAgent(bound.agentId).turns?.hooks?.sessionIdOf(payload) : undefined;
     this.record({ tabId, kind: "hook", event, reportedAt, sessionId });
     // When the hook *fired*, not arrived (turn-order.ts).
     const at = typeof reportedAt === "number" && Number.isFinite(reportedAt) && reportedAt > 0 ? reportedAt : Date.now();
@@ -1036,7 +1036,7 @@ export class TabSessionManager {
     const claimed = new Set([...ownTabs.map((tab) => tab.sessionId).filter((id) => id !== undefined), ...this.removals.all()]);
     let changed = false;
 
-    // Each tab takes the session its hooks named (bindReportedSession), once listed, and only from
+    // Each tab takes the session its CLI named (bindReportedSession), once listed, and only from
     // the store where it runs: a sandbox could list a host tab's session id in its own.
     const pendingTabs = [...ownTabs, ...this.detachedTabs.filter((tab) => tab.agentId === agent.id)].filter(awaitsClaim);
     for (const tab of pendingTabs) {

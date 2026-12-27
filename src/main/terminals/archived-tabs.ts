@@ -72,7 +72,7 @@ export class ArchivedTabs {
     this.target.onChanged(this.snapshot());
   }
 
-  /** Why a tab's session cannot be kept yet: its tab moved on to one its hooks named (`/clear`) that no
+  /** Why a tab's session cannot be kept yet: its tab moved on to one its CLI named (`/clear`) that no
    *  listing has shown. */
   refusal(tab: TabState): string | undefined {
     const { displayName } = this.target.agentOf(tab);

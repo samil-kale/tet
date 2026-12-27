@@ -41,7 +41,7 @@ export const antigravityAgent: AgentDefinition = {
     labelsDrops: true,
   },
   sessions: antigravitySessionProvider,
-  turns: { sessionIdOf: antigravitySessionId, hookReply: antigravityHookReply },
+  turns: { hooks: { sessionIdOf: antigravitySessionId, reply: antigravityHookReply } },
   host: {
     prepare: (_executable, paths) => {
       try {

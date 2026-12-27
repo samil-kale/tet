@@ -349,8 +349,8 @@ A tab and its project row show *working* (spinner), *waiting for an answer* (que
   output, by the program status protocol (OSC 7501, `program-status.ts`), which alone marks the tab;
   TET answers the query of one that asks first. An agent whose CLI does not speak it reports no turn.
 - The session is named by the CLI too: by the command it reports to bring it back (OSC 7577,
-  `program-resume.ts`) where it speaks that protocol and the agent has `resumedSession`, else by its
-  hooks.
+  `program-resume.ts`) where it speaks that protocol and the agent has `turns.resumedSession`, else by
+  its hooks (`turns.hooks`).
 - An agent's hooks tell what its output does not, over the control channel as `tet-ctl hook
   <event>`, addressed by `TET_TAB_ID`: the session, and Codex's question asked while it works on, which stands until the next prompt or a key
   typed into the tab.
