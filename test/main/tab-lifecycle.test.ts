@@ -387,6 +387,38 @@ describe("a file typed into a tab", () => {
   });
 });
 
+describe("a fresh tab closed", () => {
+  it("in its first turn quits once its session is named", async () => {
+    await withLifecycle(async ({ manager, processes, spawned, tab }) => {
+      const { tabId } = manager.createTab("claude");
+      manager.handleResize(tabId, 80, 24);
+      await spawned(1);
+      await eventually("the tab runs", () => tab(tabId)?.status === "running");
+      manager.programStatus(tabId, { state: "working" });
+      const closed = manager.closeTabs([tabId]);
+      await sleep(SETTLE_MS);
+      assert.ok(!processes[0].written.includes("\x03"), "nothing asks it to quit before");
+      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"fresh"}', Date.now(), HOST_CALLER);
+      await eventually("it is asked to quit", () => processes[0].written.includes("\x03"));
+      await closed;
+    });
+  });
+
+  it("in no turn quits at once, whatever was typed", async () => {
+    await withLifecycle(async ({ manager, processes, spawned, tab }) => {
+      const { tabId } = manager.createTab("claude");
+      manager.handleResize(tabId, 80, 24);
+      await spawned(1);
+      await eventually("the tab runs", () => tab(tabId)?.status === "running");
+      manager.write(tabId, "\r");
+      const closed = manager.closeTabs([tabId]);
+      await sleep(SETTLE_MS);
+      assert.ok(processes[0].written.includes("\x03"));
+      await closed;
+    });
+  });
+});
+
 describe("a tab whose session could not be deleted", () => {
   it("comes back in no turn and starts at its next fit", async () => {
     await withLifecycle(async ({ manager, runningTab, spawned, tab, failRemoves, notices }) => {

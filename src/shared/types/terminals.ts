@@ -65,8 +65,9 @@ export interface TabDescriptor {
   /** The Tabs section shows the progress bar for it: runtime being prepared, or CLI before its first
    *  frame. */
   starting?: boolean;
-  /** Stopped mid-turn on an unanswered question, ms since epoch. Cleared like `finishedAt` and by
-   *  either end of a turn. Such a session is not working, whatever `inTurn` says. */
+  /** Since when a question stands unanswered, in a turn or outside one (a trust question at the
+   *  start), ms since epoch. Being seen does not clear it. Such a session is not working, whatever
+   *  `inTurn` says. */
   waitingAt?: number;
   /** Runs in its sbx sandbox: where its latest start ran it, until then where its session lives. */
   sandboxed?: boolean;
@@ -105,7 +106,7 @@ export function isWorking(tab: TabDescriptor): boolean {
   return tab.inTurn === true && tab.waitingAt === undefined;
 }
 
-/** A turn stands on this tab, or a question within one. */
+/** A turn stands on this tab, or a question. */
 export function turnMarked(tab: TabDescriptor): boolean {
   return tab.inTurn === true || tab.waitingAt !== undefined;
 }

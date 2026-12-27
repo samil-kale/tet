@@ -31,7 +31,7 @@ import {
 } from "./tab-state";
 import { TerminalSession } from "./terminal-session";
 
-// How long after a fresh tab's Enter its close waits for the hook naming its session
+// How long the close of a fresh tab in its first turn waits for the hook naming its session
 // (reportBeforeQuit).
 const REPORT_WAIT_MS = 3000;
 // Readiness fires on the CLI's first full frame, just before the terminal looks settled.
@@ -501,20 +501,16 @@ export class TabRuns {
     if (tab && answersQuestion(data) && answer(tab, (asker) => asker === HOOK_ASKER)) {
       this.target.postTabs();
     }
-    if (tab && !tab.sessionId && tab.reportedSessionId === undefined && data.includes("\r")) {
-      tab.submittedAt = Date.now();
-    }
     this.sessionOf(tabId)?.write(data);
   }
 
   /**
-   * For a tab closed right after its first prompt, resolves once it named its session (bounded).
+   * For a tab closed in its first turn, resolves once it named its session (bounded).
    * Codex takes the quitting Ctrl+C as an abort of a running `UserPromptSubmit` hook, and only its
    * hooks name the session, which would then come back as a tab of its own.
    */
   private reportBeforeQuit(tab: TabState): Promise<void> {
-    const waited = tab.submittedAt === undefined ? 0 : Date.now() - tab.submittedAt;
-    if (tab.sessionId || tab.reportedSessionId !== undefined || tab.submittedAt === undefined || waited >= REPORT_WAIT_MS) {
+    if (tab.sessionId || tab.reportedSessionId !== undefined || !tab.inTurn) {
       return Promise.resolve();
     }
     return new Promise((resolve) => {
@@ -523,7 +519,7 @@ export class TabRuns {
         this.endRun(tab.tabId, "reportWaiter");
         resolve();
       };
-      const timer = setTimeout(done, REPORT_WAIT_MS - waited);
+      const timer = setTimeout(done, REPORT_WAIT_MS);
       this.runOf(tab.tabId).reportWaiter = done;
     });
   }

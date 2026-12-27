@@ -1,6 +1,6 @@
 import type { ControlRequest } from "../../shared/ctl";
 import { projectRef, sameProjectRef, worktreeOf, type Project, type ProjectRef } from "../../shared/types/project";
-import { isWorking } from "../../shared/types/terminals";
+import { turnMarked } from "../../shared/types/terminals";
 import {
   callerRef,
   ControlError,
@@ -100,11 +100,12 @@ export function worktreeVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"
           `${branch} has uncommitted changes, nothing was merged: have them committed or stashed there (by its agent or the user), then run this again`,
         );
       }
-      const working = deps.tabManagers.get(ref)?.inspect().find(isWorking);
-      if (working) {
+      // One waiting for an answer too: deleting the worktree closes its tab.
+      const busy = deps.tabManagers.get(ref)?.inspect().find(turnMarked);
+      if (busy) {
         throw new ControlError(
           "bad_args",
-          `an agent in ${branch} is mid-turn (tab ${working.tabId}), nothing was merged: wait until it is done, then run this again`,
+          `an agent in ${branch} is mid-turn or waiting for an answer (tab ${busy.tabId}), nothing was merged: wait until it is done, then run this again`,
         );
       }
       refuseUnsaved(deps, [ref], "nothing was merged");

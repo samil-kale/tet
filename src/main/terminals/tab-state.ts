@@ -25,8 +25,6 @@ export interface TabState extends TabDescriptor {
   reportedSessionId?: string;
   /** When the latest report naming a session was made (ControlRequest.at) — see bindReportedSession. */
   sessionReportAt?: number;
-  /** When Enter last went into this tab while it had named no session — see reportBeforeQuit. */
-  submittedAt?: number;
   /** Mirrors AgentSessionInfo.provisionalTitle. */
   provisionalTitle?: boolean;
   /** Mirrors AgentSessionInfo.sandbox. */

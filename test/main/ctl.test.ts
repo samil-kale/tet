@@ -174,6 +174,7 @@ interface Merging {
 let merging: Merging;
 
 let tab2Working: boolean;
+let tab2Waiting: boolean;
 
 /** The editor tabs of PROJECT's worktree. */
 let worktreeEditors: typeof EDITOR_LISTING;
@@ -330,6 +331,7 @@ function terminalsOf(key: string): ControlTerminals {
           reportedSessionId: "reported-2",
           sandbox: "tet-claude-abc",
           ...(tab2Working && { inTurn: true }),
+          ...(tab2Waiting && { waitingAt: 1 }),
         },
       ];
     },
@@ -1030,6 +1032,7 @@ describe("tet-ctl against the control server", () => {
     }
     tab2Session = undefined;
     tab2Working = false;
+    tab2Waiting = false;
     contactList = contacts();
     editorListing = EDITOR_LISTING;
     worktreeEditors = [];
@@ -2661,12 +2664,17 @@ describe("tet-ctl against the control server", () => {
         /uncommitted changes, nothing was merged: have them committed or stashed/,
       );
       merging.changes = [];
-      tab2Working = true;
-      assert.match(
-        (await tetCtl(["worktrees-agent-merge", "four"])).stderr,
-        /mid-turn \(tab tab-2\), nothing was merged: wait until it is done/,
-      );
+      // Working, then stopped on a question within its turn.
+      for (const waiting of [false, true]) {
+        tab2Working = true;
+        tab2Waiting = waiting;
+        assert.match(
+          (await tetCtl(["worktrees-agent-merge", "four"])).stderr,
+          /mid-turn or waiting for an answer \(tab tab-2\), nothing was merged: wait until it is done/,
+        );
+      }
       tab2Working = false;
+      tab2Waiting = false;
       worktreeEditors = EDITOR_LISTING;
       assert.match(
         (await tetCtl(["worktrees-agent-merge", "four"])).stderr,
