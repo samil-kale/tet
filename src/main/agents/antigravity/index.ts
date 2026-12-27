@@ -22,7 +22,7 @@ const ENV = { AGY_CLI_OSC7501: "on" };
  */
 export const antigravityAgent: AgentDefinition = {
   id: "antigravity",
-  displayName: "antigravity",
+  displayName: "agy",
   icon: antigravityIcon,
   // Its input field is no shell: only a space needs quoting, in double quotes.
   quotePath: (filePath) => (/\s/.test(filePath) ? `"${filePath}"` : filePath),

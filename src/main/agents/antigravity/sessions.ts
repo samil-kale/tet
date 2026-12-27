@@ -213,7 +213,7 @@ async function renameIn(home: string, sessionId: string, title: string): Promise
   // One line, as the CLI's own input takes it.
   const wanted = requireTitle(title).replace(/\s+/g, " ");
   if (!readSummaries(home).some((row) => row.conversation_id === sessionId)) {
-    throw new Error("antigravity session not found");
+    throw new Error("agy session not found");
   }
   const annotations = await readAnnotations(home, sessionId);
   const field = `title:"${wanted.replace(/["\\]/g, "\\$&")}"`;
