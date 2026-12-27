@@ -272,7 +272,7 @@ async function main(): Promise<void> {
     return;
   }
   // A hook never fails and prints nothing of its own: Claude Code appends UserPromptSubmit's stdout
-  // to the prompt and can hold it back on failure; Codex parses its Stop hook's stdout as JSON.
+  // to the prompt and can hold it back on failure; Codex adds SessionStart's to the context.
   const quiet = entry?.stdout === true;
   if (entry?.stdin) {
     args.payload = await readStdin();
@@ -294,7 +294,7 @@ async function main(): Promise<void> {
       worktree: process.env[CONTROL_ENV.worktree] || undefined,
       tabId: process.env[CONTROL_ENV.tabId],
     },
-    // Started when the hook fired, which orders turn reports.
+    // Started when the hook fired, which orders the sessions hooks name.
     at: Date.now(),
   };
   let response: ControlResponse;
