@@ -525,6 +525,9 @@ interface SbxRunRequest {
   agentArgs: string[];
   /** `AgentSandbox.env`: "KEY=VALUE" entries for `sbx run -e`. */
   env?: string[];
+  /** The names of what the tab's own environment holds for its CLI (SpawnOptions.own), beside the
+   *  control channel's. */
+  tabEnv?: string[];
   /** SbxLocalStore.environmentValues: this machine's values of `settings.environment`. */
   environmentValues: ReadonlyMap<string, string>;
   /** The variables of the account passed on (SbxLocalStore.accountHost), by name; empty without one. */
@@ -654,7 +657,7 @@ export async function prepareSbxRun(
     "--name",
     name,
     ...env.flatMap((entry) => ["-e", entry]),
-    ...Object.keys(passed).flatMap((variable) => ["-e", variable]),
+    ...[...Object.keys(passed), ...(request.tabEnv ?? [])].flatMap((variable) => ["-e", variable]),
   ];
   if (request.control) {
     // The tab id too: a hook reports for the tab it runs in (TabSessionManager.hookEvent).

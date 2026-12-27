@@ -1,24 +1,43 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { SANDBOX_HOME, SANDBOX_TARGET } from "../hook-target";
+import { HOST_TARGET, SANDBOX_HOME, SANDBOX_TARGET, type HookTarget } from "../hook-target";
 import { createByteThresholdCheck } from "../cli-ready";
 import { piIcon } from "./icon";
-import type { SandboxedAgent } from "../agent";
-import { hookSessionId } from "../hook-payload";
-import { writePiExtension } from "./extension";
+import type { AgentPaths, SandboxedAgent } from "../agent";
+import { writeIfChanged } from "../../util/generated-file";
 import { listPiModels } from "./models";
 import { piAgentDir, piSandboxSessions, piSessionProvider } from "./sessions";
 import { systemPrompt } from "../system-prompt";
 import { HOST_SIDE, SANDBOX_SIDE, type ControlSide } from "../../../shared/ctl-side";
 import { logError } from "../../util/error-log";
 
-/** Appended to pi's system prompt for this run; through pi's npm shim and cmd.exe on win32 (see
- *  system-prompt.ts). */
-const systemPromptArgs = (side: ControlSide): string[] => ["--append-system-prompt", systemPrompt(side)];
+/**
+ * Appended to pi's system prompt for this run, as a file: pi repeats the argument in its resume report
+ * (`turns`), which with the text itself outgrows the protocol's limit and names no session. A file that
+ * could not be written leaves the text.
+ */
+function systemPromptArgs(paths: AgentPaths, side: ControlSide, target: HookTarget = HOST_TARGET): string[] {
+  const prompt = systemPrompt(side);
+  const file = path.join(paths.agentDir, "system-prompt.md");
+  try {
+    writeIfChanged(file, prompt);
+    return ["--append-system-prompt", target.embed(file)];
+  } catch (error) {
+    logError("could not write pi's system prompt", error);
+    return ["--append-system-prompt", prompt];
+  }
+}
+
+/** The session of `pi --session <id>`. None for a path, a session kept outside pi's own folder. */
+function resumedSession(command: string[]): string | undefined {
+  const flag = command.indexOf("--session");
+  const session = flag === -1 ? undefined : command[flag + 1];
+  return session !== undefined && !/[\\/]/.test(session) ? session : undefined;
+}
 
 /**
  * pi (`@earendil-works/pi-coding-agent`): a minimal TUI read through JSONL transcripts, naming
- * its session through a generated extension. It is fullscreen by default: it owns the viewport on the
+ * its session by the resume command it reports. It is fullscreen by default: it owns the viewport on the
  * alternate screen, so a resize redraws in place, and turns on mouse reporting: pi scrolls,
  * selects and pastes on a right click itself (terminal-views.ts).
  *
@@ -50,40 +69,18 @@ export const piAgent: SandboxedAgent = {
   // The prompt on stdin, the answer on stdout. `--no-session` leaves no transcript behind.
   ask: { args: ["-p", "--no-session", "--no-tools"], models: listPiModels, modelArgs: (model) => ["--model", model] },
   sessions: piSessionProvider,
-  // The extension sends the session manager's id with every report.
-  turns: { sessionIdOf: hookSessionId },
+  turns: { resumedSession },
   host: {
-    prepare: (_executable, paths) => {
-      const args: string[] = [];
-      try {
-        const extension = writePiExtension(paths.agentDir);
-        args.push("-e", extension);
-      } catch (error) {
-        // An unloadable `-e` file is fatal, so an unwritten one is not passed. Swallow, never
-        // reject (see AgentHost.prepare).
-        logError("could not write pi's extension", error);
-      }
-      // Built-in themes are `dark` and `light`; `--use-theme` applies to this run only, leaving
-      // settings.json untouched.
-      args.push("--use-theme", paths.theme.kind, ...systemPromptArgs(HOST_SIDE));
-      return Promise.resolve({ args });
-    },
+    // Built-in themes are `dark` and `light`; `--use-theme` applies to this run only, leaving
+    // settings.json untouched.
+    prepare: (_executable, paths) => Promise.resolve({ args: ["--use-theme", paths.theme.kind, ...systemPromptArgs(paths, HOST_SIDE)] }),
   },
   sandbox: {
-    prepare: (paths) => {
-      // `-a`/`--approve` skips the project-trust dialog (pi's only gate): the sandbox is the safety
-      // boundary, and the pi kit does not set it.
-      const args = ["--use-theme", paths.theme.kind, "-a", ...systemPromptArgs(SANDBOX_SIDE)];
-      try {
-        const extension = writePiExtension(paths.agentDir);
-        // Written at the host path, read at the sandbox's: agentDir is mounted whole
-        // (sbx-mounts.ts's fixedMountSpecs). On a failed write pi starts without `-e`.
-        return { args: ["-e", SANDBOX_TARGET.embed(extension), ...args] };
-      } catch (error) {
-        logError("could not write pi's sandbox extension", error);
-        return { args };
-      }
-    },
+    // `-a`/`--approve` skips the project-trust dialog (pi's only gate): the sandbox is the safety
+    // boundary, and the pi kit does not set it.
+    prepare: (paths) => ({
+      args: ["--use-theme", paths.theme.kind, "-a", ...systemPromptArgs(paths, SANDBOX_SIDE, SANDBOX_TARGET)],
+    }),
     // Skills in `~/.pi/agent/skills` and `~/.agents/skills`, `~/.pi/agent/AGENTS.md`
     // (`AGENTS.override.md` preferred) — under the agent dir the sessions are read from.
     skills: () => {

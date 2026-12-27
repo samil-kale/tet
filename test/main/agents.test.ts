@@ -1,24 +1,20 @@
 import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
-import * as http from "node:http";
-import { createRequire } from "node:module";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, it } from "node:test";
 import { HOST_SIDE, SANDBOX_SIDE } from "../../src/shared/ctl-side";
-import * as esbuild from "esbuild";
 import { PLATFORM } from "../../src/main/util/host-platform";
 import { setupClaudeHooks } from "../../src/main/agents/claude/hooks";
 import { hookTrustedHash, setupCodexHooks } from "../../src/main/agents/codex/hooks";
 import { antigravityHookReply, antigravitySessionId, setupAntigravityHooks } from "../../src/main/agents/antigravity/hooks";
 import { hookSessionId } from "../../src/main/agents/hook-payload";
-import { renderPiExtension, writePiExtension } from "../../src/main/agents/pi/extension";
+import { piAgent } from "../../src/main/agents/pi";
 import { systemPrompt } from "../../src/main/agents/system-prompt";
 import { createByteThresholdCheck } from "../../src/main/agents/cli-ready";
 import { HOST_TARGET, SANDBOX_TARGET } from "../../src/main/agents/hook-target";
 import { checkAgentInstalled } from "../../src/main/agents/install-check";
-import { CONTROL_ENV, type ControlRequest } from "../../src/shared/ctl";
-import { eventually, tempDir, withEnv, withEnvAsync } from "../helpers";
+import { tempDir, withEnv, withEnvAsync } from "../helpers";
 import {
   augmentAgentPath,
   mergePath,
@@ -37,40 +33,6 @@ import { answerFrom } from "../../src/main/agents/suggest";
 import { piModelsFrom } from "../../src/main/agents/pi/models";
 
 /** The agents' own pieces: hooks, readiness, the version check, PATH, the system prompt, asking. */
-
-/**
- * A stand-in control server plus a tab's environment, for pi's generated extension to report to.
- * Reports are fire-and-forget, so a test waits for them.
- */
-async function controlChannel(): Promise<{ reports: ControlRequest[]; close: () => Promise<void> }> {
-  const reports: ControlRequest[] = [];
-  const server = http.createServer((request, response) => {
-    let body = "";
-    request.setEncoding("utf8");
-    request.on("data", (chunk: string) => (body += chunk));
-    request.on("end", () => {
-      reports.push(JSON.parse(body) as ControlRequest);
-      response.writeHead(200, { "Content-Type": "application/json" });
-      response.end(JSON.stringify({ ok: true, result: { stdout: "{}" } }));
-    });
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  process.env[CONTROL_ENV.port] = String((server.address() as { port: number }).port);
-  process.env[CONTROL_ENV.token] = "test-token";
-  process.env[CONTROL_ENV.projectId] = "p1";
-  process.env[CONTROL_ENV.tabId] = "tab-1";
-  // Not a worktree's tab, nor a sandbox's, whatever tab the tests run in.
-  delete process.env[CONTROL_ENV.worktree];
-  delete process.env[CONTROL_ENV.host];
-  return {
-    reports,
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
-  };
-}
-
-function reported(reports: ControlRequest[]): string[] {
-  return reports.map((report) => String(report.args.event));
-}
 
 describe("Claude Code's hooks", () => {
   it("name the session alone, leaving turns to the program status", () => {
@@ -217,62 +179,36 @@ describe("TET's system prompt", () => {
   });
 });
 
-describe("pi's extension", () => {
-  // pi exits outright on an extension that does not compile.
-  it("compiles as TypeScript", () => {
-    assert.doesNotThrow(() => esbuild.transformSync(renderPiExtension(), { loader: "ts" }));
+describe("pi's setup", () => {
+  const theme = { kind: "dark" } as AgentPaths["theme"];
+
+  it("hands TET's system prompt over as a file, which pi's resume report repeats", async () => {
+    const agentDir = tempDir("tet-pi-host-");
+    const { args = [] } = (await piAgent.host?.prepare("pi", { agentDir, theme })) ?? {};
+    const file = args[args.indexOf("--append-system-prompt") + 1];
+    assert.equal(path.dirname(file), agentDir);
+    assert.equal(fs.readFileSync(file, "utf8"), systemPrompt(HOST_SIDE));
+
+    const sandboxed = piAgent.sandbox.prepare({ agentDir, theme }).args;
+    assert.equal(sandboxed[sandboxed.indexOf("--append-system-prompt") + 1], SANDBOX_TARGET.embed(file), "at its path in the sandbox");
+    assert.equal(fs.readFileSync(file, "utf8"), systemPrompt(SANDBOX_SIDE));
   });
 
-  it("names the session of a prompt, and nothing else", async () => {
-    const dir = tempDir("tet-pi-ext-");
-    const channel = await controlChannel();
-    try {
-      const source = renderPiExtension();
-      const compiled = path.join(dir, "tet.js");
-      fs.writeFileSync(compiled, esbuild.transformSync(source, { loader: "ts", format: "cjs" }).code);
-      const handlers: Record<string, (event: unknown, ctx: unknown) => unknown> = {};
-      (createRequire(__filename)(compiled) as { default: (pi: unknown) => void }).default({
-        on: (event: string, handler: (event: unknown, ctx: unknown) => unknown) => {
-          handlers[event] = handler;
-        },
-      });
+  it("gives the text itself where the file cannot be written", () => {
+    const agentDir = path.join(tempDir("tet-pi-missing-"), "gone");
+    const { args } = piAgent.sandbox.prepare({ agentDir, theme });
+    assert.equal(args[args.indexOf("--append-system-prompt") + 1], systemPrompt(SANDBOX_SIDE));
+  });
 
-      assert.equal(handlers.before_agent_start, undefined, "the system prompt comes from pi's own flag");
-      const ctx = { sessionManager: { getSessionId: () => "019eba31-566c-7911-bf09-14afe53d7c36" } };
-      assert.deepEqual(Object.keys(handlers), ["agent_start"], "pi's program status tells the turns");
-      handlers.agent_start({}, {});
-      handlers.agent_start({}, ctx);
-      await eventually("the prompt reported", () => channel.reports.length === 1, 3000);
-      assert.deepEqual(reported(channel.reports), ["prompt-submit"], "none for a context without a session");
-      // The tab is the address; the session goes along to bind the tab to it.
-      assert.deepEqual(channel.reports[0].caller, { projectId: "p1", tabId: "tab-1" });
-      assert.equal(hookSessionId(String(channel.reports[0].args.payload)), "019eba31-566c-7911-bf09-14afe53d7c36");
-      assert.equal(channel.reports[0].verb, "hook");
-      // Reports race; TET orders them by the time each carries.
-      assert.ok(
-        channel.reports.every((report) => typeof report.at === "number" && report.at > 0),
-        "every report says when it was made",
-      );
-      // A worktree's tab: its token is made with the key, so a report without it is refused.
-      process.env[CONTROL_ENV.worktree] = "k1";
-      handlers.agent_start({}, ctx);
-      await eventually("the worktree's report", () => channel.reports.length === 2, 3000);
-      assert.deepEqual(channel.reports[1].caller, { projectId: "p1", worktree: "k1", tabId: "tab-1" });
-    } finally {
-      delete process.env[CONTROL_ENV.worktree];
-      await channel.close();
+  it("names the session its resume command brings back, none for one kept elsewhere", () => {
+    const session = (...command: string[]) => piAgent.turns?.resumedSession?.(command);
+    assert.equal(session("pi", "--session", "s1", "-a"), "s1");
+    assert.equal(session("pi", "--agent-dir", "/home/x/.pi", "--session", "s1"), "s1");
+    for (const elsewhere of ["/tmp/s1.jsonl", "C:\\x\\s1.jsonl"]) {
+      assert.equal(session("pi", "--session", elsewhere), undefined);
     }
-  });
-
-  // Written on the host, read inside a container too, so nothing in it may depend on where it runs.
-  it("writes one file that reads the channel from its environment", () => {
-    const agentDir = tempDir("tet-pi-sbx-");
-    const file = writePiExtension(agentDir);
-    const source = fs.readFileSync(file, "utf8");
-
-    assert.equal(file, path.join(agentDir, "tet", "index.ts"), "pi lists it by its folder's name");
-    assert.deepEqual(fs.readdirSync(path.join(agentDir, "tet")), ["index.ts"], "no notify script, no marker directories");
-    assert.ok(source.includes(JSON.stringify(CONTROL_ENV)), "the channel is read from the environment, not baked in");
+    assert.equal(session("pi"), undefined);
+    assert.equal(session("pi", "--session"), undefined);
   });
 });
 

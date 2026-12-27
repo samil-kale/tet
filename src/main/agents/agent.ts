@@ -173,17 +173,20 @@ export interface AgentAsk {
 
 /**
  * An agent whose CLI says how its turn stands in its own output (OSC 7501,
- * terminals/program-status.ts), which marks the tab; how its hook reports (`tet-ctl hook <event>`)
- * are read, for what that protocol does not say: the session, and a question it leaves out.
+ * terminals/program-status.ts), which marks the tab, and how what that protocol does not say is
+ * read: the session, by one of the two below, and a question it leaves out.
  */
 export interface AgentTurns {
-  /** The session a hook report is about — the only thing binding a new tab to its session: a
-   *  listing carries no pid or tab. */
-  sessionIdOf(payload: string): string | undefined;
+  /** The session a hook report (`tet-ctl hook <event>`) is about. That or `resumedSession` alone binds
+   *  a new tab to its session: a listing carries no pid or tab. */
+  sessionIdOf?(payload: string): string | undefined;
+  /** The session its CLI brings back with `command`, which it reports in its output (OSC 7577,
+   *  terminals/program-resume.ts). Only an agent with this gets the token that needs. */
+  resumedSession?(command: string[]): string | undefined;
   /**
    * What its hook command prints back into the CLI for a report (`tet-ctl hook <event>`): the
-   * CLI's own contract, per event. Omitted: nothing, for an agent that reports without a hook
-   * command (pi's extension) or whose output would be added to the prompt (Claude Code).
+   * CLI's own contract, per event. Omitted: nothing, for an agent without a hook
+   * command (pi) or whose output would be added to the prompt (Claude Code).
    */
   hookReply?(event: HookEvent, side: ControlSide): string;
 }
@@ -239,7 +242,7 @@ export interface AgentSandbox {
 /**
  * Everything the shared terminal layer needs to run one agent, so it never imports an agent's own
  * code. What an agent can do is which groups it has, each present whole or not at all. `turns`
- * only with `sessions`: a hook report binds a tab to a session.
+ * only with `sessions`: its reports bind a tab to a session.
  */
 export type AgentDefinition = AgentBase &
   (

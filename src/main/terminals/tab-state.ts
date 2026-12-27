@@ -20,7 +20,7 @@ export interface FetchedContent {
 }
 
 export interface TabState extends TabDescriptor {
-  /** The session this tab's hooks named (AgentTurns.sessionIdOf), claimed as `sessionId`
+  /** The session this tab's CLI named (AgentTurns.sessionIdOf, resumedSession), claimed as `sessionId`
    *  once listed. */
   reportedSessionId?: string;
   /** When the latest report naming a session was made (ControlRequest.at) — see bindReportedSession. */

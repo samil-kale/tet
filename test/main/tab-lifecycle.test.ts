@@ -1,8 +1,10 @@
 import * as assert from "node:assert/strict";
+import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import { describe, it, mock } from "node:test";
 import type { IPty } from "node-pty";
 import type { SessionProvider } from "../../src/main/agents/agent";
+import { PROGRAM_RESUME_TOKEN } from "../../src/main/terminals/program-resume";
 import { claudeAgent } from "../../src/main/agents/claude";
 import { setAgentHomes, type AgentHomes } from "../../src/main/agents/homes";
 import { HOST_CALLER } from "../../src/main/ctl/caller-side";
@@ -57,6 +59,8 @@ interface Lifecycle {
   live: () => number;
   /** The agent's arguments, oldest first. */
   starts: string[][];
+  /** The token for resume reports each process got, in order. */
+  tokens: (string | undefined)[];
 }
 
 /**
@@ -69,6 +73,7 @@ async function withLifecycle(use: (lifecycle: Lifecycle) => Promise<void>): Prom
   const log: string[] = [];
   const notices: string[] = [];
   const starts: string[][] = [];
+  const tokens: (string | undefined)[] = [];
   let hanging = false;
   let launchGate: Promise<void> | undefined;
   let listGate: Promise<void> | undefined;
@@ -149,6 +154,7 @@ async function withLifecycle(use: (lifecycle: Lifecycle) => Promise<void>): Prom
             tab,
             live: () => processes.filter((candidate) => !candidate.exited).length,
             starts,
+            tokens,
           });
         } finally {
           for (const process of processes) {
@@ -156,7 +162,8 @@ async function withLifecycle(use: (lifecycle: Lifecycle) => Promise<void>): Prom
           }
         }
       },
-      () => {
+      (_executable, _args, options) => {
+        tokens.push(options.own?.[PROGRAM_RESUME_TOKEN]);
         const process = new FakeProcess(hanging);
         hanging = false;
         processes.push(process);
@@ -401,6 +408,31 @@ describe("a fresh tab closed", () => {
       manager.hookEvent(tabId, "prompt-submit", '{"session_id":"fresh"}', Date.now(), HOST_CALLER);
       await eventually("it is asked to quit", () => processes[0].written.includes("\x03"));
       await closed;
+    });
+  });
+
+  it("in its first turn quits once its output names the session", async () => {
+    await withLifecycle(async ({ manager, processes, spawned, tab, tokens }) => {
+      const { turns } = claudeAgent;
+      Object.assign(claudeAgent, { turns: { resumedSession: (command: string[]) => command[1] } });
+      try {
+        const { tabId } = manager.createTab("claude");
+        manager.handleResize(tabId, 80, 24);
+        await spawned(1);
+        await eventually("the tab runs", () => tab(tabId)?.status === "running");
+        manager.programStatus(tabId, { state: "working" });
+        const closed = manager.closeTabs([tabId]);
+        await sleep(SETTLE_MS);
+        assert.ok(!processes[0].written.includes("\x03"), "nothing asks it to quit before");
+        const body = `pid=1:time=1:argv=${["agent", "fresh"].map((argument) => Buffer.from(argument).toString("base64")).join(",")}`;
+        processes[0].print(`\x1b]7577;${body}:mac=${crypto.createHash("sha256").update(`${body}:${tokens[0]}`).digest("hex")}\x07`);
+        await eventually("it is asked to quit", () => processes[0].written.includes("\x03"));
+        await closed;
+        const named = manager.events().find((event) => event.kind === "resume");
+        assert.equal(named?.sessionId, "fresh");
+      } finally {
+        Object.assign(claudeAgent, { turns });
+      }
     });
   });
 

@@ -162,6 +162,7 @@ export class TabSessionManager {
         resolvePlace: (tab, places) => this.places.resolvePlace(tab, places),
         postTabs: () => this.postTabs(),
         programStatus: (tabId, status) => this.programStatus(tabId, status),
+        programResume: (tabId, command) => this.programResume(tabId, command),
         indicators: this.indicators,
       },
       spawnProcess,
@@ -911,8 +912,7 @@ export class TabSessionManager {
     const listed = this.tabOf(tabId);
     // Closed: the hook still gets its reply, but changes nothing.
     const tab = this.disposed ? undefined : listed;
-    // A tab closed right after its first prompt still needs its session named, to delete it.
-    const bound = tab ?? this.detachedTabs.find((candidate) => candidate.tabId === tabId);
+    const bound = tab ?? this.detachedTab(tabId);
     const replying = listed ?? bound;
     const stdout = (replying && getAgent(replying.agentId).turns?.hookReply?.(event, side)) ?? "";
     return { ...this.applyHook(tabId, tab, bound, event, payload, reportedAt), stdout };
@@ -928,15 +928,12 @@ export class TabSessionManager {
     payload: string,
     reportedAt: number | undefined,
   ): Omit<HookOutcome, "stdout"> {
-    const sessionId = bound ? getAgent(bound.agentId).turns?.sessionIdOf(payload) : undefined;
+    const sessionId = bound ? getAgent(bound.agentId).turns?.sessionIdOf?.(payload) : undefined;
     this.record({ tabId, kind: "hook", event, reportedAt, sessionId });
     // When the hook *fired*, not arrived (turn-order.ts).
     const at = typeof reportedAt === "number" && Number.isFinite(reportedAt) && reportedAt > 0 ? reportedAt : Date.now();
-    if (bound && sessionId && bindReportedSession(bound, sessionId, at)) {
-      this.runs.sessionNamed(bound.tabId);
-      if (awaitsClaim(bound)) {
-        this.runtimeFor(bound.agentId).reconciler?.schedule();
-      }
+    if (bound && sessionId) {
+      this.nameSession(bound, sessionId, at);
     }
     if (!tab) {
       return {};
@@ -947,6 +944,33 @@ export class TabSessionManager {
       this.postTabs();
     }
     return notify ? { notification: this.notification(tab, notify) } : {};
+  }
+
+  /** A tab closed right after its first prompt, which still needs its session named, to delete it. */
+  private detachedTab(tabId: string): TabState | undefined {
+    return this.detachedTabs.find((candidate) => candidate.tabId === tabId);
+  }
+
+  /** The tab's session as a report made at `at` named it, claimed once listed. */
+  private nameSession(tab: TabState, sessionId: string, at: number): void {
+    if (!bindReportedSession(tab, sessionId, at)) {
+      return;
+    }
+    this.runs.sessionNamed(tab.tabId);
+    if (awaitsClaim(tab)) {
+      this.runtimeFor(tab.agentId).reconciler?.schedule();
+    }
+  }
+
+  /** RunsTarget.programResume: names the session of an agent whose CLI reports it itself. */
+  private programResume(tabId: string, command: string[]): void {
+    const tab = (this.disposed ? undefined : this.tabOf(tabId)) ?? this.detachedTab(tabId);
+    const sessionId = tab && getAgent(tab.agentId).turns?.resumedSession?.(command);
+    if (!sessionId) {
+      return;
+    }
+    this.record({ tabId, kind: "resume", sessionId });
+    this.nameSession(tab, sessionId, Date.now());
   }
 
   /** RunsTarget.programStatus: how a tab's turn reaches TET. */

@@ -135,7 +135,7 @@ export interface ControlVerb {
 }
 
 /**
- * What an agent's hooks (pi: its extension) report, in TET's own vocabulary: what its program status
+ * What an agent's hooks report, in TET's own vocabulary: what its program status
  * does not say. `session-start` and `prompt-submit` name the session, `prompt-submit` also answers a
  * `question`, one the status leaves out.
  */
@@ -245,9 +245,10 @@ export interface ControlEvent {
   /** When it arrived here, ms since epoch. */
   at: number;
   tabId: string;
-  /** A hook's report; a program status read off the output that changed the tab's marks
-   *  (program-status.ts); a tab claiming a reported session (reconcile); a closed tab. */
-  kind: "hook" | "status" | "claimed" | "closed";
+  /** A hook's report; read off the output, a program status that changed the tab's marks
+   *  (program-status.ts) and a command naming the session (program-resume.ts); a tab claiming a
+   *  reported session (reconcile); a closed tab. */
+  kind: "hook" | "status" | "resume" | "claimed" | "closed";
   /** For `hook`. */
   event?: HookEvent;
   /** ControlRequest.at, for `hook`. */
@@ -658,7 +659,7 @@ const VERBS = [
     group: "tabs",
     usage: "events-tail [--tail <count>] [TARGET]",
     summary:
-      "The latest hook reports, turn status changes, session claims and closed tabs, with when each arrived; shows why a tab shows what it shows.",
+      "The latest hook reports, turn status changes, sessions named and claimed and closed tabs, with when each arrived; shows why a tab shows what it shows.",
     positionals: [],
     flags: ["tail", ...TARGET],
     sandbox: "ownProject",

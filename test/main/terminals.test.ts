@@ -1,4 +1,5 @@
 import * as assert from "node:assert/strict";
+import * as crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -27,6 +28,7 @@ import type { TabDescriptor } from "../../src/shared/types/terminals";
 import { deferred, eventually, isolateGitConfig, tempDir, withEnv, withEnvAsync } from "../helpers";
 import { FakeProcess, NO_CALLBACKS, NO_TERMINAL_ENV, noTrackedLinks, withEmptyPath } from "../helpers/session-manager";
 import { reportApplies, REPORT_STALE_MS } from "../../src/main/terminals/turn-order";
+import { createProgramResume, PROGRAM_RESUME_TOKEN } from "../../src/main/terminals/program-resume";
 import { createProgramStatusReader, PROGRAM_STATUS_QUERY, type ProgramStatus } from "../../src/main/terminals/program-status";
 import { applyHookReport, applyProgramStatus, notificationFor } from "../../src/main/terminals/turn-reports";
 import { answersQuestion, type TabState } from "../../src/main/terminals/tab-state";
@@ -365,6 +367,32 @@ describe("what in a tab answers a question a hook told", () => {
   });
 });
 
+describe("the resume command in a tab's output", () => {
+  const COMMAND = ["pi", "--session", "s1", "--append-system-prompt", "C:\\a b\\ü.md"];
+  const argv = `argv=${COMMAND.map((argument) => Buffer.from(argument).toString("base64")).join(",")}`;
+  const report = (token: string, pairs: string): string => {
+    const body = `pid=1:time=1800000000:${pairs}`;
+    return `\x1b]7577;${body}:mac=${crypto.createHash("sha256").update(`${body}:${token}`).digest("hex")}\x1b\\`;
+  };
+
+  it("is read wherever a chunk cuts it", () => {
+    const { token, read } = createProgramResume();
+    const output = `text${report(token, argv)}more`;
+    for (let cut = 0; cut < output.length; cut += 1) {
+      assert.deepEqual([...read(output.slice(0, cut)), ...read(output.slice(cut))], [COMMAND], `cut at ${cut}`);
+    }
+  });
+
+  it("counts only signed with the process's own token, and not where it is taken back", () => {
+    const { token, read } = createProgramResume();
+    assert.notEqual(token, createProgramResume().token);
+    assert.deepEqual(read(report(createProgramResume().token, argv)), []);
+    assert.deepEqual(read(report(token, argv).replace("pid=1", "pid=2")), [], "changed after it was signed");
+    assert.deepEqual(read(`\x1b]7577;pid=1:time=1:${argv}\x1b\\`), [], "unsigned");
+    assert.deepEqual(read(report(token, "clear=1")), []);
+  });
+});
+
 describe("the program status in a tab's output", () => {
   const osc = (body: string, end = "\x1b\\"): string => `\x1b]7501;${body}${end}`;
 
@@ -633,6 +661,8 @@ describe("a terminal's environment", () => {
       // A TET started from a tab of another inherits that one's list; its own tabs get their own.
       process.env.TET_KEPT_ENV = "OUTER";
       assert.equal(buildEnv(terminal, {}).TET_KEPT_ENV, undefined, "none kept, none named");
+      const nested = withEnv({ [PROGRAM_RESUME_TOKEN]: "outer" }, () => buildEnv(terminal, {}));
+      assert.equal(nested[PROGRAM_RESUME_TOKEN], undefined, "nor a token of the terminal TET was started from");
       delete process.env.TET_KEPT_ENV;
       assert.equal(buildEnv(terminal, { side: SANDBOX_CALLER, stored }).TET_TEST_STORED, undefined, "a sandbox gets none");
     });

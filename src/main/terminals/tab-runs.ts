@@ -30,8 +30,9 @@ import {
   type TabState,
 } from "./tab-state";
 import { TerminalSession } from "./terminal-session";
+import { createProgramResume, PROGRAM_RESUME_TOKEN } from "./program-resume";
 
-// How long the close of a fresh tab in its first turn waits for the hook naming its session
+// How long the close of a fresh tab in its first turn waits for the report naming its session
 // (reportBeforeQuit).
 const REPORT_WAIT_MS = 3000;
 // Readiness fires on the CLI's first full frame, just before the terminal looks settled.
@@ -70,6 +71,8 @@ export interface RunsTarget {
   postTabs(): void;
   /** The tab's CLI reported how its turn stands (program-status.ts). */
   programStatus(tabId: string, status: ProgramStatus): void;
+  /** The tab's CLI reported the command that brings it back (program-resume.ts). */
+  programResume(tabId: string, command: string[]): void;
   indicators: StartIndicators;
 }
 
@@ -393,6 +396,7 @@ export class TabRuns {
       this.target.indicators.acquire(tabId);
     }
     const readProgramStatus = agent.turns && createProgramStatusReader();
+    const programResume = agent.turns?.resumedSession && createProgramResume();
     const hideIndicator = (): void => {
       if (!isCliReady) {
         return;
@@ -428,11 +432,13 @@ export class TabRuns {
         // A saved command's variables, or those `sbx run -e NAME` passes on — never both, as a saved
         // command never runs in a sandbox. Over the machine's, so the sandbox gets the row's value.
         envOverride: launch.envOverride,
-        // What `tet-ctl` in this tab reports as its caller (src/shared/ctl.ts).
+        // What `tet-ctl` in this tab reports as its caller (src/shared/ctl.ts), and what signs the
+        // CLI's resume reports.
         own: {
           [CONTROL_ENV.projectId]: this.at.ref.projectId,
           ...(this.at.ref.worktree !== undefined && { [CONTROL_ENV.worktree]: this.at.ref.worktree }),
           [CONTROL_ENV.tabId]: tabId,
+          ...(programResume && { [PROGRAM_RESUME_TOKEN]: programResume.token }),
         },
         side: place.side,
         stored,
@@ -452,6 +458,12 @@ export class TabRuns {
               if (this.target.isOpen(tab) && this.sessionOf(tabId) === session) {
                 this.target.programStatus(tabId, status);
               }
+            }
+          }
+          for (const command of programResume?.read(data) ?? []) {
+            // Of a closed tab too, which waits for its session (reportBeforeQuit).
+            if (this.sessionOf(tabId) === session) {
+              this.target.programResume(tabId, command);
             }
           }
           if (isCliReady?.(data)) {
@@ -693,7 +705,7 @@ export class TabRuns {
     }
   }
 
-  /** A hook named the session a close or restart may be waiting on (reportBeforeQuit). */
+  /** A report named the session a close or restart may be waiting on (reportBeforeQuit). */
   sessionNamed(tabId: string): void {
     this.runs.get(tabId)?.reportWaiter?.();
   }

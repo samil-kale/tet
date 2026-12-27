@@ -2,6 +2,7 @@ import * as path from "node:path";
 import * as pty from "node-pty";
 import type { IPty } from "node-pty";
 import { CONTROL_ENV } from "../../shared/ctl";
+import { PROGRAM_RESUME_TOKEN } from "./program-resume";
 import { tabControlToken } from "./ctl-token";
 import { KEPT_ENV_NAME, withoutNames } from "../store/env-names";
 import { pathKey, resolveCommand } from "../util/process";
@@ -31,7 +32,8 @@ export interface SpawnOptions {
    *  -e` passes on. */
   envOverride?: Record<string, string>;
   /** This process's project, worktree and tab for the control channel (`TET_PROJECT_ID`,
-   *  `TET_WORKTREE`, `TET_TAB_ID`). Wins over the machine's. */
+   *  `TET_WORKTREE`, `TET_TAB_ID`), and its token for resume reports (PROGRAM_RESUME_TOKEN). Wins
+   *  over the machine's. */
   own?: Record<string, string>;
   /** Whether TET's stored variables reach the tab, and part of its control token, which the control
    *  server reads it back off (ctl-token.ts). This machine where omitted. */
@@ -69,9 +71,9 @@ export function buildEnv(
   const stored = storedEnvOf(side, options.stored, options.account);
   const control = terminalEnv.control();
   const inherited = withoutNames({ ...(process.env as Record<string, string>) }, Object.keys(stored));
-  // Never an outer TET's caller ids or list of kept variables (a TET started from a TET tab): only
-  // `own` names this tab, and it got exactly `stored`.
-  for (const name of [CONTROL_ENV.projectId, CONTROL_ENV.worktree, CONTROL_ENV.tabId, KEPT_ENV_NAME]) {
+  // Never an outer TET's caller ids or list of kept variables (a TET started from a TET tab), nor an
+  // outer terminal's token for resume reports: only `own` names this tab, and it got exactly `stored`.
+  for (const name of [CONTROL_ENV.projectId, CONTROL_ENV.worktree, CONTROL_ENV.tabId, KEPT_ENV_NAME, PROGRAM_RESUME_TOKEN]) {
     delete inherited[name];
   }
   const env: Record<string, string> = {

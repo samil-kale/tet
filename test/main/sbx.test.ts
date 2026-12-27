@@ -596,9 +596,19 @@ if ((answers.fail ?? []).some((prefix) => args.join(" ").startsWith(prefix))) {
           agentArgs: [],
           environmentValues: new Map(),
           account: {},
+          tabEnv: ["TET_TEST_TAB"],
           warm,
         }),
       );
+
+    it("passes the tab's own variables on by name, before the agent's arguments", async () => {
+      const { dir, repoFolder } = fakeSbx({ published: [], filesystemRules: ALLOW_ALL });
+      const { result } = await withSbx(dir, () => start(dir, repoFolder, {}));
+      const { args } = result;
+      const at = args.indexOf("TET_TEST_TAB");
+      assert.equal(args[at - 1], "-e");
+      assert.ok(at < args.indexOf("--"));
+    });
 
     it("unpublishes a port tet.json no longer lists, in a sandbox already running", async () => {
       const stale = 47815;

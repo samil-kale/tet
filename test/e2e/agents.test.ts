@@ -258,9 +258,9 @@ describe("the agents as installed", { skip: !HOST && "TET_AGENT_TEST=1 only" }, 
           );
         }
         const sessionId = last?.reportedSessionId;
-        assert.ok(sessionId, "a hook named the session");
-        for (const event of events.filter((entry) => entry.kind === "hook")) {
-          assert.equal(event.sessionId, sessionId, `${event.event} names the same session`);
+        assert.ok(sessionId, "the CLI named the session");
+        for (const event of events.filter((entry) => entry.kind === "hook" || entry.kind === "resume")) {
+          assert.equal(event.sessionId, sessionId, `${event.event ?? event.kind} names the same session`);
         }
         state.sessionId = sessionId;
         await eventually(
@@ -529,7 +529,7 @@ describe("sbx as installed", { skip: !SBX && "TET_SBX_TEST=1 only" }, () => {
       // sandbox here, so the rule goes with it. The proxy rewrites host.docker.internal to localhost.
       const allowed = sbx("policy", "allow", "network", "--sandbox", NAME, `localhost:${port}`);
       assert.equal(allowed.status, 0, allowed.stderr);
-      // A tet-ctl's request, as pi's extension (pi/extension.ts) makes it; async, since the server answers on this loop.
+      // A tet-ctl's request; async, since the server answers on this loop.
       const script =
         `const r = require("http").request({ host: "host.docker.internal", port: ${port}, method: "POST", path: "/", headers: { Connection: "close" } },` +
         ` (s) => { console.log(s.statusCode); s.resume(); }); r.on("error", (e) => console.log(e.message)); r.end("hook report");`;

@@ -23,6 +23,7 @@ import type { checkSbxReady, SandboxControl } from "../sbx/sbx-status";
 import type { AgentHomes } from "../agents/homes";
 import { openInside, removeInside } from "../util/path-inside";
 import { toContainerPath } from "../agents/hook-target";
+import { PROGRAM_RESUME_TOKEN } from "./program-resume";
 import { HOST_TAB, SANDBOX_TAB, type TabSide } from "./tab-side";
 
 /** A tab's session operations, bound to where its session lives. */
@@ -348,6 +349,7 @@ class SandboxStart extends SandboxPlace implements StartingPlace {
         paths,
         agentArgs: [...hooks.args, ...input.agentArgs(files)],
         env: agent.sandbox.env ?? [],
+        tabEnv: agent.turns?.resumedSession ? [PROGRAM_RESUME_TOKEN] : [],
         sessionMounts: this.sessionMounts(),
         environmentValues: start.environmentValues,
         account: start.account,
