@@ -3,6 +3,10 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.34.0 (2026-12-27)
+
+- **Antigravity as an agent.** Google's Antigravity CLI, `agy`, runs in tabs beside Claude Code, Codex and pi, with its sessions listed, renamed and archived in TET and its tabs marked as working, waiting or finished. It does not run in a Docker sandbox: where SBX is enabled for a project, it opens no new tabs.
+
 ## 0.33.2 (2026-12-26)
 
 - **Active project first.** At the start, TET reads the repository or worktree you last had open before all others, so its git state and tabs no longer wait for theirs.
