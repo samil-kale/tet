@@ -151,7 +151,8 @@ function windowsToastXml(id: string, title: string, message: string, target?: Ta
  * A click brings the window and the notification's tab to the front, through the notification's own
  * `click`, which reaches Windows' foreground grant while TET runs. The COM activator
  * (`Notification.handleActivation`) carries the same click on win32 once TET has quit and started
- * again, but without that grant: a window it reveals while TET already runs only flashes the taskbar.
+ * again, but without that grant: a window it reveals while TET already runs may come up without the
+ * keyboard focus.
  */
 export function showDesktopNotification(title: string, message: string, target?: TabRef, mark?: NoticeMark, agentId?: AgentId): void {
   if (repeatedNotification(title, message, target)) {
