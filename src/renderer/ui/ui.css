@@ -790,6 +790,11 @@
   font-size: var(--tet-font-size);
 }
 
+/* Set apart from the sentence above it, where a dialog's field pulls its link closer. */
+.placeholder .action-link {
+  margin-top: 6px;
+}
+
 /* Aligned to the top: a label that wraps would leave a centred box between its lines. The SBX
    governance line has its icon in the checkbox's place. */
 .checkbox-label,
