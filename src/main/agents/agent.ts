@@ -80,8 +80,8 @@ export interface HostSessionStore extends SessionStore {
 /** An agent's sessions on this machine. */
 export interface SessionProvider {
   /** The variable its CLI takes its home from: the folder its sessions lie in, its skills and login
-   *  beside them. */
-  homeEnv: string;
+   *  beside them. Omitted where none moves it. */
+  homeEnv?: string;
   /** Its home where `homes` are kept in TET (agentHome). */
   home(homes: AgentHomes): string;
   resumeArgs(sessionId: string): string[];
@@ -188,6 +188,12 @@ export interface AgentTurns {
    *  listing carries no pid or tab. */
   sessionIdOf(payload: string): string | undefined;
   /**
+   * Its CLI says how its turn stands in its own output (OSC 7501, terminals/program-status.ts),
+   * which alone marks the tab; its hooks only name the session, which that protocol cannot. For an
+   * agent whose hooks do not tell every change. Omitted: its hooks do.
+   */
+  programStatus?: true;
+  /**
    * The tool call a `permission`, `question` or `answered` report is about (hook-payload.ts's
    * `hookToolCall`), for an agent whose `answered` comes from a hook on every tool call: only the call
    * the tab waits on answers it, not another finishing meanwhile (a subagent's, a parallel one's).
@@ -286,7 +292,7 @@ interface AgentBase {
    *  `agentId`: never changed once released. */
   id: AgentId;
   /** Its name wherever the user reads it. Always lowercase, as the CLIs write themselves: "claude",
-   *  "codex", "pi", "shell". */
+   *  "codex", "pi", "antigravity", "shell". */
   displayName: string;
   icon: AgentIcon;
   /** A path as one word typed into its input (a paste, a drop), as its input field or shell reads

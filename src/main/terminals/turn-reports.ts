@@ -4,6 +4,7 @@ import type { HookEvent } from "../../shared/ctl";
 import type { AgentId } from "../../shared/types/agents";
 import type { NoticeMark } from "../../shared/types/app";
 import type { NotificationSettings } from "../../shared/types/settings";
+import type { ProgramStatus } from "./program-status";
 import { endLeavesQuestion, endTurnQuietly, setTurn, type TabState } from "./tab-state";
 import { reportApplies } from "./turn-order";
 
@@ -99,6 +100,38 @@ export function applyTurnReport(tab: TabState, event: HookEvent, payload: string
       // About a turn already ended, so nothing to mark. Its hook exists only while the switch is on
       // (AgentPaths.idleReminder), sparing a process per idle prompt.
       return fresh ? { changed: false, notify: "idle" } : UNCHANGED;
+  }
+}
+
+/**
+ * A program status report (AgentTurns.programStatus) applied to its tab's marks, as the `event` it
+ * comes to. The same state is reported again when only its text changed, and `done` also of no turn
+ * that is open: neither may mark or notify twice.
+ */
+export function applyProgramStatus(tab: TabState, { state, kind }: ProgramStatus, at: number): TurnReportOutcome & { event?: HookEvent } {
+  const as = (event: HookEvent): TurnReportOutcome & { event: HookEvent } => ({ event, ...applyTurnReport(tab, event, "", at) });
+  switch (state) {
+    case "working":
+      if (!tab.inTurn) {
+        return as("prompt-submit");
+      }
+      return tab.waitingAt === undefined ? UNCHANGED : as("answered");
+    case "blocked":
+      // Not `auth`: a CLI renewing its login reports it too, with nothing to answer.
+      return kind === "permission" || kind === "question" ? as(kind) : UNCHANGED;
+    case "done":
+      return tab.inTurn ? as("stop") : UNCHANGED;
+    case "error":
+      return tab.inTurn ? as("stop-failure") : UNCHANGED;
+    case "idle":
+    case "clear":
+      // In a turn, one the user cut short: a finished one is `done` first.
+      if (!tab.inTurn) {
+        return UNCHANGED;
+      }
+      endTurnQuietly(tab);
+      tab.turnReportAt = at;
+      return { event: "stop", changed: true };
   }
 }
 

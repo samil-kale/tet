@@ -12,6 +12,7 @@ import type { RuntimeRef } from "../store/runtime-ref";
 import type { SettingsStore } from "../store/settings";
 import { logError } from "../util/error-log";
 import { openExternalTerminal } from "../util/process";
+import { createProgramStatusReader, type ProgramStatus } from "./program-status";
 import type { AgentRuntime } from "./agent-runtime";
 import type { AgentPlaces } from "./place-resolver";
 import { spawnAgentProcess, storedEnvOf, type TerminalEnv } from "./pty";
@@ -66,6 +67,8 @@ export interface RunsTarget {
   /** PlaceResolver.resolvePlace. */
   resolvePlace(tab: TabState, places: AgentPlaces): Promise<StartingPlace | "stranded">;
   postTabs(): void;
+  /** The tab's CLI reported how its turn stands (AgentTurns.programStatus). */
+  programStatus(tab: TabState, status: ProgramStatus): void;
   indicators: StartIndicators;
 }
 
@@ -388,6 +391,7 @@ export class TabRuns {
     if (isCliReady) {
       this.target.indicators.acquire(tabId);
     }
+    const readProgramStatus = agent.turns?.programStatus && createProgramStatusReader();
     const hideIndicator = (): void => {
       if (!isCliReady) {
         return;
@@ -437,6 +441,14 @@ export class TabRuns {
       {
         onOutput: (data) => {
           this.reportOutput(tab, data);
+          if (readProgramStatus) {
+            for (const status of readProgramStatus(data)) {
+              // As in onStatusChange: a process ending or replaced says nothing of its tab.
+              if (this.target.isOpen(tab) && this.sessionOf(tabId) === session) {
+                this.target.programStatus(tab, status);
+              }
+            }
+          }
           if (isCliReady?.(data)) {
             hideIndicator();
             this.readySessions.add(session);

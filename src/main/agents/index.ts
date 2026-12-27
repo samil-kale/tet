@@ -5,6 +5,7 @@ import { errorMessage } from "../../shared/errors";
 import type { AgentId, AgentInfo, AskModelsResult } from "../../shared/types/agents";
 import { hasSandbox } from "./agent";
 import type { AgentDefinition, SandboxedAgent } from "./agent";
+import { antigravityAgent } from "./antigravity";
 import { claudeAgent } from "./claude";
 import { codexAgent } from "./codex";
 import type { AgentHomes } from "./homes";
@@ -15,7 +16,7 @@ import { logError } from "../util/error-log";
 import { normalizeHostPath, samePath } from "../util/path-inside";
 
 /** Also the order of the "new terminal" menu. */
-export const AGENTS: AgentDefinition[] = [claudeAgent, codexAgent, piAgent, shellAgent];
+export const AGENTS: AgentDefinition[] = [claudeAgent, codexAgent, piAgent, antigravityAgent, shellAgent];
 
 /** In registration order. */
 export const SANDBOXED_AGENTS: SandboxedAgent[] = AGENTS.filter(hasSandbox);

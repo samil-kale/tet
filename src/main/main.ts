@@ -283,6 +283,7 @@ const tabManagers = new SessionManagerRegistry(dataRoot, settings, sbxLocal, ter
   onStartupProgress: (ref, show) => send("tabs:startup-progress", { ref, show }),
   onLinkedSessions: (projectId) => send("tracked:sessions-changed", projectId),
   onWorking: (working) => keepAwake.setWorking(working),
+  onNotification: (ref, tabId, { title, message, mark, agentId }) => showDesktopNotification(title, message, { ref, tabId }, mark, agentId),
   onNotice: notice,
 });
 

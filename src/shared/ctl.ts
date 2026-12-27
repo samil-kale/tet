@@ -249,11 +249,11 @@ export interface ControlEvent {
   /** When it arrived here, ms since epoch. */
   at: number;
   tabId: string;
-  /** A hook report; a tab claiming a reported session (reconcile); a closed tab. */
+  /** A turn's report, a hook's or one read off the output (AgentTurns.programStatus); a tab claiming a reported session (reconcile); a closed tab. */
   kind: "hook" | "claimed" | "closed";
-  /** The hook's event, for `hook`. */
+  /** For `hook`. */
   event?: HookEvent;
-  /** ControlRequest.at, for `hook`. */
+  /** ControlRequest.at, for a hook's. */
   reportedAt?: number;
   /** The session the report named, or the one claimed. */
   sessionId?: string;

@@ -2,8 +2,11 @@ import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { pathToFileURL } from "node:url";
 import { describe, it } from "node:test";
 import { PLATFORM } from "../../src/main/util/host-platform";
+import { antigravitySessionProvider } from "../../src/main/agents/antigravity/sessions";
 import { claudeSandboxSessions, claudeSessionProvider } from "../../src/main/agents/claude/sessions";
 import { codexSandboxSessions, codexSessionProvider } from "../../src/main/agents/codex/sessions";
 import type { HostSessionStore, SessionProvider } from "../../src/main/agents/agent";
@@ -450,6 +453,137 @@ describe("pi's transcripts", () => {
  * (`/c/work/...`, as `toContainerPath` makes them) and the root is the mounted host directory.
  * Only these two inputs differ from the host's.
  */
+describe("Antigravity's conversations", () => {
+  const cwd = PLATFORM.driveLetters ? "C:\\work\\Repo One" : "/work/repo one";
+
+  interface Conversation {
+    title?: string;
+    preview?: string;
+    folders?: string[];
+    parent?: string;
+    /** Its annotations file. */
+    annotations?: string;
+    /** Its transcript's first step. */
+    startedAt?: string;
+    /** No prompt yet: its folder is there, its times are not set. */
+    unprompted?: boolean;
+  }
+
+  function conversations(entries: Record<string, Conversation>): { home: string; store: HostSessionStore } {
+    const home = tempDir("tet-antigravity-");
+    const db = new DatabaseSync(path.join(home, "conversation_summaries.db"));
+    db.exec(`CREATE TABLE conversation_summaries (conversation_id text PRIMARY KEY, title text, preview text, workspace_uris text,
+      last_modified_time datetime, last_user_input_time datetime, parent_conversation_id text, non_top_level numeric)`);
+    for (const [id, { title = "", preview = "", folders = [cwd], parent = "", annotations, startedAt, unprompted }] of Object.entries(
+      entries,
+    )) {
+      const uris = JSON.stringify(folders.map((folder) => pathToFileURL(folder).href));
+      db.prepare("INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, 0)").run(
+        id,
+        title,
+        preview,
+        uris,
+        unprompted ? "0001-01-01 00:00:00+00:00" : "2026-03-04 10:05:00.1234567+00:00",
+        unprompted ? "0001-01-01 00:00:00+00:00" : "2026-03-04 10:01:00+00:00",
+        parent,
+      );
+      if (unprompted) {
+        fs.mkdirSync(path.join(home, "brain", id), { recursive: true });
+      }
+      if (annotations !== undefined) {
+        fs.mkdirSync(path.join(home, "annotations"), { recursive: true });
+        fs.writeFileSync(path.join(home, "annotations", `${id}.pbtxt`), annotations);
+      }
+      if (startedAt !== undefined) {
+        const logs = path.join(home, "brain", id, ".system_generated", "logs");
+        fs.mkdirSync(logs, { recursive: true });
+        fs.writeFileSync(path.join(logs, "transcript_full.jsonl"), line({ step_index: 0, created_at: startedAt }));
+      }
+    }
+    db.close();
+    return { home, store: antigravitySessionProvider.at(home, cwd, "not-run") };
+  }
+
+  const REST = "last_user_view_time:{seconds:1798325884  nanos:643728400}  marked_as_unread:false";
+
+  it("are those started in the folder, subagents' left out, oldest first", async () => {
+    const { store } = conversations({
+      later: { startedAt: LATER },
+      first: { startedAt: AT, folders: [cwd, path.join(cwd, "added")] },
+      elsewhere: { folders: [path.join(cwd, "sub"), cwd] },
+      subagent: { parent: "first" },
+    });
+    const sessions = await store.list();
+    assert.deepEqual(
+      sessions.map((session) => [session.id, session.createdAt]),
+      [
+        ["first", ms(AT)],
+        ["later", ms(LATER)],
+      ],
+    );
+    assert.equal(sessions[0].updatedAt, ms("2026-03-04T10:05:00.123Z"));
+  });
+
+  it("are as old as their folder before the first prompt", async () => {
+    const { home, store } = conversations({ empty: { unprompted: true }, first: { startedAt: AT } });
+    const sessions = await store.list();
+    assert.deepEqual(
+      sessions.map((session) => [session.id, session.createdAt]),
+      [
+        ["first", ms(AT)],
+        ["empty", fs.statSync(path.join(home, "brain", "empty")).birthtimeMs],
+      ],
+    );
+  });
+
+  it("are titled by their annotations, else the index, else the first prompt", async () => {
+    const { store } = conversations({
+      renamed: { title: "Old", annotations: `tags:"title: \\"x\\""  title:"A \\"new\\" name"  ${REST}` },
+      indexed: { title: "Indexed", annotations: REST },
+      unnamed: { preview: "Fix the build" },
+    });
+    const titles = (await store.list()).map(({ id, title, provisionalTitle }) => [id, title, provisionalTitle]);
+    assert.deepEqual(titles.sort(), [
+      ["indexed", "Indexed", false],
+      ["renamed", 'A "new" name', false],
+      ["unnamed", "Fix the build", true],
+    ]);
+  });
+
+  it("are renamed in their annotations, the others kept", async () => {
+    const { home, store } = conversations({ named: { title: "Old", annotations: `title:"Old"  ${REST}` }, bare: { title: "Old" } });
+    const annotationsOf = (id: string): string => fs.readFileSync(path.join(home, "annotations", `${id}.pbtxt`), "utf8");
+    const wanted = 'Büro $& "x" \\ y';
+    await store.rename("named", ` ${wanted} `);
+    await store.rename("bare", wanted);
+    assert.equal(annotationsOf("named"), `title:"Büro $& \\"x\\" \\\\ y"  ${REST}`);
+    assert.deepEqual(
+      (await store.list()).map(({ title }) => title),
+      [wanted, wanted],
+    );
+    await assert.rejects(store.rename("unknown", "x"), /not found/);
+    await assert.rejects(store.rename("named", " "), /non-empty/);
+  });
+
+  it("leave nothing behind once the CLI dropped them", async () => {
+    const { home, store } = conversations({ kept: { startedAt: AT, annotations: REST } });
+    const logs = path.join(home, "brain", "gone", ".system_generated", "logs");
+    fs.mkdirSync(logs, { recursive: true });
+    fs.writeFileSync(path.join(home, "annotations", "gone.pbtxt"), REST);
+    await store.remove("gone");
+    assert.equal(fs.existsSync(path.join(home, "brain", "gone")), false);
+    assert.deepEqual(fs.readdirSync(path.join(home, "annotations")), ["kept.pbtxt"]);
+    assert.equal((await store.files("kept")).length, 1);
+    await assert.rejects(store.remove("kept"), "one still listed, whose CLI could not run");
+  });
+
+  it("are none where Antigravity has never run", async () => {
+    const store = antigravitySessionProvider.at(path.join(tempDir("tet-antigravity-"), "absent"), cwd, "not-run");
+    assert.deepEqual(await store.list(), []);
+    await store.remove("any");
+  });
+});
+
 describe("sessions written inside a sandbox", () => {
   const cwd = "/c/work/Repo One";
 

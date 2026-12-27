@@ -27,7 +27,8 @@ import type { TabDescriptor } from "../../src/shared/types/terminals";
 import { deferred, eventually, isolateGitConfig, tempDir, withEnv, withEnvAsync } from "../helpers";
 import { FakeProcess, NO_CALLBACKS, NO_TERMINAL_ENV, noTrackedLinks, withEmptyPath } from "../helpers/session-manager";
 import { reportApplies, REPORT_STALE_MS } from "../../src/main/terminals/turn-order";
-import { notificationFor } from "../../src/main/terminals/turn-reports";
+import { createProgramStatusReader, type ProgramStatus } from "../../src/main/terminals/program-status";
+import { applyProgramStatus, notificationFor } from "../../src/main/terminals/turn-reports";
 import { answersQuestion, type TabState } from "../../src/main/terminals/tab-state";
 
 /** terminals/: a tab's turns and marks, its token and environment, when sessions are listed. */
@@ -433,6 +434,86 @@ describe("a pi turn the user cut short", () => {
       assert.equal(inspected()?.inTurn, false, "the turn ends");
       assert.equal(inspected()?.finishedAt, undefined, "no bubble for it");
       assert.notEqual(manager.hookEvent(tabId, "stop", '{"session_id":"s1"}', at + 2000, HOST_CALLER).notification, undefined);
+    });
+  });
+});
+
+describe("the program status in a tab's output", () => {
+  const osc = (body: string, end = "\x1b\\"): string => `\x1b]7501;${body}${end}`;
+
+  it("is read wherever a chunk cuts it", () => {
+    const output = `text${osc("state=working:app=a")}\x1b]0;title\x07${osc("state=blocked:kind=question:msg=V2hpY2ggY29sb3I/", "\x07")}more`;
+    const expected = [
+      { state: "working", kind: undefined },
+      { state: "blocked", kind: "question" },
+    ];
+    assert.deepEqual(createProgramStatusReader()(output), expected);
+    for (let cut = 1; cut < output.length; cut += 1) {
+      const read = createProgramStatusReader();
+      assert.deepEqual([...read(output.slice(0, cut)), ...read(output.slice(cut))], expected, `cut at ${cut}`);
+    }
+    const read = createProgramStatusReader();
+    assert.deepEqual([...output].flatMap(read), expected, "character by character");
+  });
+
+  it("leaves out a query, a part's report, an unknown state, a broken-off one and one too long", () => {
+    const read = createProgramStatusReader();
+    const refused = [
+      osc("?"),
+      osc("id=build:state=done"),
+      osc("state=napping"),
+      osc("state=done", "\x18"),
+      osc(`state=done:msg=${"A".repeat(5000)}`),
+    ];
+    assert.deepEqual(read(refused.join("")), []);
+    assert.deepEqual(read(`\x1b]7501;state=done:msg=${"A".repeat(5000)}`), [], "never ended");
+    assert.deepEqual(read(osc("state=idle")), [{ state: "idle", kind: undefined }], "the next one is read");
+  });
+
+  function reported(): { tab: TabState; report: (state: ProgramStatus["state"], kind?: string) => string | undefined } {
+    const tab: TabState = { tabId: "t", agentId: "antigravity", title: "", status: "running" };
+    let at = Date.now();
+    return { tab, report: (state, kind) => applyProgramStatus(tab, { state, kind }, (at += 10)).notify };
+  }
+
+  it("marks a turn, its question and its end once", () => {
+    const { tab, report } = reported();
+    report("idle");
+    report("working");
+    assert.equal(tab.inTurn, true);
+    assert.equal(report("blocked", "permission"), "permission");
+    assert.equal(report("blocked", "permission"), undefined);
+    assert.notEqual(tab.waitingAt, undefined);
+    report("working");
+    assert.equal(tab.waitingAt, undefined);
+    assert.equal(tab.inTurn, true);
+    assert.equal(report("done"), "finished");
+    const { finishedAt } = tab;
+    assert.equal(report("done"), undefined, "reported again with a title");
+    report("idle");
+    assert.equal(tab.inTurn, false);
+    assert.equal(tab.finishedAt, finishedAt, "the mark stays");
+    report("working");
+    assert.equal(report("error"), "failed");
+  });
+
+  it("ends one cut short without a mark, and waits for no login", () => {
+    const { tab, report } = reported();
+    assert.equal(report("blocked", "auth"), undefined);
+    assert.equal(tab.waitingAt, undefined);
+    report("working");
+    report("blocked", "question");
+    assert.equal(report("idle"), undefined);
+    assert.deepEqual([tab.inTurn, tab.waitingAt, tab.finishedAt], [false, undefined, undefined]);
+  });
+
+  it("is alone in marking an agent's tab that has it, its hooks only naming the session", async () => {
+    await withEmptyPath({}, (manager) => {
+      const { tabId } = manager.createTab("antigravity");
+      manager.hookEvent(tabId, "prompt-submit", '{"conversationId":"c1"}', Date.now(), HOST_CALLER);
+      const tab = manager.inspect().find((entry) => entry.tabId === tabId);
+      assert.equal(tab?.reportedSessionId, "c1");
+      assert.ok(!tab.inTurn);
     });
   });
 });

@@ -346,13 +346,16 @@ A tab and its project row show *working* (spinner), *waiting for an answer* (que
 *finished out of sight* (speech bubble); at the row's right edge, on a tab one alone, ranked error/missing
 > waiting > working > finished.
 
-- **Nothing is read off the terminal or a file.** Every agent reports its turn over the control
-  channel as `tet-ctl hook <event>`, addressed by `TET_TAB_ID`: as a hook command, or an extension
-  posting the same request. A turn the user cut short is reported only by an agent whose hook can
-  tell (`AgentTurns.stopCutShort`); for the rest reconcile ends it by the agent's own session record
-  (`AgentSessionInfo.turnEndedAt`) — never starts one, never marks.
-- The main process sets the state (`TabSessionManager.hookEvent`); the renderer decides what is
-  shown (`useTabMarks`) and clears what was seen (`tabs.seen`).
+- **Nothing is read off the screen or a file.** An agent reports its turn over the control channel as
+  `tet-ctl hook <event>`, addressed by `TET_TAB_ID`: as a hook command, or an extension posting the
+  same request. The one exception is an agent whose hooks do not tell every change but whose CLI
+  speaks the program status protocol (OSC 7501, `AgentTurns.programStatus`): its reports in the
+  output mark the tab (`program-status.ts`), its hooks name the session alone. A turn the user cut
+  short is reported by that protocol, or by an agent whose hook can tell (`AgentTurns.stopCutShort`);
+  for the rest reconcile ends it by the agent's own session record (`AgentSessionInfo.turnEndedAt`) —
+  never starts one, never marks.
+- The main process sets the state (`TabSessionManager.hookEvent`, `programStatus`); the renderer
+  decides what is shown (`useTabMarks`) and clears what was seen (`tabs.seen`).
 - A tab is asked to quit (`terminal.quitPresses`) before it is killed.
 
 ## The control channel: `tet-ctl`
@@ -389,7 +392,8 @@ the `ctl-*verbs.ts` beside it, on what `ctl-verb.ts` gives them; CLI: `src/cli/t
 Opt-in per project (`sbx` in `tet.json`), for every agent but the shell. `src/main/sbx/` drives
 the `sbx` CLI.
 
-- **Never falls back to the host**: when sbx isn't ready, a sandboxed tab stays in `error`.
+- **Never falls back to the host**: when sbx isn't ready, a sandboxed tab stays in `error`, and so
+  does a new tab of an agent without the `sandbox` group.
 - **sbx alone is enough**: an agent missing on the host still starts in the sandbox
   (`AgentPlaces.sbxOnly`).
 - The sandbox never sees the agent's own config directory, and of `~/.tet` only what the data model

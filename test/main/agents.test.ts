@@ -10,6 +10,7 @@ import * as esbuild from "esbuild";
 import { PLATFORM } from "../../src/main/util/host-platform";
 import { setupClaudeHooks } from "../../src/main/agents/claude/hooks";
 import { hookTrustedHash, setupCodexHooks } from "../../src/main/agents/codex/hooks";
+import { antigravityHookReply, antigravitySessionId, setupAntigravityHooks } from "../../src/main/agents/antigravity/hooks";
 import { hookSessionId, hookToolCall } from "../../src/main/agents/hook-payload";
 import { piStopCutShort, renderPiExtension, writePiExtension } from "../../src/main/agents/pi/extension";
 import { systemPrompt } from "../../src/main/agents/system-prompt";
@@ -155,6 +156,36 @@ describe("Codex's hook trust", () => {
       // No host path in a sandbox's trust key, and nothing written.
       assert.match(hooks, target.posix ? /'\/<session-flags>\/config\.toml:/ : /'C:\\<session-flags>\\config\.toml:/);
     }
+  });
+});
+
+describe("Antigravity's hooks", () => {
+  it("lie in TET's folder, pointed at by the arguments", () => {
+    const agentDir = tempDir("tet-antigravity-hooks-");
+    assert.deepEqual(setupAntigravityHooks(agentDir), ["--add-dir", agentDir]);
+    const { tet } = JSON.parse(fs.readFileSync(path.join(agentDir, ".agents", "hooks.json"), "utf8")) as {
+      tet: Record<string, { command: string }[]>;
+    };
+    assert.deepEqual(
+      Object.entries(tet).map(([event, [entry]]) => [event, entry.command]),
+      [
+        ["SessionStart", "tet-ctl hook session-start"],
+        ["PreInvocation", "tet-ctl hook prompt-submit"],
+      ],
+    );
+  });
+
+  it("name the conversation, a subagent's the one it works for", () => {
+    assert.equal(antigravitySessionId('{"conversationId":"c1","rootConversationId":"c1"}'), "c1");
+    assert.equal(antigravitySessionId('{"conversationId":"c2","rootConversationId":"c1"}'), "c1");
+    assert.equal(antigravitySessionId('{"conversationId":"c1"}'), "c1");
+    assert.equal(antigravitySessionId("not json"), undefined);
+  });
+
+  it("answer with TET's system prompt once", () => {
+    const reply = JSON.parse(antigravityHookReply("session-start", HOST_SIDE)) as { injectSteps: unknown[] };
+    assert.deepEqual(reply.injectSteps, [{ systemMessage: { systemMessage: systemPrompt(HOST_SIDE) } }]);
+    assert.equal(antigravityHookReply("prompt-submit", HOST_SIDE), "{}");
   });
 });
 
@@ -369,6 +400,7 @@ describe("the agent PATH", () => {
       j("C:", "scoop", "shims"),
       j("C:", "u", "AppData", "Local", "Microsoft", "WinGet", "Links"),
       j("C:", "u", "AppData", "Local", "DockerSandboxes", "bin"),
+      j("C:", "u", "AppData", "Local", "agy", "bin"),
     ]);
     // Nothing exported, no npm answer: the managers' default roots.
     const defaults = win32AgentDirs({ APPDATA: j("C:", "Roaming"), LOCALAPPDATA: j("C:", "Local"), USERPROFILE: j("C:", "u") }, undefined);
@@ -378,6 +410,7 @@ describe("the agent PATH", () => {
       j("C:", "u", "scoop", "shims"),
       j("C:", "Local", "Microsoft", "WinGet", "Links"),
       j("C:", "Local", "DockerSandboxes", "bin"),
+      j("C:", "Local", "agy", "bin"),
     ]);
     // No empty entries.
     assert.deepEqual(win32AgentDirs({}, undefined), []);

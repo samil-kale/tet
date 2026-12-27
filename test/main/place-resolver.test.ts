@@ -2,6 +2,7 @@ import * as assert from "node:assert/strict";
 import * as path from "node:path";
 import { describe, it } from "node:test";
 import { claudeAgent } from "../../src/main/agents/claude";
+import { shellAgent } from "../../src/main/agents/shell";
 import { SbxLocalStore } from "../../src/main/sbx/sbx-local";
 import type { RuntimeRef } from "../../src/main/store/runtime-ref";
 import { SettingsStore } from "../../src/main/store/settings";
@@ -72,7 +73,7 @@ describe("where a start runs a tab", () => {
     assert.ok(place instanceof CommandPlace);
   });
 
-  it("runs an agent without a sandbox on this machine, never asking sbx", async () => {
+  it("runs the shell on this machine, never asking sbx", async () => {
     const { reads } = sbxAnswering(true, "not signed in");
     let asked = false;
     const { resolving, places } = resolver(
@@ -85,8 +86,24 @@ describe("where a start runs a tab", () => {
       },
       { sandboxed: false },
     );
-    assert.equal(await resolving.resolvePlace(tab(), places), places.host);
+    const shell: AgentPlaces = { ...places, agent: shellAgent };
+    assert.equal(await resolving.resolvePlace(tab({ agentId: "shell" }), shell), places.host);
     assert.equal(asked, false);
+  });
+
+  it("starts no new tab of an agent without a sandbox while SBX is enabled, a session made here still", async () => {
+    const enabled = resolver(sbxAnswering(true).reads, { sandboxed: false });
+    assert.equal(await enabled.resolving.resolvePlace(tab(), enabled.places), "stranded");
+    assert.deepEqual(
+      enabled.notices.map(({ severity }) => severity),
+      ["warning"],
+    );
+    assert.match(enabled.notices[0].message, /cannot run in an SBX sandbox, and SBX is enabled for repo/);
+    assert.equal(await enabled.resolving.resolvePlace(tab({ sessionId: "s1" }), enabled.places), enabled.places.host);
+
+    const disabled = resolver(sbxAnswering(false).reads, { sandboxed: false });
+    assert.equal(await disabled.resolving.resolvePlace(tab(), disabled.places), disabled.places.host);
+    assert.deepEqual(disabled.notices, []);
   });
 
   describe("with SBX disabled for the project", () => {

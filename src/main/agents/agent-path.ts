@@ -71,6 +71,8 @@ export function win32AgentDirs(env: NodeJS.ProcessEnv, npmPrefix: string | undef
     dirs.push(path.join(env.LOCALAPPDATA, "Microsoft", "WinGet", "Links"));
     // Docker Sandboxes' winget installer writes to the user PATH, not a WinGet Links shim.
     dirs.push(path.join(env.LOCALAPPDATA, "DockerSandboxes", "bin"));
+    // So does Antigravity's.
+    dirs.push(path.join(env.LOCALAPPDATA, "agy", "bin"));
   }
   return dirs.filter(Boolean);
 }

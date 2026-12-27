@@ -60,8 +60,8 @@ export class PlaceResolver {
 
   /**
    * Where this start runs the tab: the repository's or worktree's sandbox, or this machine; tet.json
-   * is read fresh per spawn. Only plain tabs of an agent with a sandbox (AgentPlaces.sandbox); a
-   * saved command runs on this machine as it is (CommandPlace).
+   * is read fresh per spawn. A saved command runs on this machine as it is (CommandPlace), and so does
+   * the shell; an agent with no sandbox (AgentPlaces.sandbox) starts no new tab while SBX is enabled.
    *
    * A session runs where it lives: a host session fails to resume in a sandbox. A tab with no
    * `sessionId` yet is sandboxed.
@@ -83,13 +83,24 @@ export class PlaceResolver {
     }
     const onHost = places.host;
     const { agent, sandbox } = places;
-    if (!sandbox) {
+    if (!sandbox && !agent.terminal) {
       return onHost;
     }
     const sbxSettings = await this.reads.readSbxSettings(this.at.path);
     if (!sbxSettings.enabled) {
       // A notice only for a tab that cannot run on this machine.
       return this.sbxStranded(tab, places, "SBX is disabled for the project") ? "stranded" : onHost;
+    }
+    if (!sandbox) {
+      // A session made here lives here, as any agent's.
+      if (tab.sessionId) {
+        return onHost;
+      }
+      this.target.onNotice(
+        "warning",
+        `${agent.displayName} cannot run in an SBX sandbox, and SBX is enabled for ${this.at.name()}. The tab does not start on this machine instead.`,
+      );
+      return "stranded";
     }
     // Started before it is known whether it may be used, as the slowest step (why that is safe:
     // ensureRunning), but only once the check's `sbx ls` has answered (sbxListed), or both would

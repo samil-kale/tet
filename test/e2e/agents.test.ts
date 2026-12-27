@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 import { after, before, describe, it } from "node:test";
-import { SANDBOXED_AGENTS } from "../../src/main/agents";
+import { AGENTS } from "../../src/main/agents";
 import type { AgentDefinition, AgentSessionInfo } from "../../src/main/agents/agent";
 import { askAgent } from "../../src/main/agents/ask";
 import { claudeAgent } from "../../src/main/agents/claude";
@@ -75,11 +75,12 @@ describe("the agents as installed", { skip: !HOST && "TET_AGENT_TEST=1 only" }, 
   /**
    * The question a CLI asks in an untrusted folder, as `tabs-output` shows it, and the keys
    * answering "trust" (`tabs-keys`). Claude Code preselects "No, exit", Codex "1. Trust and
-   * continue"; pi asks nothing.
+   * continue", Antigravity "Yes, I trust this folder"; pi asks nothing.
    */
   const TRUST_QUESTIONS: Partial<Record<AgentId, { asked: RegExp; keys: string[] }>> = {
     claude: { asked: /Yes,\s*I\s*trust\s*this\s*folder/, keys: ["down", "enter"] },
     codex: { asked: /Trust\s*this\s*folder\?/, keys: ["enter"] },
+    antigravity: { asked: /Yes,\s*I\s*trust\s*this\s*folder/, keys: ["enter"] },
   };
   /** How long the first frame is watched for that question. */
   const TRUST_WAIT_MS = 15_000;
@@ -157,7 +158,7 @@ describe("the agents as installed", { skip: !HOST && "TET_AGENT_TEST=1 only" }, 
 
   after(async () => stopApp(app, await app?.alive(), [userData, AGENT_REPO]));
 
-  for (const agent of SANDBOXED_AGENTS) {
+  for (const agent of AGENTS.filter(({ sessions }) => sessions)) {
     const agentId = agent.id;
 
     // In order: each step needs the one before.
@@ -249,8 +250,8 @@ describe("the agents as installed", { skip: !HOST && "TET_AGENT_TEST=1 only" }, 
           events.some((event) => event.event === "prompt-submit"),
           `a prompt-submit among ${JSON.stringify(events)}`,
         );
-        if (agentId === "codex") {
-          // Codex fires SessionStart with the first prompt: TET's system prompt rides on its answer.
+        if (agentId === "codex" || agentId === "antigravity") {
+          // Both fire SessionStart with the first prompt: TET's system prompt rides on its answer.
           assert.ok(
             events.some((event) => event.event === "session-start"),
             `a session-start among ${JSON.stringify(events)}`,
@@ -258,7 +259,8 @@ describe("the agents as installed", { skip: !HOST && "TET_AGENT_TEST=1 only" }, 
         }
         const sessionId = last?.reportedSessionId;
         assert.ok(sessionId, "a hook named the session");
-        for (const event of events) {
+        // A program status names none (AgentTurns.programStatus).
+        for (const event of events.filter((entry) => entry.sessionId !== undefined || !agent.turns?.programStatus)) {
           assert.equal(event.sessionId, sessionId, `${event.event} names the same session`);
         }
         state.sessionId = sessionId;
@@ -316,7 +318,8 @@ describe("the agents as installed", { skip: !HOST && "TET_AGENT_TEST=1 only" }, 
         );
       });
 
-      it("answers a background question and leaves no session", { timeout: ASK_MS + 60_000 }, async () => {
+      const askTest = { timeout: ASK_MS + 60_000, skip: !agent.ask && "it answers none" };
+      it("answers a background question and leaves no session", askTest, async () => {
         assert.ok(agent.ask, "ask arguments");
         const known = (await listSessions(agent)).map((session) => session.id);
         const reply = await askAgent(AGENT_REPO, agent.executable(), process.env, agent.ask.args, "Reply with only the word pong.");

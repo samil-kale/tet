@@ -81,6 +81,7 @@ export const NO_CALLBACKS: SessionManagerCallbacks = {
   onOutput: () => undefined,
   onStatus: () => undefined,
   onStartupProgress: () => undefined,
+  onNotification: () => undefined,
   onNotice: () => undefined,
 };
 

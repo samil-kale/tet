@@ -37,7 +37,7 @@
 
 ### Agents side by side
 
-**Claude Code**, **Codex** and **pi** run as the real CLIs in terminal tabs, next to your shells.
+**Claude Code**, **Codex**, **pi** and **Antigravity** run as the real CLIs in terminal tabs, next to your shells.
 Drag a tab to split the view into up to four panes, and drop files and images straight into a
 session. So you can burn through tokens even faster.
 
@@ -209,7 +209,7 @@ but at least you can say you tried.
 
 ## Lightweight by design
 
-### Use Claude Code, Codex or pi, or all three together.
+### Use Claude Code, Codex, pi or Antigravity, or all of them together.
 
 TET deliberately does only a few things. Tasks that take one or two clicks belong in TET.
 For everything else, you have an agent or a shell. The agent does the work; Git is for navigation

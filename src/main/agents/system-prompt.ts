@@ -3,8 +3,8 @@ import { admitsVerb, type ControlSide } from "../../shared/ctl-side";
 /**
  * What every agent tab is told about TET, once per session, never replacing the user's own
  * instructions. Claude Code and pi append it to their system prompt at spawn (AgentHost.prepare and
- * AgentSandbox.prepare), Codex takes it as added context in its `SessionStart` hook's answer
- * (codex/hooks.ts). It only says when to look; `tet-ctl help` holds the verbs.
+ * AgentSandbox.prepare), Codex and Antigravity take it in their `SessionStart` hook's answer
+ * (codex/hooks.ts, antigravity/hooks.ts). It only says when to look; `tet-ctl help` holds the verbs.
  *
  * One line with no `"`, `\`, backtick or cmd.exe/shell metacharacter (test/main/agents.test.ts): it
  * travels as a plain argument through cmd.exe (pi's npm shim) and through `sbx run`. What a side does

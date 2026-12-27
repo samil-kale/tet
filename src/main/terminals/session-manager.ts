@@ -34,8 +34,16 @@ import { SessionRemovals } from "./session-removals";
 import { HostPlace, SandboxPlace } from "./tab-place";
 import type { PlaceContext, TabPlace } from "./tab-place";
 import { removeHandoverCopy, TabRuns, type RunCallbacks } from "./tab-runs";
+import type { ProgramStatus } from "./program-status";
 import type { InitialFile } from "./tab-state";
-import { applyTurnReport, bindReportedSession, notificationFor, type HookNotification, type NotificationKind } from "./turn-reports";
+import {
+  applyProgramStatus,
+  applyTurnReport,
+  bindReportedSession,
+  notificationFor,
+  type HookNotification,
+  type NotificationKind,
+} from "./turn-reports";
 import {
   awaitsClaim,
   endTurnQuietly,
@@ -63,6 +71,9 @@ export interface SessionManagerCallbacks extends RunCallbacks {
   onArchived: (ref: ProjectRef, tabs: TabDescriptor[]) => void;
   /** Whether anything here is still starting: drives the Tabs section's bar. */
   onStartupProgress: (ref: ProjectRef, show: boolean) => void;
+  /** Of a turn told in the tab's output (AgentTurns.programStatus); a hook's goes with its answer
+   *  (HookOutcome). */
+  onNotification: (ref: ProjectRef, tabId: string, notification: HookNotification) => void;
 }
 
 export interface HookOutcome {
@@ -158,6 +169,7 @@ export class TabSessionManager {
         placeOf: (tab) => this.placeOf(tab),
         resolvePlace: (tab, places) => this.places.resolvePlace(tab, places),
         postTabs: () => this.postTabs(),
+        programStatus: (tab, status) => this.programStatus(tab, status),
         indicators: this.indicators,
       },
       spawnProcess,
@@ -939,11 +951,30 @@ export class TabSessionManager {
     if (!tab) {
       return {};
     }
+    if (getAgent(tab.agentId).turns?.programStatus) {
+      return {};
+    }
     const { changed, notify } = applyTurnReport(tab, event, payload, at);
     if (changed) {
       this.postTabs();
     }
     return notify ? { notification: this.notification(tab, notify) } : {};
+  }
+
+  /** RunsTarget.programStatus: hookEvent for a report read off the tab's output, which nothing
+   *  answers. */
+  private programStatus(tab: TabState, status: ProgramStatus): void {
+    const { event, changed, notify } = applyProgramStatus(tab, status, Date.now());
+    if (event) {
+      this.record({ tabId: tab.tabId, kind: "hook", event });
+    }
+    if (changed) {
+      this.postTabs();
+    }
+    const notification = notify && this.notification(tab, notify);
+    if (notification) {
+      this.callbacks.onNotification(this.at.ref, tab.tabId, notification);
+    }
   }
 
   /** As with the marks: a tab on screen was never out of sight. */
