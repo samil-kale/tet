@@ -58,7 +58,7 @@ export interface RowReorder {
 /**
  * A section's row: its fields, the mark saying what is wrong with it, its own `action` (e.g. an
  * MCP server's sign-in), then its remove button — none for a row that is asked for rather than
- * kept (EnvDialog). The mark takes its room from the field before it (styles.css), so nothing else
+ * kept (EnvDialog). The mark takes its room from the field before it (ui.css), so nothing else
  * in the row moves. A row of a reorderable section (`reorder`) leads with a grip and is dragged
  * whole; one switched off (`off`) is dimmed, but for its buttons, which still switch it on.
  */

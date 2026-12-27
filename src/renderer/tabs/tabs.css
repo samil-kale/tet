@@ -1,0 +1,295 @@
+/* A tab's icon stands further from its label than other rows' 4px gap, archived or not. */
+:is(.archive-row > .line-icon, .tab-row > .tab-icon-box) {
+  margin-right: 4px;
+}
+
+/* Drawn over what it holds, whose hover and selection would paint over a shadow. */
+.project-group,
+.tab-group {
+  position: relative;
+}
+
+:is(.project-group, .tab-group).drop-before::before,
+:is(.project-group, .tab-group).drop-after::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  background: var(--tet-focusBorder);
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+:is(.project-group, .tab-group).drop-before::before {
+  top: 0;
+}
+
+:is(.project-group, .tab-group).drop-after::after {
+  bottom: 0;
+}
+
+/* A session's tab and those of what it is linked to. The room around the frame is padding, not a
+   margin, so a drop there is the group's. */
+.tab-group.framed {
+  --frame-inset: calc(var(--island-gap) / 2);
+  padding-block: var(--frame-inset);
+}
+
+/* Its corners run parallel to its rows'. */
+.tab-group.framed > .tab-group-rows {
+  padding: var(--frame-inset);
+  border-radius: calc(var(--border-radius) + var(--frame-inset));
+  outline: 1px solid var(--tet-app-border);
+  outline-offset: -1px;
+}
+
+/* Less the frame's inset, so icons and buttons line up with an unframed row's (`.list-row`). */
+.tab-group.framed .tab-row {
+  padding-inline: calc(9px - var(--frame-inset)) calc(6px - var(--frame-inset));
+}
+
+.tab-area {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+/* One repository's or worktree's split: 1–4 `.pane`s ("Split view" in AGENTS.md). A row, since
+   every preset's first sash is vertical; stacked panes nest in a column. Relative for
+   `.snap-preview`; no stacking context. */
+.panes-grid {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* `min-*: 0` lets a sized neighbour push the others below their content. A column carries its
+   width inline when sized. */
+.panes-column,
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* One pane, an island. Relative for `.drag-over`'s overlay; its corners clip what
+   it holds. */
+.pane {
+  position: relative;
+  overflow: hidden;
+  background: var(--tet-editor-background);
+  border-radius: var(--island-radius);
+}
+
+:is(.pane, .panes-column).fill {
+  flex: 1;
+}
+
+/* The frames of a drag: the pane a tab, a file or a lane's row is held over, the pane it would add
+   (at even shares, `PANE_BOXES`), the Archive lane, the Issues row a tab would be linked to.
+   Overlays all: a border would shrink the box its children measure, an inset box-shadow's top edge
+   paints behind the opaque editor bar, and panes keep their sizes until the drop, or every pty
+   under them refits mid-drag. Above the layers beneath them, which xterm's decorations reach 7 of. */
+:is(.pane, .lane-content).drag-over::after,
+.snap-preview,
+.tracked-row.drop-target::after {
+  position: absolute;
+  border: 1px solid var(--tet-focusBorder);
+  background: color-mix(in srgb, var(--tet-focusBorder) 15%, transparent);
+  border-radius: var(--island-radius);
+  z-index: 10;
+  pointer-events: none;
+}
+
+:is(.pane, .lane-content).drag-over::after,
+.tracked-row.drop-target::after {
+  content: "";
+  inset: 0;
+}
+
+.tab-row.inactive .list-label {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+/* VS Code's preview editor: the tab the next file replaces. */
+.tab-row .list-label.preview {
+  font-style: italic;
+}
+
+/* Shown in a pane the keyboard is not in. */
+.tab-row.on-screen:not(:hover) {
+  background-color: color-mix(in srgb, var(--tet-list-activeSelectionBackground) 40%, transparent);
+}
+
+/* A hollow outline in the tab's colour, set off from the icon by a ring in the tab's own
+   background drawn beneath. Strokes are in the units of ShieldIcon's viewBox, 2.22 per px: the
+   outline 1.1px, the ring 1.5px beyond it on each side. */
+.tab-badge,
+.tab-badge-ring {
+  position: absolute;
+  right: -4.2px;
+  bottom: -4.2px;
+  width: 11.4px;
+  height: 11.4px;
+  overflow: visible;
+  fill: var(--tet-editor-background);
+}
+
+.tab-badge-ring {
+  stroke: var(--tet-editor-background);
+  stroke-width: 9.1;
+}
+
+.tab-badge {
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-opacity: 0.6;
+}
+
+.tab-row.active :is(.tab-badge, .tab-badge-ring) {
+  fill: var(--tet-list-activeSelectionBackground);
+}
+
+.tab-row.active .tab-badge-ring {
+  stroke: var(--tet-list-activeSelectionBackground);
+}
+
+/* A tab's slides down from behind its bar, and back up, in `CLOSE_MS`. */
+:is(.editor-tab, .pane) > .new-tab-menu {
+  animation: drop-in var(--popup-fade) ease-out;
+  transition:
+    opacity var(--popup-fade) ease-out,
+    transform var(--popup-fade) ease-out;
+}
+
+:is(.editor-tab, .pane) > .new-tab-menu.closing {
+  opacity: 0;
+  transform: translateY(-16px);
+  pointer-events: none;
+}
+
+/* Over the annotate mode's island, which slides out from under it; the new-tab menu's rule below wins. */
+.pane:has(.annotate-island) > .editor-bar {
+  z-index: 2;
+  position: relative;
+}
+
+:is(.editor-tab, .pane):has(> .new-tab-menu) > .editor-bar {
+  z-index: 28;
+  position: relative;
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+
+.pane-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--tet-editor-background);
+}
+
+/* Where one xterm mounts. `-host`, never `terminal`: xterm's own element has that class. Paints
+   the terminal background from the variable `buildXtermTheme` reads (themes/theme-colors.ts), so
+   the two cannot drift. */
+.terminal-host {
+  position: absolute;
+  inset: 6px var(--terminal-inset-end) 6px var(--terminal-inset-start);
+  background: var(--tet-editor-background);
+  /* Keeps the DOM renderer's row updates from restyling and relaying out the whole window. */
+  contain: size layout style;
+}
+
+/* visibility, not display: xterm needs a laid-out element to measure itself. */
+.terminal-host.hidden {
+  visibility: hidden;
+}
+
+/* A tab coming on screen fades in as a lane's content does. On what is shown alone: hidden by
+   visibility, a tab restarts its animation only by gaining it. A terminal's bar is mounted anew
+   for each tab; an editor's lies in its tab. */
+.terminal-host:not(.hidden),
+.editor-tab:not(.hidden),
+.pane > .editor-bar,
+.pane-empty {
+  animation: lane-fade-in 0.1s ease-out;
+}
+
+/* The annotate mode's island (`AnnotateIsland`) hangs from the bar over the terminal's top edge,
+   which keeps its size: an island that took room would refit the pty, and the agent would redraw what
+   is being marked. Slides out from under the bar as a pane's new-tab menu does (`drop-in`), and back
+   when the mode ends. */
+.annotate-island {
+  position: absolute;
+  top: 0;
+  right: var(--island-radius);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  /* The top's pixel evens out the line below, so its buttons center as the bar's. */
+  height: var(--bar-height);
+  padding: 1px calc(var(--island-gap) + 6px) 0;
+  background: var(--tet-editor-background);
+  border-width: 0 1px 1px;
+  border-radius: 0 0 var(--island-radius) var(--island-radius);
+  animation: drop-in var(--popup-fade) ease-out;
+  transition:
+    opacity var(--popup-fade) ease-out,
+    transform var(--popup-fade) ease-out;
+}
+
+/* A tab not on screen keeps its island, so it does not slide in again on coming back. */
+.annotate-island.hidden {
+  visibility: hidden;
+}
+
+.annotate-island.closing {
+  opacity: 0;
+  transform: translateY(-16px);
+  pointer-events: none;
+}
+
+/*
+ * xterm.css hardcodes a black background here, showing wherever the viewport outgrows its rows.
+ * The selector copies xterm.css's two-class one, or it loses the cascade. No scrollbar: a TUI
+ * repaints its whole viewport, so one would only twitch.
+ */
+.xterm .xterm-viewport {
+  background-color: transparent;
+  scrollbar-width: none;
+}
+
+.xterm .xterm-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+/*
+ * Hides only a native scrollbar; xterm's own bar is hidden by `buildXtermTheme`, by color, with
+ * the overview ruler.
+ */
+
+/* Late in the file: it must beat the `display` the hidden panes set with single classes too. A pane
+   hidden this way loses its layout, so its terminal is refitted on return. */
+.pane-hidden {
+  display: none;
+}
+
+/* A pane without tabs: its text and plus stand where an `.editor-bar`'s title and buttons do, the
+   bottom pixel for the bar's line. */
+.pane-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--bar-height);
+  padding: 1px calc(var(--island-gap) + 6px) 1px 16px;
+}

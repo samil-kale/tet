@@ -1,0 +1,606 @@
+/* The Issues and Change Requests sections (lanes/) and their tab (editor/tracked/) declare once
+   what they share. */
+.filter-bar,
+.user-avatar,
+.tracked-detail-line,
+.tracked-line,
+.text-box-attach,
+.tracked-card-header,
+.tracked-event,
+.tracked-side-title,
+.tracked-side-person,
+.tracked-time-log-line,
+.review-thread-comment-header,
+.change-request-status,
+.change-request-actions,
+.change-request-segment-head,
+.change-request-check {
+  display: flex;
+  align-items: center;
+}
+
+.tracked-main,
+.tracked-side,
+.tracked-side-section,
+.tracked-comment,
+.tracked-session-text,
+.tracked-time-log,
+.change-request-headline,
+.change-request-segment {
+  display: flex;
+  flex-direction: column;
+}
+
+.tracked-card-author,
+.tracked-event-name,
+.tracked-side-title,
+.change-request-branch {
+  font-weight: 600;
+}
+
+/* An avatar (`Person`), in the section's rows and in the tab. */
+.user-avatar {
+  justify-content: center;
+  flex: none;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  border: 1px solid var(--tet-app-border);
+  border-radius: 50%;
+  font-size: 13px;
+}
+
+.user-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+/* Holds the avatar's place in an issue row without an assignee, so its texts are cut where the
+   other rows' are. */
+.user-avatar.vacant {
+  visibility: hidden;
+}
+
+/* An issue row the tracker added unfolds fading in, one it removed folds away fading out, as a
+   notice does (`.notice-item`) without its rise. The row states its height, so the item clips it
+   rather than it shrinking. `ROW_MS` (editor/tracked/use-tracked-rows.ts) is this duration. */
+.tracked-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  overflow: hidden;
+  transition:
+    grid-template-rows 0.35s ease-out,
+    opacity 0.35s ease-out;
+}
+
+.tracked-item.entering {
+  animation: unfold-in 0.35s ease-out;
+}
+
+.tracked-item.leaving {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tracked-item > .tracked-row {
+  min-height: 0;
+}
+
+@keyframes unfold-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+/* An issue's text box and its preview (`.text-box-preview`) share one height. A block, so no
+   line's gap is left under it. */
+.tracked-comment textarea {
+  display: block;
+  width: 100%;
+  min-height: var(--text-box-height);
+  resize: vertical;
+}
+
+/* An issue's tab, shaped as VS Code's GitHub Pull Requests and Issues. */
+.tracked-view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* The scrollbar's room is kept, so the cards' width holds when the view starts to scroll; the
+     right padding is the left's less the scrollbar. */
+  scrollbar-gutter: stable;
+  padding: 20px calc(20px - var(--scrollbar-width)) 20px 20px;
+  background: var(--tet-editor-background);
+  color: var(--tet-editor-foreground);
+  user-select: text;
+}
+
+/* Room parts the state and the number from the title and the actions, no separator. The margin is
+   `.editor-bar-title`'s padding. */
+.tracked-bar > :is(.tracked-state, .tracked-bar-number) {
+  flex: none;
+  margin-right: 10px;
+}
+
+/* A change request's card atop the thread: its branches the title, its status the body. No line of
+   the thread runs from it to the text's card below. */
+.change-request-fact-unit {
+  white-space: nowrap;
+}
+
+.change-request-additions {
+  color: var(--tet-terminal-ansiGreen);
+}
+
+.change-request-deletions {
+  color: var(--tet-terminal-ansiRed);
+}
+
+.change-request-status {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-height: var(--bar-height);
+  padding: 6px var(--card-padding);
+}
+
+/* Clipped, so a segment's hover stays under the card's rounded corners. */
+.change-request-card {
+  overflow: hidden;
+}
+
+.change-request-fact {
+  --icon-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--small-font-size);
+}
+
+/* Its buttons at the end, as close together as the comment box's. */
+.change-request-actions {
+  gap: 8px;
+  margin-left: auto;
+}
+
+.change-request-headline {
+  gap: 2px;
+}
+
+/* Its checks, review threads and approvals side by side, as GitHub's merge box has them, in the
+   terminal's ANSI colours. */
+.change-request-segments {
+  display: flex;
+  border-top: 1px solid var(--tet-app-border);
+}
+
+.change-request-segment {
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 8px;
+  padding: 10px var(--card-padding);
+  text-align: left;
+}
+
+button.change-request-segment:hover {
+  background: var(--tet-list-hoverBackground);
+}
+
+.change-request-segment-head {
+  gap: 8px;
+}
+
+.change-request-segment-head > .tracked-none {
+  flex: 1;
+  min-width: 0;
+}
+
+.change-request-meter {
+  display: flex;
+  gap: 1px;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.change-request-meter-passed {
+  background: var(--tet-terminal-ansiGreen);
+}
+
+.change-request-meter-running {
+  background: var(--tet-terminal-ansiYellow);
+}
+
+.change-request-meter-failed {
+  background: var(--tet-terminal-ansiRed);
+}
+
+.change-request-meter-skipped {
+  background: var(--tet-terminal-ansiBrightBlack);
+}
+
+.change-request-meter-empty {
+  flex: 1;
+  background: repeating-linear-gradient(45deg, var(--tet-app-border) 0 2px, transparent 2px 5px);
+}
+
+.change-request-checks {
+  border-top: 1px solid var(--tet-app-border);
+  background: var(--tet-editor-background);
+  max-height: 320px;
+  padding: var(--island-gap);
+  overflow-y: auto;
+}
+
+/* A row as the lists' (`.list-row`). */
+.change-request-check {
+  gap: 8px;
+  width: 100%;
+  height: var(--list-row-height);
+  padding: 0 6px 0 9px;
+  border-radius: var(--border-radius);
+  text-align: left;
+}
+
+button.change-request-check:hover {
+  background-color: var(--tet-list-hoverBackground);
+}
+
+.change-request-check-state {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.change-request-required {
+  margin-left: auto;
+  padding: 0 8px;
+  border: 1px solid var(--tet-app-border);
+  border-radius: 10px;
+  font-size: 0.85em;
+}
+
+.tracked-main > .change-request-card + .tracked-card::before {
+  display: none;
+}
+
+/* A change request's linked issue, one per line in its field. */
+.tracked-linked {
+  display: block;
+}
+
+.tracked-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+/* Takes the room; the side column goes under it in a narrow pane. Never narrower than the text
+   box's bar (`.text-box-tabs`), whose buttons would else run under the side column. */
+.tracked-main {
+  /* The entries' distance; the line joining them is drawn to it. */
+  --thread-gap: 16px;
+  /* The line's distance from the entries' outer left edge: the avatars' middle (a card's border and
+     padding, then half the avatar), less half the line's width. */
+  --thread-line-x: calc(var(--card-padding) + 1px + var(--avatar-size) / 2 - 0.5px);
+  flex: 999 1 420px;
+  gap: var(--thread-gap);
+  min-width: min(420px, 100%);
+}
+
+/* An issue's comment, and a contact's message (`MessageCard`), which no thread's line joins. */
+.tracked-card,
+.message-card {
+  position: relative;
+  border: 1px solid var(--tet-app-border);
+  border-radius: var(--border-radius);
+}
+
+.tracked-card-header {
+  gap: 8px;
+  height: var(--bar-height);
+  padding: 0 var(--card-padding);
+  border-bottom: 1px solid var(--tet-app-border);
+  border-radius: var(--border-radius) var(--border-radius) 0 0;
+  background: var(--tet-app-background);
+  font-size: var(--small-font-size);
+}
+
+.tracked-card-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.tracked-card-author {
+  color: var(--tet-foreground);
+}
+
+/* A review thread folded: its head is all of it, and takes the card's corners. */
+.review-thread-folded > .tracked-card-header {
+  border-bottom: 0;
+  border-radius: var(--border-radius);
+}
+
+/* A review thread's comments, one below the other in its card. */
+.review-thread-comment + .review-thread-comment {
+  border-top: 1px solid var(--tet-app-border);
+}
+
+.review-thread-comment-header {
+  gap: 8px;
+  padding: 8px var(--card-padding) 0;
+  font-size: var(--small-font-size);
+}
+
+/* Grows with its text in the card, which scrolls with the view. */
+.markdown-text > .markdown-preview {
+  position: static;
+  overflow: visible;
+}
+
+.tracked-card-edit {
+  padding: var(--card-padding);
+}
+
+/* Write and Preview above a text box: a card header's height, pulled to the card's edges by
+   cancelling `.tracked-card-edit`'s padding. */
+.text-box-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--action-gap);
+  height: var(--bar-height);
+  margin: calc(-1 * var(--card-padding)) calc(-1 * var(--card-padding)) var(--card-padding);
+  padding: 0 var(--island-gap);
+  border-bottom: 1px solid var(--tet-app-border);
+  background: var(--tet-app-background);
+}
+
+/* At the card's top it takes the card's corners. */
+.tracked-card-edit:first-child .text-box-tabs {
+  border-radius: var(--border-radius) var(--border-radius) 0 0;
+}
+
+/* The format buttons, a `.toolbar` at the bar's end; the ones past the room fade out. */
+.text-box-tools {
+  margin-left: auto;
+  padding: 0 6px;
+}
+
+/* Between the inline formats and the lists. */
+.text-box-separator {
+  align-self: center;
+  width: 1px;
+  height: var(--separator-height);
+  margin: 0 4px;
+  background: var(--tet-app-border);
+}
+
+/* As the textarea it stands in for. */
+.text-box-preview {
+  min-height: var(--text-box-height);
+  overflow-y: auto;
+  border: 1px solid var(--tet-app-border);
+  border-radius: var(--border-radius);
+  background: var(--tet-input-background);
+}
+
+/* As the textarea's placeholder. */
+.text-box-preview .tracked-empty {
+  padding: 3px 6px;
+  color: var(--tet-input-placeholderForeground);
+}
+
+.tracked-empty {
+  padding: 12px;
+}
+
+.text-box-attach {
+  gap: 4px;
+  margin-top: 6px;
+  padding: 0;
+  font-size: var(--small-font-size);
+}
+
+.text-box-attach:hover:not(:disabled) {
+  color: var(--tet-foreground);
+}
+
+.tracked-comment {
+  gap: 8px;
+}
+
+/* The box to write in, apart from the thread above it; the one a card edits in is not. */
+.tracked-main > .tracked-comment {
+  margin-top: 30px;
+}
+
+.tracked-line {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* The buttons stay at the end; the checkbox stands alone at the start. */
+.tracked-line > .checkbox-label {
+  margin-right: auto;
+}
+
+.tracked-event {
+  position: relative;
+  gap: 6px;
+  /* A card's border is in the avatar's distance from the edge too. */
+  padding: 0 calc(var(--card-padding) + 1px);
+}
+
+/* The line joining a thread's entries, through the avatars' middle: over the thread's gap above a
+   card, over its own height too on an event, whose avatar covers it. */
+.tracked-main > .tracked-card:not(:first-child)::before,
+.tracked-main > .tracked-event::before {
+  content: "";
+  position: absolute;
+  width: 1px;
+  background: var(--tet-app-border);
+}
+
+/* Measured from the card's padding box, inside its border. */
+.tracked-main > .tracked-card:not(:first-child)::before {
+  left: calc(var(--thread-line-x) - 1px);
+  top: calc(-1px - var(--thread-gap));
+  height: calc(2px + var(--thread-gap));
+}
+
+.tracked-main > .tracked-event::before {
+  left: var(--thread-line-x);
+  top: calc(-1 * var(--thread-gap));
+  bottom: 0;
+}
+
+/* A filled dot with the avatar's footprint, so the line and the message keep their places. */
+.tracked-event-dot {
+  position: relative;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  margin: 0 calc((var(--avatar-size) - 11px) / 2);
+  border: 2px solid var(--tet-app-border);
+  border-radius: 50%;
+  background: var(--tet-app-background);
+}
+
+.tracked-event-message {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 22px;
+}
+
+.tracked-event-new {
+  text-decoration: none;
+}
+
+/* Stays where it stands unscrolled while the thread scrolls: a sticky box's offset counts from
+   inside the scroller's padding (`.tracked-view`). One taller than the view shows its end only at
+   the thread's. */
+.tracked-side {
+  position: sticky;
+  top: 0;
+  flex: 1 0 25%;
+  gap: 6px;
+  min-width: 180px;
+  max-width: 400px;
+  font-size: var(--small-font-size);
+}
+
+.tracked-side-section {
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--tet-app-border);
+}
+
+.tracked-side-title {
+  justify-content: space-between;
+  min-height: var(--action-size);
+}
+
+.tracked-side-person {
+  gap: 6px;
+}
+
+/* A group's field and its value on one line (`GroupSection`), and a contact's address or field
+   (`ContactSide`), the buttons changing it at the end. */
+.tracked-side-row {
+  display: flex;
+  gap: 8px;
+}
+
+.tracked-side-row:has(> .icon-button, > .line-icon) {
+  align-items: center;
+}
+
+/* A session linked to the issue (`SessionsSection`): its agent's icon, its title over where it is,
+   and the button taking it off the issue, shown on hover. Hovered as a list's row, reaching a
+   little past the section's edges. */
+.tracked-session {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 -2px;
+  padding: 4px;
+  border-radius: var(--border-radius);
+  cursor: pointer;
+}
+
+.tracked-session:hover {
+  background: var(--tet-list-hoverBackground);
+}
+
+/* Level with the title's first line. */
+.tracked-session > .line-icon {
+  margin-top: 1px;
+}
+
+.tracked-session-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Centred on the row's two lines. */
+.tracked-session > .icon-button {
+  align-self: center;
+  margin-left: auto;
+}
+
+/* The buttons a row shows on hover alone, keeping their place. */
+.tracked-session > .icon-button,
+.tracked-side-row > .icon-button,
+.contact-row .contact-merge {
+  visibility: hidden;
+}
+
+.tracked-session:hover > .icon-button,
+.tracked-side-row:hover > .icon-button,
+.contact-row:hover .contact-merge {
+  visibility: visible;
+}
+
+/* A booking of time (`TimeLogs`): its time and day with the button to take it back, then who made
+   it and what for. */
+.tracked-time-log {
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.tracked-time-log-line {
+  gap: 8px;
+}
+
+.tracked-time-log-line > .icon-button {
+  margin-left: auto;
+}
+
+.label-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--action-gap);
+}
+
+/* A label, an issue's state and number in its bar, and in an issue's tab a name in a sentence
+   (`named`), as GitLab draws a branch. */
+.label-pill,
+.tracked-bar > :is(.tracked-state, .tracked-bar-number),
+.tracked-view .inline-name {
+  padding: 3px 7px;
+  border: 1px solid var(--tet-app-border);
+  border-radius: var(--border-radius);
+  background: var(--tet-app-background);
+  font-size: var(--tiny-font-size);
+}
+
+/* As wide as its text, so the state and the number follow it; it gives way before them. */
+.tracked-bar > .editor-bar-title {
+  flex: 0 1 auto;
+}

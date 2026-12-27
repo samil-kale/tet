@@ -10,7 +10,16 @@ import "./themes/light-github.css";
 import "./themes/light-intellij.css";
 import "./themes/light-modern.css";
 import "@xterm/xterm/css/xterm.css";
+// By layer, bottom first: at equal specificity a layer's rule wins over those of the ones below it.
 import "./styles.css";
+import "./ui/ui.css";
+import "./editor/editor.css";
+import "./editor/tracked/tracked.css";
+import "./editor/contact/contact.css";
+import "./tabs/tabs.css";
+import "./git/git.css";
+import "./lanes/lanes.css";
+import "./dialogs/dialogs.css";
 import { Startup } from "./Startup";
 import { rethemeTerminals } from "./tabs/terminal-views";
 import { switchEditorTheme } from "./editor/editor";

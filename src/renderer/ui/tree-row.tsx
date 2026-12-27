@@ -3,9 +3,9 @@ import { ChevronIcon } from "./icons";
 import { PATH_DRAG_TYPE, setDragName, type DragName } from "./row-drag";
 
 /* VS Code's indent (`workbench.tree.indent`). The chevron sits as in the branch tree's headers
- *  (`.tree-header` in styles.css), not as VS Code's twistie. A file has no chevron, so its file icon
+ *  (`.tree-header` in ui.css), not as VS Code's twistie. A file has no chevron, so its file icon
  *  sits where a sibling folder's chevron does, its label level with the folder's (.file-icon in
- *  styles.css), as VS Code's `align-icons-and-twisties`. */
+ *  lanes.css), as VS Code's `align-icons-and-twisties`. */
 export const INDENT_STEP = 8;
 export const INDENT_BASE = 9;
 /** The chevron's box, `--icon-size` in styles.css. */
@@ -102,7 +102,7 @@ export function TreeRow({
 /** Whether the files under a row are checked: all, some, or none of them. */
 export type CheckState = boolean | "mixed";
 
-/** A row's checkbox, drawn as the dialogs' (`.tree-checkbox` in styles.css). Not an `<input>`: the
+/** A row's checkbox, drawn as the dialogs' (`.tree-checkbox` in ui.css). Not an `<input>`: the
  *  row is a button. Its click stays its own, as an `IconButton`'s `isolated`. */
 export function TreeCheckbox({ checked, onToggle }: { checked: CheckState; onToggle: () => void }) {
   return (

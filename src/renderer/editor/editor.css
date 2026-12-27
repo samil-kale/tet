@@ -1,0 +1,302 @@
+/* An editor tab's bar boxes its actions (a `.toolbar`) at the bar's full height, as does the
+   annotate mode's island. */
+.editor-bar-actions {
+  align-self: stretch;
+  flex: none;
+  padding: 0 8px;
+}
+
+/* Holds the tab's icon and, on a sandboxed tab, the badge over its lower right. */
+.tab-icon-box {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+/* An editor's pill may reach past its edge, as no terminal's does: that of a line half scrolled out. */
+.editor-host .annotation-layer {
+  overflow: hidden;
+}
+
+/* The lightbulbs of a diff's changes, that of `diff-menu.ts` and monaco's own, as one: both stand
+   in the place of their line's sign. */
+.monaco-editor .margin-view-overlays .diff-lightbulb,
+.monaco-editor .inline-deleted-margin-view-zone > .lightbulb-glyph {
+  width: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1 !important;
+  cursor: pointer;
+}
+
+.monaco-editor .margin-view-overlays :has(> .diff-lightbulb) > .insert-sign,
+.monaco-editor .inline-deleted-margin-view-zone > .delete-sign.covered {
+  display: none !important;
+}
+
+/* The editor tab overlays the pane padding; visibility keeps monaco's measured box laid out. */
+.editor-tab {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--tet-editor-background);
+}
+
+/* Descendants too, `!important`: monaco writes `visibility: visible` inline on its editors,
+   showing them through a hidden ancestor. `.editor-host` is the editor the tab isn't showing: its
+   box stays laid out, so the switch needs no relayout. */
+:is(.editor-tab, .editor-split, .editor-frame, .editor-host).hidden,
+:is(.editor-tab, .editor-split, .editor-frame, .editor-host).hidden * {
+  visibility: hidden !important;
+}
+
+/* Below the bar: a placeholder or the image view in flow, the editor's split over them. */
+.editor-body {
+  position: relative;
+  min-width: 0;
+}
+
+/* The editor, and a Markdown file's preview beside it. */
+.editor-split {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+/* What `attachEditor` moves monaco's element into; React renders nothing inside it. */
+.editor-frame {
+  position: relative;
+  flex: 1;
+  min-width: var(--area-min-width);
+}
+
+/* The preview alone: the editor stays laid out beneath it, invisible, so showing it needs no relayout. */
+.editor-frame.hidden {
+  position: absolute;
+  inset: 0;
+}
+
+/* Where `attachMarkdownPreview` moves the preview's scroller; sized by the sash. */
+.markdown-frame {
+  position: relative;
+  flex: none;
+  min-width: var(--area-min-width);
+}
+
+.markdown-frame.alone {
+  flex: 1;
+}
+
+/* Where monaco mounts. Two per tab, stacked: the diff editor and the plain one (`applyMode`). No
+   `overflow: hidden`: it would cut off overlay widgets reaching outside this box. */
+.editor-host {
+  position: absolute;
+  inset: 0;
+}
+
+/* Unsaved edits: on from the first keystroke until Ctrl+S reaches disk. */
+.editor-dirty {
+  color: var(--tet-gitDecoration-modifiedResourceForeground);
+}
+
+/* Monaco's own scrollbars take the page's pill (`::-webkit-scrollbar-thumb`), at their size
+   (`editor.ts`). `!important` on the clip: monaco's slider rules set the `background` shorthand,
+   which resets it, and its stylesheet is bundled after this file. */
+.editor-host .monaco-scrollable-element > .scrollbar > .slider {
+  box-sizing: border-box;
+  border: var(--scrollbar-inset) solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box !important;
+}
+
+/* Monaco's tooltips off. The container holds both `.monaco-hover` and its arrow
+   (`.workbench-hover-pointer`). */
+.editor-host .workbench-hover-container {
+  display: none !important;
+}
+
+/* The find widget's buttons as icon-buttons. `!important`: monaco's findWidget.css is bundled
+   after this file. The color undoes TET's own `.button`, whose class name monaco uses too. */
+.editor-host .find-widget .button {
+  color: var(--tet-foreground);
+  border-radius: var(--border-radius) !important;
+  background-color: transparent !important;
+  opacity: 0.8;
+}
+
+/* The replace toggle keeps monaco's size: a strip along the widget's whole height. */
+.editor-host .find-widget .button:not(.toggle) {
+  width: var(--action-size) !important;
+  height: var(--action-size) !important;
+}
+
+.editor-host .find-widget .button:not(.disabled):hover {
+  opacity: 1;
+}
+
+/* No progress bar of its own: that shows in the Tabs section. Painted in its island's colour: an
+   issue tab's new-tab menu slides down from behind it. Its line off the editor is the ground's
+   colour, as if the island parted there. */
+.editor-bar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: var(--bar-height);
+  /* Its buttons stand as far in as a `.section-header`'s; the top's pixel evens out the line
+     below, so both center alike. */
+  padding: 1px calc(var(--island-gap) + 6px) 0 6px;
+  background: var(--tet-editor-background);
+  border-bottom: 1px solid var(--tet-app-border);
+  /* The tab is dragged by it. */
+  cursor: grab;
+}
+
+/* The tab's icon, as far from the edge as its title is from it. */
+.editor-bar > .tab-icon-box {
+  margin-left: 10px;
+}
+
+.editor-bar-title {
+  flex: 1;
+  min-width: 0;
+  padding: 0 10px;
+  font-size: var(--tet-font-size);
+}
+
+/* The bar's own padding keeps them off the edge. */
+.editor-bar > .editor-bar-actions {
+  margin-left: auto;
+  padding: 0;
+}
+
+.editor-bar > .editor-dirty {
+  margin-left: 10px;
+}
+
+.editor-dirty + .editor-bar-title {
+  padding-left: 4px;
+}
+
+/* The checkerboard an image viewer puts behind transparency. */
+.image-diff {
+  --checkerboard: repeating-conic-gradient(var(--tet-app-border) 0% 25%, var(--tet-editor-background) 0% 50%) 50% / 16px 16px;
+}
+
+/* Two columns split at the middle: before hugs it from the left, after from the right, a caption
+   centered under its image; one image alone sits in the middle. */
+.image-diff-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 16px;
+  align-content: start;
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+  /* The box the images must fit: the pane less the padding and a caption. */
+  container-type: size;
+  --image-max-height: calc(100cqh - 28px);
+}
+
+.image-diff-pair figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.image-diff-pair figure:first-child {
+  justify-self: end;
+}
+
+.image-diff-pair figure:last-child {
+  justify-self: start;
+}
+
+.image-diff-pair figure:only-child {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+
+.image-diff img {
+  display: block;
+}
+
+.image-diff-pair img,
+.image-diff-missing {
+  max-width: 100%;
+  max-height: var(--image-max-height);
+  background: var(--checkerboard);
+  border: 1px solid var(--tet-app-border);
+}
+
+/* A side that would not decode, at the other side's size until that is known. */
+.image-diff-missing {
+  box-sizing: border-box;
+  width: 256px;
+  aspect-ratio: 1;
+}
+
+.image-diff figcaption {
+  font-size: var(--tet-font-size);
+  color: var(--tet-descriptionForeground);
+}
+
+/* The Markdown preview's scroller, in the page so the app's scrollbars (`styles.css`) reach it; what it
+   shows sits in its shadow root (`markdown-preview.css`). */
+.markdown-preview {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+
+/* Inside an island (the editor beside its Markdown preview) a 4px hit area straddling a 1px line,
+   negative margins so it costs the two no space. */
+.editor-split > .sash.vertical {
+  width: 4px;
+  margin: 0 -2px;
+}
+
+/* A border, not a 1px background: at a fractional scale Chromium paints 1px of a box as one or two
+   device pixels depending on where it sits, but rounds a border's width to whole device pixels. */
+.editor-split > .sash::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-left: 1px solid var(--tet-app-border);
+}
+
+/* A file that is not there: what is wrong, then the offer to create it; the gap the empty
+   workspace's. */
+.editor-not-found {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.editor-not-found p {
+  margin: 0;
+}
+
+/* The box scrolls, its textarea and colored text grow together inside it (`CodeField`), filling it
+   so a click below the last line still lands in the textarea. */
+.code-field {
+  overflow: auto;
+}
+
+.code-field-editor {
+  min-height: 100%;
+}
+
+/* The textarea lies over the colored text, so its selection must let that text show through. */
+.code-field-editor textarea::selection {
+  background: color-mix(in srgb, var(--tet-editor-selectionBackground) 50%, transparent);
+}

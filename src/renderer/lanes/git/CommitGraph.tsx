@@ -133,7 +133,7 @@ function Lanes({ row, expanded }: { row: GraphRow; expanded: boolean }) {
     paths.push(<Path key="from" color={circleColor} width={expanded ? 3 : 1} d={`M ${laneX(circleLane)} ${half} V ${ROW_HEIGHT}`} />);
   }
 
-  // The circles' strokes are the row's background (styles.css), which cuts a gap round each.
+  // The circles' strokes are the row's background (lanes.css), which cuts a gap round each.
   let node: ReactNode;
   if (commit.head) {
     node = (

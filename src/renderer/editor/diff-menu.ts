@@ -126,7 +126,7 @@ function extendMonacoMenu({ contextMenus, Separator, toAction }: Monaco): void {
   };
 }
 
-/** The minus sign under monaco's lightbulb, as the plus sign under ours (`styles.css`): only their
+/** The minus sign under monaco's lightbulb, as the plus sign under ours (`editor.css`): only their
  *  place tells that they share a line. */
 function hideCoveredSigns(editor: MonacoEditor.ICodeEditor): void {
   const bulbs = editor.getDomNode()?.querySelectorAll<HTMLElement>(".inline-deleted-margin-view-zone > .lightbulb-glyph");

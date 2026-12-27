@@ -1,0 +1,25 @@
+.dialog:is(.change-request-dialog, .env-dialog) {
+  width: var(--dialog-tall-width);
+}
+
+.dialog.change-request-dialog .dialog-textarea {
+  height: 92px;
+}
+
+/* The Info tab's versions and shortcuts in two columns; a change request's options too: draft,
+   auto-merge and squash, each ruling out the next, one below the other in the first, the host's own
+   beside them. Its assignee and reviewer, and its branches, in the same two. */
+.settings-info-columns,
+.change-request-branches,
+.change-request-people,
+.change-request-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.change-request-options > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

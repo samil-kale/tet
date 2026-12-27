@@ -350,13 +350,24 @@ export class AppWindow {
       return;
     }
     if (PLATFORM.foregroundLock) {
+      if (!this.inBackground()) {
+        return;
+      }
       // Minimized, restored and held on top while it takes the focus: focus() alone would only flash
-      // the taskbar button.
-      window.minimize();
+      // the taskbar button, and isFocused() reports true even then. Transparent meanwhile, so a window
+      // on screen is not seen going to the taskbar and back.
+      const onScreen = !window.isMinimized();
+      if (onScreen) {
+        window.setOpacity(0);
+        window.minimize();
+      }
       window.restore();
       window.setAlwaysOnTop(true);
       window.focus();
       window.setAlwaysOnTop(false);
+      if (onScreen) {
+        window.setOpacity(1);
+      }
       return;
     }
     if (window.isMinimized()) {

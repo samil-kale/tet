@@ -1,0 +1,309 @@
+/* The remote tab's column gap spaces the field; the `Dropdown` menu's own field inside it keeps the
+   padding. */
+.remote-main > .filter-field {
+  padding: 0;
+}
+
+/* Here the field lacks the 6px the branch tree's icon is placed against. */
+.remote-main > .filter-field .filter-icon {
+  left: 9px;
+}
+
+/* The clear button likewise, 7px off the input's edge. */
+.remote-main > .filter-field .filter-toggles {
+  right: 7px;
+}
+
+/* A fixed count, so no scrollbox like .row-section-rows'. Four columns (label, the skills' source,
+   the agents, access) so they line up across rows. */
+.sbx-skills-rows {
+  display: grid;
+  grid-template-columns: max-content 150px minmax(0, 1fr) 120px;
+  column-gap: 16px;
+  row-gap: 4px;
+}
+
+.sbx-skills-cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: var(--field-height);
+}
+
+/* A label with no source beside it takes that column too. */
+.sbx-skills-wide {
+  grid-column: span 2;
+}
+
+.sbx-skills-agents {
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.sbx-skills-agent {
+  display: flex;
+}
+
+/* The chosen skills folder, one row under the source and the agents. */
+.sbx-skills-folder {
+  grid-column: 2 / 4;
+}
+
+.sbx-skills-rows .select-field {
+  width: 100%;
+}
+
+/* The suggesters' model takes the row's free room. */
+.suggester-row > .select-field {
+  flex: 1;
+  min-width: 0;
+}
+
+/* One width, so the models line up. */
+.suggester-name {
+  flex: none;
+  width: 80px;
+  font-weight: 500;
+}
+
+.sbx-arrow {
+  color: var(--tet-descriptionForeground);
+}
+
+/* Plain text, pinned to the row's height; a long path is cut, and whole in the title. */
+.sbx-path-value {
+  flex: 1;
+  min-width: 0;
+  line-height: var(--field-height);
+  font-family: var(--tet-editor-font-family);
+}
+
+/* visibility, not display: kept laid out, so an organization turning up doesn't move the rows below. */
+.sbx-governance.hidden {
+  visibility: hidden;
+}
+
+.sbx-governance-icon svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+/* The Docker account (SbxAccounts.tsx), set off by a divider with the body's gap on both sides. */
+.sbx-account {
+  padding-top: var(--dialog-field-gap);
+  border-top: 1px solid var(--tet-app-border);
+}
+
+/* A blocked wall's list: the body's gap already sets it off from what follows. */
+.sbx-settings-dialog .requirement-list {
+  margin-bottom: 0;
+}
+
+/* An account's status and its sign-out beside it. */
+.account-status {
+  align-items: center;
+}
+
+.account-status > span {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The SBX Settings' are capped only with the fields or the account up (SbxSettingsDialog's
+   `showsAccount`); the checks before them are short. */
+.sbx-settings-dialog:not(.ready) {
+  max-height: none;
+}
+
+/* The settings' tabs hold more than the other tall dialogs' (`.dialog.tall`). */
+.dialog.app-settings-dialog {
+  width: 900px;
+  height: 620px;
+}
+
+/* A word or path inside a sentence. */
+.dialog-emphasis {
+  font-weight: 800;
+}
+
+/* Each field of a tab is a subject of its own, so it stands further from the next than in a form. */
+.settings-dialog {
+  --dialog-field-gap: 20px;
+}
+
+.settings-dialog .dialog-body {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* A token's row: the username and the token share the room 60 to 40. */
+.sbx-account .edit-row > input:nth-of-type(1) {
+  flex: 3;
+}
+
+.sbx-account .edit-row > input:nth-of-type(2) {
+  flex: 2;
+}
+
+.settings-prompt,
+.sbx-setup {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  padding: 5px 6px;
+}
+
+.code-field.sbx-setup {
+  padding: 0;
+}
+
+.sbx-setup {
+  font-family: var(--tet-editor-font-family);
+}
+
+/* A column wide enough for "Ctrl+Shift+" plus a letter. */
+.settings-info-row {
+  display: flex;
+  gap: 12px;
+}
+
+.settings-info-row span:first-child {
+  width: 85px;
+  flex: none;
+}
+
+/* Settings' WhatsApp tab: the code to scan beside the steps that say how. */
+.whatsapp-link {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.whatsapp-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.whatsapp-steps ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.whatsapp-steps .dialog-detail {
+  margin: 0;
+}
+
+/* Held while no code is there. The code brings its own white edge (`QrCode`). */
+.qr-frame {
+  flex: none;
+  width: 172px;
+  height: 172px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--tet-input-background);
+}
+
+/* Startup requirements ------------------------------------------------------------------- */
+
+.requirement-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  /* Indented under the line naming what the programs below it are for. */
+  padding-left: 12px;
+  margin-bottom: 8px;
+}
+
+.requirement-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+/* SbxSettingsDialog's blockers: what on the left, the rule to allow on the right. */
+.requirement-name {
+  min-width: 80px;
+}
+
+/* What to try in a terminal to see what the check saw, or the rule to allow. */
+.requirement-command {
+  flex: 1;
+  font-family: var(--tet-editor-font-family);
+  color: var(--tet-descriptionForeground);
+}
+
+.requirement-state {
+  color: var(--tet-errorForeground);
+}
+
+.requirement-state.found {
+  color: var(--tet-descriptionForeground);
+}
+
+/* Add repository ------------------------------------------------------------------------- */
+
+/* A list beside what its picked row shows, IntelliJ's master-detail. */
+.master-detail {
+  display: flex;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Its rows are `.master-row`s. */
+.master-list {
+  display: flex;
+  flex-direction: column;
+  width: 200px;
+  flex: none;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  /* The gutter takes part of the padding. */
+  padding-right: calc(12px - var(--scrollbar-width));
+  border-right: 1px solid var(--tet-app-border);
+}
+
+/* What adds a row, under the rows. */
+.master-add {
+  padding: 7px;
+}
+
+/* What holds for every row (the Environment tab's storage), at the list's foot. */
+.master-list > .dialog-field {
+  margin-top: auto;
+  padding: 7px 7px 0;
+}
+
+.repository-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.repository-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 0 0 8px;
+  font-size: var(--tet-font-size);
+  height: var(--field-height);
+  border-radius: var(--border-radius);
+}
+
+.repository-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.repository-clone {
+  visibility: hidden;
+  padding: 1px 8px;
+  font-size: var(--small-font-size);
+}
+
+.repository-row:hover .repository-clone {
+  visibility: visible;
+}

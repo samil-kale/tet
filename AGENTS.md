@@ -81,6 +81,11 @@ project's tabs.
      `NavigationBar.tsx`, which toggles the right ones.
   6. The shell, flat: `App`, `Startup`, `main.tsx`, `styles.css`, and what feeds `App` from main
      (`use-ref-feeds.ts`). `assets/` holds the app icon and the fonts with their licenses.
+
+  A folder with styles has one stylesheet, named as it is (`ui/ui.css`), imported by `main.tsx` in
+  the layers' order. A rule lies in the lowest layer whose classes it names, but where only one
+  above draws them; `styles.css` holds what is no folder's: the shared sizes, the plain controls and
+  the rules listing classes of every layer (`text-fade`, `rows-overflow`, disabled).
 - Each agent is a folder under `src/main/agents/`, described by one `AgentDefinition` (`agent.ts`
   documents every field), grouped by what it can do — `install`, `terminal`, `ask`, `sessions`,
   `turns`, `host`, `sandbox` — each present whole or not at all: whether an agent can do something
@@ -310,8 +315,8 @@ per-line decision is for an agent.
   (`--tet-editor-background`, `--island-radius`), `--island-gap` apart on the window's ground
   (`--tet-app-background`), which the title bar row and the Navigation Bar sit on. No line draws an
   island or parts two, and a sash is the gap.
-- **A Markdown text lives in a shadow root** (`markdown-preview.css`), which no rule of `styles.css`
-  reaches: what it shares with the app's look — the pill of a name or label, the task checkbox — is
+- **A Markdown text lives in a shadow root** (`markdown-preview.css`), which no rule of the app's
+  stylesheets reaches: what it shares with the app's look — the pill of a name or label, the task checkbox — is
   stated there a second time, by design, and a change to one is made to the other.
 - Shared sizes are stated once, in `styles.css`'s `.app`; check the neighbouring view before
   inventing one.

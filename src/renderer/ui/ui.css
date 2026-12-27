@@ -1,0 +1,1539 @@
+/* Styled like a `<select>`: Chrome draws a native select's open list itself, ignoring every color
+   and :hover rule here. */
+.dropdown-trigger {
+  text-align: left;
+  /* Room for `.select-chevron`. */
+  padding-right: 26px;
+}
+
+/* ActionLink: underlined on hover as VS Code's links. Sized to its text, never stretched by a
+   column. */
+.action-link {
+  align-self: flex-start;
+  margin-top: -4px;
+  padding: 0;
+  font-size: var(--small-font-size);
+  color: var(--tet-textLink-foreground);
+}
+
+.action-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+/* RadioGroup: VS Code's radio widget, at the fields' height and a button's padding. A border between
+   two options is drawn once: an inactive one leaves off its right, the one after the active its left. */
+.radio-group {
+  display: flex;
+  align-self: flex-start;
+}
+
+.radio-option {
+  height: var(--field-height);
+  padding: 0 11px;
+  color: var(--tet-radio-inactiveForeground);
+  /* The fields' own background and border: VS Code's registry has no
+     `radio.inactiveBackground`/`radio.inactiveBorder`. */
+  background: var(--tet-input-background);
+  border: 1px solid var(--tet-app-border);
+}
+
+.radio-option:first-child {
+  border-top-left-radius: var(--border-radius);
+  border-bottom-left-radius: var(--border-radius);
+}
+
+.radio-option:last-child {
+  border-top-right-radius: var(--border-radius);
+  border-bottom-right-radius: var(--border-radius);
+}
+
+.radio-option:not(.active):not(:last-child) {
+  border-right: none;
+}
+
+.radio-option.previous-active {
+  border-left: none;
+}
+
+.radio-option:hover:not(.active):not(:disabled) {
+  background: var(--tet-radio-inactiveHoverBackground);
+}
+
+.radio-option.active {
+  color: var(--tet-radio-activeForeground);
+  background: var(--tet-radio-activeBackground);
+  border-color: var(--tet-radio-activeBorder);
+}
+
+/* Anchors `.select-chevron`. */
+.select-field {
+  position: relative;
+  display: flex;
+}
+
+.select-field .dropdown-trigger {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Dropdown's `fit`: sized by its content, never stretched by its row. */
+.select-field.fit {
+  flex: none;
+}
+
+.dropdown-fit {
+  display: inline-grid;
+}
+
+.dropdown-fit > span {
+  grid-area: 1 / 1;
+}
+
+.dropdown-fit-other {
+  visibility: hidden;
+}
+
+.select-chevron {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--tet-input-foreground);
+}
+
+/* Just enough room around the icon for the hover background. A `.status-icon` is a status in an
+   action's place: the same box, nothing to click. */
+.icon-button,
+.status-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--action-size);
+  height: var(--action-size);
+  flex: none;
+  /* Barely dimmed: line drawings on a dark ground lose readable contrast fast. */
+  opacity: 0.8;
+}
+
+.icon-button {
+  /* Chrome's default button padding would, with border-box, squeeze every icon. */
+  padding: 0;
+  border-radius: var(--border-radius);
+}
+
+/* The svg fills the box and its padding insets the drawing to --icon-size: a smaller svg, centred,
+   has its box rounded apart from the button's on a fractional scale, up to a pixel off the middle.
+   A percentage padding is of the box's width, so this holds for every square box. */
+.icon-button svg,
+.status-icon svg {
+  width: 100%;
+  height: 100%;
+  padding: calc((100% - var(--icon-size)) / 2);
+}
+
+/* Never the list hover colour: invisible on a hovered row, a patch on a selected one. The same for
+   what a toolbar holds besides its icon buttons. An entry that only shows has none. */
+.icon-button:hover:not(:disabled),
+.notices-button:hover,
+.filter-chip:hover,
+.filter-chip:has(.filter-chip-trigger.open) {
+  background: var(--tet-toolbar-hoverBackground);
+}
+
+.icon-button:hover:not(:disabled) {
+  opacity: 1;
+}
+
+/* A row of actions, --action-gap apart. */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--action-gap);
+}
+
+/* The shown lane's toggle, as IntelliJ's stripe marks it: a filled box, not the accent, which the
+   editor bar's and the filters' toggles keep. */
+.navigation-bar .icon-button.active,
+.notices-button.active {
+  color: var(--tet-foreground);
+  background: var(--tet-toolbar-hoverBackground);
+}
+
+/* As wide as the Navigation Bar's toggles; in the finished mark's colour while something is unread or an
+   agent's notice stands. */
+.notices-button {
+  display: flex;
+  justify-content: center;
+  flex: none;
+  width: var(--action-size);
+  /* Further off the window's bottom edge than the islands. */
+  margin-bottom: var(--island-gap);
+  padding: calc((var(--action-size) - var(--icon-size)) / 2) 0;
+  border-radius: var(--border-radius);
+}
+
+.notices-button.highlighted {
+  color: var(--tet-tabMark-foreground, var(--tet-focusBorder));
+}
+
+/* A titled section of a lane, an island. One of a pair is sized by the sash and may still shrink to
+   the floor; the other (`.grows`) takes the rest. */
+.section {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: var(--area-min-height);
+  overflow: hidden;
+  background: var(--tet-editor-background);
+  border-radius: var(--island-radius);
+}
+
+.section.grows {
+  flex: 1;
+}
+
+.section-header,
+.tree-header {
+  color: var(--tet-sectionHeader-foreground);
+}
+
+/* The editor bar's height, so titles and bars line up. Its title and buttons stand as far in as
+   the rows' below, which the section's scroller insets. */
+.section-header {
+  /* Anchors its `.progress-bar`. */
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: var(--bar-height);
+  flex: none;
+  padding: 0 calc(var(--island-gap) + 6px) 0 calc(var(--island-gap) + 10px);
+}
+
+/* Every list row is one height, stated rather than padded, so an action button makes none taller.
+   The chevron's or icon's centre at 15px (INDENT_BASE in ui/tree-row.tsx), as Local Changes'
+   status letter and the Explorer's file icons. */
+.list-row,
+.tree-header,
+.tree-row {
+  display: flex;
+  align-items: center;
+  height: var(--list-row-height);
+  flex: none;
+  padding: 0 6px 0 9px;
+  font-size: var(--tet-font-size);
+  border-radius: var(--border-radius);
+}
+
+/* One row shape for the projects, the commands and the archived tabs. The label needs no more gap
+   before the buttons, which carry room of their own around the drawing (`--icon-size` in
+   `--action-size`). */
+.list-row {
+  gap: var(--action-gap);
+}
+
+/* A section row's actions show only while it is hovered, as VS Code's lists; a status
+   (`.row-status`, the projects' marks) always shows. */
+.section .list-row:not(:hover) > .icon-button:not(.row-status) {
+  display: none;
+}
+
+.project-row,
+.worktree-row,
+.tab-row,
+.archive-row,
+.tracked-row,
+.master-row {
+  cursor: pointer;
+}
+
+/* Being dragged; it stays in place until the drop. A project moves with its worktrees. */
+:is(.project-group, .tab-group, .list-row, .edit-row).dragging {
+  opacity: 0.5;
+}
+
+/* Where the drop lands: a line between rows, inset so it adds no height. */
+:is(.list-row, .edit-row).drop-before {
+  box-shadow: inset 0 1px 0 var(--tet-focusBorder);
+}
+
+:is(.list-row, .edit-row).drop-after {
+  box-shadow: inset 0 -1px 0 var(--tet-focusBorder);
+}
+
+/* A row's label with what follows it on its line: the whole row, or a two-line row's first line. */
+.list-main,
+.contact-name-line {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+/* Keeps the row's buttons at its right edge. */
+.list-main {
+  flex: 1;
+}
+
+.list-label {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* What follows a row's label: a repository's branch, a worktree's base, a file's folder. Declared
+   together so they cannot drift. A narrower row takes the room from this first, down to nothing,
+   and only then from the label. */
+.list-extra,
+.tree-extra {
+  flex: 0 100000 auto;
+  font-size: var(--tiny-font-size);
+  color: var(--tet-descriptionForeground);
+}
+
+/* A row of two lines, its label over its detail. Stretched, so each line is cut at the row's
+   width. */
+.list-row.two-line {
+  gap: 8px;
+  height: var(--two-line-row-height);
+  padding-right: 8px;
+}
+
+.list-row.two-line > .list-main {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.list-detail {
+  margin-bottom: 4px;
+  font-size: var(--tiny-font-size);
+  color: var(--tet-descriptionForeground);
+}
+
+/* Readable on the selection blue, where its usual grey is not. */
+.list-row.active .list-detail {
+  color: inherit;
+  opacity: 0.8;
+}
+
+/* FilterField's box. */
+.filter-field {
+  position: relative;
+  padding: var(--island-gap);
+}
+
+/* Drawn up into the section's header rather than losing its top padding, which would set the icon
+   and toggles (`top: 50%`) off the input's middle. */
+.section .filter-field {
+  margin-top: calc(-1 * var(--island-gap));
+}
+
+/* Room on the left for the search icon, on the right for what stands inside the field
+   (`.filter-toggles`) and a gap before it: the clear button, and before it the Search and Graph
+   sections' three toggles. */
+.filter-field input {
+  width: 100%;
+  padding-left: 28px;
+  padding-right: calc(20px + 11px);
+}
+
+.filter-field.with-toggles input {
+  padding-right: calc(4 * 20px + 3 * var(--action-gap) + 11px);
+}
+
+.filter-icon {
+  position: absolute;
+  left: calc(var(--island-gap) + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Only the box shrinks, to VS Code's 20px: three toggles would take a narrow section's whole row. */
+.filter-toggles .icon-button {
+  width: 20px;
+  height: 20px;
+}
+
+/* The field's `.toolbar`, over its right end. */
+.filter-toggles {
+  position: absolute;
+  /* 6px off the input's edge, inside the field's right padding. */
+  right: calc(var(--island-gap) + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.tree-header {
+  gap: 4px;
+  width: 100%;
+}
+
+/* What leads a row stands in columns, each carrying its own gap (ui/tree-row.tsx); a row sets its
+   own `padding-left` by its depth. */
+.tree-row {
+  width: 100%;
+  text-align: left;
+}
+
+.tree-row > .line-icon {
+  margin-right: 4px;
+}
+
+/* What trails a tree row's label. Centered in the row, the smaller text sits above the label's
+   baseline; the offset puts it on it. */
+.tree-row > :is(.tree-extra, .count-badge) {
+  position: relative;
+  top: 0.5px;
+  margin-left: 6px;
+}
+
+/* Hover and selection of rows one below the other never touch: they stop short of the row's edges,
+   a transparent border. Their background is a `background-color`, as the shorthand would reset the
+   clip. */
+.list-row,
+.tree-header,
+.tree-row,
+.repository-row,
+.change-request-check {
+  border-block: calc(var(--row-gap) / 2) solid transparent;
+  background-clip: padding-box;
+}
+
+/* Every list's rows, one hover and one selection. */
+/* `:where` keeps the specificity of the selection rule below, which must win while hovered. */
+.list-row:where(:not(.made-elsewhere, .disabled)):hover,
+.tree-header:hover,
+.tree-row:hover,
+/* The Explorer's rows inside the folder a dragged row would be moved into. */
+.tree-row.drop-target,
+.repository-row:hover,
+.notice-list .notice.clickable:hover {
+  background-color: var(--tet-list-hoverBackground);
+}
+
+/* After the hover rule: a selected row keeps its selection colour while hovered. HEAD gets a
+   background, not a recolored label, which keeps a track badge legible. */
+.list-row.active,
+.tree-row.current,
+.tree-row.selected {
+  background-color: var(--tet-list-activeSelectionBackground);
+  color: var(--tet-list-activeSelectionForeground);
+}
+
+/* A section header's title with its count beside it, Search's summary long enough to be cut off. */
+.section-title {
+  min-width: 0;
+}
+
+/* A regex that will not parse takes the Search summary's place. */
+.count-badge.error {
+  color: var(--tet-errorForeground);
+}
+
+/* An icon beside text, the size of every other. */
+.line-icon {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  /* As `.icon-button`. */
+  opacity: 0.8;
+}
+
+.count-badge {
+  color: var(--tet-descriptionForeground);
+  font-weight: 400;
+  font-size: var(--tiny-font-size);
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 2px;
+  background: var(--tet-input-background);
+  border: 1px solid var(--tet-app-border);
+  border-radius: var(--border-radius);
+}
+
+.filter-chip.set {
+  color: var(--tet-foreground);
+}
+
+.filter-chip-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: var(--action-size);
+  padding: 0 2px 0 3px;
+  border-radius: var(--border-radius);
+  --icon-size: 12px;
+}
+
+/* The keyboard's focus on the trigger outlines the whole filter; on its clear button, the button. */
+.filter-chip:has(.filter-chip-trigger:focus-visible) {
+  outline: 1px solid var(--tet-focusBorder);
+  outline-offset: -1px;
+}
+
+.filter-chip .filter-chip-trigger:focus-visible {
+  outline: none;
+}
+
+/* Smaller than the row's words are high; not the clear button in its list's filter field. */
+.filter-chip > .icon-button {
+  --action-size: 16px;
+  --icon-size: 11px;
+}
+
+/* Indeterminate: nothing here reports real progress. `ProgressBar` sets the bit's width, offset,
+   travel (`--travel`) and duration absolutely, so it looks alike in a narrow section and a wide
+   pane. */
+.progress-bar,
+.notice-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  overflow: hidden;
+}
+
+.progress-bar-bit {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background: var(--tet-progressBar-background);
+  animation: progress-bar-loop linear infinite;
+}
+
+@keyframes progress-bar-loop {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--travel));
+  }
+}
+
+/* A switching tab (`ui/SwitchTabs.tsx`): a pill on its island, the active one outlined. */
+.switch-tab {
+  display: flex;
+  align-items: center;
+  height: var(--field-height);
+  font-size: var(--tet-font-size);
+  color: var(--tet-tab-inactiveForeground);
+  border: 1px solid transparent;
+  border-radius: var(--border-radius);
+}
+
+.switch-tab.active {
+  color: var(--tet-tab-activeForeground);
+  background: transparent;
+  border-color: var(--tet-tab-activeBorder);
+}
+
+.switch-tab:not(.active):hover {
+  background: var(--tet-list-hoverBackground);
+}
+
+/* Spinner while a turn runs, question mark while it waits, speech bubble once it finished out of
+   sight; colour only, size is the site's. */
+.tab-mark {
+  flex: none;
+  color: var(--tet-tabMark-foreground, var(--tet-focusBorder));
+}
+
+/* `SpinnerIcon`'s turn about the arc's centre, (12, 12) of Lucide's grid: a percentage would be of a
+   box at the grid's origin, not at the corner its cropped viewBox starts from. A CSS animation
+   starts with the frame the icon appears in; a SMIL one waits for the svg's own timeline. */
+.spinner > path {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  animation: spinner-turn 1.2s linear infinite;
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Not a fourth turn state. */
+.tab-mark-error {
+  color: var(--tet-errorForeground);
+}
+
+/* What floats over the window reads alike. */
+.context-menu,
+.notice,
+.annotate-island,
+.annotate-popup,
+.contact-picture-popup {
+  color: var(--tet-menu-foreground);
+  background: var(--tet-menu-background);
+  border: 1px solid var(--tet-app-border);
+  border-radius: var(--border-radius);
+}
+
+/* The toasts stack as one box, so `.notices` casts their shadow: each one's would fall on the next. */
+.context-menu,
+.notices,
+.annotate-island,
+.annotate-popup,
+.contact-picture-popup {
+  box-shadow: 0 4px 12px var(--tet-popup-shadow);
+}
+
+/* Anchored at the pointer. */
+.context-menu {
+  position: fixed;
+  z-index: 27;
+  /* Sized by its entries, never by the room right of where it opens: measured there before
+     `ContextMenu` moves it, it could shrink for a filter field's input and grow back past the
+     window's edge once moved. */
+  width: max-content;
+  /* Its rows reach the rounded corners; a submenu is fixed, so it is not clipped. */
+  overflow: hidden;
+  padding: var(--menu-padding-block) var(--menu-padding-inline);
+  font-size: var(--tet-font-size);
+  /* Drawn inside its button's parent, which may be bold. */
+  font-weight: normal;
+}
+
+/* A menu's entry and a notice in the notification center read alike. */
+.context-menu-item,
+.notice-list .notice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--popup-row-height);
+  margin: 0 4px;
+  padding: 0 8px;
+  /* As a section's rows (`.tree-row`). */
+  border-radius: var(--border-radius);
+}
+
+.context-menu-item {
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.context-menu-item:not(.disabled):hover,
+.context-menu-item.open {
+  background: var(--tet-list-activeSelectionBackground);
+  color: var(--tet-list-activeSelectionForeground);
+}
+
+/* A name inside a sentence (`named`): set apart by the editor's font, in the colour of the words
+   around it. Also scoped to `.dialog-field` to outrank `.dialog-field span`, which would grey it
+   in a checkbox's label. */
+.inline-name,
+.dialog-field .inline-name {
+  font-family: var(--tet-editor-font-family);
+  font-size: var(--tet-font-size);
+  color: inherit;
+}
+
+/* A submenu's chevron. */
+.context-menu-chevron {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  margin-left: auto;
+  padding-left: 12px;
+  box-sizing: content-box;
+}
+
+.new-tab-menu,
+.context-menu .context-menu {
+  min-width: 120px;
+}
+
+/* Its height is capped by `Dropdown` to the room below the trigger; its width is the trigger's. */
+/* After `.context-menu`, whose `overflow: hidden` these lists take back to scroll past their cap. */
+.dropdown-menu,
+.pick-menu {
+  overflow-y: auto;
+}
+
+.dropdown-menu {
+  margin-top: 2px;
+}
+
+.pick-menu {
+  min-width: 200px;
+  margin-top: 2px;
+}
+
+/* What marks a picked option stands at the entry's right edge; the one left empty keeps the room,
+   so the list's width holds as options are picked. */
+.pick-menu .line-icon {
+  order: 1;
+  margin-left: auto;
+}
+
+/* Plain text without a submenu's arrow: a block, which can fade out; centered by its line, as high
+   as the row (`.context-menu-item`). */
+.dropdown-menu .context-menu-item:not(:has(> .context-menu-chevron)) {
+  display: block;
+  line-height: var(--popup-row-height);
+}
+
+.dropdown-menu .context-menu-item > span,
+.dropdown-label {
+  display: block;
+}
+
+/* A menu's field (`Dropdown`'s filter) stays put while its entries scroll under it, covering the
+   menu's padding above it, which they would show through. */
+.context-menu-header {
+  position: sticky;
+  top: calc(-1 * var(--menu-padding-block));
+  margin: calc(-1 * var(--menu-padding-block)) calc(-1 * var(--menu-padding-inline)) 0;
+  padding: var(--menu-padding-block) var(--menu-padding-inline) 0;
+  z-index: 1;
+  background: var(--tet-menu-background);
+}
+
+/* A menu with a `maxWidth`: a label too long for it fades out, its icon keeps its room. */
+.context-menu.truncating .context-menu-item > span:not(.line-icon) {
+  min-width: 0;
+}
+
+.context-menu.truncating .context-menu-item > .line-icon {
+  flex: none;
+}
+
+.context-menu-separator {
+  height: 0;
+  margin: 4px 0;
+  border-bottom: 1px solid var(--tet-app-border);
+}
+
+/* What an annotation is, by its colour, for its text and its pill. */
+.annotation-kind-delete {
+  --annotation-color: var(--tet-terminal-ansiRed);
+}
+
+.annotation-kind-comment {
+  --annotation-color: var(--tet-terminal-ansiBlue);
+}
+
+/* The marks drawn over a terminal's screen and under an editor's text (the `annotate-views.ts` of
+   each). Tinted, for the text to show through. */
+.annotation-mark {
+  position: absolute;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--annotation-color) 28%, transparent);
+  box-shadow: inset 0 -2px 0 var(--annotation-color);
+}
+
+/* A delete is struck through instead. */
+.annotation-mark.annotation-kind-delete {
+  box-shadow: none;
+}
+
+.annotation-mark.annotation-kind-delete::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* As thick as the underline of the other two (`.annotation-mark`'s inset shadow). */
+  top: calc(50% - 1px);
+  border-top: 2px solid var(--annotation-color);
+}
+
+/* Over the whole terminal or editor, for the pills: they stand above xterm's scrollable element,
+   which the pointer would otherwise meet first. Only the pills take it. */
+.annotation-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+/* An annotation's pill, right after its text. Its button is smaller than a bar's to fit one row. */
+.annotation-pill {
+  pointer-events: auto;
+  position: absolute;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 5px 3px 7px;
+  border: 1px solid var(--annotation-color);
+  border-radius: var(--border-radius);
+  color: var(--tet-menu-foreground);
+  background: var(--tet-menu-background);
+  box-shadow: 0 2px 6px var(--tet-popup-shadow);
+  font-family: var(--tet-font-family);
+  font-size: var(--small-font-size);
+  line-height: 1;
+  --action-size: 16px;
+  --icon-size: 12px;
+}
+
+.annotation-number {
+  margin-right: 4px;
+  font-weight: 600;
+}
+
+/* What a mark holds, where the pointer rests on it. Sized by its text alone, so `AnnotatePopup`
+   measures the same width wherever it first lays out. */
+.annotate-popup {
+  position: fixed;
+  z-index: 27;
+  width: max-content;
+  max-width: 300px;
+  padding: 8px 10px;
+  font-size: var(--tet-font-size);
+  white-space: pre-wrap;
+  pointer-events: none;
+}
+
+/* A toggle that is on (the Navigation Bar's have their own). focusBorder, as everything that
+   points: `--tet-button-background` is near white in Dark Slate. */
+.icon-button.active:not(:disabled) {
+  opacity: 1;
+  color: var(--tet-focusBorder);
+}
+
+/* Sashes --------------------------------------------------------------------------------- */
+
+/* Between two islands the sash is the gap itself, its whole width to drag in. */
+.sash {
+  position: relative;
+  /* Above both neighbours, so they don't take the pointer. */
+  z-index: 1;
+  flex: none;
+}
+
+.sash.vertical {
+  width: var(--island-gap);
+  cursor: col-resize;
+}
+
+.sash.horizontal {
+  height: var(--island-gap);
+  cursor: row-resize;
+}
+
+/* The 2px highlight over the border: while dragged, and once the pointer has rested on the sash
+   for the delay, so passing over does not flash it. */
+.sash::after {
+  content: "";
+  position: absolute;
+  border: 0 solid transparent;
+  transition: border-color 0.1s linear;
+}
+
+.sash.vertical::after {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 1px);
+  border-left-width: 2px;
+}
+
+.sash.horizontal::after {
+  left: 0;
+  right: 0;
+  top: calc(50% - 1px);
+  border-top-width: 2px;
+}
+
+.sash:hover::after {
+  border-color: var(--tet-focusBorder);
+  transition-delay: 0.2s;
+}
+
+.sash.dragging::after {
+  border-color: var(--tet-focusBorder);
+}
+
+/* Shared bits ---------------------------------------------------------------------------- */
+
+.placeholder {
+  padding: 12px;
+  color: var(--tet-descriptionForeground);
+  font-size: var(--tet-font-size);
+}
+
+/* Dialog --------------------------------------------------------------------------------- */
+
+/* The dim is a fixed black, not a theme variable. A modal `<dialog>` (DialogFrame), so in the top
+   layer; its user-agent box is undone to span the window. */
+.dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  overflow: visible;
+  color: inherit;
+  background: rgb(0 0 0 / 40%);
+}
+
+.dialog-overlay::backdrop {
+  background: none;
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 540px;
+  max-width: calc(100vw - 32px);
+  padding: 16px;
+  font-size: var(--tet-font-size);
+  /* The body in the islands' ground, its header (`.dialog-header`) in the window's; not the editor
+     widget's. */
+  background: var(--tet-editor-background);
+  border: 1px solid var(--tet-app-border);
+  border-radius: var(--border-radius);
+  box-shadow: 0 4px 12px var(--tet-popup-shadow);
+}
+
+/* A card dialog's header (tab strip or title bar): .editor-bar's height, pulled to the edges by
+   cancelling .dialog's padding on three sides so the top corners take its radius. Relative to
+   anchor the dialog's `.progress-bar`. */
+.dialog-header {
+  position: relative;
+  display: flex;
+  height: var(--bar-height);
+  margin: -16px -16px 0;
+  border-radius: var(--border-radius) var(--border-radius) 0 0;
+  background: var(--tet-app-background);
+  border-bottom: 1px solid var(--tet-app-border);
+}
+
+.dialog-tabs {
+  align-items: center;
+  gap: var(--action-gap);
+  padding: 0 8px 0 var(--island-gap);
+  overflow: hidden;
+}
+
+.switch-tab {
+  padding: 0 12px;
+}
+
+/* The rows' mark (.row-mark) repeated on their tab, so it shows from any tab. */
+.switch-tab-mark {
+  display: flex;
+  margin-left: 6px;
+  color: var(--tet-errorForeground);
+}
+
+.dialog-tabs-close {
+  flex: none;
+  margin-left: auto;
+}
+
+.dialog-bar {
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 0 8px 0 16px;
+}
+
+.dialog-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--tet-font-size);
+  font-weight: 600;
+}
+
+/* Its own scrollbox rather than growing the dialog, so labels and "+ Add" stay put. */
+.row-section-rows {
+  display: flex;
+  flex-direction: column;
+  max-height: 245px;
+  overflow-y: auto;
+  padding: 1px 0;
+}
+
+/* Room between the rows and the scrollbar, there only while the scrollbar is: a 9px bar whose pill
+   keeps the thin bar's width, the inset the same on both sides, as an unequal one would take the
+   rounding off the wider side. */
+.row-section-rows::-webkit-scrollbar {
+  width: 9px;
+}
+
+.row-section-rows::-webkit-scrollbar-thumb {
+  border-width: calc(var(--scrollbar-inset) + 1px);
+}
+
+.edit-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--tet-app-border);
+  border-top: none;
+  padding: 4px;
+}
+
+.edit-row:first-child {
+  border-top: 1px solid var(--tet-app-border);
+  border-top-left-radius: var(--border-radius);
+  border-top-right-radius: var(--border-radius);
+}
+
+.edit-row:last-child {
+  border-bottom-left-radius: var(--border-radius);
+  border-bottom-right-radius: var(--border-radius);
+}
+
+/* A row of fixed-width fields (ports) leaves room, and its remove button still sits right. */
+.edit-row > .icon-button {
+  margin-left: auto;
+}
+
+/* The row is dragged whole, this only says so. */
+.row-grip {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  color: var(--tet-descriptionForeground);
+  cursor: grab;
+}
+
+/* A row switched off: its buttons are not dimmed, which switch it on again. */
+.edit-row.off > :not(.icon-button) {
+  opacity: 0.4;
+}
+
+.sbx-port-input {
+  --field-width: 78px;
+  width: var(--field-width);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Used as `row-${width}-input` by RowInput and SecretInput, so no search for the full class name
+   finds it. */
+.row-fill-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* One width for either choice, which still holds "Read+Write" once the row's mark takes its room. */
+.edit-row > .select-field {
+  --field-width: 126px;
+  width: var(--field-width);
+}
+
+/* A name or value beside a field filling the row (.row-fill-input). Used as `row-${width}-input` by
+   RowInput and SecretInput, so no search for the full class name finds it. */
+.row-fixed-input {
+  --field-width: 200px;
+  width: var(--field-width);
+}
+
+/* The word for a variable this machine sets too. */
+.env-overrides {
+  flex: none;
+  line-height: var(--field-height);
+  white-space: nowrap;
+  font-family: var(--tet-editor-font-family);
+}
+
+/* A row Save, sbx's policy or an action refuses. Also scoped to `.dialog-field` to outrank
+   `.dialog-field span`, which would grey it. */
+.row-mark,
+.dialog-field .row-mark {
+  display: flex;
+  flex: none;
+  color: var(--tet-errorForeground);
+  padding-left: 4px;
+}
+
+/* The field before the mark gives up the mark's room (icon, padding and the row's gap), so the rest of
+   the row stays where it was. A field without --field-width keeps its own width. */
+.edit-row > :has(+ .row-mark) {
+  width: calc(var(--field-width) - var(--icon-size) - 8px);
+}
+
+/* Fixed height: switching tabs must not resize the dialog, and rows that outgrow it scroll in
+   their own box. Capped to the window. */
+.dialog.tall {
+  width: var(--dialog-tall-width);
+  height: var(--dialog-tall-height);
+  max-height: var(--dialog-max-height);
+}
+
+.dialog.wide {
+  width: var(--dialog-wide-width);
+}
+
+/* Takes what the header and buttons leave, so a scrollbox in it can shrink into it. */
+.dialog.tall .dialog-body {
+  flex: 1;
+  min-height: 0;
+}
+
+/* A fieldset, so a held run disables every field at once (`DialogFrame`'s `locked`): none of its
+   own border, padding or min-content width. */
+.dialog-body {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A path or a branch name breaks anywhere rather than widening the box. */
+.dialog-message {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dialog-detail {
+  margin: 8px 0 0 0;
+  color: var(--tet-descriptionForeground);
+}
+
+/* A field's label over its control. */
+.dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dialog-label-gap);
+}
+
+/* Fields one above the other (`FieldColumn`). */
+.dialog-body,
+.dialog-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dialog-field-gap);
+}
+
+/* Takes the room its parent leaves, across or down, so a scrollbox inside can shrink into it. */
+.dialog-column.fill {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.dialog-field span {
+  color: var(--tet-descriptionForeground);
+}
+
+/* What is not the group's label though in its field: a checkbox's label, what the Info tab's row
+   says beside its name, what SBX's governance says, an account's status. */
+.dialog-field .checkbox-label > span,
+.dialog-field .settings-info-row > span:last-child,
+.dialog-field .sbx-governance span,
+.dialog-field .account-status span {
+  color: var(--tet-foreground);
+}
+
+/* `TextAreaField`: the height of four lines, taller by dragging. */
+.dialog-textarea {
+  height: 90px;
+  min-height: 70px;
+  resize: vertical;
+}
+
+/* `FieldRow`. */
+.dialog-field-row {
+  display: flex;
+  gap: 8px;
+}
+
+/* A button keeps its label whole; the field beside it gives way. */
+.dialog-field-row .button {
+  flex: none;
+}
+
+/* Not one in a field of its own, whose error would squeeze it. */
+.dialog-field-row > input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Who suggests: the model takes what the agent leaves. */
+.dialog-field-row .select-field:not(.fit) {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The agent: 20px of room past its longest name, before the arrow's 26. */
+.dialog-field-row .select-field.fit .dropdown-trigger {
+  padding-right: 46px;
+}
+
+/* A field's label with its action on the right (`Field`'s `action`). The link sits level with the
+   label, not at the top as a link beside a form does. */
+.dialog-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dialog-field-head .action-link {
+  align-self: auto;
+  margin-top: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Aligned to the top: a label that wraps would leave a centred box between its lines. The SBX
+   governance line has its icon in the checkbox's place. */
+.checkbox-label,
+.sbx-governance {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.checkbox-label {
+  cursor: pointer;
+}
+
+/* A row of 24px, whatever the font's own line height, stated so the offsets are arithmetic: the
+   box's optical middle, 4px plus half of 15, is where the first line's middle sits. The 15 is not
+   the box: centring the real 18 sits high, the line box holding descender space. Chromium's own
+   side margins for a checkbox are dropped, stated so the icon takes the same column. */
+.checkbox-label input,
+.sbx-governance-icon {
+  display: grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 4px 2px 0 0;
+}
+
+.checkbox-label > span,
+.sbx-governance-text {
+  padding-top: 5px;
+}
+
+/* Drawn by TET: Chrome's own box takes only light or dark, never a theme's colors. A tree row's
+   (ui/tree-row.tsx) is the same box. The fields' variables, a theme overriding them only where its
+   checkbox is its own control (Dark IntelliJ's filled accent). */
+.checkbox-label input,
+.tree-checkbox {
+  appearance: none;
+  padding: 0;
+  background: var(--tet-settings-checkboxBackground, var(--tet-input-background));
+  border: 1px solid var(--tet-settings-checkboxBorder, var(--tet-app-border));
+  border-radius: var(--checkbox-radius);
+  cursor: pointer;
+}
+
+/* Not the fields' focus border on a click: only the keyboard's, as a button's. */
+.checkbox-label input:focus {
+  border-color: var(--tet-settings-checkboxBorder, var(--tet-app-border));
+}
+
+.checkbox-label input:focus-visible {
+  border-color: var(--tet-focusBorder);
+}
+
+/* Lucide's `check`, as a mask so it takes the theme's color. The box centres its margin box, so
+   the top margin sets the mark 1px below the middle. */
+.checkbox-label input:checked::before,
+.tree-checkbox:is([aria-checked="true"], [aria-checked="mixed"])::before {
+  content: "";
+  margin-top: 2px;
+  width: 14px;
+  height: 14px;
+  background: var(--tet-settings-checkboxForeground, var(--tet-input-foreground));
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+/* A folder partly checked: Lucide's `minus`. */
+.tree-checkbox[aria-checked="mixed"]::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
+}
+
+/* Before the status letter, the dialogs' own size. */
+.tree-checkbox {
+  display: grid;
+  place-content: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin-left: 1px;
+  margin-right: 6px;
+}
+
+/* In a column filling its room (`FieldColumn`'s `fill`) only the rows, the script or the prompt
+   scroll, so the body never needs a bar of its own. The rows' box is as tall as its rows, so what
+   comes after follows the last one, and shrinks to scroll once they outgrow it. */
+.dialog-column.fill > .dialog-field:has(> .row-section-rows, > .code-field, > .settings-prompt) {
+  flex: 1;
+  min-height: 0;
+}
+
+.dialog-column.fill .row-section-rows {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+
+.qr-code {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+/* What refused an answer (`DialogError`). Its own class rather than a span, which `.dialog-field
+   span` above would grey. A path or a branch name in git's message breaks anywhere, as
+   .dialog-message. */
+.dialog-error {
+  margin: 0;
+  overflow-wrap: anywhere;
+  /* A failure of several lines keeps them. */
+  white-space: pre-line;
+  color: var(--tet-errorForeground);
+}
+
+/* Edits a running tab takes up only once restarted (RestartNote). */
+.restart-note {
+  color: var(--tet-noticeWarningIcon-foreground);
+}
+
+/* A prompt's color swatches. The colors come from the choices, as theme variables, so the row repaints
+   with the theme. */
+.dialog-colors {
+  display: flex;
+  gap: 6px;
+}
+
+.dialog-color {
+  width: var(--action-size);
+  height: var(--action-size);
+  border: 1px solid var(--tet-app-border);
+  border-radius: var(--border-radius);
+}
+
+/* "No color": a strike, since an empty box reads as one more color. Its stops ramp instead of
+   jumping, which smooths the diagonal. */
+.dialog-color.none {
+  background: linear-gradient(
+    to bottom right,
+    transparent calc(50% - 1.25px),
+    var(--tet-descriptionForeground) 50%,
+    transparent calc(50% + 1.25px)
+  );
+  background-clip: padding-box;
+}
+
+.dialog-color.selected {
+  outline: 1px solid var(--tet-focusBorder);
+  outline-offset: 1px;
+}
+
+/* The suggested one sits last, where the platform's own dialogs put it. */
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* DialogFrame's `message`, or its `error` while one stands, left of the buttons. */
+.dialog-buttons-message {
+  margin-right: auto;
+  align-self: center;
+}
+
+/* Keeps a short label from shrinking its button. */
+.dialog-buttons .button {
+  min-width: 76px;
+  justify-content: center;
+}
+
+/* Notices -------------------------------------------------------------------------------- */
+
+/* Over the bottom right corner beside the bell, so a notice never resizes the panes. Only the notices
+   take the pointer. */
+.notices {
+  position: absolute;
+  right: calc(var(--navigation-bar-width) + 5px);
+  bottom: calc(var(--island-gap) + 4px);
+  /* Above the views and the context menus. Over a dialog they are drawn inside it (Notices). */
+  z-index: 28;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: calc(100% - var(--navigation-bar-width) - 5px);
+  border-radius: var(--border-radius);
+  pointer-events: none;
+}
+
+.notices > * {
+  pointer-events: auto;
+}
+
+/* Stacked as the notification center lists them: one box, a line between. */
+.notices > .notice-item + .notice-item > .notice {
+  border-top: none;
+}
+
+.notices > .notice-item:not(:first-child) > .notice {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.notices > .notice-item:not(:last-child) > .notice {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* A toast and a notification center's entry alike: it fades in rising from below, and sinks back
+   down fading out while its row collapses. `LEAVE_MS` (Notices.tsx) is this duration. */
+.notice-item {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: rise-in 0.35s ease-out;
+  transition:
+    grid-template-rows 0.35s ease-out,
+    opacity 0.35s ease-out,
+    transform 0.35s ease-out;
+}
+
+.notice-item.leaving {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(16px);
+  pointer-events: none;
+}
+
+.notice-item > .notice {
+  min-height: 0;
+  overflow: hidden;
+  transition:
+    padding 0.35s ease-out,
+    border-width 0.35s ease-out;
+}
+
+/* A box's padding and border do not shrink with its row. */
+.notice-item.leaving > .notice {
+  padding-top: 0;
+  padding-bottom: 0;
+  border-top-width: 0;
+  border-bottom-width: 0;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+.notice {
+  /* Anchors a progress notice's `.notice-progress`. */
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  /* VS Code's fixed width: a notice sized to its text is easily missed. */
+  width: var(--popup-width);
+  padding: 10px 6px 10px 10px;
+  text-align: left;
+  font-size: var(--tet-font-size);
+}
+
+/* Only the icon carries the severity's colour: a whole notice in red is harder to read. */
+.notice-icon {
+  flex: none;
+  /* An integer box of its own, as `.line-icon`. */
+  width: var(--icon-size);
+  height: var(--icon-size);
+  /* Optical: centred on 20px, a pixel above the middle of the first line's 22px. */
+  margin-top: calc((20px - var(--icon-size)) / 2);
+}
+
+/* A turn's mark (`.tab-mark`) keeps its own colour, as on a tab. */
+.notice.error .notice-icon:not(.tab-mark) {
+  color: var(--tet-noticeErrorIcon-foreground);
+}
+
+.notice.warning .notice-icon:not(.tab-mark) {
+  color: var(--tet-noticeWarningIcon-foreground);
+}
+
+.notice.info .notice-icon:not(.tab-mark) {
+  color: var(--tet-noticeInfoIcon-foreground);
+}
+
+/* Long paths break anywhere; a multi-line git message keeps its lines. */
+.notice-title,
+.notice-message {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  /* VS Code's notification line. */
+  line-height: 22px;
+}
+
+.notice-title {
+  display: block;
+}
+
+/* A turn's notice stays one line, fading out; its text takes the room, so its
+   agent's icon sits at the right edge. */
+.notice.session {
+  align-items: center;
+}
+
+.notice.session .notice-icon {
+  margin-top: 0;
+}
+
+.notice.session .notice-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.notice.session .notice-message {
+  display: block;
+}
+
+/* VS Code's notification progress: a `.progress-bar` inside the border's radius. */
+.notice-progress {
+  border-radius: 0 0 var(--border-radius) var(--border-radius);
+}
+
+.notice-progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--tet-progressBar-background);
+  transition: width 0.2s linear;
+}
+
+.notice.clickable {
+  cursor: pointer;
+}
+
+/* A notice's buttons and its agent's icon (`NoticeBody`). */
+.notice > .toolbar {
+  margin-left: auto;
+}
+
+/* A url in a notice's message (`LinkedMessage`), as VS Code's notification links. */
+.notice-link {
+  color: var(--tet-textLink-foreground);
+  text-decoration: none;
+}
+
+.notice-link:hover {
+  text-decoration: underline;
+}

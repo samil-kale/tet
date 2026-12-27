@@ -1,0 +1,252 @@
+.tracked-side-value {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A day's name over its first message, inset as an issue's event. */
+.message-day {
+  padding: 0 calc(var(--card-padding) + 1px);
+  line-height: 22px;
+  color: var(--tet-descriptionForeground);
+}
+
+/* A message's card (`MessageCard`) in its tab's thread (`.tracked-main`): as wide as what it
+   holds, between 35% and 85% of it, the contact's on the left, the user's own on the right. */
+.message-card {
+  align-self: flex-start;
+  min-width: 35%;
+  max-width: 85%;
+}
+
+.message-card.own {
+  align-self: flex-end;
+}
+
+.message-card-when {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tet-descriptionForeground);
+}
+
+/* In place of the accent a toggle that is on takes. */
+.icon-button.message-done.active:not(:disabled) {
+  color: var(--tet-terminal-ansiGreen);
+}
+
+/* Inset as an issue's text in its card (`.markdown-body.compact`, whose last paragraph's margin is
+   the bottom's). */
+.message-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px var(--card-padding) 10px;
+}
+
+/* Set as an issue's text (`.markdown-body` in markdown-preview.css). */
+.message-text {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--tet-editor-foreground);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message-deleted {
+  font-style: italic;
+  color: var(--tet-descriptionForeground);
+}
+
+/* The reactions to a message, the contact's first; the user's own is a button taking it back. */
+.message-reactions {
+  display: flex;
+  gap: 6px;
+}
+
+.message-reaction {
+  padding: 0 8px;
+  border: 1px solid var(--tet-app-border);
+  border-radius: var(--border-radius);
+  background: none;
+  color: inherit;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+button.message-reaction {
+  cursor: pointer;
+}
+
+button.message-reaction:hover {
+  background: var(--tet-toolbar-hoverBackground);
+}
+
+/* A message's media until a press fetches it. */
+.message-media-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--tet-app-border);
+  border-radius: var(--border-radius);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.message-media-button:hover {
+  background: var(--tet-toolbar-hoverBackground);
+}
+
+.message-media-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.message-media {
+  max-width: 100%;
+  max-height: 320px;
+  border-radius: var(--border-radius);
+}
+
+.message-media.message-sticker {
+  max-height: 160px;
+}
+
+/* A click opens the picture. */
+img.message-media {
+  cursor: pointer;
+}
+
+/* A recording's player: Chromium's, bare in its card. Its parts are Chromium's pictures, out of
+   reach of `color`, so `#foreground-tint` paints the player whole in the foreground; Chromium's
+   menu is drawn above the page, where no filter reaches. As tall as Chromium's controls: a lower
+   box clips their hover. */
+.message-audio {
+  width: 280px;
+  max-width: 100%;
+  height: 32px;
+  filter: url(#foreground-tint);
+}
+
+/* Without Chromium's pill, its play button's box at the card's inset. */
+.message-audio::-webkit-media-controls-enclosure {
+  border-radius: 0;
+  background: none;
+}
+
+.message-audio::-webkit-media-controls-panel {
+  padding-inline: 0;
+}
+
+/* Digits of one width, so the timeline beside it holds still. */
+.message-audio::-webkit-media-controls-current-time-display,
+.message-audio::-webkit-media-controls-time-remaining-display,
+video.message-media::-webkit-media-controls-current-time-display,
+video.message-media::-webkit-media-controls-time-remaining-display {
+  font-family: var(--tet-font-family);
+  font-size: var(--tet-font-size);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Without Chromium's glow, which keeps the time readable over a video. */
+.message-audio::-webkit-media-controls-current-time-display,
+.message-audio::-webkit-media-controls-time-remaining-display {
+  opacity: 1;
+  text-shadow: none;
+}
+
+.contact-notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A mail in a contact's timeline (`MailCard`). */
+.mail-subject {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.mail-people {
+  font-size: var(--small-font-size);
+  color: var(--tet-descriptionForeground);
+  overflow-wrap: anywhere;
+}
+
+/* A long text folded to its first lines, fading out over its last. */
+/* `FOLDED_LINES` of the text's line height. */
+.message-text.folded {
+  max-height: calc(8 * 22px);
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, var(--tet-foreground) calc(100% - var(--text-fade)), transparent);
+}
+
+.mail-unfold {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--tet-textLink-foreground);
+  cursor: pointer;
+}
+
+.mail-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* The box a message to the contact is written in (`MessageBox`), an issue's comment box but for
+   what follows. The contact's addresses to pick from, where there are several. */
+.message-box-to {
+  display: flex;
+  margin-left: auto;
+  padding: 0 6px;
+  font-size: var(--small-font-size);
+}
+
+.message-box-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* An email's subject, and whether it answers the contact's newest one. */
+.message-box-subject {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.message-box-subject input[type="text"] {
+  flex: 1;
+  min-width: 0;
+}
+
+.message-box-subject .checkbox-label {
+  flex: none;
+  padding-right: 8px;
+}
+
+/* A file to send, its words set as on an attachment's button (`.message-media-button`). */
+.message-box-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 1px 1px 1px 8px;
+  border: 1px solid var(--tet-app-border);
+  border-radius: var(--border-radius);
+}
+
+/* The reactions to pick from (`MessageCard`), side by side. */
+.reaction-menu {
+  display: flex;
+}
+
+.reaction-menu > .context-menu-item {
+  margin: 0 2px;
+  padding: 0 6px;
+  font-size: 16px;
+}

@@ -1,0 +1,390 @@
+/* The right lanes' toggles, at its foot settings and the notification center's button, on the ground at
+   the window's right edge. Its icons 1.2x the rest of the app's (`--icon-size`) in IntelliJ's tool
+   window stripe's boxes (`--action-size`). */
+.navigation-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  width: var(--navigation-bar-width);
+  padding-top: 2px;
+  gap: 6px;
+  --icon-size: 17px;
+  --action-size: 32px;
+}
+
+.navigation-bar-settings {
+  margin-top: auto;
+}
+
+/* The lanes fade into their colors once the state lands: the lines' stroke and the nodes' fill, not
+   a node's stroke, which is the hover's cut-out and follows the row's background at once. */
+.graph-lanes {
+  flex: none;
+  margin-right: 10px;
+  transition: opacity 0.3s;
+}
+
+.graph-lanes path {
+  transition: stroke 0.3s;
+}
+
+/* Until the state has landed (its `head` is "") the lanes know no ref colors: they stay muted
+   rather than show colors that then change. */
+.graph-tree.pending {
+  --tet-graph-foreground1: var(--tet-descriptionForeground);
+  --tet-graph-foreground2: var(--tet-descriptionForeground);
+  --tet-graph-foreground3: var(--tet-descriptionForeground);
+  --tet-graph-foreground4: var(--tet-descriptionForeground);
+  --tet-graph-foreground5: var(--tet-descriptionForeground);
+  --tet-graph-refColor: var(--tet-descriptionForeground);
+  --tet-graph-remoteRefColor: var(--tet-descriptionForeground);
+  --tet-graph-baseRefColor: var(--tet-descriptionForeground);
+}
+
+.graph-tree.pending .graph-lanes {
+  opacity: 0.5;
+}
+
+/* A node's circles are stroked in what lies behind them, which cuts a gap round each from the lines
+   it crosses. HEAD's inner circle is a hole in its ring. */
+.graph-lanes circle {
+  stroke: var(--tet-editor-background);
+  transition: fill 0.3s;
+}
+
+.graph-lanes.head circle:last-child {
+  fill: var(--tet-editor-background);
+}
+
+.graph-tree .tree-row:hover .graph-lanes circle:first-of-type,
+.graph-tree .tree-row.selected .graph-lanes circle:first-of-type {
+  stroke: transparent;
+}
+
+.graph-tree .tree-row:hover .graph-lanes circle:nth-of-type(2) {
+  stroke: var(--tet-list-hoverBackground);
+}
+
+.graph-tree .tree-row:hover .graph-lanes.head circle:last-child {
+  fill: var(--tet-list-hoverBackground);
+}
+
+.graph-tree .tree-row.selected .graph-lanes circle:nth-of-type(2) {
+  stroke: var(--tet-list-activeSelectionBackground);
+}
+
+.graph-tree .tree-row.selected .graph-lanes.head circle:last-child {
+  fill: var(--tet-list-activeSelectionBackground);
+}
+
+.command-label {
+  font-family: var(--tet-editor-font-family);
+}
+
+/* A worktree under its project's row, a column in (COLUMN_STEP in ui/tree-row.tsx). */
+.worktree-row {
+  padding-left: 27px;
+}
+
+/* A branch command is running; a second one would race it for the index lock. */
+.branch-tree.locked .tree-row {
+  pointer-events: none;
+}
+
+.branch-tree.locked .tree {
+  cursor: progress;
+}
+
+/* Merged into the default branch. */
+.branch-tree .line-icon.merged {
+  opacity: 0.5;
+}
+
+/* A section's scroller of rows, inset from the island's edges. */
+.project-list,
+.command-list,
+.tree {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* The scrollbar's room is kept, so the rows' width holds when the list starts to scroll; the
+     right padding is the gap less that room. */
+  scrollbar-gutter: stable;
+  padding: 0 max(0px, calc(var(--island-gap) - var(--scrollbar-width))) 0 var(--island-gap);
+  /* A margin, not padding: rows scrolling past the bottom are cut off above the island's edge. */
+  margin-bottom: 8px;
+}
+
+/* A glyph of Seti's font (lanes/files/file-icons.ts), centred in the chevron's `.line-icon` box,
+   with the chevron's gap after it (CHEVRON_WIDTH + CHEVRON_GAP in ui/tree-row.tsx), so file and
+   folder labels stay level. */
+@font-face {
+  font-family: "seti";
+  src: url("./files/seti.woff") format("woff");
+  font-weight: normal;
+  font-style: normal;
+}
+
+.dense-tree .file-icon,
+.change-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 4px;
+}
+
+.dense-tree .file-icon {
+  font-family: "seti";
+  font-size: calc(var(--icon-size) * 14.6 / 12);
+  line-height: 1;
+}
+
+/* Seti's palette (FileIconColor in lanes/files/file-icons.ts) in the terminal's ANSI colors. Orange has
+   no slot and takes bright red; pink takes bright magenta. */
+.dense-tree .line-icon.blue {
+  color: var(--tet-terminal-ansiBlue);
+}
+
+.dense-tree .line-icon.yellow {
+  color: var(--tet-terminal-ansiYellow);
+}
+
+.dense-tree .line-icon.green {
+  color: var(--tet-terminal-ansiGreen);
+}
+
+.dense-tree .line-icon.red {
+  color: var(--tet-terminal-ansiRed);
+}
+
+.dense-tree .line-icon.orange {
+  color: var(--tet-terminal-ansiBrightRed);
+}
+
+.dense-tree .line-icon.purple {
+  color: var(--tet-terminal-ansiMagenta);
+}
+
+.dense-tree .line-icon.pink {
+  color: var(--tet-terminal-ansiBrightMagenta);
+}
+
+/* Search's rows (lanes/files/FileSearch.tsx) are the tree's: only what they carry beyond a file
+   row is stated here. */
+
+/* Pushed to the right edge, where a branch row's counts sit. */
+.search-count {
+  flex: none;
+  margin-left: auto;
+  padding-left: 6px;
+}
+
+/* The line a match row found, in the editor's font as VS Code shows it. */
+.search-match {
+  font-family: var(--tet-editor-font-family);
+  font-size: var(--small-font-size);
+}
+
+.search-hit {
+  background: var(--tet-editor-findMatchHighlightBackground);
+}
+
+/* Ahead/behind on a local branch row, non-zero directions only. Pushed right by a margin: a
+   `flex: 1` label would also move `.count-badge` on rows with no track. */
+.tree-track {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-left: auto;
+  /* `.icon-button`'s icon inset in the header, so the right edges align. */
+  padding-right: 5px;
+}
+
+.tree-track-count {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--tiny-font-size);
+  border: 1px solid var(--tet-foreground);
+  border-radius: 999px;
+  padding: 2px 7px 2px 5px;
+  font-weight: 200;
+}
+
+.tree-track-count svg {
+  flex: none;
+  width: calc(var(--icon-size) - 4px);
+  height: calc(var(--icon-size) - 2px);
+}
+
+/* The section's filter row and two-line rows are IntelliJ's merge request list's. */
+.filter-bar {
+  flex-wrap: wrap;
+  flex: none;
+  gap: 5px;
+  padding: 0 var(--island-gap) var(--island-gap);
+  font-size: var(--small-font-size);
+  color: var(--tet-descriptionForeground);
+}
+
+/* An issue row's second line: its detail, and after it the unread dot (`isUnread`). The detail is
+   cut, never the dot. */
+.tracked-detail-line {
+  gap: 6px;
+  min-width: 0;
+}
+
+.tracked-detail-line > .list-detail {
+  margin-bottom: 0;
+}
+
+.row-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: var(--tet-focusBorder);
+}
+
+/* A change request's failed checks, beside the unread dot. */
+.row-dot.failed {
+  background: var(--tet-errorForeground);
+}
+
+/* A contact's note not marked done, beside the unread dot. */
+.row-dot.open-note {
+  background: var(--tet-terminal-ansiYellow);
+}
+
+/* A contact's row in Other Contacts, which only assigns and merges: it opens nothing. */
+.contact-row.assigns {
+  cursor: default;
+}
+
+/* A contact's large picture, where the pointer rests on its avatar (`LargePicture`): its size
+   fixed so the small picture standing in takes the place the large one fills. */
+.contact-picture-popup {
+  position: fixed;
+  z-index: 27;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.contact-picture-popup img {
+  display: block;
+  width: 240px;
+  height: 240px;
+  object-fit: cover;
+}
+
+.tracked-row.drop-target::after {
+  border-radius: var(--border-radius);
+}
+
+/* A lane, its sections islands on the ground; its width comes from its sash (default and limits in
+   use-lanes.ts). */
+.lane {
+  display: flex;
+  /* Gives way in a window too narrow for both lanes and the tab area, whose floor would else push the
+     right Navigation Bar out. */
+  flex: 0 1 auto;
+  /* No floor: the slide animates this box to zero, while the content's own minimum keeps it
+     laid out under the clip. */
+  min-width: 0;
+  overflow: hidden;
+}
+
+.lane.shown:not(.sliding) {
+  min-width: var(--area-min-width);
+}
+
+/* Only while sliding: left on, it would animate sash drags too. */
+.lane.sliding {
+  transition: width 0.1s ease;
+}
+
+.lane-content {
+  /* For `.drag-over`'s overlay. */
+  position: relative;
+  min-width: var(--area-min-width);
+  /* Replays on every view switch: leaving `display: none` restarts an animation. */
+  animation: lane-fade-in 0.1s ease-out;
+}
+
+/* The other view, kept mounted for its state; `display` is safe, nothing in it measures itself. */
+.lane-content.hidden {
+  display: none;
+}
+
+/* For its `.drop-target` overlay. */
+.tracked-row {
+  position: relative;
+}
+
+/* git's letter for the change, in a file icon's place and gap (`.file-icon`), so file and folder
+   labels stay level. `renamed` has none: git treats it as a modification of a moved file. */
+.change-status {
+  margin-top: 2px;
+  font-family: var(--tet-editor-font-family);
+  font-size: var(--small-font-size);
+  opacity: 1;
+}
+
+.change-status.modified {
+  color: var(--tet-gitDecoration-modifiedResourceForeground);
+}
+
+.change-status.added {
+  color: var(--tet-gitDecoration-addedResourceForeground);
+}
+
+.change-status.deleted {
+  color: var(--tet-gitDecoration-deletedResourceForeground);
+}
+
+.change-status.untracked {
+  color: var(--tet-gitDecoration-untrackedResourceForeground);
+}
+
+.change-status.conflicted {
+  color: var(--tet-gitDecoration-conflictingResourceForeground);
+}
+
+.dialog.new-issue-dialog {
+  width: 700px;
+}
+
+.dialog.commit-dialog {
+  width: 640px;
+}
+
+.dialog.commit-dialog .dialog-textarea {
+  height: 120px;
+}
+
+/* The notification center, a lane: its notices are `.notice`s, laid flat on the section. */
+.notice-list .notice {
+  width: auto;
+  margin: 0;
+  border: none;
+  color: inherit;
+  background: none;
+}
+
+/* A notice of several lines grows with them, its icon and buttons level with the first. `:where`
+   keeps the specificity below `.notice-item.leaving > .notice`, whose padding must win while it
+   leaves. */
+.notice-list .notice:where(:not(.session)) {
+  height: auto;
+  align-items: flex-start;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+/* What was listed when the center opened does not animate in. */
+.notice-list .notice-item:not(.entering) {
+  animation: none;
+}

@@ -23,7 +23,7 @@ if (!vscodeApp) {
 const extensions = path.join(vscodeApp, "extensions");
 const outDir = path.join(__dirname, "..", "src", "renderer", "lanes", "files");
 
-/** Seti's palette to the color classes styles.css draws in the theme's terminal colors. */
+/** Seti's palette to the color classes lanes.css draws in the theme's terminal colors. */
 const PALETTE = {
   "#519aba": "blue",
   "#8dc149": "green",
