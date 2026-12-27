@@ -1,10 +1,12 @@
 import * as assert from "node:assert/strict";
+import { once } from "node:events";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { describe, it } from "node:test";
+import { Worker } from "node:worker_threads";
 import { PLATFORM } from "../../src/main/util/host-platform";
 import { antigravitySessionProvider } from "../../src/main/agents/antigravity/sessions";
 import { claudeSandboxSessions, claudeSessionProvider } from "../../src/main/agents/claude/sessions";
@@ -441,6 +443,24 @@ describe("Antigravity's conversations", () => {
       ],
     );
     assert.equal(sessions[0].updatedAt, ms("2026-03-04T10:05:00.123Z"));
+  });
+
+  it("are listed once a CLI lets go of the index", async () => {
+    const { home, store } = conversations({ first: {} });
+    // Another thread, since the listing blocks its own while it waits.
+    const holder = new Worker(
+      `const { DatabaseSync } = require("node:sqlite");
+       const { parentPort, workerData } = require("node:worker_threads");
+       const db = new DatabaseSync(workerData);
+       db.exec("BEGIN EXCLUSIVE");
+       parentPort.postMessage("locked");
+       setTimeout(() => db.close(), 100);`,
+      { eval: true, workerData: path.join(home, "conversation_summaries.db") },
+    );
+    const exited = once(holder, "exit");
+    await once(holder, "message");
+    assert.deepEqual(await idsOf(store), ["first"]);
+    await exited;
   });
 
   it("are as old as their folder before the first prompt", async () => {

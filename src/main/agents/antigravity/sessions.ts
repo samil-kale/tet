@@ -28,6 +28,10 @@ const SUMMARIES = "conversation_summaries.db";
 /** `conversations clean` also compacts the index. */
 const DELETE_TIMEOUT_MS = 30_000;
 
+/** A CLI starting or quitting locks the index for a moment, readers too. Short, since the wait blocks
+ *  the main process. */
+const LOCK_TIMEOUT_MS = 500;
+
 /**
  * Antigravity CLI keeps its conversations under `~/.gemini/antigravity-cli`, which no variable moves:
  *
@@ -82,7 +86,7 @@ function readIndex(home: string, where: string, ...values: string[]): SummaryRow
   if (!fs.existsSync(file)) {
     return [];
   }
-  const db = new DatabaseSync(file, { readOnly: true });
+  const db = new DatabaseSync(file, { readOnly: true, timeout: LOCK_TIMEOUT_MS });
   try {
     return db
       .prepare(
