@@ -3,6 +3,13 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.34.0 (2026-12-27)
+
+- **Antigravity as an agent.** Google's Antigravity CLI, `agy`, runs in tabs beside Claude Code, Codex and pi, with its sessions listed, renamed and archived in TET and its tabs marked as working, waiting or finished. It does not run in a Docker sandbox: where SBX is enabled for a project, it opens no new tabs.
+- **Tab marks from the agents themselves.** Whether a tab is working, waiting or finished is now what its agent's CLI reports in the terminal. This needs a current version of Claude Code, Codex or pi: an older one that does not report it shows no marks.
+- **Idle notification removed.** The setting that reminded you of a Claude Code tab without a new prompt for a while is gone.
+- **Fixes.** An agent can no longer merge and delete a worktree through `tet-ctl` while another agent in it waits for your answer.
+
 ## 0.33.2 (2026-12-26)
 
 - **Active project first.** At the start, TET reads the repository or worktree you last had open before all others, so its git state and tabs no longer wait for theirs.
