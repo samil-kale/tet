@@ -162,13 +162,22 @@ export interface AgentTerminal {
 /** One question without a terminal, answered on stdout (`askAgent`). */
 export interface AgentAsk {
   /** The question arrives on stdin, so these only name the mode: one that leaves no session behind,
-   *  which would come back as a tab, and in which the agent can act on nothing, since the question
-   *  carries text it must not obey (a diff). */
+   *  which would come back as a tab (else `kept`), and in which the agent can act on nothing, since
+   *  the question carries text it must not obey (a diff). */
   args: string[];
   /** The models it can be asked with, as its CLI run with `env` offers them in `cwd`, in its own order. */
   models(executable: string, cwd: string, env: NodeJS.ProcessEnv): Promise<AskModel[]>;
   /** What picks `model` (an `AskModel.id`) for one question, beside `args`. */
   modelArgs(model: string): string[];
+  /** For a CLI with no mode that leaves no session: its output names the one to remove. Omitted: all
+   *  of stdout is the answer. */
+  kept?: {
+    /** The answer in its stdout, or what it says of a failure. */
+    answerOf(stdout: string): string;
+    /** Removes the session `stdout` names, once the run in `cwd` ended, however it did: a failed or
+     *  killed one left its session too. */
+    remove(stdout: string, executable: string, cwd: string): Promise<void>;
+  };
 }
 
 /** How an agent's hook reports (`tet-ctl hook <event>`) are read, for what its output does not say. */

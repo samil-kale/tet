@@ -1,6 +1,5 @@
 import type { ActionDone, ActionRefused } from "./action";
 import type { GitRefused } from "./git";
-import type { GitSettings } from "./settings";
 
 export type ProviderId = "github" | "gitlab";
 
@@ -528,14 +527,25 @@ export interface ChangeRequestInput extends ChangeRequestPeople {
 /** The dialog's checkboxes. */
 export type ChangeRequestOption = Exclude<keyof ChangeRequestInput, "from" | "into" | "title" | "description" | keyof ChangeRequestPeople>;
 
-/** As the settings start them, only those the host has. */
-export function startingOptions(kind: ChangeRequestKind, git: GitSettings): Record<ChangeRequestOption, boolean> {
+export const CHANGE_REQUEST_OPTIONS = [
+  "approve",
+  "draft",
+  "autoMerge",
+  "squash",
+  "deleteSourceBranch",
+] as const satisfies readonly ChangeRequestOption[];
+
+export type ChangeRequestOptions = Record<ChangeRequestOption, boolean>;
+
+/** As the project's last one had them (`Project.changeRequestOptions`), only those the host has; off
+ *  where none was kept. */
+export function startingOptions(kind: ChangeRequestKind, last: Partial<ChangeRequestOptions> = {}): ChangeRequestOptions {
   return {
-    approve: kind.selfApproval && git.approveChangeRequest,
-    draft: git.draftChangeRequest,
-    autoMerge: git.autoMergeChangeRequest,
-    squash: git.squashChangeRequest,
-    deleteSourceBranch: kind.deletesSourceBranch && git.deleteSourceBranchChangeRequest,
+    approve: kind.selfApproval && last.approve === true,
+    draft: last.draft === true,
+    autoMerge: last.autoMerge === true,
+    squash: last.squash === true,
+    deleteSourceBranch: kind.deletesSourceBranch && last.deleteSourceBranch === true,
   };
 }
 

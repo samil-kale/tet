@@ -63,7 +63,7 @@ export function changeRequestVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab
     // What is left out is what the dialog starts with (askChangeRequest in the renderer's
     // git/ChangeRequest.tsx).
     "change-requests-create": async (args, caller) => {
-      const { ref } = refFrom(args, caller);
+      const { ref, project } = refFrom(args, caller);
       const title = text(args, "title", "title").trim();
       const asked = optionalText(args, "from");
       // Read now: this state pushes what the caller just committed.
@@ -82,7 +82,7 @@ export function changeRequestVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab
       // Empty is nobody.
       const person = (role: keyof ChangeRequestPeople): string | undefined =>
         args[role] === undefined && people.ok ? people[role] : optionalText(args, role);
-      const starting = startingOptions(kind, deps.settings.get().git);
+      const starting = startingOptions(kind, project.changeRequestOptions);
       const option = (id: ChangeRequestOption, offered = true): boolean => {
         const flag = CHANGE_REQUEST_OPTION_FLAGS[id];
         const on = args[flag] === undefined ? starting[id] : onOff(args, flag);

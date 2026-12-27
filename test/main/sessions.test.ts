@@ -382,6 +382,8 @@ describe("Antigravity's conversations", () => {
     startedAt?: string;
     /** No prompt yet: its folder is there, its times are not set. */
     unprompted?: boolean;
+    /** Of a run without a terminal. */
+    headless?: boolean;
   }
 
   function conversations(entries: Record<string, Conversation>): { home: string; store: HostSessionStore } {
@@ -389,11 +391,12 @@ describe("Antigravity's conversations", () => {
     const db = new DatabaseSync(path.join(home, "conversation_summaries.db"));
     db.exec(`CREATE TABLE conversation_summaries (conversation_id text PRIMARY KEY, title text, preview text, workspace_uris text,
       last_modified_time datetime, last_user_input_time datetime, parent_conversation_id text, non_top_level numeric)`);
-    for (const [id, { title = "", preview = "", folders = [cwd], parent = "", annotations, startedAt, unprompted }] of Object.entries(
-      entries,
-    )) {
+    for (const [
+      id,
+      { title = "", preview = "", folders = [cwd], parent = "", annotations, startedAt, unprompted, headless },
+    ] of Object.entries(entries)) {
       const uris = JSON.stringify(folders.map((folder) => pathToFileURL(folder).href));
-      db.prepare("INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, 0)").run(
+      db.prepare("INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(
         id,
         title,
         preview,
@@ -401,6 +404,7 @@ describe("Antigravity's conversations", () => {
         unprompted ? "0001-01-01 00:00:00+00:00" : "2026-03-04 10:05:00.1234567+00:00",
         unprompted ? "0001-01-01 00:00:00+00:00" : "2026-03-04 10:01:00+00:00",
         parent,
+        headless ? 1 : 0,
       );
       if (unprompted) {
         fs.mkdirSync(path.join(home, "brain", id), { recursive: true });
@@ -490,6 +494,12 @@ describe("Antigravity's conversations", () => {
     assert.deepEqual(fs.readdirSync(path.join(home, "annotations")), ["kept.pbtxt"]);
     assert.equal((await store.files("kept")).length, 1);
     await assert.rejects(store.remove("kept"), "one still listed, whose CLI could not run");
+  });
+
+  it("of a run without a terminal are not listed, but removed by the CLI like any other", async () => {
+    const { store } = conversations({ asked: { headless: true } });
+    assert.deepEqual(await store.list(), []);
+    await assert.rejects(store.remove("asked"), "still in the index, as its CLI could not run");
   });
 
   it("are none where Antigravity has never run", async () => {

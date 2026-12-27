@@ -207,8 +207,8 @@ function needsPush(state: RepositoryState, branch: string): boolean {
 /** Opens one from the branch `from`, pushed first where the remote lacks what it has by the state as
  *  it stands then, with the `login` typed after the push answered `loginUrl`; assigns it, asks for a
  *  review, approves it and sets it to auto-merge as asked, through the account that opened it; whom
- *  it went to is the project's next pick. A write: another account takes over only from one that does
- *  not reach the repository (`WRITE_HANDS_OVER`). */
+ *  it went to and its checkboxes are what the project's next one starts with. A write: another
+ *  account takes over only from one that does not reach the repository (`WRITE_HANDS_OVER`). */
 export async function createChangeRequest(
   deps: Pick<ChangeRequestDeps, "accounts" | "repositories" | "store">,
   ref: ProjectRef,
@@ -244,6 +244,9 @@ export async function createChangeRequest(
       WRITE_HANDS_OVER,
     );
     logFailure("remember whom the change request went to", () => deps.store.setChangeRequestPeople(ref.projectId, { assignee, reviewer }));
+    logFailure("remember the change request's options", () =>
+      deps.store.setChangeRequestOptions(ref.projectId, { ...asked, draft, deleteSourceBranch }),
+    );
     return { ok: true, ...created };
   } catch (error) {
     return failure(error);

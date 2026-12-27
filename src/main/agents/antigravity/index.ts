@@ -1,4 +1,5 @@
 import { createByteThresholdCheck } from "../cli-ready";
+import { antigravityAsk } from "./ask";
 import { antigravityIcon } from "./icon";
 import type { AgentDefinition } from "../agent";
 import { antigravityHookReply, antigravitySessionId, setupAntigravityHooks } from "./hooks";
@@ -16,10 +17,7 @@ const BASE_ARGS = ["--no-server", "--settings", JSON.stringify({ altScreenMode: 
 /** Reports its turns (AgentTurns) without asking the terminal first. */
 const ENV = { AGY_CLI_OSC7501: "on" };
 
-/**
- * Google's Antigravity CLI, `agy`. No `ask`: its print mode takes no question on stdin and leaves a
- * conversation behind.
- */
+/** Google's Antigravity CLI, `agy`. */
 export const antigravityAgent: AgentDefinition = {
   id: "antigravity",
   displayName: "agy",
@@ -40,6 +38,7 @@ export const antigravityAgent: AgentDefinition = {
     shiftEnter: "\x1b\r",
     labelsDrops: true,
   },
+  ask: antigravityAsk,
   sessions: antigravitySessionProvider,
   turns: { hooks: { sessionIdOf: antigravitySessionId, reply: antigravityHookReply } },
   host: {

@@ -825,11 +825,6 @@ describe("the stores", () => {
       deleteBranchOnRemote: false,
       deleteTagOnRemote: false,
       deleteWorktreeOnRemote: false,
-      approveChangeRequest: false,
-      autoMergeChangeRequest: false,
-      squashChangeRequest: false,
-      draftChangeRequest: false,
-      deleteSourceBranchChangeRequest: false,
     });
     assert.deepEqual(settings.environment, { encryptValues: true }, "encrypted unless unticked");
     assert.equal(settings.general.keepAwake, true, "kept awake unless unticked");
@@ -982,6 +977,25 @@ describe("the stores", () => {
     assert.deepEqual(new ProjectStore(dir).get("b")?.changeRequestPeople, { assignee: "victor" }, "persisted");
     store.setId("b", "c");
     assert.deepEqual(store.get("c")?.changeRequestPeople, { assignee: "victor" }, "kept with a new id");
+  });
+
+  it("remember the checkboxes of a project's last change request, a broken one dropping alone", () => {
+    const dir = tempDir("tet-projects-");
+    const pathOf = (name: string): string => path.resolve(path.sep, name);
+    fs.writeFileSync(
+      path.join(dir, "projects.json"),
+      JSON.stringify([
+        { id: "a", path: pathOf("a"), name: "a", changeRequestOptions: { approve: true, draft: "yes", unknown: true } },
+        { id: "b", path: pathOf("b"), name: "b", changeRequestOptions: "junk" },
+      ]),
+    );
+    const store = new ProjectStore(dir);
+    assert.deepEqual(store.get("a")?.changeRequestOptions, { approve: true });
+    assert.equal(store.get("b")?.changeRequestOptions, undefined, "the project kept, its checkboxes not");
+    const options = { approve: true, draft: false, autoMerge: true, squash: false, deleteSourceBranch: true };
+    store.setChangeRequestOptions("b", options);
+    assert.deepEqual(new ProjectStore(dir).get("b")?.changeRequestOptions, options, "persisted");
+    assert.deepEqual(new ProjectStore(dir).get("a")?.changeRequestOptions, { approve: true }, "of that project alone");
   });
 });
 

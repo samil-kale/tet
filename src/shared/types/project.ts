@@ -1,9 +1,9 @@
 import type { ActionDone, ActionRefused } from "./action";
 import type { WorktreeInfo } from "./git";
-import type { ChangeRequestPeople } from "./providers";
+import type { ChangeRequestOptions, ChangeRequestPeople } from "./providers";
 
 /** A repository TET has open. Stored in `projects.json` as `{id, path, name, changeRequestPeople,
- *  envProfile}`; `worktrees` and `sandboxed` are read off the disk, never stored. */
+ *  changeRequestOptions, envProfile}`; `worktrees` and `sandboxed` are read off the disk, never stored. */
 export interface Project {
   /** `tet.id` in the repository's git config (projects.ts's resolveProjectId), shared by its
    *  worktrees. */
@@ -19,6 +19,8 @@ export interface Project {
   /** Whom its last pull or merge request opened in TET went to, preselected for the next one;
    *  absent until one was opened. */
   changeRequestPeople?: ChangeRequestPeople;
+  /** The checkboxes of that one, as the next one starts with them (`startingOptions`). */
+  changeRequestOptions?: Partial<ChangeRequestOptions>;
   /** The id of the environment profile it and its worktrees run in (`profileOf`), none while
    *  `sandboxed`. */
   envProfile: string;

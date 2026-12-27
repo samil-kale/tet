@@ -7,6 +7,7 @@ import { HOST_SIDE, SANDBOX_SIDE } from "../../src/shared/ctl-side";
 import { PLATFORM } from "../../src/main/util/host-platform";
 import { setupClaudeHooks } from "../../src/main/agents/claude/hooks";
 import { hookTrustedHash, setupCodexHooks } from "../../src/main/agents/codex/hooks";
+import { antigravityAnswer, antigravityAskedSession, antigravityModelsFrom } from "../../src/main/agents/antigravity/ask";
 import { antigravityHookReply, antigravitySessionId, setupAntigravityHooks } from "../../src/main/agents/antigravity/hooks";
 import { hookSessionId } from "../../src/main/agents/hook-payload";
 import { piAgent } from "../../src/main/agents/pi";
@@ -403,6 +404,47 @@ describe("a background agent question", () => {
   it("refuses what a failing CLI printed, as a usage limit says it on stdout", async () => {
     const script = 'process.stdout.write("You\'ve hit your limit"); process.exitCode = 1;';
     await assert.rejects(askAgent(os.tmpdir(), process.execPath, process.env, ["-e", script], "question"), /You've hit your limit/);
+  });
+
+  it("has the session a CLI kept removed, after a failed run too", async () => {
+    const removed: string[] = [];
+    const kept = {
+      answerOf: (stdout: string) => stdout.toUpperCase(),
+      remove: (stdout: string) => {
+        removed.push(stdout);
+        return stdout === "stuck" ? Promise.reject(new Error("locked")) : Promise.resolve();
+      },
+    };
+    const ask = (stdout: string, code: number): Promise<string> => {
+      const script = `process.stdout.write("${stdout}"); process.exitCode = ${code};`;
+      return askAgent(os.tmpdir(), process.execPath, process.env, ["-e", script], "question", undefined, kept);
+    };
+    assert.equal(await ask("answered", 0), "ANSWERED");
+    await assert.rejects(ask("failed", 1), /FAILED/);
+    assert.equal(await ask("stuck", 0), "STUCK", "the answer stands");
+    assert.deepEqual(removed, ["answered", "failed", "stuck"]);
+  });
+});
+
+describe("Antigravity's answers", () => {
+  const init = JSON.stringify({ event: "init", conversation_id: "c1" });
+  const result = (fields: object): string => `${init}\n${JSON.stringify({ event: "result", result: fields })}\n`;
+
+  it("are read from its result event, a failure's reason too", () => {
+    assert.equal(antigravityAnswer(result({ response: "<commit>\nfix\n</commit>\n" })), "<commit>\nfix\n</commit>");
+    assert.equal(antigravityAnswer(result({ response: "", error: "no such model" })), "no such model");
+    assert.equal(antigravityAnswer(`${init}\n{"event":"step_up`), "");
+  });
+
+  it("name the conversation kept, a run cut off too", () => {
+    assert.equal(antigravityAskedSession(result({ response: "x" })), "c1");
+    assert.equal(antigravityAskedSession(`${init}\n{"event":"step_up`), "c1");
+    assert.equal(antigravityAskedSession(""), undefined);
+  });
+
+  it("list its models by id", () => {
+    const output = "Fetching available models...\r\ngemini-a-high\tGemini A (High)\r\ngemini-a-low\tGemini A (Low)\r\n";
+    assert.deepEqual(antigravityModelsFrom(output), [{ id: "gemini-a-high" }, { id: "gemini-a-low" }]);
   });
 });
 

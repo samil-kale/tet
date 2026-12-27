@@ -307,7 +307,7 @@ const CONTROL_SETTINGS = [
     keys: dotted("git", GIT_SETTING_IDS),
     value: "<on|off>",
     summary:
-      'How git\'s checkboxes start: new changes checked, "Also push" on commit, renaming or deleting a branch, or deleting a tag or worktree, on the remote too, and the options of a new pull or merge request.',
+      'How git\'s checkboxes start: new changes checked, "Also push" on commit, and renaming or deleting a branch, or deleting a tag or worktree, on the remote too.',
   },
   {
     keys: dotted("prompts.texts", PROMPT_IDS),
@@ -1113,7 +1113,7 @@ const VERBS = [
       .map((flag) => `[--${flag} <on|off>]`)
       .join(" ")} [--confirm] [TARGET]`,
     summary:
-      "Open a pull or merge request from a local branch (the checked-out one unless --from), pushed first where the remote lacks what it has. What is left out is as TET's dialog starts: the branch it merges into, the people last picked (an empty login: nobody) and the options as the Settings say; a draft is never set to auto-merge, and only one set to auto-merge is squashed. Answers the number (created), the url and what was applied, with why an assignee, reviewer, approval or auto-merge failed. Auto-merge has the host merge it once its checks passed, not taken back: ask the user, then pass --confirm.",
+      "Open a pull or merge request from a local branch (the checked-out one unless --from), pushed first where the remote lacks what it has. What is left out is as TET's dialog starts: the branch it merges into, the people last picked (an empty login: nobody) and the options as the project's last one had them; a draft is never set to auto-merge, and only one set to auto-merge is squashed. Answers the number (created), the url and what was applied, with why an assignee, reviewer, approval or auto-merge failed. Auto-merge has the host merge it once its checks passed, not taken back: ask the user, then pass --confirm.",
     positionals: ["title", "description"],
     flags: ["from", "into", "assignee", "reviewer", "confirm", ...Object.values(CHANGE_REQUEST_OPTION_FLAGS), ...TARGET],
     sandbox: "ownProject",

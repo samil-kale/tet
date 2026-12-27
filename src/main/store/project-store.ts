@@ -1,6 +1,6 @@
 import * as path from "node:path";
 import type { Project, ProjectWorktree } from "../../shared/types/project";
-import type { ChangeRequestPeople } from "../../shared/types/providers";
+import { CHANGE_REQUEST_OPTIONS, type ChangeRequestOptions, type ChangeRequestPeople } from "../../shared/types/providers";
 import { isRecord, logFailure, readRows, writeJson } from "../util/json-file";
 import { readHeadBranch } from "../util/linked-git-dir";
 import { START_PROFILE } from "./environment";
@@ -20,6 +20,18 @@ function changeRequestPeopleOf(value: unknown): { changeRequestPeople?: ChangeRe
   };
 }
 
+/** The checkboxes a row holds, as `changeRequestPeopleOf` reads its picks. */
+function changeRequestOptionsOf(value: unknown): { changeRequestOptions?: Partial<ChangeRequestOptions> } {
+  if (!isRecord(value)) {
+    return {};
+  }
+  return {
+    changeRequestOptions: Object.fromEntries(
+      CHANGE_REQUEST_OPTIONS.filter((option) => typeof value[option] === "boolean").map((option) => [option, value[option]]),
+    ),
+  };
+}
+
 /** All either transport needs to answer *about* a project; the store's own edits are the window's
  *  (`ipc/projects.ts`). */
 export interface ProjectLookup {
@@ -32,6 +44,7 @@ interface StoredProject {
   path: string;
   name: string;
   changeRequestPeople?: unknown;
+  changeRequestOptions?: unknown;
   envProfile?: unknown;
 }
 
@@ -135,12 +148,17 @@ export class ProjectStore implements ProjectLookup {
     this.change(projectId, { changeRequestPeople });
   }
 
+  /** The checkboxes of the project's latest pull or merge request, for the next one. */
+  setChangeRequestOptions(projectId: string, changeRequestOptions: ChangeRequestOptions): void {
+    this.change(projectId, { changeRequestOptions });
+  }
+
   setEnvProfile(projectId: string, envProfile: string): void {
     this.change(projectId, { envProfile });
   }
 
   /** Throws when it cannot be written, the project unchanged. */
-  private change(projectId: string, changed: Partial<Pick<Project, "changeRequestPeople" | "envProfile">>): void {
+  private change(projectId: string, changed: Partial<Pick<Project, "changeRequestPeople" | "changeRequestOptions" | "envProfile">>): void {
     const project = this.get(projectId);
     if (project) {
       this.save(this.projects.map((entry) => (entry === project ? { ...project, ...changed } : entry)));
@@ -169,13 +187,14 @@ export class ProjectStore implements ProjectLookup {
   }
 
   private load(): void {
-    this.projects = this.rows().map(({ id, path: repositoryPath, name, changeRequestPeople, envProfile }) => ({
+    this.projects = this.rows().map(({ id, path: repositoryPath, name, changeRequestPeople, changeRequestOptions, envProfile }) => ({
       id,
       path: repositoryPath,
       name,
       worktrees: this.ownWorktrees(id),
       sandboxed: false,
       ...changeRequestPeopleOf(changeRequestPeople),
+      ...changeRequestOptionsOf(changeRequestOptions),
       envProfile: typeof envProfile === "string" ? envProfile : START_PROFILE,
     }));
   }
@@ -189,11 +208,12 @@ export class ProjectStore implements ProjectLookup {
     // Renamed into place: `load` reads a half-written file as none, and the next save would keep that.
     writeJson(
       this.file,
-      projects.map(({ id, path: repositoryPath, name, changeRequestPeople, envProfile }) => ({
+      projects.map(({ id, path: repositoryPath, name, changeRequestPeople, changeRequestOptions, envProfile }) => ({
         id,
         path: repositoryPath,
         name,
         changeRequestPeople,
+        changeRequestOptions,
         envProfile,
       })),
     );

@@ -317,10 +317,10 @@ function ChangeRequestFields({
  * (`createChangeRequest`). What refuses stands in the dialog, but a push wanting a login, which is
  * asked once the dialog is gone (one question at a time); the dialog then comes back with what was
  * typed and the login, which its Create pushes with (`again`). Once open, it is assigned, its review
- * asked for, approved and set to auto-merge as the dialog says, its people starting at the project's
- * last picks; what of that failed goes in a notice, as the request stands and another Create would
- * open a second one. `opened` takes it to its tab, and then the notice comes only for what failed;
- * without it, the notice tells it opened.
+ * asked for, approved and set to auto-merge as the dialog says, its people and checkboxes
+ * starting as the project's last one had them; what of that failed goes in a notice, as the request
+ * stands and another Create would open a second one. `opened` takes it to its tab, and then the
+ * notice comes only for what failed; without it, the notice tells it opened.
  */
 async function askChangeRequest(
   ref: ProjectRef,
@@ -334,7 +334,7 @@ async function askChangeRequest(
   // nothing. Everything the dialog needs is read at once, so it waits on the slowest alone.
   const typed = again?.typed;
   const from = typed?.from ?? state.head;
-  const [read, askable, { git }] = await Promise.all([readSource(ref, from), window.tet.agents.askable(), window.tet.settings.get()]);
+  const [read, askable, projects] = await Promise.all([readSource(ref, from), window.tet.agents.askable(), window.tet.projects.list()]);
   /** What Create ran into or opened, held for once the dialog is gone. */
   const outcome: {
     login?: { url: string; error: string; input: ChangeRequestInput };
@@ -363,7 +363,7 @@ async function askChangeRequest(
           title: "",
           description: "",
           ...(people.ok && { assignee: people.assignee, reviewer: people.reviewer }),
-          ...startingOptions(kind, git),
+          ...startingOptions(kind, projects.find((project) => project.id === ref.projectId)?.changeRequestOptions),
         }),
       read,
     },

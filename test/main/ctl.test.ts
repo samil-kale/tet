@@ -1009,11 +1009,6 @@ describe("tet-ctl against the control server", () => {
         deleteBranchOnRemote: false,
         deleteTagOnRemote: false,
         deleteWorktreeOnRemote: false,
-        approveChangeRequest: false,
-        autoMergeChangeRequest: false,
-        squashChangeRequest: false,
-        draftChangeRequest: false,
-        deleteSourceBranchChangeRequest: false,
       },
       prompts: {
         texts: {
@@ -1035,6 +1030,7 @@ describe("tet-ctl against the control server", () => {
     for (const list of Object.values(calls) as unknown[][]) {
       list.length = 0;
     }
+    delete PROJECT.changeRequestOptions;
     tab2Session = undefined;
     tab2Working = false;
     tab2Waiting = false;
@@ -2965,7 +2961,7 @@ describe("tet-ctl against the control server", () => {
       { from, into: "main", title: "A title", description: "The text", ...LAST_PICKED, ...options },
     ]);
 
-    settings.git = { ...settings.git, draftChangeRequest: true, deleteSourceBranchChangeRequest: true, autoMergeChangeRequest: true };
+    PROJECT.changeRequestOptions = { draft: true, deleteSourceBranch: true, autoMerge: true };
     const named = ["--from", "feature", "--into", "next", "--assignee", "", "--reviewer", "nobody", "--approve", "on"];
     assert.deepEqual((await tetCtl(["change-requests-create", "T", ...named])).result, {
       created: 42,

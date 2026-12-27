@@ -90,7 +90,9 @@ async function suggest(
     // "" leaves the model to the agent's own configuration.
     const args = [...ask.args, ...(model === "" ? [] : ask.modelArgs(model))];
     try {
-      const reply = await suggestion.run((onSpawn) => askAgent(root, agent.executable(), env, args, `${prompt}\n\n${read}`, onSpawn));
+      const reply = await suggestion.run((onSpawn) =>
+        askAgent(root, agent.executable(), env, args, `${prompt}\n\n${read}`, onSpawn, ask.kept),
+      );
       const answer = answerFrom(reply, tag);
       if (answer.length > 0) {
         return { value: answer };

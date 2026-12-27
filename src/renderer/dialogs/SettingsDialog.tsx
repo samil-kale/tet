@@ -100,16 +100,6 @@ const GIT_SWITCHES: { label: string; switches: { key: keyof GitSettings; label: 
       { key: "deleteWorktreeOnRemote", label: "Also delete worktree on the remote" },
     ],
   },
-  {
-    label: "Defaults for pull and merge requests",
-    switches: [
-      { key: "autoMergeChangeRequest", label: "Set pull/merge requests to auto-merge" },
-      { key: "squashChangeRequest", label: "Squash pull/merge requests on auto-merge" },
-      { key: "draftChangeRequest", label: "Open pull/merge requests as draft" },
-      { key: "approveChangeRequest", label: "Approve merge requests on creation (GitLab only)" },
-      { key: "deleteSourceBranchChangeRequest", label: "Delete source branch on merge (GitLab only)" },
-    ],
-  },
 ];
 
 /**

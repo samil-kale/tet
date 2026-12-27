@@ -59,11 +59,6 @@ let settings: AppSettings = {
     deleteBranchOnRemote: false,
     deleteTagOnRemote: false,
     deleteWorktreeOnRemote: false,
-    approveChangeRequest: false,
-    autoMergeChangeRequest: false,
-    squashChangeRequest: false,
-    draftChangeRequest: false,
-    deleteSourceBranchChangeRequest: false,
   },
   prompts: {
     texts: {

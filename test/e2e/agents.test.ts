@@ -321,7 +321,9 @@ describe("the agents as installed", { skip: !HOST && "TET_AGENT_TEST=1 only" }, 
       it("answers a background question and leaves no session", askTest, async () => {
         assert.ok(agent.ask, "ask arguments");
         const known = (await listSessions(agent)).map((session) => session.id);
-        const reply = await askAgent(AGENT_REPO, agent.executable(), process.env, agent.ask.args, "Reply with only the word pong.");
+        const { args, kept } = agent.ask;
+        const question = "Reply with only the word pong.";
+        const reply = await askAgent(AGENT_REPO, agent.executable(), process.env, args, question, undefined, kept);
         assert.match(reply, /pong/i);
         const left = (await listSessions(agent)).filter((session) => !known.includes(session.id));
         assert.deepEqual(left, [], "no session left for a tab");

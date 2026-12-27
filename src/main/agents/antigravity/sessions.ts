@@ -76,8 +76,8 @@ interface SummaryRow {
   last_user_input_time: string;
 }
 
-/** Subagents' conversations are left out. */
-function readSummaries(home: string): SummaryRow[] {
+/** The index's rows `where` picks; [] where there is no index yet. */
+function readIndex(home: string, where: string, ...values: string[]): SummaryRow[] {
   const file = path.join(home, SUMMARIES);
   if (!fs.existsSync(file)) {
     return [];
@@ -87,12 +87,17 @@ function readSummaries(home: string): SummaryRow[] {
     return db
       .prepare(
         `SELECT conversation_id, title, preview, workspace_uris, last_modified_time, last_user_input_time
-         FROM conversation_summaries WHERE parent_conversation_id = '' AND non_top_level = 0`,
+         FROM conversation_summaries WHERE ${where}`,
       )
-      .all() as unknown as SummaryRow[];
+      .all(...values) as unknown as SummaryRow[];
   } finally {
     db.close();
   }
+}
+
+/** Subagents' conversations are left out, and those of a run without a terminal (`AgentAsk`). */
+function readSummaries(home: string): SummaryRow[] {
+  return readIndex(home, "parent_conversation_id = '' AND non_top_level = 0");
 }
 
 /** Whether a row's conversation was started in `cwd`. */
@@ -230,7 +235,8 @@ async function renameIn(home: string, sessionId: string, title: string): Promise
  *  unknown id fails like any other failure, so the index says whether it is gone. Run from the
  *  sessions' folder: the repository's or worktree's may be gone, and the id alone names it. */
 async function removeIn(home: string, executable: string, sessionId: string): Promise<void> {
-  const listed = (): boolean => readSummaries(home).some((row) => row.conversation_id === sessionId);
+  // Any row: one a listing leaves out is removed too (`AgentAsk.kept`).
+  const listed = (): boolean => readIndex(home, "conversation_id = ?", sessionId).length > 0;
   if (listed()) {
     try {
       await runAgent("agy", executable, home, agentEnv({}), ["conversations", "clean", "--yes", sessionId], DELETE_TIMEOUT_MS);
