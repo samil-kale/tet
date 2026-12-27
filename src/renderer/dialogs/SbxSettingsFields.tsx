@@ -40,10 +40,10 @@ import {
   withId,
   without,
   type Row,
-} from "../ui/RowSection";
+} from "../ui/dialog/RowSection";
 import { BLANK_MCP, isEmptyMcpRow, MCP_NEEDS_SIGN_IN, needsSignIn, SbxMcpSection, type McpRow } from "./SbxMcp";
 import { Dropdown } from "../ui/Dropdown";
-import { Checkbox, FieldGroup, FieldRow, PathInput } from "../ui/Field";
+import { Checkbox, FieldGroup, FieldRow, PathInput } from "../ui/dialog/Field";
 import { AgentIcon } from "../ui/agent-icons";
 
 const ACCESS_OPTIONS: { value: SbxAccess; label: string }[] = [

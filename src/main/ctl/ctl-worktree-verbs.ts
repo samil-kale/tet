@@ -45,7 +45,7 @@ export function worktreeVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"
       refuseUnsaved(deps, [ref], "nothing was deleted");
       const deleted = await deps.deleteWorktree(ref, args.force === true);
       if (deleted.needsConfirmation === "uncommitted") {
-        throw new ControlError("bad_args", `${branch} has uncommitted changes: pass --force to delete them too`);
+        throw new ControlError("bad_args", `${branch} has uncommitted changes or submodules: pass --force to delete them too`);
       }
       if (!deleted.ok) {
         throw new ControlError("bad_args", deleted.error ?? "could not delete the worktree");
@@ -87,7 +87,8 @@ export function worktreeVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"
         );
       }
       const own = repository(ref);
-      const state = own.getState();
+      // Read now: the caller may have committed just before this.
+      const state = await own.refresh();
       if (state.operation !== undefined) {
         throw new ControlError(
           "bad_args",
@@ -145,7 +146,7 @@ export function worktreeVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"
       if (!deleted.ok) {
         const why =
           deleted.needsConfirmation === "uncommitted"
-            ? `it has uncommitted changes since: look at them, then run "tet-ctl worktrees-delete ${branch}" (--force if they can go)`
+            ? `it has uncommitted changes since, or submodules: look at them, then run "tet-ctl worktrees-delete ${branch}" (--force if they can go)`
             : `${deleted.error ?? "unknown error"}: run "tet-ctl worktrees-delete ${branch}"`;
         throw new ControlError("bad_args", `${branch} is merged into ${base}, but its worktree could not be deleted — ${why}`);
       }

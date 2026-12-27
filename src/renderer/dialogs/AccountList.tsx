@@ -10,11 +10,11 @@ import {
   type AccountDraft,
 } from "../git/ProviderAccount";
 import { ActionLink } from "../ui/ActionLink";
-import { confirmed, filled, refusal } from "../ui/Dialog";
-import { FieldColumn, FieldRow } from "../ui/Field";
+import { confirmed, filled, refusal } from "../ui/dialog/Dialog";
+import { FieldColumn, FieldRow } from "../ui/dialog/Field";
 import { IconButton } from "../ui/IconButton";
 import { CloseIcon } from "../ui/icons";
-import { atLeastOne, patched, RowMark, without, withId, type Row } from "../ui/RowSection";
+import { atLeastOne, patched, RowMark, without, withId, type Row } from "../ui/dialog/RowSection";
 import { useBusy, useReported } from "../ui/use-busy";
 
 /** A row's account: a stored one, or a new one ("New account") until its host answers with the

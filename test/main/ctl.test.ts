@@ -482,7 +482,12 @@ function deps(): ControlDeps {
                 }
                 return merging.merge === "error" ? { ok: false, error: "fatal: refusing to merge unrelated histories" } : { ok: true };
               },
-              refresh: async () => ({ ...EMPTY_REPOSITORY_STATE, head: `main-of-${refKeyOf(ref)}` }),
+              refresh: async () => ({
+                ...EMPTY_REPOSITORY_STATE,
+                operation: merging.operation,
+                changes: merging.changes,
+                head: `main-of-${refKeyOf(ref)}`,
+              }),
               conflictMarkers: async () => merging.markers,
               listExplorer: async () => ({
                 files: [`${refKeyOf(ref)}.txt`],

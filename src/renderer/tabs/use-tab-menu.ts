@@ -10,7 +10,7 @@ import { linkedSessionsOf } from "../editor/tracked/use-linked-sessions";
 import type { ResolvedRef } from "../resolved-ref";
 import { agentEntry } from "../ui/agent-icons";
 import { SEPARATOR, useContextMenu, type ContextMenuAction, type ContextMenuEntry } from "../ui/ContextMenu";
-import { askName, confirmed, refusal } from "../ui/Dialog";
+import { askName, confirmed, refusal } from "../ui/dialog/Dialog";
 import { notify } from "../ui/Notices";
 import { agentInfo } from "../ui/use-agents";
 import { useLatest } from "../ui/use-latest";

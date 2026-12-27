@@ -31,6 +31,7 @@ import {
 } from "./editor-views";
 import { setTrackedField } from "./tracked/tracked-views";
 import { editTrackedField } from "./tracked/tracked-views";
+import { describeTracked } from "./tracked/tracked-views";
 import { renameTracked } from "./tracked/tracked-views";
 import { updateTracked } from "./tracked/tracked-views";
 import { uploadIssueFile } from "./tracked/tracked-views";
@@ -198,19 +199,20 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
       comment: (body, internal) => commentOnTracked(tabId, body, internal),
       editComment: (id, body) => editTrackedComment(tabId, id, body),
       deleteComment: (id) => deleteTrackedComment(tabId, id),
-      deleteIssue: () => deleteIssue(tabId),
+      deleteIssue: () => deleteIssue(tabId, tracked),
       update: (change) => updateTracked(tabId, change),
-      rename: (title) => renameTracked(tabId, title),
+      describe: (description) => describeTracked(tabId, description),
+      rename: (title) => renameTracked(tabId, tracked, title),
       fieldOptions: (fieldId) => trackedFieldOptions(tabId, fieldId),
       setField: (fieldId, value) => setTrackedField(tabId, fieldId, value),
       editField: (fieldId, value) => editTrackedField(tabId, fieldId, value),
       upload: (file) => uploadIssueFile(tabId, file),
       sendToAgent: (agentId) => sendTabTrackedToAgent(tabId, agentId),
       approve: () => approveChangeRequest(tabId),
-      merge: (whenChecksPass) => mergeChangeRequest(tabId, whenChecksPass),
+      merge: (whenChecksPass) => mergeChangeRequest(tabId, tracked, whenChecksPass),
       openIssue: (number) => openLinkedIssue(tabId, number),
     }),
-    [tabId],
+    [tabId, tracked],
   );
 
   // As an issue's bar opens its own (`TrackedBar`).
@@ -219,7 +221,7 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
   if (contact !== undefined) {
     return (
       <div className={`editor-tab${active ? "" : " hidden"}`}>
-        <ContactView at={at} tabId={tabId} contactId={contact} onScreen={visible && active} />
+        <ContactView key={contact} at={at} tabId={tabId} contactId={contact} onScreen={visible && active} />
       </div>
     );
   }

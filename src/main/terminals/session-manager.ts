@@ -569,7 +569,19 @@ export class TabSessionManager {
     if (!tab) {
       return { ok: false, error: "The tab is closed" };
     }
-    const { agent } = this.runtimeFor(tab.agentId);
+    const { agent, reconciler } = this.runtimeFor(tab.agentId);
+    if (awaitsClaim(tab)) {
+      // Its first session, or one it moved on to (`/clear`): that one is handed over.
+      await reconciler?.inFlight;
+      await reconciler?.run();
+      if (this.tabOf(tabId) !== tab) {
+        return { ok: false, error: "The tab is closed" };
+      }
+      const refusal = this.archived.refusal(tab);
+      if (refusal !== undefined) {
+        return { ok: false, error: refusal };
+      }
+    }
     if (!tab.sessionId || !agent.sessions) {
       return { ok: false, error: `This ${agent.displayName} tab has no session yet` };
     }
@@ -842,12 +854,23 @@ export class TabSessionManager {
     return this.runs.end(tab);
   }
 
-  start(tabId: string): boolean {
+  start(tabId: string, sandboxOnly = false): boolean {
+    this.holdInSandbox(tabId, sandboxOnly);
     return this.runs.start(tabId);
   }
 
-  restart(tabId: string): boolean {
+  restart(tabId: string, sandboxOnly = false): boolean {
+    this.holdInSandbox(tabId, sandboxOnly);
     return this.runs.restart(tabId);
+  }
+
+  /** A tab a sandbox starts is held there as one it opens: SBX may be disabled in tet.json, a
+   *  sandbox's to write. */
+  private holdInSandbox(tabId: string, sandboxOnly: boolean): void {
+    const tab = this.tabOf(tabId);
+    if (tab && sandboxOnly) {
+      tab.sandboxOnly = true;
+    }
   }
 
   restartTab(tabId: string, running = false): Promise<void> | undefined {

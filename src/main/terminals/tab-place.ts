@@ -15,7 +15,7 @@ import { sbxProblemNotices } from "../../shared/sbx-rules";
 import type { AgentId } from "../../shared/types/agents";
 import type { NoticeSeverity } from "../../shared/types/app";
 import type { SbxSkillsSettings, SbxProjectSettings } from "../../shared/types/sbx";
-import { dropsDir, sandboxDir, sandboxDropsDir, sandboxHandoverDir, sandboxSessionDir } from "../store/project-dirs";
+import { dropsDir, sandboxDir, sandboxDropsDir, newSandboxHandoverDir, sandboxSessionDir } from "../store/project-dirs";
 import type { RuntimeRef } from "../store/runtime-ref";
 import { holdsWorkspace, prepareSbxRun, sandboxName } from "../sbx/sbx";
 import { mountDropped, type HostSessionMount } from "../sbx/sbx-mounts";
@@ -323,7 +323,7 @@ class SandboxStart extends SandboxPlace implements StartingPlace {
     const { start } = this;
     const paths = this.paths(start.theme);
     const preparation = agent.sandbox.prepare(paths);
-    const handoverDir = input.handover && sandboxHandoverDir(this.agentDir, input.handover.from, input.handover.sessionId);
+    const handoverDir = input.handover && newSandboxHandoverDir(this.agentDir, input.handover.from);
     try {
       // Said first: sbx prints nothing until its first step answers. The listing predates the
       // start's warm-up (SbxRunRequest.warm), so it tells what this start does to the sandbox.

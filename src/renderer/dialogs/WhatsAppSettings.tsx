@@ -3,8 +3,8 @@ import type { ActionResult } from "../../shared/types/action";
 import { reaches } from "../../shared/types/contacts";
 import { useContacts } from "../editor/contact/use-contacts";
 import { useWhatsAppStatus } from "../editor/contact/use-channel-status";
-import { confirmed, refusal } from "../ui/Dialog";
-import { DialogError, FieldColumn, FieldGroup, FieldRow } from "../ui/Field";
+import { confirmed, refusal } from "../ui/dialog/Dialog";
+import { DialogError, FieldColumn, FieldGroup, FieldRow } from "../ui/dialog/Field";
 import { QrCode } from "../ui/QrCode";
 import { useBusy, useReported } from "../ui/use-busy";
 

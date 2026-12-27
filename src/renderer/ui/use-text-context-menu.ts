@@ -3,8 +3,9 @@ import { SEPARATOR, useContextMenu } from "./ContextMenu";
 
 type TextInput = HTMLInputElement | HTMLTextAreaElement;
 
+/** The whole value where the field knows no selection, as a date's. */
 function selection(element: TextInput): [start: number, end: number] {
-  return [element.selectionStart ?? element.value.length, element.selectionEnd ?? element.value.length];
+  return [element.selectionStart ?? 0, element.selectionEnd ?? element.value.length];
 }
 
 async function copy(element: TextInput): Promise<void> {
@@ -17,6 +18,15 @@ async function copy(element: TextInput): Promise<void> {
 /** Replaces the selection with `text` through the field's own controlled value; the cursor follows
  *  once that re-render settles. */
 function replaceSelection(element: TextInput, onChange: (value: string) => void, text: string): void {
+  if (element.selectionStart === null) {
+    // Such a field takes a value of its own format alone, and is left as it is by any other.
+    const probe = element.cloneNode() as TextInput;
+    probe.value = text.trim();
+    if (probe.value !== "" || text === "") {
+      onChange(probe.value);
+    }
+    return;
+  }
   const [start, end] = selection(element);
   onChange(element.value.slice(0, start) + text + element.value.slice(end));
   const cursor = start + text.length;

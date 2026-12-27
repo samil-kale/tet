@@ -656,14 +656,15 @@ export class Repository {
     return this.runAction(() => git.stashPush(this.at.path, message));
   }
 
-  /** These paths plus each rename's old one: a commit given only the new path takes half a rename. */
+  /** These paths plus each rename's old one: a commit given only the new path takes half a rename. But
+   *  not where a new file lies at the old path, a change of its own. */
   pathspec(paths: string[]): string[] {
     const changes = this.changesByPath();
     const expanded = [...paths];
     const listed = new Set(paths);
     for (const filePath of paths) {
       const origPath = changes.get(filePath)?.origPath;
-      if (origPath && !listed.has(origPath)) {
+      if (origPath && !listed.has(origPath) && !changes.has(origPath)) {
         expanded.push(origPath);
         listed.add(origPath);
       }
@@ -695,7 +696,7 @@ export class Repository {
     // `git restore` takes the index lock, and failing on it during a fetch or checkout would leave
     // the files already trashed.
     return this.runAction(async () => {
-      const targets: DiscardTargets = { restore: [], drop: [] };
+      const targets: DiscardTargets = { restore: [], unstage: [], drop: [] };
       const byPath = this.changesByPath();
       const changes = paths.flatMap((filePath) => byPath.get(filePath) ?? []);
       const unsure = changes.filter((change) => change.status === "untracked" || change.status === "conflicted");
@@ -713,10 +714,13 @@ export class Repository {
         const notInHead = ["untracked", "added", "renamed", "conflicted"].includes(change.status) && !inHead.has(filePath);
         // Staged, then deleted on disk, still reads "added": nothing to trash. A tracked directory is
         // a submodule, which git restores and the trash must not take; an untracked one (a
-        // repository inside this one) goes whole.
+        // repository inside this one) goes whole, and so does what now lies at a deleted file's path,
+        // which the restore would write over.
         const absolute = path.join(this.at.path, filePath);
-        const stat = change.status === "deleted" ? undefined : await fs.promises.lstat(absolute).catch(() => undefined);
-        if (stat && (change.status === "untracked" || !stat.isDirectory())) {
+        const onDisk = (file: string): Promise<fs.Stats | undefined> => fs.promises.lstat(file).catch(() => undefined);
+        const stat = await onDisk(absolute);
+        const replaced = change.status === "deleted" && stat?.isDirectory() && !(await onDisk(path.join(absolute, ".git")));
+        if (stat && (change.status === "untracked" || replaced || !stat.isDirectory())) {
           try {
             await shell.trashItem(absolute);
           } catch (error) {
@@ -732,9 +736,11 @@ export class Repository {
             }
           }
         }
-        // Only a rename's old path is in HEAD; the new one goes like an untracked file.
+        // Only a rename's old path is in HEAD; the new one goes like an untracked file. A file lying at
+        // the old path since is another change, and stays.
         if (change.status === "renamed" && change.origPath) {
-          targets.restore.push(change.origPath);
+          const taken = await onDisk(path.join(this.at.path, change.origPath));
+          (taken ? targets.unstage : targets.restore).push(change.origPath);
         }
         (notInHead ? targets.drop : targets.restore).push(filePath);
       }

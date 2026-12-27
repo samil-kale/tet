@@ -395,7 +395,9 @@ export function moveTab(layout: ProjectLayout, tabId: string, target: PaneId, ta
 /** A tab opened from the Tabs section's plus: shown in `paneId` as `activateTab` shows it, and last
  *  in the order. */
 export function appendTab(layout: ProjectLayout, tabId: string, paneId: PaneId, tabs: LayoutTab[]): ProjectLayout {
-  const shown = activateTab(layout, tabId, paneId, tabs);
+  // The pane may have collapsed while the tab was being created.
+  const target = PRESET_PANES[layout.preset].includes(paneId) ? paneId : layout.focusedPane;
+  const shown = activateTab(layout, tabId, target, tabs);
   return { ...shown, order: sameIds(shown.order, insertBefore(shown.order, tabId, undefined)) };
 }
 

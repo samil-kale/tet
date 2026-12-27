@@ -4,7 +4,7 @@ import type { LinkedSession } from "../../../shared/types/terminals";
 import { AgentIcon, agentMenuEntries, promptAgentEntries } from "../../ui/agent-icons";
 import { barMenuPlace, useAnchoredMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { CopyLinkButton } from "../../ui/CopyLinkButton";
-import { askName, confirmed } from "../../ui/Dialog";
+import { askName, confirmed } from "../../ui/dialog/Dialog";
 import { IconButton } from "../../ui/IconButton";
 import { ChangeRequestIcon, IssuesIcon, RemoteIcon, SendIcon, PencilIcon, TrashIcon } from "../../ui/icons";
 import { useAgents } from "../../ui/use-agents";

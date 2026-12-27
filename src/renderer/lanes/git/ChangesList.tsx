@@ -2,7 +2,8 @@ import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState } from 
 import { ownValue } from "../../../shared/own-value";
 import { syncRemote } from "../../../shared/types/git";
 import type { ChangeStatus, GitCommandResult, RepositoryState } from "../../../shared/types/git";
-import type { ProjectRef } from "../../../shared/types/project";
+import { refKeyOf, type ProjectRef } from "../../../shared/types/project";
+import { onRefClosed } from "../../ref-lifetime";
 import type { ResolvedRef } from "../../resolved-ref";
 import type { OpenEditor } from "../../editor/editor-tab";
 import { runWithFollowUp, type FileAct, type FileAsk } from "../../git/run-action";
@@ -22,9 +23,9 @@ import {
 } from "../../ui/tree";
 import { CHECK_INDENT_STEP, INDENT_BASE, TreeCheckbox, TreeRow, ChevronBox, type CheckState } from "../../ui/tree-row";
 import { SEPARATOR, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
-import { confirmed, confirmedFollowUp, filled, prompt } from "../../ui/Dialog";
+import { confirmed, confirmedFollowUp, filled, prompt } from "../../ui/dialog/Dialog";
 import { askLogin } from "../../git/GitLogin";
-import { Checkbox, SuggestField } from "../../ui/Field";
+import { Checkbox, SuggestField } from "../../ui/dialog/Field";
 import { FilterField } from "../../ui/FilterField";
 import { RowSpacer, LIST_ROW_HEIGHT, useWindowedRows } from "../../ui/use-windowed-rows";
 import { named } from "../../ui/named";
@@ -186,6 +187,24 @@ export async function askCommit(ref: ProjectRef, state: RepositoryState, given: 
   }
 }
 
+interface KeptChecks {
+  checked: ReadonlySet<string>;
+  /** The files whose check is settled: any other is new to the list. */
+  listed: ReadonlySet<string>;
+}
+
+/** The checks by `refKey`, past the list itself: another repository or worktree shown, or another lane,
+ *  unmounts it. */
+const keptChecks = new Map<string, KeptChecks>();
+
+const keptOf = (refKey: string): KeptChecks => keptChecks.get(refKey) ?? { checked: new Set(), listed: new Set() };
+
+const keep = (refKey: string, part: Partial<KeptChecks>): void => {
+  keptChecks.set(refKey, { ...keptOf(refKey), ...part });
+};
+
+onRefClosed((ref) => keptChecks.delete(refKeyOf(ref)));
+
 /**
  * Local Changes: the changed files under one "Changes" row, grouped by folder or flat, each with a
  * checkbox — IntelliJ's commit view. The checked files are what the header's Commit and Discard
@@ -203,11 +222,16 @@ export const ChangesList = memo(function ChangesList({
   ref,
 }: ChangesListProps) {
   const { changes } = state;
+  const { refKey } = resolved;
   const [filter, setFilter] = useState("");
   /** A file not listed before comes in checked or not by the setting (`GitSettings.checkNewChanges`). */
-  const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
+  const [checked, setChecked] = useState<ReadonlySet<string>>(() => {
+    const kept = keptOf(refKey).checked;
+    return new Set(changes.map((change) => change.path).filter((path) => kept.has(path)));
+  });
+  useEffect(() => keep(refKey, { checked }), [refKey, checked]);
   /** The files listed last, so a later one is told from those already there. */
-  const listed = useRef<ReadonlySet<string>>(new Set());
+  const listed = useRef(keptOf(refKey).listed);
   /** Folders start expanded; only what was collapsed is kept. */
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const menu = useContextMenu<TreeNode>();
@@ -224,12 +248,22 @@ export const ChangesList = memo(function ChangesList({
     });
   }
 
+  // Unmounted before the setting is read, a new file stays new.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   // Read per new file rather than once: a Save in the settings reaches a list already open.
   useEffect(() => {
     const paths = changes.map((change) => change.path);
     const fresh = paths.filter((path) => !listed.current.has(path));
     listed.current = new Set(paths);
     if (fresh.length === 0) {
+      keep(refKey, { listed: listed.current });
       return;
     }
     void window.tet.settings.get().then(({ git }) => {
@@ -238,8 +272,11 @@ export const ChangesList = memo(function ChangesList({
       if (git.checkNewChanges && stillListed.length > 0) {
         setChecked((current) => new Set([...current, ...stillListed]));
       }
+      if (mounted.current) {
+        keep(refKey, { listed: listed.current });
+      }
     });
-  }, [changes]);
+  }, [refKey, changes]);
 
   const query = filter.trim().toLowerCase();
   const filtering = query.length > 0;
@@ -267,7 +304,7 @@ export const ChangesList = memo(function ChangesList({
   const windowing = useWindowedRows(scroller, changes.length > 0 ? rows.length : 0, "--list-row-height", LIST_ROW_HEIGHT);
   /** What each row's checkbox stands for, read once per tree rather than per row and render. */
   const filesOf = useMemo(() => filesByNode([root]), [root]);
-  const shownFiles = filesOf.get(ROOT_ID)!;
+  const shownFiles = filesOf.get(root)!;
 
   const shownChecked = useMemo(() => shownFiles.filter((path) => checked.has(path)), [shownFiles, checked]);
   useEffect(() => onChecked(shownChecked), [shownChecked, onChecked]);
@@ -282,13 +319,13 @@ export const ChangesList = memo(function ChangesList({
   }));
 
   const checkState = (node: TreeNode): CheckState => {
-    const files = filesOf.get(node.id)!;
+    const files = filesOf.get(node)!;
     const count = files.filter((path) => checked.has(path)).length;
     return count === 0 ? false : count === files.length ? true : "mixed";
   };
   /** A file flips; a folder all checked is unchecked, any other is checked whole (IntelliJ). */
   const toggleChecked = (node: TreeNode): void => {
-    const files = filesOf.get(node.id)!;
+    const files = filesOf.get(node)!;
     setChecked((current) => {
       const next = new Set(current);
       const all = files.every((path) => current.has(path));
@@ -341,7 +378,7 @@ export const ChangesList = memo(function ChangesList({
             const box = <TreeCheckbox checked={checkState(node)} onToggle={() => toggleChecked(node)} />;
             return (
               <TreeRow
-                key={node.id}
+                key={node.children ? `${node.id}/` : node.id}
                 indent={INDENT_BASE + depth * CHECK_INDENT_STEP}
                 title={change ? (change.origPath ? `${change.origPath} → ${change.path}` : change.path) : node.path || undefined}
                 // Not the top row, which is no folder, nor a deleted file, whose path is gone.

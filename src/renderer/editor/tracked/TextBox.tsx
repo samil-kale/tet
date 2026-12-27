@@ -131,6 +131,7 @@ export function TextBox({
   disabled,
   writing: { rendering, upload, accept },
   height,
+  onUploading,
 }: {
   label: string;
   value: string;
@@ -139,6 +140,8 @@ export function TextBox({
   writing: TextWriting;
   /** The box's and its preview's least height, in px; absent takes `--text-box-height`. */
   height?: number;
+  /** Told while a file is on its way up: its Markdown follows, so the text is not sent before. */
+  onUploading?: (uploading: boolean) => void;
 }) {
   const textMenu = useTextContextMenu(onChange);
   const [uploading, setUploading] = useState(false);
@@ -168,6 +171,7 @@ export function TextBox({
   };
   const attach = async (files: File[]): Promise<void> => {
     setUploading(true);
+    onUploading?.(true);
     let next = value;
     for (const file of files) {
       const markdown = await upload?.(file);
@@ -177,6 +181,7 @@ export function TextBox({
     }
     onChange(next);
     setUploading(false);
+    onUploading?.(false);
   };
   const busy = disabled || uploading;
   const intake = fileIntake(upload && !busy ? (files) => void attach(files) : undefined);

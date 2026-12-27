@@ -80,8 +80,17 @@ describe("a tree of repository paths", () => {
     ]);
   });
 
+  it("tells a deleted file from a new folder at its path", () => {
+    const tree = buildTree(["config", "config/x"]);
+    const files = filesByNode(tree);
+    assert.deepEqual(
+      tree.map((node) => files.get(node)),
+      [["config"], ["config/x"]],
+    );
+  });
+
   it("lists the files under every node, and every folder", () => {
-    const files = filesByNode(buildTree(paths));
+    const files = new Map([...filesByNode(buildTree(paths))].map(([node, under]) => [node.path, under]));
     assert.deepEqual(files.get("src")!.sort(), ["src/main/git/git.ts", "src/main/git/repository.ts", "src/renderer/App.tsx"]);
     assert.deepEqual(files.get("src/main/git/git.ts"), ["src/main/git/git.ts"]);
     assert.deepEqual(foldersIn(buildTree(paths)).sort(), ["src", "src/main", "src/main/git", "src/renderer"]);

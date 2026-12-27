@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Channel, MailStatus, WhatsAppStatus } from "../../shared/types/contacts";
 import { useMailStatus, useWhatsAppStatus } from "../editor/contact/use-channel-status";
 import { ChannelIcon } from "../ui/icons";
-import { RowMark } from "../ui/RowSection";
+import { RowMark } from "../ui/dialog/RowSection";
 import { MailSettings } from "./MailSettings";
 import { WhatsAppSettings } from "./WhatsAppSettings";
 

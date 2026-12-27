@@ -1,7 +1,7 @@
 import type { ActionResult } from "../../shared/types/action";
 import type { AddAccountResult, ProviderId } from "../../shared/types/providers";
-import { filled } from "../ui/Dialog";
-import { FieldGroup, TextField } from "../ui/Field";
+import { filled } from "../ui/dialog/Dialog";
+import { FieldGroup, TextField } from "../ui/dialog/Field";
 import { RadioGroup } from "../ui/RadioGroup";
 
 export const PROVIDER_LABEL: Record<ProviderId, string> = { github: "GitHub", gitlab: "GitLab" };

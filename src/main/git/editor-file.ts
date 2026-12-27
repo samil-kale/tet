@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import * as fs from "node:fs";
 import { errorMessage } from "../../shared/errors";
 import { MISSING_MTIME_MS } from "../../shared/types/files";
@@ -16,8 +17,8 @@ import { odfText } from "./odf-text";
 export const MISSING_BLOB: HeadBlob = { content: "", binary: false, missing: true };
 
 /** A file for the editor tab: the working tree's text, plus HEAD's (the diff's original side) only
- *  where git reports a change. A deleted, binary or too-large file is read-only (`isReadOnly` in
- *  editor-views.ts). */
+ *  where git reports a change. A deleted, binary or too-large file is read-only, and so is one in
+ *  another encoding than UTF-8 (`isReadOnly` in editor-views.ts). */
 export async function readFile(root: string, filePath: string, change: FileChange | undefined): Promise<FileContent> {
   const base = { path: filePath, content: "", mtimeMs: 0, binary: false, tooLarge: false };
   const absolute = resolveInside(root, filePath);
@@ -56,6 +57,7 @@ export async function readFile(root: string, filePath: string, change: FileChang
       binary,
       image,
       extracted: extracted !== undefined || undefined,
+      otherEncoding: (extracted === undefined && !binary && !isUtf8(buffer)) || undefined,
       content: extracted ?? (binary ? "" : buffer.toString("utf8")),
       // A non-image binary has nothing to compare.
       head: binary && !image ? undefined : await headBlob(root, filePath, change),

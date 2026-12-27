@@ -15,7 +15,7 @@ import {
   type TrackedRow,
 } from "../../../shared/types/providers";
 import { toBase64 } from "../../ui/base64";
-import { refusal } from "../../ui/Dialog";
+import { refusal } from "../../ui/dialog/Dialog";
 import { notify, notifying } from "../../ui/Notices";
 import { isMarkdown } from "../diff-highlight";
 import { issueGone, openFile, revealTracked, sendTrackedToAgent, trackedChanged } from "../editor-tab";
@@ -108,6 +108,15 @@ export function trackedTab(tabId: string): { view: EditorView; tracked: TrackedR
   return view && tracked ? { view, tracked } : undefined;
 }
 
+const MOVED_ON = "The tab shows something else now, so nothing was changed";
+
+/** Whether the tab still shows what a question was asked about: while it was open, a preview tab may
+ *  have been given another issue. */
+function stillShows(tabId: string, asked: TrackedRef | undefined): boolean {
+  const shown = trackedTab(tabId)?.tracked;
+  return shown !== undefined && shown.kind === asked?.kind && shown.number === asked.number;
+}
+
 /** Reads the issue's tab afresh from the tracker, what it shows standing until the answer lands. It
  *  reads once the changes on their way are through, and again if one overtakes the answer, or it
  *  would take back what the tab already shows. Never awaited from within `trackedWrites`, which it
@@ -134,9 +143,12 @@ export async function reloadTracked(tabId: string): Promise<void> {
     return reloadTracked(tabId);
   }
   const file = view.snapshot.file;
+  const standing = view.trackedRefused ? view.trackedBefore : undefined;
+  view.trackedBefore = undefined;
+  view.trackedRefused = undefined;
   publish(view, {
     loading: false,
-    trackedDetail: detail ?? view.snapshot.trackedDetail,
+    trackedDetail: detail ?? standing ?? view.snapshot.trackedDetail,
     // Clears what an earlier read failed with, so that the tab shows the issue again.
     file: file && detail ? { ...file, content: markdown ?? file.content, error: undefined } : file,
   });
@@ -236,7 +248,11 @@ export async function approveChangeRequest(tabId: string): Promise<void> {
 
 /** Merged by the repository's own method, or set to be once its checks passed (`writeTracked`); its
  *  section reads it again. */
-export async function mergeChangeRequest(tabId: string, whenChecksPass: boolean): Promise<void> {
+export async function mergeChangeRequest(tabId: string, asked: TrackedRef | undefined, whenChecksPass: boolean): Promise<void> {
+  if (!stillShows(tabId, asked)) {
+    notify("warning", MOVED_ON);
+    return;
+  }
   const projectId = trackedTab(tabId)?.view.ref.projectId;
   const merged = await writeTracked(tabId, (project, { number }) => window.tet.changeRequests.merge(project, number, whenChecksPass));
   if (merged && projectId !== undefined) {
@@ -245,9 +261,13 @@ export async function mergeChangeRequest(tabId: string, whenChecksPass: boolean)
 }
 
 /** Deletes the tab's issue on the tracker and closes its tabs, or a notice when refused. */
-export async function deleteIssue(tabId: string): Promise<void> {
+export async function deleteIssue(tabId: string, asked: TrackedRef | undefined): Promise<void> {
   const tab = trackedTab(tabId);
   if (!tab) {
+    return;
+  }
+  if (!stillShows(tabId, asked)) {
+    notify("warning", MOVED_ON);
     return;
   }
   const { projectId } = tab.view.ref;
@@ -304,6 +324,11 @@ export async function changeTracked(
     return undefined;
   }
   const { view, tracked } = tab;
+  if (view.trackedBefore?.url !== detail.url) {
+    // The first since the last read, or one left by what a preview tab showed before.
+    view.trackedBefore = detail;
+    view.trackedRefused = undefined;
+  }
   publish(view, { trackedDetail: show(detail) });
   const edit = (view.trackedEdits ?? 0) + 1;
   view.trackedEdits = edit;
@@ -314,6 +339,8 @@ export async function changeTracked(
     const result = await write(projectId, tracked);
     if (result.ok) {
       trackedChanged(tracked.kind, projectId);
+    } else {
+      view.trackedRefused = true;
     }
     if (view.trackedEdits === edit) {
       void reloadTracked(tabId);
@@ -374,8 +401,17 @@ export function updateTracked(tabId: string, change: TrackedChange): void {
 }
 
 /** Answers what the tracker refused (`changeParts`). */
-export function renameTracked(tabId: string, title: string): Promise<string | undefined> {
-  return changeParts(tabId, { title });
+export function renameTracked(tabId: string, asked: TrackedRef | undefined, title: string): Promise<string | undefined> {
+  return stillShows(tabId, asked) ? changeParts(tabId, { title }) : Promise.resolve(MOVED_ON);
+}
+
+/** False, with a notice, when the tracker refuses, so what was typed stays. */
+export async function describeTracked(tabId: string, description: string): Promise<boolean> {
+  const refused = await changeParts(tabId, { description });
+  if (refused !== undefined) {
+    notify("error", refused);
+  }
+  return refused === undefined;
 }
 
 /** Answers what the tracker refused (`changeTracked`). */

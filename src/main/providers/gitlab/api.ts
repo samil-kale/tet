@@ -103,3 +103,9 @@ export function uploadOf(host: string, source: string): { secret: string; file: 
     return undefined;
   }
 }
+
+export async function readMergeRequest<T>(send: GraphqlSend, path: string, number: number, selection: string): Promise<T> {
+  const query = `query($path: ID!, $iid: String!) { project(fullPath: $path) { mergeRequest(iid: $iid) { ${selection} } } }`;
+  const { project } = (await send(query, { path, iid: String(number) })) as { project: { mergeRequest: T | null } | null };
+  return reached(reached(project, path).mergeRequest, `Merge request !${number}`);
+}

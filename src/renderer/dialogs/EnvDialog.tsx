@@ -1,8 +1,8 @@
 import { useState } from "react";
 import type { EnvRequest } from "../../shared/types/environment";
-import { refusal } from "../ui/Dialog";
-import { DialogFrame, useSubmit } from "../ui/DialogFrame";
-import { EditRow, OverridesMachine, RowInput, RowSection, SecretInput } from "../ui/RowSection";
+import { refusal } from "../ui/dialog/Dialog";
+import { DialogFrame, useSubmit } from "../ui/dialog/DialogFrame";
+import { EditRow, OverridesMachine, RowInput, RowSection, SecretInput } from "../ui/dialog/RowSection";
 
 interface EnvDialogProps {
   request: EnvRequest;

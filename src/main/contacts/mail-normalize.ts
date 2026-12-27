@@ -85,6 +85,9 @@ export interface MailParts {
   attachments: MailAttachment[];
 }
 
+const hasHtml = (node: MessageStructureObject): boolean =>
+  node.type.toLowerCase() === "text/html" || (node.childNodes?.some(hasHtml) ?? false);
+
 /**
  * The part read as a mail's text — its first plain text, else its first HTML — and its attachments:
  * every part sent as one, and every other named part, but an image its HTML shows by its Content-ID.
@@ -94,6 +97,7 @@ export function partsOf(structure: MessageStructureObject | undefined): MailPart
   let plain: string | undefined;
   let html: string | undefined;
   const attachments: MailAttachment[] = [];
+  const shown = structure !== undefined && hasHtml(structure);
   const walk = (node: MessageStructureObject): void => {
     const type = node.type.toLowerCase();
     if (node.childNodes && type.startsWith("multipart/")) {
@@ -102,7 +106,9 @@ export function partsOf(structure: MessageStructureObject | undefined): MailPart
     }
     const part = node.part ?? "1";
     const fileName = node.dispositionParameters?.filename ?? node.parameters?.name;
-    const attached = node.disposition?.toLowerCase() === "attachment" || (fileName !== undefined && node.id === undefined);
+    const attached =
+      node.disposition?.toLowerCase() === "attachment" ||
+      (fileName !== undefined && !(shown && node.id !== undefined && type.startsWith("image/")));
     if (attached || type === "message/rfc822") {
       const name = fileName ?? (type === "message/rfc822" ? "message.eml" : undefined);
       attachments.push({ part, ...(name && { fileName: name }), mimetype: type, ...(node.size !== undefined && { size: node.size }) });

@@ -18,6 +18,7 @@ export interface TrackedActions {
   deleteComment: (id: string) => Promise<void>;
   deleteIssue: () => Promise<void>;
   update: (change: TrackedChange) => void;
+  describe: (description: string) => Promise<boolean>;
   /** Answers what the tracker refused, for the dialog that asked (`askName`). */
   rename: (title: string) => Promise<string | undefined>;
   /** What a pick field can be set to; undefined, with a notice, when the tracker cannot say. */

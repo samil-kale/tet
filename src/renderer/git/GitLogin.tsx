@@ -1,8 +1,8 @@
 import type { Ref } from "react";
 import { urlUsername } from "../../shared/git-url";
 import type { GitLogin } from "../../shared/types/git";
-import { filled, followUpHeldBack, prompt } from "../ui/Dialog";
-import { TextField } from "../ui/Field";
+import { filled, followUpHeldBack, prompt } from "../ui/dialog/Dialog";
+import { TextField } from "../ui/dialog/Field";
 import { notify } from "../ui/Notices";
 
 /** A login as the question starts, with the url's username. */

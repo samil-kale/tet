@@ -147,11 +147,15 @@ const windowsLiteral = (value: string): string => `'${value.replace(/['‘-‛]/
 const windowsQuote = (path: string): string => (/^[\w./\\:-]+$/.test(path) ? path : windowsLiteral(path));
 
 /** PowerShell commands reading and removing `setup`, then calling the program with `&`, as a quoted
- *  first word is a string. The setup's text is run: the execution policy may refuse a script file. */
+ *  first word is a string. The setup's text is run: the execution policy may refuse a script file. Its
+ *  encoding is named, as Windows PowerShell takes a file for the ANSI code page. */
 const windowsCommands = (setup: string | undefined, executable: string, args: string[]): string[] => [
   ...(setup === undefined
     ? []
-    : [`Invoke-Expression (Get-Content -Raw -LiteralPath ${windowsLiteral(setup)})`, `Remove-Item -LiteralPath ${windowsLiteral(setup)}`]),
+    : [
+        `Invoke-Expression (Get-Content -Raw -Encoding UTF8 -LiteralPath ${windowsLiteral(setup)})`,
+        `Remove-Item -LiteralPath ${windowsLiteral(setup)}`,
+      ]),
   `& ${[executable, ...args].map(windowsQuote).join(" ")}`,
 ];
 

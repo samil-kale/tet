@@ -131,7 +131,8 @@ async function shownText(ref: ProjectRef, tabId: string): Promise<string> {
 }
 
 /** The screen and the last lines of a shell's scrollback with their colors, for a restart to
- *  bring back (`restoreHistory`); for a tab never drawn, what waits to be. */
+ *  bring back (`restoreHistory`), without a full-screen program's screen and the modes set, which the
+ *  new shell never asked for; for a tab never drawn, what waits to be. */
 export function shellHistory(ref: ProjectRef, tabId: string): string | undefined {
   const key = viewKey(ref, tabId);
   const view = views.get(key);
@@ -143,7 +144,7 @@ export function shellHistory(ref: ProjectRef, tabId: string): string | undefined
   const serializer = new SerializeAddon();
   view.term.loadAddon(serializer);
   try {
-    return serializer.serialize({ scrollback: RESTORED_SCROLLBACK });
+    return serializer.serialize({ scrollback: RESTORED_SCROLLBACK, excludeAltBuffer: true, excludeModes: true });
   } finally {
     serializer.dispose();
   }
@@ -427,8 +428,7 @@ function createView(ref: ProjectRef, tabId: string, size?: { cols: number; rows:
   const restored = restoredOutput.get(key);
   if (restored !== undefined) {
     restoredOutput.delete(key);
-    // The serialized history carries the modes the old process left on; the new shell never asked for them.
-    term.write(`${restored}\x1b[0m${MOUSE_MODES_OFF}\r\n[TET] History restored\r\n`);
+    term.write(`${restored}\x1b[0m\r\n[TET] History restored\r\n`);
   }
   const buffered = earlyOutput.get(key);
   if (buffered) {

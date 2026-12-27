@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefCallback, type SetStateAction } from "react";
-import type { ActionResult } from "../../shared/types/action";
-import type { GitActionResult } from "../../shared/types/git";
+import type { ActionResult } from "../../../shared/types/action";
+import type { GitActionResult } from "../../../shared/types/git";
 import { DialogFrame, useSubmit } from "./DialogFrame";
 import { Checkbox, TextField } from "./Field";
-import { notify } from "./Notices";
-import { createStore, useStore } from "./store";
+import { notify } from "../Notices";
+import { createStore, useStore } from "../store";
 
 export interface ConfirmOptions {
   title: string;

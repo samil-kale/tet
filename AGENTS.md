@@ -68,8 +68,8 @@ project's tabs.
   `webContents.send` call with a string.
 - `src/renderer/` is layered the same way (`RENDERER_LAYERS`), bottom first:
   0. Flat helpers of no view, and `themes/` (the stylesheets and the colors built from them).
-  1. `ui/`: views and hooks of no feature; in `annotate/` what a terminal's and an editor's
-     annotations share.
+  1. `ui/`: views and hooks of no feature; in `dialog/` the questions, the card dialogs' frame and
+     their fields, in `annotate/` what a terminal's and an editor's annotations share.
   2. `editor/`: the editor tab (monaco + shiki); in `tracked/` an issue's or change request's tab,
      in `contact/` a contact's, each with what its lane shares of it.
   3. `tabs/`: the Tabs section and the tab area — panes, split view, terminals, editor tabs beside
@@ -286,7 +286,7 @@ per-line decision is for an agent.
   irreversible: removing a project asks only when it takes worktrees along. Card dialogs are drawn in
   `DialogFrame`. The exception: an agent's `env-request`, answered in `EnvDialog`.
 - **A dialog on screen says what concerns it; prefer this to a notice**, where the answer was typed
-  (the places: `DialogError`, `ui/Field.tsx`). So **a question runs its own answer** (`useSubmit`,
+  (the places: `DialogError`, `ui/dialog/Field.tsx`). So **a question runs its own answer** (`useSubmit`,
   `PromptOptions.submit`): the dialog stays up while the action runs, which hands its failure back
   (`ActionResult`). A `confirm` has no field, so it notifies. Where a new failure message goes is the
   user's call: propose those places and ask before building it.

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import type { MailAccount, MailStatus } from "../../shared/types/contacts";
 import { isNewSenderDays, NEW_SENDER_DAYS } from "../../shared/types/settings";
-import { confirmed, refusal } from "../ui/Dialog";
-import { DialogError, FieldColumn, FieldGroup, FieldRow, TextField } from "../ui/Field";
+import { confirmed, refusal } from "../ui/dialog/Dialog";
+import { DialogError, FieldColumn, FieldGroup, FieldRow, TextField } from "../ui/dialog/Field";
 import { useBusy, useReported } from "../ui/use-busy";
 
 /** The port of IMAP over TLS, the default offered. */

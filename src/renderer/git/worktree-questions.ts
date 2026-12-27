@@ -3,7 +3,7 @@ import type { ProjectRef } from "../../shared/types/project";
 import { canDiscardRefEdits } from "../editor/editor-views";
 import { runWithFollowUp, type GitRun } from "./run-action";
 import type { ContextMenuEntry } from "../ui/ContextMenu";
-import { askName, confirm, confirmedFollowUp } from "../ui/Dialog";
+import { askName, confirm, confirmedFollowUp } from "../ui/dialog/Dialog";
 import { named } from "../ui/named";
 
 /**
@@ -81,11 +81,11 @@ export async function askDeleteWorktree(worktree: ProjectRef, branch: string, up
       confirmedFollowUp(
         {
           title: "Delete Worktree",
-          message: named`${branch} has uncommitted changes. Delete them too?`,
-          detail: "Its changed and untracked files are lost.",
+          message: named`${branch} has uncommitted changes or submodules. Delete them too?`,
+          detail: "Its changed and untracked files are lost, and commits that exist only in its submodules.",
           confirmLabel: "Delete Worktree",
         },
-        `${branch} has uncommitted changes`,
+        `${branch} has uncommitted changes or submodules`,
       ),
     () => deleted(true),
   );

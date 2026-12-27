@@ -1,5 +1,5 @@
 import type { Requirement, Requirements } from "../../shared/types/agents";
-import { DialogFrame } from "../ui/DialogFrame";
+import { DialogFrame } from "../ui/dialog/DialogFrame";
 
 /** The command to try in a terminal on the left, what the check found on the right. */
 function RequirementRow({ requirement }: { requirement: Requirement }) {

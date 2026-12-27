@@ -1,5 +1,6 @@
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
+import { randomUUID } from "node:crypto";
 import * as path from "node:path";
 import type { AgentId } from "../../shared/types/agents";
 import { projectRef, type Project, type ProjectRef } from "../../shared/types/project";
@@ -121,9 +122,10 @@ export function sandboxSessionDir(agentDir: string): string {
 }
 
 /** Where a sandboxed tab finds another agent's session it takes over, copied into the mounted
- *  folder: that agent's own store is out of the sandbox's sight. */
-export function sandboxHandoverDir(agentDir: string, from: string, sessionId: string): string {
-  return path.join(agentDir, "handovers", `${from}-${sessionId}`);
+ *  folder: that agent's own store is out of the sandbox's sight. A new one per start, as it is deleted
+ *  with its tab, and never named by the session's id, which a sandbox may have written. */
+export function newSandboxHandoverDir(agentDir: string, from: string): string {
+  return path.join(agentDir, "handovers", `${from}-${randomUUID()}`);
 }
 
 /** For a sandboxed tab, in the mounted folder; a host tab's goes to dropsDir. */

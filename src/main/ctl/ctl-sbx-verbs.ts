@@ -25,6 +25,7 @@ import {
   type HandlersOf,
   type RefFrom,
 } from "./ctl-verb";
+import { inTurn } from "../util/async";
 import { PLATFORM } from "../util/host-platform";
 
 /**
@@ -48,6 +49,9 @@ export function sbxVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"sbx-"
     }
     return reading;
   };
+
+  /** Each project's edits one after another: each writes the whole settings it read. */
+  const edits = new Map<string, Promise<unknown>>();
 
   /**
    * One SBX Settings field changed, then saved as the dialog's Save does: a row that cannot be applied
@@ -74,31 +78,33 @@ export function sbxVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"sbx-"
         `a worktree takes its SBX Settings from its project ${found.name}: change them there (--project ${found.id})`,
       );
     }
-    const reading = await readySbx(found);
-    const settings = await deps.sbx.settings(found);
-    const stored = await deps.sbx.stored(found.id);
-    if (!settings.enabled && !switching) {
-      throw new ControlError("bad_args", `SBX is disabled for ${found.name}: sbx-set-enabled on first`);
-    }
-    // Spread last: an `accountHost` given as undefined stops passing one on.
-    const next = { settings, environmentValues: {}, ...stored, ...edit({ settings, skills: stored.skills }) };
-    const saved = await deps.sbx.save(
-      found,
-      next.settings,
-      {
-        environment: { ...keptValues(next.settings.environment), values: next.environmentValues },
-        skills: next.skills,
-        accountHost: next.accountHost,
-      },
-      reading,
-    );
-    if (!saved.ok) {
-      throw new ControlError("internal", saved.error);
-    }
-    const { problems } = saved;
-    const applied = withoutProblems(next.settings, next.skills, problems);
-    const restartRequired = sbxNeedsRestart(settings, stored, applied.settings, { ...next, skills: applied.skills });
-    return { result: { saved: true, restartRequired, ...(Object.keys(problems).length > 0 ? { notApplied: problems } : {}) } };
+    return inTurn(edits, found.id, async () => {
+      const reading = await readySbx(found);
+      const settings = await deps.sbx.settings(found);
+      const stored = await deps.sbx.stored(found.id);
+      if (!settings.enabled && !switching) {
+        throw new ControlError("bad_args", `SBX is disabled for ${found.name}: sbx-set-enabled on first`);
+      }
+      // Spread last: an `accountHost` given as undefined stops passing one on.
+      const next = { settings, environmentValues: {}, ...stored, ...edit({ settings, skills: stored.skills }) };
+      const saved = await deps.sbx.save(
+        found,
+        next.settings,
+        {
+          environment: { ...keptValues(next.settings.environment), values: next.environmentValues },
+          skills: next.skills,
+          accountHost: next.accountHost,
+        },
+        reading,
+      );
+      if (!saved.ok) {
+        throw new ControlError("internal", saved.error);
+      }
+      const { problems } = saved;
+      const applied = withoutProblems(next.settings, next.skills, problems);
+      const restartRequired = sbxNeedsRestart(settings, stored, applied.settings, { ...next, skills: applied.skills });
+      return { result: { saved: true, restartRequired, ...(Object.keys(problems).length > 0 ? { notApplied: problems } : {}) } };
+    });
   };
 
   /** Refuses the first variable that cannot be saved beside those before it (sbxVariableRefusal),

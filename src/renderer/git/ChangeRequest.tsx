@@ -18,10 +18,10 @@ import {
   type ChangeRequestTargetResult,
   type TrackedOption,
 } from "../../shared/types/providers";
-import { filled, prompt, type PromptFields } from "../ui/Dialog";
+import { filled, prompt, type PromptFields } from "../ui/dialog/Dialog";
 import { Dropdown } from "../ui/Dropdown";
 import { fetchHeld } from "../ui/fetch-held";
-import { Checkbox, Field, SuggestField, TextField } from "../ui/Field";
+import { Checkbox, Field, SuggestField, TextField } from "../ui/dialog/Field";
 import { ChevronIcon } from "../ui/icons";
 import { notify } from "../ui/Notices";
 import { PickMenu } from "../ui/PickMenu";

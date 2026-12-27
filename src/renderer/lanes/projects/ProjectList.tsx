@@ -9,7 +9,7 @@ import { askDeleteWorktree, askNewWorktree, askRenameWorktree, MADE_ELSEWHERE, w
 import { PLATFORM } from "../../platform";
 import { labelColorVariable } from "../../themes/theme-colors";
 import { SEPARATOR, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
-import { confirmed, filled, prompt, singleField } from "../../ui/Dialog";
+import { confirmed, filled, prompt, singleField } from "../../ui/dialog/Dialog";
 import { reorder, useDragReorder } from "../../ui/drag-reorder";
 import { FilterField } from "../../ui/FilterField";
 import { named } from "../../ui/named";

@@ -3,7 +3,7 @@ import type { EnvProfile, EnvProfileChange } from "../../../shared/types/environ
 import type { Project } from "../../../shared/types/project";
 import { turnMarked, type TabDescriptor } from "../../../shared/types/terminals";
 import type { ResolvedRef } from "../../resolved-ref";
-import { confirm, refusal, type ConfirmOptions } from "../../ui/Dialog";
+import { confirm, refusal, type ConfirmOptions } from "../../ui/dialog/Dialog";
 import { notify } from "../../ui/Notices";
 import { agentName, useAgents } from "../../ui/use-agents";
 import { useLatest } from "../../ui/use-latest";

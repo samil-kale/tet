@@ -5,7 +5,7 @@ import { reorder } from "../ui/drag-reorder";
 import { Dropdown } from "../ui/Dropdown";
 import { IconButton } from "../ui/IconButton";
 import { PowerIcon, PowerOffIcon } from "../ui/icons";
-import { EditRow, RowMark, RowSection, type RowReorder } from "../ui/RowSection";
+import { EditRow, RowMark, RowSection, type RowReorder } from "../ui/dialog/RowSection";
 import { agentName, useAgents } from "../ui/use-agents";
 import { useAskModels } from "./use-ask-models";
 
@@ -40,7 +40,7 @@ function SuggesterRow({ entry, name, drag, onChange, hold }: SuggesterRowProps) 
 
 interface SuggesterListProps {
   value: SuggesterEntry[];
-  /** The whole list, in the order shown. */
+  /** The whole list, in the order shown, the entries not shown last. */
   onChange: (entries: SuggesterEntry[]) => void;
   /** The models' listing underway, on the dialog's bar (as `PromptFields.hold`): it asks the agent,
    *  changes nothing and its late answer is dropped, so it holds no Cancel. */
@@ -68,14 +68,17 @@ export function SuggesterList({ value, onChange, hold }: SuggesterListProps) {
   }, []);
 
   const entries = suggestersFor(value, askable ?? []);
-  const change = (changed: SuggesterEntry): void => onChange(entries.map((entry) => (entry.agentId === changed.agentId ? changed : entry)));
+  /** Those of agents not installed now are kept behind, for when they are again. */
+  const put = (shown: SuggesterEntry[]): void =>
+    onChange([...shown, ...value.filter((saved) => !shown.some((entry) => entry.agentId === saved.agentId))]);
+  const change = (changed: SuggesterEntry): void => put(entries.map((entry) => (entry.agentId === changed.agentId ? changed : entry)));
 
   return (
     <RowSection
       label="Suggested by, in order"
       hint="Asked in this order until one answers, for the commit message and pull/merge request suggestions."
       rows={entries.map((entry) => ({ id: entry.agentId, entry }))}
-      reorder={{ dragType: DRAG_TYPE, onMove: (from, to) => onChange(reorder(entries, from, to)) }}
+      reorder={{ dragType: DRAG_TYPE, onMove: (from, to) => put(reorder(entries, from, to)) }}
       renderRow={({ id, entry }, drag) => (
         <SuggesterRow key={id} entry={entry} name={agentName(agents, id)} drag={drag} onChange={change} hold={hold} />
       )}

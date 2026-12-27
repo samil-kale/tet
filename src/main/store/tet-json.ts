@@ -119,7 +119,8 @@ async function stampOf(filePath: string): Promise<{ key: string; mtimeMs: number
 async function readUncached(filePath: string): Promise<Reading> {
   let text: string;
   try {
-    text = await fs.readFile(filePath, "utf8");
+    // Without the BOM some editors write, which is no JSON.
+    text = (await fs.readFile(filePath, "utf8")).replace(/^\uFEFF/, "");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       return { text: null, content: null };

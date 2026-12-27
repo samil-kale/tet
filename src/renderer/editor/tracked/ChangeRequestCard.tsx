@@ -7,7 +7,7 @@ import {
   type ChangeRequestReviewer,
   titleCased,
 } from "../../../shared/types/providers";
-import { confirmed } from "../../ui/Dialog";
+import { confirmed } from "../../ui/dialog/Dialog";
 import { CheckIcon, ChevronIcon, CloseIcon } from "../../ui/icons";
 import { named } from "../../ui/named";
 import type { TrackedActions } from "./tracked-actions";

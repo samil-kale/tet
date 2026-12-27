@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, type HTMLAttributes, type ReactNode } from "react";
-import { overridesMachineNote } from "../../shared/types/environment";
-import { ActionLink } from "./ActionLink";
-import { useDragReorder } from "./drag-reorder";
+import { overridesMachineNote } from "../../../shared/types/environment";
+import { ActionLink } from "../ActionLink";
+import { useDragReorder } from "../drag-reorder";
 import { FieldGroup } from "./Field";
-import { IconButton } from "./IconButton";
-import { CircleAlertIcon, CloseIcon, GripIcon } from "./icons";
-import { useTextContextMenu } from "./use-text-context-menu";
+import { IconButton } from "../IconButton";
+import { CircleAlertIcon, CloseIcon, GripIcon } from "../icons";
+import { useTextContextMenu } from "../use-text-context-menu";
 
 /** A row as a dialog's fields hold it: the saved shape plus a local React key, never sent anywhere. */
 export type Row<T> = T & { id: string };
@@ -58,7 +58,7 @@ export interface RowReorder {
 /**
  * A section's row: its fields, the mark saying what is wrong with it, its own `action` (e.g. an
  * MCP server's sign-in), then its remove button — none for a row that is asked for rather than
- * kept (EnvDialog). The mark takes its room from the field before it (ui.css), so nothing else
+ * kept (EnvDialog). The mark takes its room from the field before it (dialog.css), so nothing else
  * in the row moves. A row of a reorderable section (`reorder`) leads with a grip and is dragged
  * whole; one switched off (`off`) is dimmed, but for its buttons, which still switch it on.
  */

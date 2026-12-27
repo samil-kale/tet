@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { SbxAccount, SbxAccountEdit } from "../../shared/types/sbx";
-import { atLeastOne, EditRow, patched, RowInput, RowSection, SecretInput, typedRows, withId, type Row } from "../ui/RowSection";
-import { FieldColumn, FieldGroup, FieldRow } from "../ui/Field";
+import { atLeastOne, EditRow, patched, RowInput, RowSection, SecretInput, typedRows, withId, type Row } from "../ui/dialog/RowSection";
+import { FieldColumn, FieldGroup, FieldRow } from "../ui/dialog/Field";
 import { IconButton } from "../ui/IconButton";
 import { CheckIcon, LogInIcon } from "../ui/icons";
 

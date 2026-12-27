@@ -26,9 +26,13 @@ export function readLinkedGitDir(root: string): { gitDir: string; commonDir?: st
   }
 }
 
-/** The branch a `HEAD` file's text names; undefined while detached. */
+/** What `HEAD` names where the refs are a reftable, which alone holds the branch. */
+export const REFTABLE_HEAD = ".invalid";
+
+/** The branch a `HEAD` file's text names; undefined while detached, and where the refs are a reftable. */
 export function headBranch(head: string): string | undefined {
-  return /^ref: refs\/heads\/(.+?)\s*$/m.exec(head)?.[1];
+  const branch = /^ref: refs\/heads\/(.+?)\s*$/m.exec(head)?.[1];
+  return branch === REFTABLE_HEAD ? undefined : branch;
 }
 
 /** The branch a linked worktree has checked out; undefined while detached or unreadable.

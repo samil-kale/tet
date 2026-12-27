@@ -32,7 +32,7 @@ export interface TabState extends TabDescriptor {
   /** Where its latest start ran it (resolvePlace); until then where its session was listed. None for a
    *  tab not started yet that has no session. */
   place?: TabPlace;
-  /** Opened by `tet-ctl` from a sandbox: runs in the sandbox or not at all (resolvePlace), or the
+  /** Opened or started by `tet-ctl` from a sandbox: runs in the sandbox or not at all (resolvePlace), or the
    *  sandbox could disable SBX in tet.json and open itself a tab on this machine. */
   sandboxOnly?: true;
   /** Who waits for the user: PROGRAM_ASKER, a part of it (ProgramStatus.part) or HOOK_ASKER.

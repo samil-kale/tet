@@ -383,6 +383,7 @@ describe("the issues of a tracker", () => {
         { id: "L1", name: "bug" },
         { id: "L2", name: "ui" },
       ],
+      assignees: [],
     };
     const write = (fieldId: string, value: TrackedFieldValue, ids: string[] = []) =>
       GITLAB_FIELD_HANDLERS[fieldId].write(target, value, ids);

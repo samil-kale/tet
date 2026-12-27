@@ -25,7 +25,8 @@ export const codexAgent: SandboxedAgent = {
   install: { versionArgs: ["--version"], verifiedVersion: "0.180.0" },
   terminal: {
     // The positional prompt of an interactive session, after the `-c` options.
-    initialPromptArgs: (prompt) => [prompt],
+    // Past `--`, or a prompt starting with `-` is an option and one like `review` a subcommand.
+    initialPromptArgs: (prompt) => ["--", prompt],
     // Above what setup and onboarding print before the first real redraw.
     createIsCliReady: () => createByteThresholdCheck(600),
     // One Ctrl+C clears a non-empty composer and quits on an empty one; a second byte would land

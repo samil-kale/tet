@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { SBX_MCP_NEEDS_AUTH, type SbxRegisteredMcp } from "../../shared/types/sbx";
 import { useAnchoredMenu, type ContextMenuEntry } from "../ui/ContextMenu";
-import { FieldRow } from "../ui/Field";
+import { FieldRow } from "../ui/dialog/Field";
 import { IconButton } from "../ui/IconButton";
 import { LogInIcon } from "../ui/icons";
-import { EditRow, patched, RowInput, RowSection, typedRows, withId, type Row } from "../ui/RowSection";
+import { EditRow, patched, RowInput, RowSection, typedRows, withId, type Row } from "../ui/dialog/RowSection";
 
 /** An MCP row: `picked` ones come from the picker, so sbx has them registered, and only show. */
 export type McpRow = Row<{ name: string; url: string; picked?: boolean }>;

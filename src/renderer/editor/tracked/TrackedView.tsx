@@ -56,10 +56,7 @@ export function TrackedView({
               text={detail.description}
               writing={writing}
               onDraft={actions.draft}
-              onEdit={(description) => {
-                actions.update({ description });
-                return Promise.resolve(true);
-              }}
+              onEdit={actions.describe}
             />
             {trackedThread(detail.comments, detail.events, request?.reviewThreads).map((entry, index) => {
               if ("event" in entry) {

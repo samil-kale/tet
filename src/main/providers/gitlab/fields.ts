@@ -7,6 +7,7 @@ import {
   reached,
   textOf,
   valueHandler,
+  withCarried,
   type FieldContext,
   type FieldHandler,
   type GraphqlPage,
@@ -14,7 +15,7 @@ import {
   type NamedId,
   type Write,
 } from "../provider";
-import { allLabels, allPeople, mutate, projectNodes, sender } from "./api";
+import { allLabels, allPeople, mutate, projectNodes, readMergeRequest, sender } from "./api";
 import { isTimeRemoval } from "../../../shared/types/providers";
 import { ownValue } from "../../../shared/own-value";
 import { EXTRA_WIDGETS_QUERY } from "./queries";
@@ -41,6 +42,7 @@ export async function allIterations(send: GraphqlSend, path: string): Promise<Na
 export interface Target {
   id: string;
   labels: NamedId[];
+  assignees: NamedId[];
 }
 
 export type Context = FieldContext<Target>;
@@ -109,8 +111,16 @@ export const FIELD_HANDLERS: Record<string, FieldHandler<Target>> = {
       return workItemUpdate(target, { statusWidget: { status } });
     },
   ),
-  assignees: pickHandler({ what: "person to assign", choices: ({ send, path }) => allPeople(send, path) }, (target, assigneeIds) =>
-    workItemUpdate(target, { assigneesWidget: { assigneeIds } }),
+  assignees: pickHandler(
+    {
+      what: "person to assign",
+      // One assigned stays offered after leaving the project.
+      choices: async ({ send, path, target }) => {
+        const [listed, { assignees }] = await Promise.all([allPeople(send, path), target()]);
+        return withCarried(listed, assignees);
+      },
+    },
+    (target, assigneeIds) => workItemUpdate(target, { assigneesWidget: { assigneeIds } }),
   ),
   labels: pickHandler(
     {
@@ -118,7 +128,7 @@ export const FIELD_HANDLERS: Record<string, FieldHandler<Target>> = {
       // What the item carries stays offered, as a group's labels may be left out of what the project lists.
       choices: async ({ send, path, target }) => {
         const [listed, { labels }] = await Promise.all([allLabels(send, path), target()]);
-        return [...listed, ...labels.filter((label) => !listed.some((entry) => entry.id === label.id))];
+        return withCarried(listed, labels);
       },
     },
     (target, ids) =>
@@ -197,14 +207,28 @@ export function fieldHandlerOf(fieldId: string): FieldHandler<Target> {
 }
 
 export async function readTarget(send: GraphqlSend, path: string, number: number): Promise<Target> {
-  const item = await readWorkItem<{ id: string; widgets: { type: string; labels?: { nodes: { id: string; title: string }[] } }[] }>(
+  type Widget = {
+    type: string;
+    labels?: { nodes: { id: string; title: string }[] };
+    assignees?: { nodes: { id: string; username: string }[] };
+  };
+  const item = await readWorkItem<{ id: string; widgets: Widget[] }>(
     send,
     path,
     number,
-    "id widgets { type ... on WorkItemWidgetLabels { labels { nodes { id title } } } }",
+    `id widgets {
+      type
+      ... on WorkItemWidgetLabels { labels { nodes { id title } } }
+      ... on WorkItemWidgetAssignees { assignees { nodes { id username } } }
+    }`,
   );
   const labels = item.widgets.find((widget) => widget.type === "LABELS")?.labels?.nodes ?? [];
-  return { id: item.id, labels: labels.map((label) => ({ id: label.id, name: label.title })) };
+  const assignees = item.widgets.find((widget) => widget.type === "ASSIGNEES")?.assignees?.nodes ?? [];
+  return {
+    id: item.id,
+    labels: labels.map((label) => ({ id: label.id, name: label.title })),
+    assignees: assignees.map((person) => ({ id: person.id, name: person.username })),
+  };
 }
 
 /** The widgets only some plans have. An instance without them does not answer: the item then shows
@@ -219,32 +243,58 @@ export async function readExtraWidgets(send: GraphqlSend, path: string, iid: str
 export interface MergeRequestTarget {
   projectPath: string;
   iid: string;
+  /** By login. */
+  reviewers: string[];
+  assignees: string[];
 }
 
-/** People by login alone: a merge request's mutations name them so. */
-export async function peopleByLogin(send: GraphqlSend, path: string): Promise<NamedId[]> {
-  return (await allPeople(send, path)).map((person) => ({ ...person, id: person.name }));
+/** People by login alone, as a merge request's mutations name them; those it has (`carried`) stay
+ *  offered after leaving the project. */
+export async function peopleByLogin(
+  { send, path, target }: FieldContext<MergeRequestTarget>,
+  carried: "reviewers" | "assignees",
+): Promise<NamedId[]> {
+  const [listed, has] = await Promise.all([allPeople(send, path), target()]);
+  return withCarried(
+    listed.map((person) => ({ ...person, id: person.name })),
+    has[carried].map((login) => ({ id: login, name: login })),
+  );
+}
+
+async function readMergeRequestTarget(send: GraphqlSend, path: string, number: number): Promise<MergeRequestTarget> {
+  type People = { nodes: { username: string }[] } | null;
+  const found = await readMergeRequest<{ reviewers: People; assignees: People }>(
+    send,
+    path,
+    number,
+    "reviewers { nodes { username } } assignees { nodes { username } }",
+  );
+  const logins = (people: People): string[] => (people?.nodes ?? []).map((person) => person.username);
+  return { projectPath: path, iid: String(number), reviewers: logins(found.reviewers), assignees: logins(found.assignees) };
 }
 
 /** The fields of a merge request, by the id `toMergeRequestFields` gives them. */
 export const MERGE_REQUEST_FIELD_HANDLERS: Record<string, FieldHandler<MergeRequestTarget>> = {
-  reviewers: pickHandler({ what: "reviewer", choices: ({ send, path }) => peopleByLogin(send, path) }, (target, reviewerUsernames) => ({
-    mutation: "mergeRequestSetReviewers",
-    inputType: "MergeRequestSetReviewersInput",
-    input: { ...target, reviewerUsernames, operationMode: "REPLACE" },
-  })),
-  assignees: pickHandler(
-    { what: "person to assign", choices: ({ send, path }) => peopleByLogin(send, path) },
-    (target, assigneeUsernames) => ({
-      mutation: "mergeRequestSetAssignees",
-      inputType: "MergeRequestSetAssigneesInput",
-      input: { ...target, assigneeUsernames, operationMode: "REPLACE" },
+  reviewers: pickHandler(
+    { what: "reviewer", choices: (context) => peopleByLogin(context, "reviewers") },
+    ({ projectPath, iid }, reviewerUsernames) => ({
+      mutation: "mergeRequestSetReviewers",
+      inputType: "MergeRequestSetReviewersInput",
+      input: { projectPath, iid, reviewerUsernames, operationMode: "REPLACE" },
     }),
   ),
-  labels: pickHandler({ what: "label", choices: ({ send, path }) => allLabels(send, path) }, (target, labelIds) => ({
+  assignees: pickHandler(
+    { what: "person to assign", choices: (context) => peopleByLogin(context, "assignees") },
+    ({ projectPath, iid }, assigneeUsernames) => ({
+      mutation: "mergeRequestSetAssignees",
+      inputType: "MergeRequestSetAssigneesInput",
+      input: { projectPath, iid, assigneeUsernames, operationMode: "REPLACE" },
+    }),
+  ),
+  labels: pickHandler({ what: "label", choices: ({ send, path }) => allLabels(send, path) }, ({ projectPath, iid }, labelIds) => ({
     mutation: "mergeRequestSetLabels",
     inputType: "MergeRequestSetLabelsInput",
-    input: { ...target, labelIds, operationMode: "REPLACE" },
+    input: { projectPath, iid, labelIds, operationMode: "REPLACE" },
   })),
 };
 
@@ -257,6 +307,6 @@ export const mergeRequestFields = fieldMethods<MergeRequestTarget>({
     }
     return handler;
   },
-  readTarget: (_send, path, number) => Promise.resolve({ projectPath: path, iid: String(number) }),
+  readTarget: readMergeRequestTarget,
   mutate,
 });

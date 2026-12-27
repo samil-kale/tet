@@ -21,6 +21,10 @@ const MAX_SEARCH_MATCHES = 2000;
 const SEARCH_READERS = 8;
 /** The longest result row, and how much of the line is kept before a match far to the right. */
 const MAX_MATCH_TEXT = 400;
+
+/** How much of a line a regex is matched against: an expression like `.*foo` takes time by the square
+ *  of the line's length, and a minified file's one line would hold the process for minutes. */
+const MAX_REGEX_LINE = 10_000;
 const MATCH_LEAD = 40;
 
 /** What a walk takes of the project's Explorer view (tet-json.ts's `ExplorerView`). */
@@ -174,7 +178,7 @@ export async function searchFiles(
     while (next < wanted.length && !truncated && !signal.aborted) {
       const index = next++;
       const filePath = wanted[index];
-      const lines = await matchesIn(root, filePath, matcher);
+      const lines = await matchesIn(root, filePath, matcher, query.regex ? MAX_REGEX_LINE : undefined);
       if (matches + lines.length > MAX_SEARCH_MATCHES) {
         lines.length = MAX_SEARCH_MATCHES - matches;
         truncated = true;
@@ -197,7 +201,7 @@ export async function searchFiles(
  * would show either. The readers share `matcher`, whose `lastIndex` carries from one match to the
  * next: nothing in the loop below may await, or a second reader would reach it.
  */
-async function matchesIn(root: string, filePath: string, matcher: RegExp): Promise<FileSearchMatch[]> {
+async function matchesIn(root: string, filePath: string, matcher: RegExp, lineLimit?: number): Promise<FileSearchMatch[]> {
   const absolute = path.join(root, filePath);
   let content: string;
   try {
@@ -217,7 +221,8 @@ async function matchesIn(root: string, filePath: string, matcher: RegExp): Promi
     return [];
   }
   const matches: FileSearchMatch[] = [];
-  content.split(/\r?\n/).forEach((line, index) => {
+  content.split(/\r?\n/).forEach((whole, index) => {
+    const line = whole.slice(0, lineLimit);
     matcher.lastIndex = 0;
     for (let match = matcher.exec(line); match; match = matcher.exec(line)) {
       if (match[0].length === 0) {

@@ -2,7 +2,7 @@ import { memo, useState } from "react";
 import type { TabDescriptor } from "../../../shared/types/terminals";
 import { AgentIcon } from "../../ui/agent-icons";
 import { SEPARATOR, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
-import { askName, confirmed, refusal } from "../../ui/Dialog";
+import { askName, confirmed, refusal } from "../../ui/dialog/Dialog";
 import { FilterField } from "../../ui/FilterField";
 import { notify } from "../../ui/Notices";
 import { IconButton } from "../../ui/IconButton";

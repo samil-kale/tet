@@ -564,7 +564,7 @@ export class TabRuns {
       const { side } = this.target.placeOf(tab);
       return Promise.all([this.storedOf(side), this.accountOf(side)]).then(([stored, account]) => {
         // Closed, or started by a second click, while the variables were read.
-        if (this.sessionOf(tabId) === session && (running || tab.status !== "running")) {
+        if (this.target.isOpen(tab) && this.sessionOf(tabId) === session && (running || tab.status !== "running")) {
           return session.restart({ stored, account });
         }
       });
@@ -631,7 +631,19 @@ export class TabRuns {
     if (!tab?.sessionId || this.target.placeOf(tab).sandbox !== undefined) {
       return;
     }
-    const { agent, executable } = this.target.runtimeFor(tab.agentId);
+    const { agent, executable, reconciler } = this.target.runtimeFor(tab.agentId);
+    if (awaitsClaim(tab)) {
+      // Moved on to another session (`/clear`): that one is resumed, never the one before it.
+      await reconciler?.inFlight;
+      await reconciler?.run();
+      if (!this.target.isOpen(tab)) {
+        return;
+      }
+      if (awaitsClaim(tab)) {
+        this.callbacks.onNotice("error", `The ${agent.displayName} session is not listed yet: try again in a moment.`);
+        return;
+      }
+    }
     const { side } = this.target.placeOf(tab);
     const session = this.sessionOf(tabId);
     // Before the terminal opens, so no fit starts the tab meanwhile.

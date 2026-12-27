@@ -10,9 +10,9 @@ import {
 } from "../../../shared/types/contacts";
 import type { Project } from "../../../shared/types/project";
 import type { LinkedSession } from "../../../shared/types/terminals";
-import { prompt, refusal, singleField, type PromptFields } from "../../ui/Dialog";
+import { prompt, refusal, singleField, type PromptFields } from "../../ui/dialog/Dialog";
 import { Dropdown } from "../../ui/Dropdown";
-import { Field, TextAreaField, TextField } from "../../ui/Field";
+import { Field, TextAreaField, TextField } from "../../ui/dialog/Field";
 import { IconButton } from "../../ui/IconButton";
 import { ChannelIcon, CloseIcon, GearIcon, PencilIcon, PlusIcon } from "../../ui/icons";
 import { notify } from "../../ui/Notices";

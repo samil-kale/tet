@@ -69,6 +69,12 @@ const WINDOWS_EXECUTABLE_EXTENSIONS = [
   ".appxbundle",
   ".msix",
   ".msixbundle",
+  // By the associations git and Python install.
+  ".sh",
+  ".py",
+  ".pyw",
+  ".pyz",
+  ".pyzw",
 ];
 
 /** Run by Finder or a Linux desktop, beside anything with an executable bit: a `.terminal` carries a

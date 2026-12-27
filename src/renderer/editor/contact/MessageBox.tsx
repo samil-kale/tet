@@ -9,7 +9,7 @@ import {
 } from "../../../shared/types/contacts";
 import { isModifierHeld } from "../../platform";
 import { Dropdown } from "../../ui/Dropdown";
-import { Checkbox } from "../../ui/Field";
+import { Checkbox } from "../../ui/dialog/Field";
 import { IconButton } from "../../ui/IconButton";
 import { CloseIcon, PaperclipIcon } from "../../ui/icons";
 import { SwitchTabs } from "../../ui/SwitchTabs";

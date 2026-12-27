@@ -229,7 +229,7 @@ describe("an external terminal", () => {
     assert.equal(LINUX.terminalSetup(variables), "export PLAIN=mxwell\nexport SPACED='a b'\nexport QUOTE='it'\\''s'\n");
     assert.equal(
       WINDOWS.externalTerminals("C:\\a", "claude", [], {}, "C:\\t\\setup")[0].args[5],
-      "Invoke-Expression (Get-Content -Raw -LiteralPath 'C:\\t\\setup')\\; Remove-Item -LiteralPath 'C:\\t\\setup'\\; & claude",
+      "Invoke-Expression (Get-Content -Raw -Encoding UTF8 -LiteralPath 'C:\\t\\setup')\\; Remove-Item -LiteralPath 'C:\\t\\setup'\\; & claude",
     );
     assert.equal(
       MAC.externalTerminals("/r", "claude", [], {}, "/t/setup")[0].args[1],

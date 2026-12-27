@@ -5,6 +5,7 @@ import {
   pickHandler,
   textOf,
   valueHandler,
+  withCarried,
   type FieldContext,
   type FieldHandler,
   type GraphqlSend,
@@ -145,11 +146,11 @@ export async function readTarget(send: GraphqlSend, path: string, number: number
   return { id: issue.id, parentId: issue.parent?.id };
 }
 
-/** What a change of a pull request's field needs of it: its id, and the ids of who reviewed it, whose
- *  review stays and is not asked for again. */
+/** What a change of a pull request's field needs of it: its id, and who reviewed it, whose review stays
+ *  and is not asked for again. */
 export interface PullRequestTarget {
   id: string;
-  reviewedIds: string[];
+  reviewed: NamedId[];
 }
 
 export function updatePullRequestWrite(input: object): Write {
@@ -158,11 +159,21 @@ export function updatePullRequestWrite(input: object): Write {
 
 /** By the id `toPullRequestFields` gives them. */
 export const PULL_REQUEST_FIELD_HANDLERS: Record<string, FieldHandler<PullRequestTarget>> = {
-  reviewers: pickHandler({ what: "reviewer", choices: ({ send, path }) => allAssignable(send, path) }, (target, ids) => ({
-    mutation: "requestReviews",
-    inputType: "RequestReviewsInput",
-    input: { pullRequestId: target.id, userIds: ids.filter((id) => !target.reviewedIds.includes(id)), union: false },
-  })),
+  reviewers: pickHandler(
+    {
+      what: "reviewer",
+      // A bot or an outsider who reviewed is nobody the repository can assign.
+      choices: async ({ send, path, target }) => {
+        const [listed, { reviewed }] = await Promise.all([allAssignable(send, path), target()]);
+        return withCarried(listed, reviewed);
+      },
+    },
+    (target, ids) => ({
+      mutation: "requestReviews",
+      inputType: "RequestReviewsInput",
+      input: { pullRequestId: target.id, userIds: ids.filter((id) => !target.reviewed.some((entry) => entry.id === id)), union: false },
+    }),
+  ),
   assignees: pickHandler({ what: "person to assign", choices: ({ send, path }) => allAssignable(send, path) }, (target, ids) =>
     updatePullRequestWrite({ pullRequestId: target.id, assigneeIds: ids }),
   ),
@@ -172,13 +183,16 @@ export const PULL_REQUEST_FIELD_HANDLERS: Record<string, FieldHandler<PullReques
 };
 
 export async function readPullRequestTarget(send: GraphqlSend, path: string, number: number): Promise<PullRequestTarget> {
-  const found = await readPullRequestNode<{ latestReviews: { nodes: { author: { id?: string } | null }[] } }>(
+  const found = await readPullRequestNode<{ latestReviews: { nodes: { author: { id?: string; login: string } | null }[] } }>(
     send,
     path,
     number,
-    "latestReviews(first: 50) { nodes { author { ... on User { id } } } }",
+    "latestReviews(first: 50) { nodes { author { login ... on Node { id } } } }",
   );
-  return { id: found.id, reviewedIds: found.latestReviews.nodes.flatMap((review) => review.author?.id ?? []) };
+  const reviewed = found.latestReviews.nodes.flatMap(({ author }) =>
+    author?.id === undefined ? [] : [{ id: author.id, name: author.login }],
+  );
+  return { id: found.id, reviewed };
 }
 
 export const pullRequestFields = fieldMethods<PullRequestTarget>({

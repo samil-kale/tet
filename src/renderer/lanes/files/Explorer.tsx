@@ -17,7 +17,7 @@ import { compactTree, filterTree, foldersIn, isExpanded, visibleRows, type TreeN
 import { PATH_DRAG_TYPE } from "../../ui/row-drag";
 import { INDENT_BASE, INDENT_STEP, TreeRow, ChevronBox } from "../../ui/tree-row";
 import { SEPARATOR, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
-import { askName, confirmed } from "../../ui/Dialog";
+import { askName, confirmed } from "../../ui/dialog/Dialog";
 import { FilterField } from "../../ui/FilterField";
 import { RowSpacer, LIST_ROW_HEIGHT, useWindowedRows } from "../../ui/use-windowed-rows";
 import { named } from "../../ui/named";

@@ -10,8 +10,8 @@ import { linkedSessionsOf, useLinkedSessions } from "../../editor/tracked/use-li
 import type { ResolvedRef } from "../../resolved-ref";
 import { ActionLink } from "../../ui/ActionLink";
 import { SEPARATOR, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
-import { filled, prompt, type PromptFields } from "../../ui/Dialog";
-import { TextField } from "../../ui/Field";
+import { filled, prompt, type PromptFields } from "../../ui/dialog/Dialog";
+import { TextField } from "../../ui/dialog/Field";
 import { StateFilter } from "../../ui/FilterControl";
 import { FilterField } from "../../ui/FilterField";
 import { IconButton } from "../../ui/IconButton";

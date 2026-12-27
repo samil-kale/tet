@@ -142,6 +142,19 @@ describe("a discard, through the trash as in GitHub Desktop", () => {
   });
 });
 
+describe("a discard where another change lies at the path", () => {
+  it("leaves a new file at a rename's old path alone", async () => {
+    const dir = initRepository("tet-repository-renamed-", { "a.txt": "one\ntwo\nthree\n" });
+    git(dir, "mv", "a.txt", "b.txt");
+    fs.writeFileSync(path.join(dir, "a.txt"), "another file\n");
+    const repository = await openRepository(dir);
+    assert.deepEqual(repository.pathspec(["b.txt"]), ["b.txt"]);
+    assert.deepEqual(await repository.discard(["b.txt"], false), { ok: true });
+    assert.equal(fs.readFileSync(path.join(dir, "a.txt"), "utf8"), "another file\n");
+    assert.equal(fs.existsSync(path.join(dir, "b.txt")), false);
+  });
+});
+
 describe("a repository with a remote, as GitHub Desktop drives it", () => {
   let dir: string;
   let bare: string;
@@ -518,6 +531,17 @@ describe("an editor tab's file", () => {
     const written = await repository.writeFile("leak/secret.txt", "overwritten\n", mtimeMs);
     assert.equal(written.ok, false);
     assert.equal(fs.readFileSync(path.join(outside, "secret.txt"), "utf8"), "host\n");
+  });
+});
+
+describe("an editor tab's file in another encoding", () => {
+  it("is told from UTF-8, as a save would lose what it could not read", async () => {
+    const dir = initRepository("tet-repository-encoding-");
+    fs.writeFileSync(path.join(dir, "latin.txt"), Buffer.from("Größe\n", "latin1"));
+    fs.writeFileSync(path.join(dir, "utf8.txt"), "Größe\n");
+    const repository = await openRepository(dir);
+    assert.equal((await repository.readFile("latin.txt")).otherEncoding, true);
+    assert.equal((await repository.readFile("utf8.txt")).otherEncoding, undefined);
   });
 });
 

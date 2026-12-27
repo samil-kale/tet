@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import type { ReviewThread, TrackedDetail } from "../../../shared/types/providers";
-import { Checkbox } from "../../ui/Field";
+import { Checkbox } from "../../ui/dialog/Field";
 import { TextBox, TrackedText } from "./TextBox";
 import type { TrackedActions, TextWriting, TextRendering } from "./tracked-actions";
 import { agoOf, changeRequestOf, label, listed, login, trackedNoun } from "./tracked-words";
@@ -39,6 +39,7 @@ export function CommentBox({ detail, internalNotes, actions, writing }: CommentB
   const [text, setText] = useState("");
   const [internal, setInternal] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const typed = text.trim() !== "";
   useDraft(actions.draft, typed);
   const written = internal ? "Internal Note" : "Comment";
@@ -66,19 +67,19 @@ export function CommentBox({ detail, internalNotes, actions, writing }: CommentB
     <div className="tracked-comment">
       <div className="tracked-card">
         <div className="tracked-card-edit">
-          <TextBox label="Add a comment" value={text} onChange={setText} disabled={busy} writing={writing} />
+          <TextBox label="Add a comment" value={text} onChange={setText} disabled={busy} writing={writing} onUploading={setUploading} />
         </div>
       </div>
       <div className="tracked-line">
         {internalNotes && <Checkbox label="Make this an internal note" checked={internal} onChange={setInternal} disabled={busy} />}
         {/* A merged change request has no state left to change. */}
         {request?.state !== "merged" && (
-          <button type="button" className="button secondary" disabled={busy} onClick={() => void changeState()}>
+          <button type="button" className="button secondary" disabled={busy || uploading} onClick={() => void changeState()}>
             {open ? `Close ${noun}` : `Reopen ${noun}`}
             {typed && ` with ${written}`}
           </button>
         )}
-        <button type="button" className="button" disabled={busy || !typed} onClick={() => void submit()}>
+        <button type="button" className="button" disabled={busy || uploading || !typed} onClick={() => void submit()}>
           {internal ? "Add Internal Note" : "Comment"}
         </button>
       </div>
@@ -108,6 +109,7 @@ export function TrackedCard({ author, avatar, opened, at, text, writing, interna
   const [draft, setDraft] = useState<string>();
   useDraft(onDraft, draft !== undefined);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const save = async (): Promise<void> => {
     setBusy(true);
     if (draft !== undefined && (await onEdit?.(draft))) {
@@ -129,7 +131,7 @@ export function TrackedCard({ author, avatar, opened, at, text, writing, interna
           </span>
         )}
         {onEdit && (
-          <IconButton title="Edit" onClick={() => setDraft(text)}>
+          <IconButton title="Edit" disabled={draft !== undefined} onClick={() => setDraft(text)}>
             <PencilIcon />
           </IconButton>
         )}
@@ -141,12 +143,12 @@ export function TrackedCard({ author, avatar, opened, at, text, writing, interna
       </div>
       {draft !== undefined ? (
         <div className="tracked-comment tracked-card-edit">
-          <TextBox label="Text" value={draft} onChange={setDraft} disabled={busy} writing={writing} />
+          <TextBox label="Text" value={draft} onChange={setDraft} disabled={busy} writing={writing} onUploading={setUploading} />
           <div className="tracked-line">
-            <button type="button" className="button secondary" disabled={busy} onClick={() => setDraft(undefined)}>
+            <button type="button" className="button secondary" disabled={busy || uploading} onClick={() => setDraft(undefined)}>
               Cancel
             </button>
-            <button type="button" className="button" disabled={busy} onClick={() => void save()}>
+            <button type="button" className="button" disabled={busy || uploading} onClick={() => void save()}>
               Save
             </button>
           </div>

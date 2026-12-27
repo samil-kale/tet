@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode, type Ref, type RefCallback } from "react";
-import { errorMessage } from "../../shared/errors";
-import type { SuggestionResult } from "../../shared/types/agents";
-import { LABEL_COLORS, type LabelColor } from "../../shared/types/project";
-import { capitalized } from "../../shared/types/providers";
-import { isModifierHeld } from "../platform";
-import { labelColorVariable } from "../themes/theme-colors";
-import { ActionLink } from "./ActionLink";
-import { SquareSparklesIcon } from "./icons";
-import { useBusy } from "./use-busy";
-import { useStoredHeight } from "./layout-storage";
-import { useTextContextMenu } from "./use-text-context-menu";
+import { errorMessage } from "../../../shared/errors";
+import type { SuggestionResult } from "../../../shared/types/agents";
+import { LABEL_COLORS, type LabelColor } from "../../../shared/types/project";
+import { capitalized } from "../../../shared/types/providers";
+import { isModifierHeld } from "../../platform";
+import { labelColorVariable } from "../../themes/theme-colors";
+import { ActionLink } from "../ActionLink";
+import { SquareSparklesIcon } from "../icons";
+import { useBusy } from "../use-busy";
+import { useStoredHeight } from "../layout-storage";
+import { useTextContextMenu } from "../use-text-context-menu";
 
 /**
  * What refused an answer, where the answer was given, rather than a notice:

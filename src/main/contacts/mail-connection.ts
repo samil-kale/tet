@@ -1,5 +1,12 @@
 import * as fs from "node:fs";
-import { ImapFlow, type FetchMessageObject, type ImapFlowError, type ImapFlowOptions, type MailboxObject } from "imapflow";
+import {
+  ImapFlow,
+  type FetchMessageObject,
+  type ImapFlowError,
+  type ImapFlowOptions,
+  type MailboxObject,
+  type SearchObject,
+} from "imapflow";
 import { createTransport, type SMTPTransportOptions } from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
 import { errorMessage } from "../../shared/errors";
@@ -242,6 +249,17 @@ export function mailConnection(
     return learned;
   };
 
+  /** The uids a search finds in the open folder; undefined, and logged, where the server refused it,
+   *  which says nothing of what lies there. */
+  const searchUids = async (connected: ImapFlow, query: SearchObject): Promise<number[] | undefined> => {
+    const found = await connected.search(query, { uid: true });
+    if (!found) {
+      fail("could not search a mail folder", new Error("the server refused"));
+      return undefined;
+    }
+    return found;
+  };
+
   /**
    * Each folder's mails since it was last read; a folder read the first time, or anew, or less far back
    * than `days` now asks for, from the last `days` on. `reread` reads every folder from there, marking
@@ -260,12 +278,15 @@ export function mailConnection(
         const known = !reread && stored?.uidValidity === uidValidity ? stored : undefined;
         const since = known && days <= (known.days ?? days) ? known.lastUid : undefined;
         // Always asked: a folder that stays selected tells no new `uidNext`.
-        const found = await connected.search(
+        const found = await searchUids(
+          connected,
           since === undefined ? { since: new Date(Date.now() - days * DAY_MS), ...SHOWN } : { uid: `${since + 1}:*`, ...SHOWN },
-          { uid: true },
         );
+        if (!found) {
+          return;
+        }
         // `n:*` names the newest mail even where it is older than `n`.
-        const uids = (found || []).filter((uid) => since === undefined || uid > since);
+        const uids = found.filter((uid) => since === undefined || uid > since);
         const readUpTo = reread || since !== undefined ? 0 : (known?.lastUid ?? Infinity);
         if (await take(connected, folder, uidValidity, uids, { newSenders: folder === folders[0], readUpTo })) {
           learned = true;
@@ -294,8 +315,11 @@ export function mailConnection(
         const uids = [...new Set(checked.map((mail) => mail.uid))];
         const present = new Set<number>();
         for (let at = 0; at < uids.length; at += CHECK_UIDS) {
-          const found = await connected.search({ uid: uids.slice(at, at + CHECK_UIDS).join(","), ...SHOWN }, { uid: true });
-          (found || []).forEach((uid) => present.add(uid));
+          const found = await searchUids(connected, { uid: uids.slice(at, at + CHECK_UIDS).join(","), ...SHOWN });
+          if (!found) {
+            return;
+          }
+          found.forEach((uid) => present.add(uid));
         }
         for (const mail of checked.filter((entry) => !present.has(entry.uid))) {
           store().removeMail(mail.addressId, mail.id);
@@ -311,16 +335,23 @@ export function mailConnection(
       if (!address.kept || address.history || isOwn(address.email)) {
         continue;
       }
+      let searched = true;
       for (const folder of folders) {
         await inFolder(connected, folder, async (mailbox) => {
           const email = address.email;
-          const found = await connected.search({ or: [{ from: email }, { to: email }, { cc: email }], ...SHOWN }, { uid: true });
+          const found = await searchUids(connected, { or: [{ from: email }, { to: email }, { cc: email }], ...SHOWN });
+          if (!found) {
+            searched = false;
+            return;
+          }
           // The newest of each folder: the store keeps the newest of them all.
-          const uids = (found || []).sort((a, b) => a - b).slice(-MAX_MAILS);
+          const uids = found.sort((a, b) => a - b).slice(-MAX_MAILS);
           await take(connected, folder, String(mailbox.uidValidity), uids, { newSenders: false, readUpTo: Infinity });
         });
       }
-      store().setHistory(address.id);
+      if (searched) {
+        store().setHistory(address.id);
+      }
     }
     // Back on the folder idled on.
     if (folders.length > 0) {

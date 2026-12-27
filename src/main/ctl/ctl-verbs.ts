@@ -174,7 +174,7 @@ export function verbs(deps: ControlDeps): Handlers {
 
     "tabs-start": (args, caller) => {
       const { tabs, tabId, ref } = ownedTab(args, caller);
-      if (!tabs.start(tabId)) {
+      if (!tabs.start(tabId, caller.side.holdsTabs)) {
         throw new ControlError(
           "bad_args",
           `tab ${tabId} is not waiting for its first start (see tabs-list; tabs-restart for one that stopped)`,
@@ -186,7 +186,7 @@ export function verbs(deps: ControlDeps): Handlers {
 
     "tabs-restart": (args, caller) => {
       const { tabs, tabId, ref } = ownedTab(args, caller);
-      if (!tabs.restart(tabId)) {
+      if (!tabs.restart(tabId, caller.side.holdsTabs)) {
         throw new ControlError("bad_args", `tab ${tabId} has nothing to restart: it neither stopped nor failed to start (see tabs-list)`);
       }
       bringToFront(deps, args, ref, tabId);

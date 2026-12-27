@@ -322,6 +322,12 @@ export function idsByName(names: string[], known: NamedId[], what: string): stri
   });
 }
 
+/** The choices a project lists and what a field already carries, which stays offered though it is listed
+ *  no more: a pick writes the whole set, looked up here (`writeOf`). */
+export function withCarried(listed: NamedId[], carried: NamedId[]): NamedId[] {
+  return [...listed, ...carried.filter((entry) => !listed.some((known) => known.id === entry.id))];
+}
+
 export function pickField(
   id: string,
   name: string,

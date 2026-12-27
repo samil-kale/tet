@@ -521,6 +521,9 @@ async function deleteNow(
     return { ok: false, error: "Worktree not found" };
   }
   const gone = !fs.existsSync(worktree.path);
+  // Removed by its path while git lists it, gone or not: a prune takes every worktree whose folder is
+  // out of reach, as one on a drive not mounted.
+  const listed = repository.getState().worktrees.some((entry) => entry.key === ref.worktree);
   // As git has it now: after a rename in a shell the store's name may lag behind.
   const branch = readHeadBranch(worktree.path) ?? worktree.branch;
   const uncommitted = async (): Promise<boolean> => !gone && !force && (await git.hasChanges(worktree.path));
@@ -542,7 +545,7 @@ async function deleteNow(
       // Asked again with its terminals gone: one may have written meanwhile.
       result = (await uncommitted())
         ? { ok: false, needsConfirmation: "uncommitted" }
-        : gone
+        : gone && !listed
           ? await repository.pruneWorktrees()
           : await repository.removeWorktree(worktree.path, force);
     } catch (error) {

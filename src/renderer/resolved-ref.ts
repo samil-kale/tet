@@ -45,7 +45,8 @@ export function resolvedByRefKey(ref: { current: Record<string, ResolvedRef> }, 
   const next: Record<string, ResolvedRef> = {};
   for (const project of projects) {
     for (const at of projectRefsOf(project)) {
-      const entry = resolveEntry(project, at);
+      // The ref object stays while another field changes (a renamed branch): effects depend on it.
+      const entry = resolveEntry(project, ref.current[refKeyOf(at)]?.ref ?? at);
       next[entry.refKey] = entry;
     }
   }

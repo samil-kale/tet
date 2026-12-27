@@ -268,14 +268,21 @@ export async function readSandboxHosts(): Promise<Map<string, string[]> | undefi
  * Removes dropped hosts, ending the allowance *now* (as revokeMounts). One `rm` per host: the
  * comma-list form removes nothing if any entry is missing, as one removed by hand is. `--force`:
  * `rm` asks first, which a closed stdin (runSbx) would fail. All at once: sbx takes concurrent
- * removals.
+ * removals. Returns what sbx would not remove, by host.
  */
-async function revokeStaleHosts(name: string, previous: string[], current: string[], onData?: OnData): Promise<void> {
+async function revokeStaleHosts(name: string, previous: string[], current: string[], onData?: OnData): Promise<Record<string, string>> {
+  const refused: Record<string, string> = {};
   await Promise.all(
     previous
       .filter((old) => !current.includes(old))
-      .map((host) => runSbx(["policy", "rm", "network", "--sandbox", name, "--resource", host, "--force"], { onData })),
+      .map(async (host) => {
+        const result = await runSbx(["policy", "rm", "network", "--sandbox", name, "--resource", host, "--force"], { onData });
+        if (!result.ok) {
+          refused[host] = sbxRefusal(result);
+        }
+      }),
   );
+  return refused;
 }
 
 /**
@@ -476,7 +483,7 @@ export async function alignSandbox(name: string, to: SandboxAlignment, onData?: 
     const held = live.hosts?.get(name) ?? [];
     const missing = settings.hosts.filter((host) => !held.includes(host));
     if (live.hosts) {
-      await revokeStaleHosts(name, held, settings.hosts, onData);
+      addProblems(refused, "hosts", await revokeStaleHosts(name, held, settings.hosts, onData));
     }
     addProblems(
       refused,
@@ -614,7 +621,7 @@ export async function prepareSbxRun(
       ports: !savedOver,
       // A port a sandbox of the project forwards is in place already (applyProjectPorts); where the
       // read failed it is listed again there, which rejects as readProjectPorts does.
-      published: reads?.ports && portKeys(reads.ports),
+      published: reads?.ports && heldPorts(reads.ports),
       listedMcp: reads?.mcp,
     });
     const { settings, skills } = withoutProblems(request.settings, request.skills, problems);
@@ -710,9 +717,10 @@ async function alignAtStart(
   return refused;
 }
 
-/** readProjectPorts' as the keys readSbxProblems checks against. */
-function portKeys(published: Map<string, SbxPort[]>): Set<string> {
-  return new Set([...published.values()].flat().map(sbxPortKey));
+/** The host ports of readProjectPorts', which readSbxProblems takes as free: one moved to another
+ *  container port is let go before it is published anew (applyProjectPorts). */
+function heldPorts(published: Map<string, SbxPort[]>): Set<string> {
+  return new Set([...published.values()].flat().map((port) => port.host));
 }
 
 /** The ports the project's sandboxes publish, by sandbox; a stopped one lists none, and binds none.
@@ -744,7 +752,7 @@ interface SbxCheck {
   /** Whether the ports and MCP servers are applied now: at Save, and at a spawn bringing its
    *  sandbox in line (prepareSbxRun). */
   ports: boolean;
-  /** readProjectPorts', when the caller has it already. */
+  /** heldPorts', when the caller has it already. */
   published?: ReadonlySet<string>;
   /** listMcp's, when the caller has it already. */
   listedMcp?: ListedMcp[];
@@ -779,7 +787,7 @@ export async function readSbxProblems(check: SbxCheck): Promise<SbxProblems> {
     settings.paths.length > 0 || kinds.length > 0 ? (check.rules ?? readPolicy().then((policy) => policy?.rules)) : Promise.resolve([]),
     organization ? Promise.all(settings.hosts.map(readHostAllowed)) : Promise.resolve(settings.hosts.map(() => true)),
     check.published ??
-      (check.ports && settings.ports.length > 0 ? readProjectPorts(check.projectId, check.sandboxes).then(portKeys) : new Set<string>()),
+      (check.ports && settings.ports.length > 0 ? readProjectPorts(check.projectId, check.sandboxes).then(heldPorts) : new Set<string>()),
     Promise.all(check.agents.map((agent) => sandboxSkillsFor(agent, skills.skillsFolder))),
   ]);
   if (rules === undefined) {
@@ -797,7 +805,7 @@ export async function readSbxProblems(check: SbxCheck): Promise<SbxProblems> {
   }
   if (check.ports) {
     const free = await Promise.all(
-      settings.ports.map(async (port) => !isPort(port.host) || published.has(sbxPortKey(port)) || canBind(Number(port.host))),
+      settings.ports.map(async (port) => !isPort(port.host) || published.has(port.host) || canBind(Number(port.host))),
     );
     settings.ports.forEach((port, index) => free[index] || add("ports", sbxPortKey(port), SBX_PROBLEM.portInUse));
   }

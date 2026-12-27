@@ -1,6 +1,6 @@
 import { memo, useCallback, useState } from "react";
 import type { NoteMessage } from "../../../shared/types/contacts";
-import { confirmed } from "../../ui/Dialog";
+import { confirmed } from "../../ui/dialog/Dialog";
 import { IconButton } from "../../ui/IconButton";
 import { PencilIcon, TrashIcon } from "../../ui/icons";
 import { notify } from "../../ui/Notices";

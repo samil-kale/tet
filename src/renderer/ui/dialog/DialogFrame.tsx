@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { errorMessage } from "../../shared/errors";
+import { errorMessage } from "../../../shared/errors";
 import { DialogError } from "./Field";
-import { IconButton } from "./IconButton";
-import { CloseIcon } from "./icons";
-import { ProgressBar } from "./ProgressBar";
-import { SwitchTabs, type SwitchTab } from "./SwitchTabs";
-import { useEscape } from "./use-escape";
-import { useBusy } from "./use-busy";
-import { useCoversWindow } from "./window-covered";
+import { IconButton } from "../IconButton";
+import { CloseIcon } from "../icons";
+import { ProgressBar } from "../ProgressBar";
+import { SwitchTabs, type SwitchTab } from "../SwitchTabs";
+import { useEscape } from "../use-escape";
+import { useBusy } from "../use-busy";
+import { useCoversWindow } from "../window-covered";
 
 /**
  * A dialog's answer as it runs (`PromptOptions.submit`), for question and card alike: `run` answers

@@ -4,7 +4,7 @@ import { refKeyOf } from "../../shared/types/project";
 import { MISSING_MTIME_MS, type FileContent } from "../../shared/types/files";
 import type { ProjectRef } from "../../shared/types/project";
 import type { TrackedDetail, TrackedRef } from "../../shared/types/providers";
-import { confirmed, confirmedFollowUp } from "../ui/Dialog";
+import { confirmed, confirmedFollowUp } from "../ui/dialog/Dialog";
 import { layoutChoice, layoutFlag } from "../ui/layout-storage";
 import { named } from "../ui/named";
 import { notify } from "../ui/Notices";
@@ -170,6 +170,10 @@ export interface EditorView {
   trackedWrites?: Promise<unknown>;
   /** Bumped by every change shown ahead of the tracker: a read begun before it knows nothing of it. */
   trackedEdits?: number;
+  /** What the tracker last answered, while changes shown ahead of it are not read back. */
+  trackedBefore?: TrackedDetail;
+  /** The tracker refused one of those changes: `trackedBefore` stands where it cannot be read again. */
+  trackedRefused?: boolean;
   /** What the tab is writing to the tracker now, its pane's bar running meanwhile. */
   trackedWork?: number;
   /** The boxes of the issue or contact holding text not yet sent, by a key each (`setTrackedDraft`). */
@@ -243,9 +247,11 @@ export function editorKind(file: FileContent | null): EditorKind {
   return file.tooLarge ? "tooLarge" : "text";
 }
 
-/** Nothing to save: a file that is gone, or one there is no editor for. */
+/** Nothing to save: a file that is gone, one there is no editor for, or one a save would damage. */
 export function isReadOnly(file: FileContent | null): boolean {
-  return Boolean(file?.readOnly || file?.deleted || file?.binary || file?.extracted || file?.tooLarge || file?.error);
+  return Boolean(
+    file?.readOnly || file?.deleted || file?.binary || file?.extracted || file?.otherEncoding || file?.tooLarge || file?.error,
+  );
 }
 
 function subscribe(map: Map<string, Set<() => void>>, key: string, listener: () => void): () => void {
@@ -338,9 +344,14 @@ export function revealEditorMatch(tabId: string, reveal: EditorReveal): void {
   applyReveal(view);
 }
 
-function setReadOnly(view: EditorView, readOnly: boolean): void {
-  view.diffEditor?.updateOptions({ readOnly });
-  view.plainEditor?.updateOptions({ readOnly });
+/** Typing into an encoding TET cannot save says so; any other reason shows in the tab. */
+function setReadOnly(view: EditorView, file: FileContent | null): void {
+  const options = {
+    readOnly: isReadOnly(file),
+    readOnlyMessage: file?.otherEncoding ? { value: "Cannot edit a file that is not UTF-8" } : undefined,
+  };
+  view.diffEditor?.updateOptions(options);
+  view.plainEditor?.updateOptions(options);
 }
 
 /** `diffShown` says whether the diff is then on screen. */
@@ -721,6 +732,16 @@ export function setEditorVersion(tabId: string, version: string): void {
   });
 }
 
+/** Monaco's `EndOfLineSequence`, which is loaded only with the editor. */
+const LF = 0;
+const CRLF = 1;
+
+/** The line ending monaco gives a buffer of `text`, the one most lines have; undefined for a single line. */
+function lineEnding(text: string): "\n" | "\r\n" | undefined {
+  const all = text.match(/\r\n|\r|\n/g);
+  return all ? (all.filter((ending) => ending === "\r\n").length > all.length / 2 ? "\r\n" : "\n") : undefined;
+}
+
 /** Takes a read of the file into a clean tab: in place so undo and cursor survive, or as a new
  *  generation where the kind changed or the models are still building. */
 function foldIn(view: EditorView, result: FileContent): void {
@@ -742,6 +763,11 @@ function foldIn(view: EditorView, result: FileContent): void {
       if (bom === modelBom) {
         const content = bom ? result.content.slice(1) : result.content;
         model.pushEditOperations([], [{ range: model.getFullModelRange(), text: content }], () => null);
+        // An edit takes the model's line ending, so one that changed on disk is set apart.
+        const eol = lineEnding(content);
+        if (eol !== undefined && eol !== model.getEOL()) {
+          model.pushEOL(eol === "\r\n" ? CRLF : LF);
+        }
       } else {
         model.setValue(result.content);
       }
@@ -750,7 +776,7 @@ function foldIn(view: EditorView, result: FileContent): void {
     }
     view.savedVersionId = model.getAlternativeVersionId();
     // Deleted under the tab means read-only, restored means editable.
-    setReadOnly(view, isReadOnly(result));
+    setReadOnly(view, result);
     publish(view, { dirty: false });
   } else {
     // A new generation: the open may still be building models, and both would create the same two.
@@ -954,7 +980,8 @@ async function showText(view: EditorView, seq: number, file: FileContent): Promi
   // A grammar diff-highlight.ts doesn't bundle is "plaintext".
   const language = languageForPath(file.path) ?? null;
   await ensureLanguage(monaco, language);
-  if (!built || stale(view, seq)) {
+  // Asked again: the tab may have turned to its other side while the first editor was building.
+  if (!built || stale(view, seq) || !(await ensureEditor(view)) || stale(view, seq)) {
     return;
   }
   // One model per URI or monaco throws; the repository or worktree is the authority, as two can
@@ -994,7 +1021,7 @@ async function showText(view: EditorView, seq: number, file: FileContent): Promi
       });
     }
   });
-  setReadOnly(view, isReadOnly(file));
+  setReadOnly(view, file);
   setModels(view, models);
   view.models = models;
   if (inWorkingTree(view.snapshot)) {
@@ -1243,7 +1270,7 @@ function configureEditor(view: EditorView, setup: EditorSetup, editor: MonacoEdi
 function adoptEditor(view: EditorView, setup: EditorSetup, code: MonacoEditor.IStandaloneCodeEditor): void {
   configureEditor(view, setup, code);
   annotateEditor(view.ref, view.tabId, setup.monaco, code, () => activeEditor(view) === code);
-  setReadOnly(view, isReadOnly(view.snapshot.file));
+  setReadOnly(view, view.snapshot.file);
   setModels(view, view.models);
 }
 

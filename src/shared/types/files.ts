@@ -29,6 +29,9 @@ export interface FileContent {
   image?: string;
   /** `content` is text taken out of a document (ODF), not the file itself; the editor is read-only. */
   extracted?: boolean;
+  /** The file is no UTF-8, so `content` lacks what could not be read as such and a save would lose it;
+   *  the editor is read-only. */
+  otherEncoding?: boolean;
   /** Absent for an unchanged file: the diff editor mirrors its own content. */
   head?: HeadBlob;
   /** Missing from the working tree; the editor is read-only. */

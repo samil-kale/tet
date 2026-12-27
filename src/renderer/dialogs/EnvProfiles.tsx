@@ -4,7 +4,7 @@ import type { LabelColor } from "../../shared/types/project";
 import { PLATFORM } from "../platform";
 import { ActionLink } from "../ui/ActionLink";
 import { useAnchoredMenu, type ContextMenuEntry } from "../ui/ContextMenu";
-import { Checkbox, ColorField, FieldColumn, FieldGroup, FieldRow, TextField } from "../ui/Field";
+import { Checkbox, ColorField, FieldColumn, FieldGroup, FieldRow, TextField } from "../ui/dialog/Field";
 import { IconButton } from "../ui/IconButton";
 import { CloseIcon } from "../ui/icons";
 import {
@@ -21,7 +21,7 @@ import {
   withId,
   without,
   type Row,
-} from "../ui/RowSection";
+} from "../ui/dialog/RowSection";
 
 /** `from` names the stored variable a row shows, one of `fromProfile` where the row was added from
  *  another profile; `value` is only what was typed since opening: a stored one never reaches the

@@ -291,10 +291,11 @@ export interface ControlDeps {
 /** The slice of TabSessionManager the verbs use. */
 export interface ControlTerminals {
   inspect(): InspectedTab[];
-  /** At the last fitted size or a default; false unless the tab awaits its first start. */
-  start(tabId: string): boolean;
-  /** False for a tab that neither stopped nor failed to start. */
-  restart(tabId: string): boolean;
+  /** At the last fitted size or a default; false unless the tab awaits its first start. `sandboxOnly`
+   *  as for `createTab`: started from a sandbox. */
+  start(tabId: string, sandboxOnly: boolean): boolean;
+  /** False for a tab that neither stopped nor failed to start. `sandboxOnly` as for `start`. */
+  restart(tabId: string, sandboxOnly: boolean): boolean;
   write(tabId: string, data: string): void;
   /** Oldest first. */
   events(): ControlEvent[];

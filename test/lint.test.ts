@@ -155,7 +155,7 @@ const CALLS: Probe[] = [
   ["src/main/ipc/x.ts", 'import { dialog } from "electron";\nvoid dialog.showMessageBox({ message: "x" });', "no-restricted-properties"],
   ["src/renderer/ui/x.ts", 'export const a = window.confirm("x");', "no-restricted-properties"],
   ["src/renderer/ui/x.ts", 'export const a = confirm("x");', "no-restricted-globals"],
-  ["src/renderer/ui/x.ts", 'import { confirm } from "./Dialog";\nexport const a = confirm;', null],
+  ["src/renderer/ui/x.ts", 'import { confirm } from "./dialog/Dialog";\nexport const a = confirm;', null],
   // HTTP through Chromium's stack.
   ["src/main/update/x.ts", 'void fetch("https://example.com");', "no-restricted-globals"],
   ["src/main/update/x.ts", 'import { net } from "electron";\nvoid net.fetch("https://example.com");', null],
@@ -267,7 +267,40 @@ function themeVariables(): { required: Set<string>; optional: Set<string> } {
   return { required, optional };
 }
 
+/** Drawn in a shadow root, which imports it itself. */
+const SHADOW_SHEET = "editor/markdown-preview.css";
+
 describe("the renderer's stylesheets", () => {
+  const renderer = path.join(ROOT, "src", "renderer");
+  const main = fs.readFileSync(path.join(renderer, "main.tsx"), "utf8");
+  const imported = [...main.matchAll(/^import "\.\/(.+\.css)";/gm)].map((m) => m[1]);
+
+  it("are each imported by main.tsx, once", () => {
+    const present = fs
+      .readdirSync(renderer, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".css"))
+      .map((file) => file.split(path.sep).join("/"))
+      .filter((file) => file !== SHADOW_SHEET);
+    assert.deepEqual([...imported].sort(), present.sort());
+  });
+
+  // The layers are eslint.config.mjs's: a sheet's folder may import none whose sheet comes later.
+  it("are imported by layer, bottom first, a folder's before those of the folders in it", () => {
+    const sheets = imported.filter((file) => !file.startsWith("themes/"));
+    assert.equal(sheets.shift(), "styles.css", "what is no folder's comes first");
+    const folders = sheets.map((file) => path.posix.dirname(file));
+    const pairs = folders.flatMap((earlier, index) => folders.slice(index + 1).map((later) => ({ earlier, later })));
+    for (const { earlier, later } of pairs) {
+      assert.ok(!earlier.startsWith(`${later}/`), `${later}'s stylesheet comes before ${earlier}'s`);
+    }
+    const areaOf = (folder: string): string => folder.split("/")[0];
+    const across = pairs.filter(({ earlier, later }) => areaOf(earlier) !== areaOf(later));
+    const refused = lint(across.map(({ earlier, later }) => [`src/renderer/${areaOf(earlier)}/x.ts`, `import "../${later}/x";`, null]));
+    across.forEach(({ earlier, later }, index) => {
+      assert.ok(refused[index].includes("no-restricted-imports"), `${later}'s stylesheet comes before ${earlier}'s`);
+    });
+  });
+
   it("take their colors from the themes' variables, but the dialog overlay's dim", () => {
     for (const { file, css } of stylesheets()) {
       for (const [, selector, body] of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {

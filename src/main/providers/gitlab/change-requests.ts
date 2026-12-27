@@ -6,11 +6,10 @@ import {
   getPaged,
   type GitProviderChangeRequests,
   type GraphqlPage,
-  type GraphqlSend,
   ownTotal,
   reached,
 } from "../provider";
-import { sender, mutate, projectHas, projectUrl, headers } from "./api";
+import { sender, mutate, projectHas, projectUrl, headers, readMergeRequest } from "./api";
 import { mergeRequestFields } from "./fields";
 import {
   type GitLabMergeRequest,
@@ -41,12 +40,6 @@ import {
 } from "./queries";
 
 /** A merge request by its number, as far as `selection` reads it (`readWorkItem`'s for one). */
-export async function readMergeRequest<T>(send: GraphqlSend, path: string, number: number, selection: string): Promise<T> {
-  const query = `query($path: ID!, $iid: String!) { project(fullPath: $path) { mergeRequest(iid: $iid) { ${selection} } } }`;
-  const { project } = (await send(query, { path, iid: String(number) })) as { project: { mergeRequest: T | null } | null };
-  return reached(reached(project, path).mergeRequest, `Merge request !${number}`);
-}
-
 export const gitlabChangeRequests: GitProviderChangeRequests = {
   kind: { noun: "merge request", prefix: "!", checks: "pipeline", selfApproval: true, deletesSourceBranch: true },
 
@@ -220,7 +213,7 @@ export const gitlabChangeRequests: GitProviderChangeRequests = {
     await mutate(sender(host, token), {
       mutation: "mergeRequestUpdate",
       inputType: "MergeRequestUpdateInput",
-      input: { projectPath: path, iid: String(number), title, description, state: state && (state === "open" ? "OPENED" : "CLOSED") },
+      input: { projectPath: path, iid: String(number), title, description, state: state && (state === "open" ? "OPEN" : "CLOSED") },
     });
   },
 

@@ -1,5 +1,5 @@
-import { filled, prompt } from "../Dialog";
-import { SuggestField } from "../Field";
+import { filled, prompt } from "../dialog/Dialog";
+import { SuggestField } from "../dialog/Field";
 
 /** The comment on the marked text, trimmed; `current` is the one being edited. Null when cancelled. */
 export async function askComment(current?: string): Promise<string | null> {

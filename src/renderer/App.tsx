@@ -12,7 +12,7 @@ import { EnvDialog } from "./dialogs/EnvDialog";
 import { ArchiveList } from "./lanes/archive/ArchiveList";
 import { CommandList } from "./lanes/commands/CommandList";
 import { useBranchActions } from "./git/run-action";
-import { Dialogs } from "./ui/Dialog";
+import { Dialogs } from "./ui/dialog/Dialog";
 import { SbxSettingsDialog } from "./dialogs/SbxSettingsDialog";
 import { FilesLane } from "./lanes/files/FilesLane";
 import { GitLane } from "./lanes/git/GitLane";

@@ -218,7 +218,11 @@ export async function saveSbxSettings(
           ...settings.ports.filter((port) => !refusedPort(port)),
           ...previous.ports.filter((port) => refusedPort(port) && !settings.ports.some((next) => sbxPortKey(next) === sbxPortKey(port))),
         ],
-        hosts: settings.hosts.filter((host) => problemOf(refused, "hosts", host) === undefined),
+        hosts: [
+          ...settings.hosts.filter((host) => problemOf(refused, "hosts", host) === undefined),
+          // One sbx would not take back is still allowed: its row stays, as a port it would not unpublish.
+          ...previous.hosts.filter((host) => problemOf(refused, "hosts", host) !== undefined && !settings.hosts.includes(host)),
+        ],
         mcp: [
           ...settings.mcp.filter((server) => problemOf(refused, "mcp", server.name) === undefined),
           // One sbx would not unload is still loaded: its row stays, as a port it would not unpublish.

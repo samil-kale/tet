@@ -10,9 +10,12 @@ import "./themes/light-github.css";
 import "./themes/light-intellij.css";
 import "./themes/light-modern.css";
 import "@xterm/xterm/css/xterm.css";
-// By layer, bottom first: at equal specificity a layer's rule wins over those of the ones below it.
+// By layer, bottom first, a folder's before those of the folders in it: at equal specificity the later
+// rule wins (held by test/lint.test.ts).
 import "./styles.css";
 import "./ui/ui.css";
+import "./ui/dialog/dialog.css";
+import "./ui/annotate/annotate.css";
 import "./editor/editor.css";
 import "./editor/tracked/tracked.css";
 import "./editor/contact/contact.css";

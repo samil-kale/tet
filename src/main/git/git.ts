@@ -10,7 +10,7 @@ import { EMPTY_REPOSITORY_STATE, fullRefName, localBranchRef, remoteBranchRef, t
 import { askpassEnv, ensureAskpass } from "./askpass";
 import { isImage, toDataUrl } from "./image-type";
 import { odfText } from "./odf-text";
-import { headBranch, readLinkedGitDir } from "../util/linked-git-dir";
+import { headBranch, readLinkedGitDir, REFTABLE_HEAD } from "../util/linked-git-dir";
 import { openInside, readInside } from "../util/path-inside";
 import type { ActionResult } from "../../shared/types/action";
 import type { HeadBlob } from "../../shared/types/files";
@@ -646,7 +646,7 @@ async function readWorktrees(cwd: string, { gitDir, commonDir }: GitDirs): Promi
     return {
       // On-disk spelling, as a project's path has; as named while it is gone.
       path: await fs.realpath(worktreePath).catch(() => worktreePath),
-      branch: headBranch(head),
+      branch: headBranch(head) ?? (head.includes(REFTABLE_HEAD) ? await reftableBranch(adminDir) : undefined),
       isRepository: repository,
       current: adminDir === gitDir,
     };
@@ -699,11 +699,21 @@ export async function readBranchConfig(cwd: string): Promise<{ defaultBranchName
   return { defaultBranchName: defaultBranchName || "main", branchBases };
 }
 
-/** Whether `git worktree remove` would refuse the worktree without `--force`: a change or an
- *  untracked file. Asked before its terminals close, never on the refresh path. */
+/** The branch checked out where the refs are a reftable, which only git reads; undefined while detached. */
+async function reftableBranch(adminDir: string): Promise<string | undefined> {
+  const result = await git(adminDir, ["--git-dir", adminDir, "symbolic-ref", "--quiet", "--short", "HEAD"]);
+  return result.code === 0 ? result.stdout.trim() : undefined;
+}
+
+/** Whether `git worktree remove` would refuse the worktree without `--force`: a change, an untracked
+ *  file, whatever the user's config hides of them, or a submodule. Asked before its terminals close,
+ *  never on the refresh path. */
 export async function hasChanges(cwd: string): Promise<boolean> {
-  const result = await git(cwd, ["--no-optional-locks", "status", "--porcelain=v2"]);
-  return result.code !== 0 || result.stdout.trim() !== "";
+  const [status, index] = await Promise.all([
+    git(cwd, ["--no-optional-locks", "status", "--porcelain=v2", "--untracked-files=normal", "--ignore-submodules=none"]),
+    git(cwd, ["ls-files", "--stage"]),
+  ]);
+  return status.code !== 0 || status.stdout.trim() !== "" || index.code !== 0 || /^160000 /m.test(index.stdout);
 }
 
 /** `remoteNames`: the remotes as last read, since `for-each-ref` can't tell a remote's name from
@@ -1229,7 +1239,7 @@ function capped(text: string, budget: number): string {
  */
 export async function readCommitContext(cwd: string, selection?: string[]): Promise<string> {
   const [subjects, againstHead, untracked] = await Promise.all([
-    git(cwd, ["log", `-${RECENT_SUBJECTS}`, "--format=%s"]),
+    git(cwd, ["log", "--no-show-signature", `-${RECENT_SUBJECTS}`, "--format=%s"]),
     gitOnPaths(cwd, ["diff", "HEAD"], selection),
     gitOnPaths(cwd, ["ls-files", "--others", "--exclude-standard", "-z"], selection),
   ]);
@@ -1274,10 +1284,14 @@ export async function readCommitContext(cwd: string, selection?: string[]): Prom
  * from where the branch left it, checked out or not. No local change: the request takes none.
  */
 export async function readRangeContext(cwd: string, base: string, branch: string): Promise<string> {
-  const range = `${base}...${localBranchRef(branch)}`;
-  const [commits, diff] = await Promise.all([git(cwd, ["log", "--reverse", "--format=%s%n%n%b%n---", range]), git(cwd, ["diff", range])]);
+  const ref = localBranchRef(branch);
+  // Two dots for the branch's own commits, three for the diff from where it left the base.
+  const [commits, diff] = await Promise.all([
+    git(cwd, ["log", "--no-show-signature", "--reverse", "--format=%s%n%n%b%n---", `${base}..${ref}`]),
+    git(cwd, ["diff", `${base}...${ref}`]),
+  ]);
   if (commits.code !== 0) {
-    throw new Error(commits.stderr.trim() || `git log ${range} failed`);
+    throw new Error(commits.stderr.trim() || `git log ${base}..${ref} failed`);
   }
   const sections: string[] = [];
   if (commits.stdout.trim() !== "") {
@@ -1327,11 +1341,18 @@ export async function checkout(cwd: string, target: CheckoutTarget, localBranche
  *
  * git keeps no branch's origin, so the base is recorded as `branch.<name>.base`: `branch -m`
  * carries the key along and `branch -D` drops it. A failed write loses only that.
+ *
+ * An add can fail with its branch made and even its folder checked out (a hook, a filter): both go
+ * again, or the name could not be tried once more. A branch that was there before stays.
  */
 export async function worktreeAdd(cwd: string, target: string, branch: string, base: CheckoutTarget): Promise<GitCommandResult> {
+  const existed = (await git(cwd, ["show-ref", "--verify", "--quiet", localBranchRef(branch)])).code === 0;
   const added = await run(cwd, ["worktree", "add", "--relative-paths", "--no-track", "-b", branch, "--", target, fullRefName(base)]);
   if (added.ok) {
     await git(cwd, ["config", `branch.${branch}.base`, base.name]).catch(() => undefined);
+  } else if (!existed) {
+    await worktreeRemove(cwd, target, true);
+    await deleteBranch(cwd, branch);
   }
   return added;
 }
@@ -1385,6 +1406,8 @@ export async function readHeadPaths(cwd: string, paths: string[]): Promise<strin
 export interface DiscardTargets {
   /** Paths in HEAD: index and worktree are restored from it, a conflict's stages included. */
   restore: string[];
+  /** Paths in HEAD whose file on disk is another's and stays: only the index is restored. */
+  unstage: string[];
   /** Paths not in HEAD, already trashed; this drops a staged addition's index entry, or a conflict's
    *  stages — `restore` refuses an unmerged path HEAD lacks. */
   drop: string[];
@@ -1398,6 +1421,12 @@ export async function discard(cwd: string, targets: DiscardTargets): Promise<Git
     const dropped = await runOnPaths(cwd, ["rm", "--cached", "--force", "--ignore-unmatch"], targets.drop);
     if (!dropped.ok) {
       return dropped;
+    }
+  }
+  if (targets.unstage.length > 0) {
+    const unstaged = await runOnPaths(cwd, ["restore", "--source=HEAD", "--staged"], targets.unstage);
+    if (!unstaged.ok) {
+      return unstaged;
     }
   }
   if (targets.restore.length === 0) {
@@ -1510,6 +1539,8 @@ export async function readLog(cwd: string, limit: number, revisions: string[], s
   const result = await git(cwd, [
     "log",
     ...revisions,
+    // `log.showSignature` would print into the format.
+    "--no-show-signature",
     "--topo-order",
     "--decorate=full",
     `-${limit}`,

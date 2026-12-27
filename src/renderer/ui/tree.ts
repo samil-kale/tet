@@ -139,12 +139,13 @@ export function foldersIn(nodes: TreeNode[], ids: string[] = []): string[] {
   return ids;
 }
 
-/** Each node's id to the paths of the files at and below it. */
-export function filesByNode(nodes: TreeNode[]): Map<string, string[]> {
-  const files = new Map<string, string[]>();
+/** Each node to the paths of the files at and below it. By the node, as a deleted file and a new folder
+ *  can share an id. */
+export function filesByNode(nodes: TreeNode[]): Map<TreeNode, string[]> {
+  const files = new Map<TreeNode, string[]>();
   const walk = (node: TreeNode): string[] => {
     const under = node.children ? node.children.flatMap(walk) : [node.path];
-    files.set(node.id, under);
+    files.set(node, under);
     return under;
   };
   nodes.forEach(walk);

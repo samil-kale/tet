@@ -146,6 +146,11 @@ export class Mail {
     try {
       const api = await this.process.api();
       await api.mailCheckSending(fields);
+      const before = this.accounts.get();
+      if (before && (before.email.toLowerCase() !== fields.email.toLowerCase() || before.host !== fields.host)) {
+        // Another account's mails, and how far its folders were read, count for nothing in this one.
+        await api.mailWipe();
+      }
       const result = await api.mailConnect(fields, this.newSenderDays());
       if (!result.ok) {
         return { ok: false, error: result.error };

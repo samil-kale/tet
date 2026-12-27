@@ -15,13 +15,13 @@ import {
   type FieldsState,
 } from "./SbxSettingsFields";
 import { SbxAccounts, accountMarks, fromAccounts, toAccountEdits, type AccountRow } from "./SbxAccounts";
-import { DialogFrame, useSubmit } from "../ui/DialogFrame";
-import { confirmed, refusal } from "../ui/Dialog";
-import { RestartNote } from "../ui/RestartNote";
-import { Checkbox, DialogError, FieldColumn, FieldGroup } from "../ui/Field";
+import { DialogFrame, useSubmit } from "../ui/dialog/DialogFrame";
+import { confirmed, refusal } from "../ui/dialog/Dialog";
+import { RestartNote } from "../ui/dialog/RestartNote";
+import { Checkbox, DialogError, FieldColumn, FieldGroup } from "../ui/dialog/Field";
 import { useBusy } from "../ui/use-busy";
 import { LandmarkIcon } from "../ui/icons";
-import { firstMark, patched } from "../ui/RowSection";
+import { firstMark, patched } from "../ui/dialog/RowSection";
 
 interface SbxSettingsDialogProps {
   project: Project;
@@ -214,6 +214,15 @@ export function SbxSettingsDialog({ project, onClose }: SbxSettingsDialogProps) 
       const result = await window.tet.sbx.saveSettings(project.id, { enabled, ...request }, toLocalSave(state));
       const refused = refusal(result);
       staysOpen.current = false;
+      if (refused !== undefined && result.problems !== undefined) {
+        // Saved but for what sbx refused: the next Save finds each value under the name it has now.
+        const { environment } = await window.tet.sbx.stored(project.id);
+        setStored({ ...stored, environment });
+        setState((current) => ({
+          ...current,
+          environment: current.environment.map((row) => (environment.includes(row.env.trim()) ? { ...row, from: row.env.trim() } : row)),
+        }));
+      }
       if (refused !== undefined || !enabled || names.length === 0) {
         return refused;
       }

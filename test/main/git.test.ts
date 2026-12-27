@@ -15,6 +15,7 @@ import {
   deleteRemoteBranch,
   discard,
   ignorePath,
+  hasChanges,
   init,
   isRepository,
   listIgnored,
@@ -34,6 +35,7 @@ import {
   unresolvedConflicts,
   version,
   worktreeAdd,
+  worktreeRemove,
 } from "../../src/main/git/git";
 import { MAX_EDIT_BYTES } from "../../src/main/git/explorer-read";
 import { worktreesSupported } from "../../src/shared/types/git";
@@ -124,7 +126,7 @@ describe("a repository, from init on", () => {
       binary: false,
       missing: false,
     });
-    assert.deepEqual(await discard(cwd, { restore: ["a.txt"], drop: [] }), { ok: true });
+    assert.deepEqual(await discard(cwd, { restore: ["a.txt"], unstage: [], drop: [] }), { ok: true });
     assert.deepEqual((await readState(cwd)).changes, []);
   });
 
@@ -352,6 +354,66 @@ describe("a branch's commits since its base, as a pull or merge request takes th
   });
 });
 
+describe("what a user's config or a hook would hide", () => {
+  before(() => {
+    cwd = initRepository("tet-git-hidden-", { "a.txt": "a\n" });
+  });
+
+  it("leaves the base's newer commits out of a request's text", async () => {
+    run("checkout", "-q", "-b", "topic");
+    commitFiles(cwd, "mine alone", { "mine.txt": "mine\n" });
+    run("checkout", "-q", "main");
+    commitFiles(cwd, "theirs since", { "theirs.txt": "theirs\n" });
+    const context = await readRangeContext(cwd, "main", "topic");
+    assert.match(context, /mine alone/);
+    assert.doesNotMatch(context, /theirs/);
+  });
+
+  it("reads the graph with log.showSignature on", async () => {
+    run("config", "log.showSignature", "true");
+    const [commit] = await readLog(cwd, 1, ["HEAD"]);
+    assert.equal(commit.sha, run("rev-parse", "HEAD"));
+  });
+
+  it("sees untracked files whatever status.showUntrackedFiles says", async () => {
+    run("config", "status.showUntrackedFiles", "no");
+    assert.equal(await hasChanges(cwd), false);
+    write("new.txt", "new\n");
+    assert.equal(await hasChanges(cwd), true);
+    fs.rmSync(path.join(cwd, "new.txt"));
+  });
+
+  it("takes a failed worktree's branch back, but not one that was there", async () => {
+    const parent = tempDir("tet-git-failed-worktree-");
+    const hook = path.join(cwd, ".git", "hooks", "post-checkout");
+    fs.mkdirSync(path.dirname(hook), { recursive: true });
+    fs.writeFileSync(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    assert.equal((await worktreeAdd(cwd, path.join(parent, "one"), "one", { name: "main" })).ok, false);
+    assert.equal(run("branch", "--list", "one"), "");
+    assert.equal((await worktreeAdd(cwd, path.join(parent, "two"), "topic", { name: "main" })).ok, false);
+    assert.notEqual(run("branch", "--list", "topic"), "");
+    fs.rmSync(hook);
+  });
+
+  it("removes a worktree whose folder is gone, and no other", async () => {
+    const parent = tempDir("tet-git-gone-worktree-");
+    for (const name of ["gone", "away"]) {
+      assert.equal((await worktreeAdd(cwd, path.join(parent, name), name, { name: "main" })).ok, true);
+      fs.rmSync(path.join(parent, name), { recursive: true, force: true });
+    }
+    assert.deepEqual(await worktreeRemove(cwd, path.join(parent, "gone"), false), { ok: true });
+    assert.deepEqual(fs.readdirSync(path.join(cwd, ".git", "worktrees")), ["away"]);
+  });
+
+  it("names a worktree's branch where the refs are a reftable", async () => {
+    const dir = tempDir("tet-git-reftable-");
+    git(dir, "init", "-q", "-b", "main", "--ref-format=reftable");
+    commitFiles(dir, "first", { "a.txt": "a\n" });
+    assert.equal((await worktreeAdd(dir, path.join(tempDir("tet-git-reftable-worktree-"), "side"), "side", { name: "main" })).ok, true);
+    assert.deepEqual((await readState(dir)).worktrees.map((entry) => entry.branch).sort(), ["main", "side"]);
+  });
+});
+
 describe("a selection of the changes, as the list's menu hands it over", () => {
   before(() => {
     cwd = initRepository("tet-git-selection-", { "a.txt": "a\n", "b.txt": "b\n" });
@@ -395,7 +457,7 @@ describe("a selection of the changes, as the list's menu hands it over", () => {
     write("i/page.txt", "i changed\n");
     const context = await readCommitContext(cwd, ["[id]/page.txt"]);
     assert.doesNotMatch(context, /i changed/);
-    assert.deepEqual(await discard(cwd, { restore: ["[id]/page.txt"], drop: [] }), { ok: true });
+    assert.deepEqual(await discard(cwd, { restore: ["[id]/page.txt"], unstage: [], drop: [] }), { ok: true });
     assert.deepEqual(await changed(), ["modified b.txt", "modified i/page.txt", "untracked other.txt"]);
     write("[id]/page.txt", "id changed\n");
     assert.deepEqual(await commitPaths(cwd, "route", ["[id]/page.txt"], []), { ok: true });
@@ -415,7 +477,7 @@ describe("a selection of the changes, as the list's menu hands it over", () => {
     // As Repository.discard does: the edits go to the trash first.
     const trash = tempDir("tet-git-trash-");
     fs.renameSync(path.join(cwd, "renamed.txt"), path.join(trash, "renamed.txt"));
-    assert.deepEqual(await discard(cwd, { restore: ["renamed.txt"], drop: [] }), { ok: true });
+    assert.deepEqual(await discard(cwd, { restore: ["renamed.txt"], unstage: [], drop: [] }), { ok: true });
     assert.equal(fs.readFileSync(path.join(cwd, "renamed.txt"), "utf8"), "a changed\n");
     assert.equal(fs.readFileSync(path.join(trash, "renamed.txt"), "utf8"), "edited\n");
     assert.deepEqual(await changed(), ["modified b.txt", "modified i/page.txt", "untracked other.txt"]);
@@ -470,7 +532,7 @@ describe("more paths than a command line holds", () => {
   });
 
   it("discards them", async () => {
-    assert.deepEqual(await discard(cwd, { restore: names, drop: [] }), { ok: true });
+    assert.deepEqual(await discard(cwd, { restore: names, unstage: [], drop: [] }), { ok: true });
     assert.deepEqual(await changed(), []);
   });
 });
@@ -621,7 +683,7 @@ describe("a merge stopped on conflicts, discarded file by file", () => {
   });
 
   it("is refused whole when a conflict HEAD lacks is restored from HEAD", async () => {
-    const refused = await discard(cwd, { restore: ["both.txt", "gone.txt", "m.txt"], drop: [] });
+    const refused = await discard(cwd, { restore: ["both.txt", "gone.txt", "m.txt"], unstage: [], drop: [] });
     assert.equal(refused.ok, false);
     assert.match(refused.error ?? "", /gone\.txt' is unmerged/);
     assert.equal(fs.readFileSync(path.join(cwd, "m.txt"), "utf8"), "m edited\n");
@@ -631,7 +693,7 @@ describe("a merge stopped on conflicts, discarded file by file", () => {
     // As Repository.discard does: the conflict HEAD lacks goes to the trash first.
     const trash = tempDir("tet-git-trash-");
     fs.renameSync(path.join(cwd, "gone.txt"), path.join(trash, "gone.txt"));
-    assert.deepEqual(await discard(cwd, { restore: ["both.txt", "m.txt"], drop: ["gone.txt"] }), { ok: true });
+    assert.deepEqual(await discard(cwd, { restore: ["both.txt", "m.txt"], unstage: [], drop: ["gone.txt"] }), { ok: true });
     assert.deepEqual(await changed(), []);
     assert.equal(fs.readFileSync(path.join(cwd, "both.txt"), "utf8"), "main\n");
     assert.equal(fs.readFileSync(path.join(cwd, "m.txt"), "utf8"), "m\n");

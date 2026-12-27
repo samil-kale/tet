@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { GitActionResult, GitLogin, GitQuestion } from "../../shared/types/git";
-import { refusal } from "../ui/Dialog";
+import { refusal } from "../ui/dialog/Dialog";
 import { notify, notifying } from "../ui/Notices";
 import { useBusy } from "../ui/use-busy";
 import { askLogin } from "./GitLogin";
