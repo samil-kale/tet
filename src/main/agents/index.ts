@@ -16,7 +16,7 @@ import { logError } from "../util/error-log";
 import { normalizeHostPath, samePath } from "../util/path-inside";
 
 /** Also the order of the "new terminal" menu. */
-export const AGENTS: AgentDefinition[] = [claudeAgent, codexAgent, piAgent, antigravityAgent, shellAgent];
+export const AGENTS: AgentDefinition[] = [claudeAgent, codexAgent, antigravityAgent, piAgent, shellAgent];
 
 /** In registration order. */
 export const SANDBOXED_AGENTS: SandboxedAgent[] = AGENTS.filter(hasSandbox);

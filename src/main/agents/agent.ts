@@ -292,7 +292,7 @@ interface AgentBase {
    *  `agentId`: never changed once released. */
   id: AgentId;
   /** Its name wherever the user reads it. Always lowercase, as the CLIs write themselves: "claude",
-   *  "codex", "pi", "antigravity", "shell". */
+   *  "codex", "antigravity", "pi", "shell". */
   displayName: string;
   icon: AgentIcon;
   /** A path as one word typed into its input (a paste, a drop), as its input field or shell reads
