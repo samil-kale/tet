@@ -19,10 +19,6 @@ import { logError } from "../../util/error-log";
 function systemPromptArgs(paths: AgentPaths, side: ControlSide, target: HookTarget = HOST_TARGET): string[] {
   const prompt = systemPrompt(side);
   const file = path.join(paths.agentDir, "system-prompt.md");
-  // The extension that named the session before pi's resume report did. Goes on 2027-06-01.
-  fs.promises
-    .rm(path.join(paths.agentDir, "tet"), { recursive: true, force: true })
-    .catch((error: unknown) => logError("could not delete pi's former extension", error));
   try {
     writeIfChanged(file, prompt);
     return ["--append-system-prompt", target.embed(file)];

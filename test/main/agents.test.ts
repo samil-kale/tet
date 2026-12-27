@@ -14,7 +14,7 @@ import { systemPrompt } from "../../src/main/agents/system-prompt";
 import { createByteThresholdCheck } from "../../src/main/agents/cli-ready";
 import { HOST_TARGET, SANDBOX_TARGET } from "../../src/main/agents/hook-target";
 import { checkAgentInstalled } from "../../src/main/agents/install-check";
-import { eventually, tempDir, withEnv, withEnvAsync } from "../helpers";
+import { tempDir, withEnv, withEnvAsync } from "../helpers";
 import {
   augmentAgentPath,
   mergePath,
@@ -184,13 +184,10 @@ describe("pi's setup", () => {
 
   it("hands TET's system prompt over as a file, which pi's resume report repeats", async () => {
     const agentDir = tempDir("tet-pi-host-");
-    fs.mkdirSync(path.join(agentDir, "tet"));
-    fs.writeFileSync(path.join(agentDir, "tet", "index.ts"), "");
     const { args = [] } = (await piAgent.host?.prepare("pi", { agentDir, theme })) ?? {};
     const file = args[args.indexOf("--append-system-prompt") + 1];
     assert.equal(path.dirname(file), agentDir);
     assert.equal(fs.readFileSync(file, "utf8"), systemPrompt(HOST_SIDE));
-    await eventually("the extension of before is gone", () => !fs.existsSync(path.join(agentDir, "tet")));
 
     const sandboxed = piAgent.sandbox.prepare({ agentDir, theme }).args;
     assert.equal(sandboxed[sandboxed.indexOf("--append-system-prompt") + 1], SANDBOX_TARGET.embed(file), "at its path in the sandbox");
