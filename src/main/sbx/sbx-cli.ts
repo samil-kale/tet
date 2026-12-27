@@ -27,7 +27,7 @@ interface RunOptions {
   timeoutMs?: number;
   /**
    * Forwards stdout and stderr live, in arrival order, to the tab about to run in the sandbox,
-   * `\n` as `\r\n`: xterm has no `convertEol`.
+   * `\n` as `\r\n`: TET leaves xterm's `convertEol` off.
    */
   onData?: (chunk: string) => void;
 }

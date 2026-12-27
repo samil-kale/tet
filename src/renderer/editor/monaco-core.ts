@@ -1,8 +1,9 @@
 /**
  * `editor.main` pulls in every Monarch language and the language services with their workers; TET
  * colors through shiki (`editor.ts`). Monaco has no narrower entry point, so this is
- * `editor.main.js`'s import list minus the languages and every contribution that only talks to a
- * language provider (hover, suggestions, format, rename, go-to-definition, ...). Not a public API:
+ * `editor.main.js`'s import list minus the languages, every contribution that only talks to a
+ * language provider (hover, suggestions, format, rename, go-to-definition, ...) and those for what TET
+ * does not offer (sticky scroll, middle-click scroll, the token inspector, ...). Not a public API:
  * re-diff against `node_modules/monaco-editor/esm/vs/editor/editor.main.js` on a monaco upgrade.
  */
 import { StandaloneServices } from "monaco-editor/editor/standalone/browser/standaloneServices.js";

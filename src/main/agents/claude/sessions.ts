@@ -20,9 +20,10 @@ import { appendInside, removeInside } from "../../util/path-inside";
 
 const HOME_ENV = "CLAUDE_CONFIG_DIR";
 
-/** Claude Code has no session CLI: sessions are the `<uuid>.jsonl` transcripts in
- *  ~/.claude/projects/<cwd with non-alphanumerics as "-">. A sandboxed session is the same file, so
- *  operations take the root and cwd as parameters (claudeSandboxSessions). */
+/** Claude Code has no command to rename or delete a single session, and lists only the active ones:
+ *  sessions are the `<uuid>.jsonl` transcripts in ~/.claude/projects/<cwd with non-alphanumerics as
+ *  "-">. A sandboxed session is the same file, so operations take the root and cwd as parameters
+ *  (claudeSandboxSessions). */
 export const claudeSessionProvider: SessionProvider = {
   homeEnv: HOME_ENV,
   home: claudeConfigDir,

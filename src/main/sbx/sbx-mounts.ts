@@ -144,8 +144,8 @@ export async function grantsOf(agent: SandboxedAgent, skills: SbxSkillsSettings,
 }
 
 /**
- * Starts a stopped sandbox with a cheap `exec`: `sbx mount` and `ports` refuse one ("409
- * Conflict"). False also when it does not exist, the same to its best-effort callers.
+ * Starts a stopped sandbox with a cheap `exec`: `sbx mount` refuses one ("409 Conflict"). False also
+ * when it does not exist, the same to its best-effort callers.
  *
  * A spawn starts it before it knows it may (`SbxRunRequest.warm`), since this is the slowest step.
  * Safe that early because it creates nothing: it fails for a sandbox that does not exist, and a
