@@ -11,9 +11,8 @@ import { logError } from "../util/error-log";
 interface HostSetup {
   agent: AgentDefinition;
   preparation?: SpawnPreparation;
-  /** What `preparation` was written with (themeChanged, idleReminderChanged). */
+  /** What `preparation` was written with (themeChanged). */
   theme?: string;
-  idleReminder?: boolean;
   /** Failed with no earlier setup to fall back to: the agent never starts on the host. */
   failed: boolean;
   /** One setup at a time: two tabs opened at once must not write it twice. */
@@ -62,24 +61,13 @@ export class HostSetups {
     return this.setups.get(agentId)?.failed ?? false;
   }
 
-  /** Redoes every setup written for another theme (AgentPaths.theme). */
+  /** Redoes every setup written for another theme (AgentPaths.theme). The old one stands until
+   *  replaced, so a tab spawned meanwhile gets one. */
   themeChanged(): void {
     const { id } = currentTheme(this.settings);
-    this.redoStale((setup) => setup.theme !== id);
-  }
-
-  /** Redoes every setup written with the other idle reminder (AgentPaths.idleReminder: Claude
-   *  Code's hooks carry it). */
-  idleReminderChanged(): void {
-    const { idleReminder } = this.settings.get().notifications;
-    this.redoStale((setup) => setup.idleReminder !== idleReminder);
-  }
-
-  /** The old setup stands until replaced, so a tab spawned meanwhile gets one. */
-  private redoStale(stale: (setup: HostSetup) => boolean): void {
     for (const setup of this.setups.values()) {
       // A setup underway counts too: it read the settings before the change.
-      if ((setup.preparation || setup.running) && stale(setup)) {
+      if ((setup.preparation || setup.running) && setup.theme !== id) {
         void this.prepare(setup.agent, true);
       }
     }
@@ -102,10 +90,8 @@ export class HostSetups {
       const agentDir = agentConfigDir(this.dataRoot, agent.id);
       fs.mkdirSync(agentDir, { recursive: true });
       const theme = currentTheme(this.settings);
-      const { idleReminder } = this.settings.get().notifications;
-      setup.preparation = await agent.host.prepare(agent.executable(), { agentDir, idleReminder, theme });
+      setup.preparation = await agent.host.prepare(agent.executable(), { agentDir, theme });
       setup.theme = theme.id;
-      setup.idleReminder = idleReminder;
       // Nothing else clears an earlier failure.
       setup.failed = false;
       return true;

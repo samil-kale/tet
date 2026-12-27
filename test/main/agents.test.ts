@@ -11,8 +11,8 @@ import { PLATFORM } from "../../src/main/util/host-platform";
 import { setupClaudeHooks } from "../../src/main/agents/claude/hooks";
 import { hookTrustedHash, setupCodexHooks } from "../../src/main/agents/codex/hooks";
 import { antigravityHookReply, antigravitySessionId, setupAntigravityHooks } from "../../src/main/agents/antigravity/hooks";
-import { hookSessionId, hookToolCall } from "../../src/main/agents/hook-payload";
-import { piStopCutShort, renderPiExtension, writePiExtension } from "../../src/main/agents/pi/extension";
+import { hookSessionId } from "../../src/main/agents/hook-payload";
+import { renderPiExtension, writePiExtension } from "../../src/main/agents/pi/extension";
 import { systemPrompt } from "../../src/main/agents/system-prompt";
 import { createByteThresholdCheck } from "../../src/main/agents/cli-ready";
 import { HOST_TARGET, SANDBOX_TARGET } from "../../src/main/agents/hook-target";
@@ -73,41 +73,13 @@ function reported(reports: ControlRequest[]): string[] {
 }
 
 describe("Claude Code's hooks", () => {
-  const hooksOf = (idleReminder: boolean): Record<string, { matcher?: string; hooks: { command: string }[] }[]> => {
-    const agentDir = tempDir("tet-claude-hooks-");
-    const paths: AgentPaths = { agentDir, idleReminder, theme: { kind: "dark" } as AgentPaths["theme"] };
+  it("name the session alone, leaving turns to the program status", () => {
+    const paths: AgentPaths = { agentDir: tempDir("tet-claude-hooks-"), theme: { kind: "dark" } as AgentPaths["theme"] };
     const args = setupClaudeHooks(paths);
-    const settings = JSON.parse(fs.readFileSync(args[args.indexOf("--settings") + 1], "utf8")) as { hooks: ReturnType<typeof hooksOf> };
-    return settings.hooks;
-  };
-
-  it("report a question when its tool starts, a permission when its dialog opens, and the answer when a tool ends or fails", () => {
-    const hooks = hooksOf(false);
-    assert.deepEqual(
-      [hooks.PreToolUse, hooks.PermissionRequest, hooks.PostToolUse, hooks.PostToolUseFailure].map((groups) =>
-        groups.map((group) => [group.matcher, group.hooks[0].command]),
-      ),
-      [
-        [["AskUserQuestion", "tet-ctl hook question"]],
-        [[undefined, "tet-ctl hook permission"]],
-        [[undefined, "tet-ctl hook answered"]],
-        [[undefined, "tet-ctl hook answered"]],
-      ],
-    );
-  });
-
-  it("report a turn's end, and a turn an API error ended or one cut short, for which Stop never fires", () => {
-    const hooks = hooksOf(false);
-    assert.deepEqual(
-      [hooks.Stop, hooks.StopFailure, hooks.Interrupt].map((groups) => groups.map((group) => [group.matcher, group.hooks[0].command])),
-      [[[undefined, "tet-ctl hook stop"]], [[undefined, "tet-ctl hook stop-failure"]], [[undefined, "tet-ctl hook stop"]]],
-    );
-  });
-
-  it("register the idle reminder only when it is wanted", () => {
-    const matchers = (idleReminder: boolean): (string | undefined)[] => hooksOf(idleReminder).Notification.map((group) => group.matcher);
-    assert.deepEqual(matchers(false), ["elicitation_dialog"]);
-    assert.deepEqual(matchers(true), ["elicitation_dialog", "idle_prompt"]);
+    const settings = JSON.parse(fs.readFileSync(args[args.indexOf("--settings") + 1], "utf8")) as { hooks: unknown };
+    assert.deepEqual(settings.hooks, {
+      UserPromptSubmit: [{ hooks: [{ type: "command", command: "tet-ctl hook prompt-submit" }] }],
+    });
   });
 });
 
@@ -120,37 +92,31 @@ describe("Codex's hook trust", () => {
       "sha256:dea00f0554ef543a061c8aa314c4ffa0ab80a87ea327479fb17378136dcebb24",
     );
     assert.notEqual(hookTrustedHash("stop", "sh /tet/stop.sh"), hookTrustedHash("stop", "sh /tet/stop.sh", "x"));
-    // Interrupt's default timeout differs from the others': the hook states its own, hashed with
-    // it.
-    assert.equal(
-      hookTrustedHash("interrupt", "sh /tet/stop.sh", undefined, 3),
-      "sha256:e5abbe3f986637852b1ffbb9549f35e3781c3b7b09ac2dc6948e91244c569fa3",
-    );
   });
 
   it("hands every hook in as one TOML value with its trust entry, quoted literally", () => {
     const args = setupCodexHooks();
     const hooks = args[args.indexOf("-c") + 1];
     assert.match(hooks, /^hooks=\{SessionStart=\[/);
-    for (const event of ["UserPromptSubmit", "Stop", "Interrupt", "PermissionRequest", "PreToolUse", "PostToolUse"]) {
-      assert.ok(hooks.includes(`${event}=[`), event);
-    }
+    assert.deepEqual(
+      hooks.match(/[A-Z]\w+(?==\[\{)/g),
+      ["SessionStart", "UserPromptSubmit", "PreToolUse"],
+      "no more: the program status tells the turns",
+    );
     assert.deepEqual(
       hooks.match(/matcher='[^']*'/g),
-      ["matcher='request_user_input|request_user_input_async'"],
-      "both question tools, exactly; the answer's hook runs on every tool",
+      ["matcher='request_user_input_async'"],
+      "the question the program status leaves out, not the blocking one",
     );
-    assert.deepEqual(hooks.match(/timeout=\d+/g), ["timeout=3"], "only Interrupt states one");
-    assert.match(hooks, /Interrupt=\[\{hooks=\[\{type='command',command='[^']*tet-ctl hook stop',timeout=3\}\]\}\]/);
     const trusted = hooks.match(/trusted_hash='sha256:[0-9a-f]{64}'/g) ?? [];
-    assert.equal(trusted.length, 7, "one per event, each its own handler");
+    assert.equal(trusted.length, 3, "one per event, each its own handler");
     assert.ok(!args.some((arg) => arg.startsWith("hooks.")), "one value, never key paths");
   });
 
   it("registers one plain tet-ctl call per event, host and sandbox alike", () => {
     for (const target of [HOST_TARGET, SANDBOX_TARGET]) {
       const hooks = setupCodexHooks(target)[1];
-      for (const event of ["session-start", "prompt-submit", "stop", "permission", "question", "answered"]) {
+      for (const event of ["session-start", "prompt-submit", "question"]) {
         assert.ok(hooks.includes(`command='tet-ctl hook ${event}'`), `${event} on ${target.posix ? "posix" : "win32"}`);
       }
       // No host path in a sandbox's trust key, and nothing written.
@@ -242,38 +208,6 @@ describe("the session a hook report names", () => {
   });
 });
 
-describe("the tool call a hook report names", () => {
-  it("reads alike in the report that asks and the one that follows the run", () => {
-    // Claude Code: the same `tool_input` at the dialog and after the run.
-    const claudeAsk = `{"hook_event_name":"PermissionRequest","tool_name":"PowerShell","tool_input":{"command":"echo hi","description":"Write hi"}}`;
-    const claudeRan = `{"hook_event_name":"PostToolUse","tool_name":"PowerShell","tool_use_id":"t","tool_input":{"command":"echo hi","description":"Write hi"},"tool_response":{}}`;
-    const claudeFailed = `{"hook_event_name":"PostToolUseFailure","tool_name":"PowerShell","tool_use_id":"t","tool_input":{"command":"echo hi","description":"Write hi"},"error":"Exit code 3","is_interrupt":false}`;
-    // Codex: a description beside the command at the dialog only.
-    const codexAsk = `{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"echo hi","description":"May I?"}}`;
-    const codexRan = `{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_use_id":"t","tool_input":{"command":"echo hi"}}`;
-    assert.equal(hookToolCall(claudeAsk), hookToolCall(claudeRan));
-    assert.equal(hookToolCall(claudeAsk), hookToolCall(claudeFailed));
-    assert.equal(hookToolCall(codexAsk), hookToolCall(codexRan));
-    assert.ok(hookToolCall(claudeAsk));
-  });
-
-  it("differs for another command, another file, another tool and a subagent's call", () => {
-    const call = (tool: string, input: object, agent?: string) =>
-      hookToolCall(JSON.stringify({ tool_name: tool, tool_input: input, agent_id: agent }));
-    const base = call("Bash", { command: "echo hi" });
-    assert.notEqual(call("Bash", { command: "echo other" }), base);
-    assert.notEqual(call("Read", { command: "echo hi" }), base);
-    assert.notEqual(call("Bash", { command: "echo hi" }, "a1"), base, "a subagent's");
-    assert.notEqual(call("Write", { file_path: "a.txt" }), call("Write", { file_path: "b.txt" }));
-  });
-
-  it("is none for a payload naming no tool", () => {
-    for (const nothing of ["", "{}", "null", "not json", `{"tool_name":" "}`, `{"tool_name":7}`]) {
-      assert.equal(hookToolCall(nothing), undefined, nothing);
-    }
-  });
-});
-
 describe("TET's system prompt", () => {
   // It crosses cmd.exe and `sbx run`, safe only as a plain line (system-prompt.ts).
   it("stays one line of letters, digits and plain punctuation", () => {
@@ -289,7 +223,7 @@ describe("pi's extension", () => {
     assert.doesNotThrow(() => esbuild.transformSync(renderPiExtension(), { loader: "ts" }));
   });
 
-  it("reports both ends of a turn and of a question", async () => {
+  it("names the session of a prompt, and nothing else", async () => {
     const dir = tempDir("tet-pi-ext-");
     const channel = await controlChannel();
     try {
@@ -305,20 +239,14 @@ describe("pi's extension", () => {
 
       assert.equal(handlers.before_agent_start, undefined, "the system prompt comes from pi's own flag");
       const ctx = { sessionManager: { getSessionId: () => "019eba31-566c-7911-bf09-14afe53d7c36" } };
+      assert.deepEqual(Object.keys(handlers), ["agent_start"], "pi's program status tells the turns");
+      handlers.agent_start({}, {});
       handlers.agent_start({}, ctx);
-      handlers.agent_settled({}, ctx);
-      handlers.ui_prompt_start({}, {});
-      handlers.ui_prompt_end({}, {});
-      // Escape: the same end of a turn, reported as the one the user cut short.
-      handlers.agent_settled({ aborted: true }, ctx);
-      await eventually("all five reported", () => channel.reports.length === 5, 3000);
-      assert.deepEqual(reported(channel.reports), ["prompt-submit", "stop", "permission", "answered", "stop"]);
+      await eventually("the prompt reported", () => channel.reports.length === 1, 3000);
+      assert.deepEqual(reported(channel.reports), ["prompt-submit"], "none for a context without a session");
       // The tab is the address; the session goes along to bind the tab to it.
       assert.deepEqual(channel.reports[0].caller, { projectId: "p1", tabId: "tab-1" });
       assert.equal(hookSessionId(String(channel.reports[0].args.payload)), "019eba31-566c-7911-bf09-14afe53d7c36");
-      assert.equal(hookSessionId(String(channel.reports[2].args.payload)), undefined, "a context without a session");
-      assert.equal(piStopCutShort(String(channel.reports[1].args.payload)), false, "a run that settled on its own");
-      assert.equal(piStopCutShort(String(channel.reports[4].args.payload)), true, "the one the user cut short");
       assert.equal(channel.reports[0].verb, "hook");
       // Reports race; TET orders them by the time each carries.
       assert.ok(
@@ -328,8 +256,8 @@ describe("pi's extension", () => {
       // A worktree's tab: its token is made with the key, so a report without it is refused.
       process.env[CONTROL_ENV.worktree] = "k1";
       handlers.agent_start({}, ctx);
-      await eventually("the worktree's report", () => channel.reports.length === 6, 3000);
-      assert.deepEqual(channel.reports[5].caller, { projectId: "p1", worktree: "k1", tabId: "tab-1" });
+      await eventually("the worktree's report", () => channel.reports.length === 2, 3000);
+      assert.deepEqual(channel.reports[1].caller, { projectId: "p1", worktree: "k1", tabId: "tab-1" });
     } finally {
       delete process.env[CONTROL_ENV.worktree];
       await channel.close();

@@ -289,8 +289,7 @@ per-line decision is for an agent.
   signing in or out of an account (Docker in the SBX dialog, a host's in Add Repository and
   Settings, the mail account in Settings), linking or unlinking WhatsApp, and Add Repository's
   namespace pick. A setting reaches an agent at its setup (`AgentPaths`), so it applies to tabs
-  started afterwards; the theme and the idle reminder redo the host setup, once per agent
-  (`HostSetups`).
+  started afterwards; the theme redoes the host setup, once per agent (`HostSetups`).
 - **One progress indicator per section** (`ProgressBar.tsx`): a new slow reason feeds the existing
   bar, and nothing spins for progress.
 - **The keyboard belongs to the terminal**: TET's key handler runs before xterm and takes nothing
@@ -346,15 +345,14 @@ A tab and its project row show *working* (spinner), *waiting for an answer* (que
 *finished out of sight* (speech bubble); at the row's right edge, on a tab one alone, ranked error/missing
 > waiting > working > finished.
 
-- **Nothing is read off the screen or a file.** An agent reports its turn over the control channel as
-  `tet-ctl hook <event>`, addressed by `TET_TAB_ID`: as a hook command, or an extension posting the
-  same request. The one exception is an agent whose hooks do not tell every change but whose CLI
-  speaks the program status protocol (OSC 7501, `AgentTurns.programStatus`): its reports in the
-  output mark the tab (`program-status.ts`), its hooks name the session alone. A turn the user cut
-  short is reported by that protocol, or by an agent whose hook can tell (`AgentTurns.stopCutShort`);
-  for the rest reconcile ends it by the agent's own session record (`AgentSessionInfo.turnEndedAt`) —
-  never starts one, never marks.
-- The main process sets the state (`TabSessionManager.hookEvent`, `programStatus`); the renderer
+- **Nothing is read off the screen or a file.** Every agent's CLI says how its turn stands in its
+  output, by the program status protocol (OSC 7501, `program-status.ts`), which alone marks the tab;
+  TET answers the query of one that asks first. An agent whose CLI does not speak it reports no turn.
+- An agent's hooks tell what that protocol does not, over the control channel as `tet-ctl hook
+  <event>`, addressed by `TET_TAB_ID` (a hook command, or an extension posting the same request): the
+  session, and Codex's question asked while it works on, which stands until the next prompt or a key
+  typed into the tab.
+- The main process sets the state (`TabSessionManager.programStatus`, `hookEvent`); the renderer
   decides what is shown (`useTabMarks`) and clears what was seen (`tabs.seen`).
 - A tab is asked to quit (`terminal.quitPresses`) before it is killed.
 

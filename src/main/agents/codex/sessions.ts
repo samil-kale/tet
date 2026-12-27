@@ -12,10 +12,8 @@ import {
   readHeadLines,
   requireTitle,
   scanTranscriptHead,
-  scanTranscriptTail,
   timestampOf,
   truncateTitle,
-  type ScannedTail,
   unlessDeleted,
 } from "../transcript";
 import { renameThread } from "./app-server-client";
@@ -83,16 +81,6 @@ async function parseSessionMeta(filePath: string): Promise<SessionMeta | undefin
   return meta;
 }
 
-/**
- * From a rollout body's end: the last turn end, `task_complete` or `turn_aborted` (interrupted),
- * for where the Stop and Interrupt hooks did not report it. Cached by path and size.
- */
-interface TailInfo {
-  turnEndedAt?: number;
-}
-
-const tailCache = new Map<string, { size: number; tail: TailInfo }>();
-
 /** From its head: the first prompt, which stands in for a title (Codex assigns none). Keyed by how
  *  much of the window the file fills, like the other agents' head caches. */
 interface HeadInfo {
@@ -101,29 +89,7 @@ interface HeadInfo {
 
 const headCache = new Map<string, { size: number; head: HeadInfo }>();
 
-const TURN_END_TYPES = ['"task_complete"', '"turn_aborted"'];
 const PROMPT_TYPES = ['"user_message"', '"role":"user"'];
-
-function readTurnEnd(lines: string[]): number | undefined {
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const line = lines[i];
-    if (!TURN_END_TYPES.some((type) => line.includes(type))) {
-      continue;
-    }
-    const entry = parseLine(line);
-    if (!entry) {
-      continue;
-    }
-    const payload = entry.payload as Record<string, unknown> | undefined;
-    if (payload?.type === "task_complete" || payload?.type === "turn_aborted") {
-      const ms = timestampOf(entry.timestamp);
-      if (ms !== undefined) {
-        return ms;
-      }
-    }
-  }
-  return undefined;
-}
 
 /** The first real prompt, read forwards: it follows Codex's injected context blocks. */
 function scanHead(filePath: string, fileSize: number): Promise<HeadInfo> {
@@ -159,20 +125,6 @@ function extractUserPrompt(entry: Record<string, unknown>): string | undefined {
     }
   }
   return undefined;
-}
-
-function scanTail(filePath: string): Promise<ScannedTail<TailInfo>> {
-  return scanTranscriptTail(filePath, tailCache, {
-    label: "codex",
-    create: (): TailInfo => ({}),
-    read: (lines, tail) => {
-      tail.turnEndedAt = readTurnEnd(lines);
-      return tail.turnEndedAt !== undefined;
-    },
-    merge: (tail, previous) => {
-      tail.turnEndedAt ??= previous.turnEndedAt;
-    },
-  });
 }
 
 /** `{id -> name}` from `session_index.jsonl`, small and read whole each time. */
@@ -362,7 +314,7 @@ export const codexSandboxSessions: SandboxSessions = {
 function listIn(home: string, cwd: string): Promise<AgentSessionInfo[]> {
   return collectSessions("codex", async () => {
     const files = await listRolloutFiles(home);
-    forgetMissing(sessionsRoot(home), files, [metaCache, tailCache, headCache]);
+    forgetMissing(sessionsRoot(home), files, [metaCache, headCache]);
     const names = await readSessionNames(home);
     return mapLimited(files, READ_CONCURRENCY, (filePath) =>
       unlessDeleted(async (): Promise<AgentSessionInfo | undefined> => {
@@ -371,14 +323,13 @@ function listIn(home: string, cwd: string): Promise<AgentSessionInfo[]> {
         if (meta?.source !== "cli" || !samePath(meta.cwd, cwd)) {
           return undefined;
         }
-        const { tail, size, mtimeMs } = await scanTail(filePath);
+        const { size, mtimeMs } = await fs.promises.stat(filePath);
         const title = names.get(meta.sessionId) ?? (await scanHead(filePath, size)).firstPrompt ?? "";
         return {
           id: meta.sessionId,
           title,
           updatedAt: mtimeMs,
           createdAt: meta.createdAt ?? mtimeMs,
-          turnEndedAt: tail.turnEndedAt,
         };
       }),
     );
@@ -395,7 +346,6 @@ async function removeInHome(home: string, sessionId: string, within: string): Pr
   for (const filePath of await rolloutFilesOf(home, sessionId)) {
     await removeInside(within, filePath);
     metaCache.delete(filePath);
-    tailCache.delete(filePath);
     headCache.delete(filePath);
   }
 }

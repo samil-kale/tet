@@ -97,7 +97,6 @@ function listIn(root: string, cwd: string): Promise<AgentSessionInfo[]> {
         updatedAt: mtimeMs,
         provisionalTitle: provisional,
         createdAt: head.createdAt ?? mtimeMs,
-        turnEndedAt: tail.turnEndedAt,
       };
     },
   );
@@ -253,47 +252,14 @@ interface TranscriptTail {
   /** The last ones — Claude appends fresh ones on a resume. */
   agentName?: string;
   aiTitle?: string;
-  /** When the last turn ended *without* its Stop hooks running: cut short, for where the
-   *  `Interrupt` hook did not report it. A turn whose Stop hooks ran is left out: the hook is
-   *  authoritative there. */
-  turnEndedAt?: number;
-  /** The last turn's end has been checked (readTailEntries); an undefined `turnEndedAt` alone
-   *  does not say so. */
-  turnEndResolved?: boolean;
-  /** A `turn_duration` not yet checked for a parent `stop_hook_summary`; resolved by the next
-   *  turn entry the backward scan visits. */
-  pendingTurnEnd?: { ms: number; parentUuid: string };
 }
 
 function scanComplete(tail: TranscriptTail): boolean {
-  return tail.customTitle !== undefined && tail.agentName !== undefined && tail.aiTitle !== undefined && tail.turnEndResolved === true;
+  return tail.customTitle !== undefined && tail.agentName !== undefined && tail.aiTitle !== undefined;
 }
 
 /** Only lines naming one of these are parsed. */
-const TAIL_ENTRY_TYPES = [
-  '"custom-title"',
-  '"agent-name"',
-  '"ai-title"',
-  '"turn_duration"',
-  '"stop_hook_summary"',
-  '"[Request interrupted by user',
-];
-
-/** The user entry Claude appends when Escape cuts a turn short. During a tool ("… for tool use]")
- *  a `turn_duration` follows; anywhere else this entry is all there is. */
-function isInterruptEntry(entry: Record<string, unknown>): boolean {
-  if (entry.type !== "user" || entry.isSidechain === true) {
-    return false;
-  }
-  const content = (entry.message as { content?: unknown } | undefined)?.content;
-  return (
-    Array.isArray(content) &&
-    content.some(
-      (part: { type?: unknown; text?: unknown }) =>
-        part.type === "text" && typeof part.text === "string" && part.text.startsWith("[Request interrupted by user"),
-    )
-  );
-}
+const TAIL_ENTRY_TYPES = ['"custom-title"', '"agent-name"', '"ai-title"'];
 
 /** Reads one stretch's entries, from the end, into what is still unknown. */
 function readTailEntries(lines: string[], sessionId: string, tail: TranscriptTail): void {
@@ -306,52 +272,12 @@ function readTailEntries(lines: string[], sessionId: string, tail: TranscriptTai
     if (!entry) {
       continue;
     }
-    // A pending turn_duration is resolved by the next *turn* entry below it: its parent
-    // stop_hook_summary means Stop hooks ran (nothing to report); any other summary, an earlier
-    // turn_duration or an interrupt means it was cut short. Title entries between are skipped: a
-    // rename appends a custom-title at any moment.
-    if (tail.pendingTurnEnd !== undefined) {
-      if (
-        (entry.type === "system" &&
-          entry.isSidechain !== true &&
-          (entry.subtype === "stop_hook_summary" || entry.subtype === "turn_duration")) ||
-        isInterruptEntry(entry)
-      ) {
-        if (!(entry.subtype === "stop_hook_summary" && entry.uuid === tail.pendingTurnEnd.parentUuid)) {
-          tail.turnEndedAt = tail.pendingTurnEnd.ms;
-        }
-        tail.pendingTurnEnd = undefined;
-        tail.turnEndResolved = true;
-      }
-    }
     if (tail.customTitle === undefined && entry.type === "custom-title" && entry.sessionId === sessionId) {
       tail.customTitle = nonEmptyString(entry.customTitle);
     } else if (tail.agentName === undefined && entry.type === "agent-name") {
       tail.agentName = nonEmptyString(entry.agentName);
     } else if (tail.aiTitle === undefined && entry.type === "ai-title") {
       tail.aiTitle = nonEmptyString(entry.aiTitle);
-    } else if (
-      tail.turnEndResolved === undefined &&
-      tail.pendingTurnEnd === undefined &&
-      entry.type === "system" &&
-      entry.subtype === "turn_duration" &&
-      entry.isSidechain !== true
-    ) {
-      const ms = timestampOf(entry.timestamp);
-      const parentUuid = nonEmptyString(entry.parentUuid);
-      if (ms === undefined || parentUuid === undefined) {
-        // Can't be matched to a Stop hook summary — nothing to report.
-        tail.turnEndResolved = true;
-      } else {
-        tail.pendingTurnEnd = { ms, parentUuid };
-      }
-    } else if (tail.turnEndResolved === undefined && tail.pendingTurnEnd === undefined && isInterruptEntry(entry)) {
-      // A turn cut short without a turn_duration of its own.
-      const ms = timestampOf(entry.timestamp);
-      if (ms !== undefined) {
-        tail.turnEndedAt = ms;
-      }
-      tail.turnEndResolved = true;
     }
   }
 }
@@ -360,9 +286,8 @@ function readTailEntries(lines: string[], sessionId: string, tail: TranscriptTai
 const scanCache = new Map<string, { size: number; tail: TranscriptTail }>();
 
 /** Reads backwards for entries whose *last* occurrence counts: custom-title, agent-name and
- *  ai-title (re-appended on a resume), and the last turn's end. Runs to the file's start if needed:
- *  an old rename is still the name. A turn ends with `turn_duration` or, for most turns cut short,
- *  an interrupt entry; sidechain entries are subagent turns. */
+ *  ai-title (re-appended on a resume). Runs to the file's start if needed: an old rename is still
+ *  the name. */
 function scanTail(filePath: string, sessionId: string): Promise<ScannedTail<TranscriptTail>> {
   return scanTranscriptTail(filePath, scanCache, {
     label: "claude",
@@ -371,26 +296,10 @@ function scanTail(filePath: string, sessionId: string): Promise<ScannedTail<Tran
       readTailEntries(lines, sessionId, tail);
       return scanComplete(tail);
     },
-    // A turn_duration with nothing below it in the new lines may be answered by the lines before them.
-    undecided: (tail) => tail.pendingTurnEnd !== undefined,
-    finish: (tail) => {
-      // Nothing below a turn_duration: its summary, written right before it, is missing — cut short.
-      if (tail.pendingTurnEnd !== undefined) {
-        tail.turnEndedAt = tail.pendingTurnEnd.ms;
-        tail.pendingTurnEnd = undefined;
-        tail.turnEndResolved = true;
-      }
-    },
     merge: (tail, previous) => {
       tail.customTitle ??= previous.customTitle;
       tail.agentName ??= previous.agentName;
       tail.aiTitle ??= previous.aiTitle;
-      // Not ??=: a resolved turnEndedAt may be undefined (Stop hooks ran); only an unresolved
-      // scan falls back.
-      if (tail.turnEndResolved !== true) {
-        tail.turnEndedAt = previous.turnEndedAt;
-        tail.turnEndResolved = previous.turnEndResolved;
-      }
     },
   });
 }

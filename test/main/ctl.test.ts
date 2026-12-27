@@ -346,7 +346,7 @@ function terminalsOf(key: string): ControlTerminals {
       calls.written.push([tabId, data]);
     },
     // The caller's own tab's report, then those of tab-2, which runs in the sandbox.
-    events: () => [0, 1, 2, 3].map((at) => ({ at, tabId: at === 0 ? OWN_TAB : "tab-2", kind: "hook" as const, event: "stop" as const })),
+    events: () => [0, 1, 2, 3].map((at) => ({ at, tabId: at === 0 ? OWN_TAB : "tab-2", kind: "status" as const, state: "done" as const })),
     createTab: (agentId, sandboxOnly, prompt) => {
       calls.created.push(`${agentId}${sandboxOnly ? " (sandbox only)" : ""}${prompt === undefined ? "" : ` starting on "${prompt}"`}`);
       return tab("tab-new");
@@ -410,7 +410,7 @@ function terminalsOf(key: string): ControlTerminals {
       // As TabSessionManager.hookEvent: neither a session's start nor a prompt notifies.
       return event === "session-start" || event === "prompt-submit"
         ? { stdout }
-        : { stdout, notification: { title: "Finished [Claude]", message: "Finished in one", mark: "finished", agentId: "claude" } };
+        : { stdout, notification: { title: "Question [Claude]", message: "Asked in one", mark: "waiting", agentId: "claude" } };
     },
   };
 }
@@ -975,7 +975,7 @@ describe("tet-ctl against the control server", () => {
     await new Promise<void>((resolve) => stalled.listen(0, "127.0.0.1", () => resolve()));
     const started = Date.now();
     const stalledPort = String((stalled.address() as { port: number }).port);
-    givenUp = tetCtl(["hook", "stop"], { [CONTROL_ENV.port]: stalledPort }).then((run) => ({ run, tookMs: Date.now() - started }));
+    givenUp = tetCtl(["hook", "question"], { [CONTROL_ENV.port]: stalledPort }).then((run) => ({ run, tookMs: Date.now() - started }));
   });
 
   after(async () => {
@@ -993,7 +993,7 @@ describe("tet-ctl against the control server", () => {
         backgroundGradient: true,
         keepAwake: true,
       },
-      notifications: { finished: true, waiting: true, idleReminder: false, changeRequestOpened: true, changeRequestFailed: true },
+      notifications: { finished: true, waiting: true, changeRequestOpened: true, changeRequestFailed: true },
       files: { editorKeybindingPreset: "tet", excludeGitIgnore: false, compactFolders: true, sortOrder: "default" },
       git: {
         checkNewChanges: false,
@@ -1147,7 +1147,7 @@ describe("tet-ctl against the control server", () => {
       "the run's token with a tab's ids",
     );
     // A hook ends quietly whatever the answer: seen only in what reached the terminals.
-    await tetCtl(["hook", "stop"], { [CONTROL_ENV.token]: ownToken, [CONTROL_ENV.tabId]: "tab-2" });
+    await tetCtl(["hook", "question"], { [CONTROL_ENV.token]: ownToken, [CONTROL_ENV.tabId]: "tab-2" });
     assert.deepEqual(calls.hooks, [], "no report for a tab the caller is not");
     const bare = await tetCtl(["version"], { [CONTROL_ENV.projectId]: undefined, [CONTROL_ENV.tabId]: undefined });
     assert.equal(bare.status, EXIT_CODES.ok, "the run's token alone, as the tests' own caller");
@@ -1312,14 +1312,11 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("switches one notification, leaves the others alone, and refuses an unknown one", async () => {
-    const on = await tetCtl(["settings-set", "notifications.idleReminder", "on"]);
-    assert.deepEqual(on.result, { saved: true, restartRequired: true });
     const off = await tetCtl(["settings-set", "notifications.finished", "off"]);
-    assert.equal(off.status, EXIT_CODES.ok);
+    assert.deepEqual(off.result, { saved: true, restartRequired: false });
     assert.deepEqual(settings.notifications, {
       finished: false,
       waiting: true,
-      idleReminder: true,
       changeRequestOpened: true,
       changeRequestFailed: true,
     });
@@ -2379,7 +2376,7 @@ describe("tet-ctl against the control server", () => {
     assert.equal((await tetCtl(["version"], FROM_SANDBOX)).status, EXIT_CODES.ok);
     assert.equal((await tetCtl(["contacts-status"], FROM_SANDBOX)).status, EXIT_CODES.ok);
     assert.equal((await tetCtl(["notices-list"], FROM_SANDBOX)).status, EXIT_CODES.ok);
-    assert.equal((await tetCtl(["hook", "stop"], FROM_SANDBOX)).status, EXIT_CODES.ok);
+    assert.equal((await tetCtl(["hook", "question"], FROM_SANDBOX)).status, EXIT_CODES.ok);
   });
 
   it("closes, renames and reads from a sandbox only a tab running there", async () => {
@@ -3017,12 +3014,12 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("answers one JSON value where the event has nothing to say, and shows its notification", async () => {
-    const run = await tetCtl(["hook", "stop"], {}, "{}");
+    const run = await tetCtl(["hook", "question"], {}, "{}");
     assert.equal(run.status, EXIT_CODES.ok);
-    assert.equal(run.stdout, "{}", "Codex reads its Stop hook's stdout as JSON");
+    assert.equal(run.stdout, "{}", "a hook's stdout is read as JSON");
     assert.deepEqual(
       calls.desktopNotifications,
-      [["Finished [Claude]", "Finished in one", { ref: { projectId: PROJECT.id }, tabId: OWN_TAB }]],
+      [["Question [Claude]", "Asked in one", { ref: { projectId: PROJECT.id }, tabId: OWN_TAB }]],
       "about the tab that reported, which a click on it brings to the front",
     );
   });
@@ -3030,11 +3027,11 @@ describe("tet-ctl against the control server", () => {
   it("reports for the caller's own project, whatever --project names", async () => {
     const caller = { projectId: PROJECT.id, tabId: OWN_TAB };
     const token = tabControlToken(TOKEN, { projectId: PROJECT.id }, OWN_TAB, HOST_SIDE);
-    const body = await post(JSON.stringify({ token, verb: "hook", args: { event: "stop", payload: "{}", project: OTHER.id }, caller }));
+    const body = await post(JSON.stringify({ token, verb: "hook", args: { event: "question", payload: "{}", project: OTHER.id }, caller }));
     assert.equal((JSON.parse(body) as { ok: boolean }).ok, true);
     assert.deepEqual(
       calls.desktopNotifications,
-      [["Finished [Claude]", "Finished in one", { ref: { projectId: PROJECT.id }, tabId: OWN_TAB }]],
+      [["Question [Claude]", "Asked in one", { ref: { projectId: PROJECT.id }, tabId: OWN_TAB }]],
       "a tab speaks for itself, never for a tab of another project",
     );
   });
@@ -3048,19 +3045,19 @@ describe("tet-ctl against the control server", () => {
   });
 
   it("carries a payload far bigger than any answer a person would read", async () => {
-    // A Stop payload holds the whole last assistant message, however long.
-    const payload = JSON.stringify({ session_id: "abc", last_assistant_message: "ü".repeat(200_000) });
-    const run = await tetCtl(["hook", "stop"], {}, payload);
+    // A prompt's payload holds the whole prompt, however long.
+    const payload = JSON.stringify({ session_id: "abc", prompt: "ü".repeat(200_000) });
+    const run = await tetCtl(["hook", "question"], {}, payload);
     assert.equal(run.status, EXIT_CODES.ok);
-    assert.deepEqual(calls.hooks, [[OWN_TAB, "stop", payload]], "whole and unmangled");
+    assert.deepEqual(calls.hooks, [[OWN_TAB, "question", payload]], "whole and unmangled");
   });
 
   // A non-zero exit or a stray stdout line would land in the turn the hook reports.
   it("says nothing and fails nothing when the event, the tab or TET itself is not there", async () => {
     for (const [what, run] of [
       ["an unknown event", await tetCtl(["hook", "wat"])],
-      ["no tab of its own", await tetCtl(["hook", "stop"], { [CONTROL_ENV.tabId]: undefined })],
-      ["no TET at all", await tetCtl(["hook", "stop"], { [CONTROL_ENV.port]: undefined })],
+      ["no tab of its own", await tetCtl(["hook", "question"], { [CONTROL_ENV.tabId]: undefined })],
+      ["no TET at all", await tetCtl(["hook", "question"], { [CONTROL_ENV.port]: undefined })],
     ] as const) {
       assert.equal(run.status, EXIT_CODES.ok, what);
       assert.equal(run.stdout, "", what);

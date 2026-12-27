@@ -20,11 +20,6 @@ export interface AgentSessionInfo {
    */
   provisionalTitle?: boolean;
   /**
-   * When the last turn ended, per the agent's own record; undefined where it keeps none. For a
-   * turn cut short that no hook reports: read only in reconcile, only to end a turn.
-   */
-  turnEndedAt?: number;
-  /**
    * The sbx sandbox this session lives in, and is resumable in alone (resolvePlace); unset on the
    * host. Set by `SandboxPlace.listSessions`.
    */
@@ -107,12 +102,6 @@ export interface AgentPaths {
    * Neither side sees the other's.
    */
   agentDir: string;
-  /**
-   * The one notification setting handed to an agent: the idle reminder has no mark, so its hook is
-   * registered only when wanted, and a change applies only to tabs started after it. Every other is
-   * read when a report arrives (session-manager's `notification`).
-   */
-  idleReminder: boolean;
   /** For agents that are told the theme rather than reading the terminal's colors. */
   theme: ThemeDefinition;
 }
@@ -182,44 +171,19 @@ export interface AgentAsk {
   modelArgs(model: string): string[];
 }
 
-/** How the agent's hook reports (`tet-ctl hook <event>`) are read. */
+/**
+ * An agent whose CLI says how its turn stands in its own output (OSC 7501,
+ * terminals/program-status.ts), which marks the tab; how its hook reports (`tet-ctl hook <event>`)
+ * are read, for what that protocol does not say: the session, and a question it leaves out.
+ */
 export interface AgentTurns {
   /** The session a hook report is about — the only thing binding a new tab to its session: a
    *  listing carries no pid or tab. */
   sessionIdOf(payload: string): string | undefined;
   /**
-   * Its CLI says how its turn stands in its own output (OSC 7501, terminals/program-status.ts),
-   * which alone marks the tab; its hooks only name the session, which that protocol cannot. For an
-   * agent whose hooks do not tell every change. Omitted: its hooks do.
-   */
-  programStatus?: true;
-  /**
-   * The tool call a `permission`, `question` or `answered` report is about (hook-payload.ts's
-   * `hookToolCall`), for an agent whose `answered` comes from a hook on every tool call: only the call
-   * the tab waits on answers it, not another finishing meanwhile (a subagent's, a parallel one's).
-   * Omitted: any `answered` does (pi's extension reports its dialog's end).
-   */
-  toolCallOf?(payload: string): string | undefined;
-  /**
-   * Whether a question still stands after its turn ended: Codex's asynchronous question lets the
-   * turn end unanswered, the next prompt being its answer, so its mark must stay.
-   */
-  questionOutlivesTurn?: boolean;
-  /**
-   * Whether a `stop` report leaves the session working: work the turn started runs on and reports back
-   * in a turn of its own. The tab stays working, no notification. Omitted: `stop` ends it.
-   */
-  workOutlivesStop?(payload: string): boolean;
-  /**
-   * Whether this `stop` report ends a turn the user cut short (an Escape, a Ctrl+C). It ends as
-   * reconcile ends one: no mark, no notification, the user was in that tab. Omitted: `stop`
-   * finishes the turn.
-   */
-  stopCutShort?(payload: string): boolean;
-  /**
    * What its hook command prints back into the CLI for a report (`tet-ctl hook <event>`): the
    * CLI's own contract, per event. Omitted: nothing, for an agent that reports without a hook
-   * command (pi's extension).
+   * command (pi's extension) or whose output would be added to the prompt (Claude Code).
    */
   hookReply?(event: HookEvent, side: ControlSide): string;
 }

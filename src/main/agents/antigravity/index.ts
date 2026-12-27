@@ -13,7 +13,7 @@ import { logError } from "../../util/error-log";
  */
 const BASE_ARGS = ["--no-server", "--settings", JSON.stringify({ altScreenMode: "always", colorScheme: "terminal" })];
 
-/** Reports its turns (AgentTurns.programStatus) without asking the terminal first. */
+/** Reports its turns (AgentTurns) without asking the terminal first. */
 const ENV = { AGY_CLI_OSC7501: "on" };
 
 /**
@@ -41,12 +41,7 @@ export const antigravityAgent: AgentDefinition = {
     labelsDrops: true,
   },
   sessions: antigravitySessionProvider,
-  turns: {
-    sessionIdOf: antigravitySessionId,
-    // No hook tells a permission prompt or a turn cut short.
-    programStatus: true,
-    hookReply: antigravityHookReply,
-  },
+  turns: { sessionIdOf: antigravitySessionId, hookReply: antigravityHookReply },
   host: {
     prepare: (_executable, paths) => {
       try {

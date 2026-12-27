@@ -37,15 +37,9 @@ export interface TabState extends TabDescriptor {
   /** Opened by `tet-ctl` from a sandbox: runs in the sandbox or not at all (resolvePlace), or the
    *  sandbox could disable SBX in tet.json and open itself a tab on this machine. */
   sandboxOnly?: true;
-  /** The tool call the standing question is about (AgentTurns.toolCallOf), read only while `waitingAt` is set. */
-  waitingFor?: string;
-  /** When the running turn was reported started; a turn end is dated against it. */
-  turnStartedAt?: number;
-  /**
-   * When the latest applied turn report was made (ControlRequest.at). Two hooks can race to the
-   * channel; an older one is dropped (turn-order.ts).
-   */
-  turnReportAt?: number;
+  /** Who waits for the user: PROGRAM_ASKER, a part of it (ProgramStatus.part) or HOOK_ASKER.
+   *  `waitingAt` stands while there is one; both are set by `ask`, `answer` and `endTurnQuietly` alone. */
+  askers?: string[];
   /** A saved command's arguments to the shell running its line. */
   runArgs?: string[];
   /** The process's folder, when not the repository or worktree root. */
@@ -89,39 +83,44 @@ export function titleUnsettled(tab: TabState): boolean {
   return !tab.sessionId || awaitsClaim(tab) || !tab.title || tab.provisionalTitle === true;
 }
 
-/**
- * A turn started or ended. Either end clears `waitingAt`, as a question stands within its turn.
- * With `keepQuestion` (AgentTurns.questionOutlivesTurn) the question stays and the end leaves no
- * bubble beside it, the question being the more urgent.
- * A question or permission answered mid-turn is reported as `answered`: by pi's dialog ending, and
- * for Claude Code and Codex by the run of the tool call it waited on (AgentTurns.toolCallOf). One
- * declined reports nothing, so it keeps the mark until the tab is typed into or the turn ends.
- */
-export function setTurn(tab: TabState, inTurn: boolean, at: number, keepQuestion = false): void {
-  tab.inTurn = inTurn;
-  tab.turnReportAt = at;
-  if (inTurn) {
-    tab.waitingAt = undefined;
-    tab.turnStartedAt = at;
-    return;
+/** The CLI itself among `TabState.askers`: no part's id is empty. */
+export const PROGRAM_ASKER = "";
+
+/** A question told by a hook, the program status leaving it out (applyHookReport): no part's id holds
+ *  a colon, which ends a value there. */
+export const HOOK_ASKER = ":hook";
+
+/** `asker` waits for the user. Returns whether the tab waited for nothing before. */
+export function ask(tab: TabState, asker: string, at: number): boolean {
+  const askers = tab.askers ?? [];
+  if (!askers.includes(asker)) {
+    tab.askers = [...askers, asker];
   }
-  if (keepQuestion && tab.waitingAt !== undefined) {
-    return;
+  if (tab.waitingAt !== undefined) {
+    return false;
+  }
+  tab.waitingAt = at;
+  return true;
+}
+
+/** The askers `answered` picks wait no longer. Returns whether the tab waits for nothing any more. */
+export function answer(tab: TabState, answered: (asker: string) => boolean): boolean {
+  tab.askers = tab.askers?.filter((asker) => !answered(asker));
+  if (tab.waitingAt === undefined || tab.askers?.length) {
+    return false;
   }
   tab.waitingAt = undefined;
-  tab.finishedAt = at;
+  return true;
 }
 
 /**
- * Ends a turn that leaves no mark: `setTurn` would set `finishedAt`, the bubble for a turn
- * finished out of sight. Either the user cut it short in that tab (told by reconcile off the
- * session record, or by a `stop` reporting it, AgentTurns.stopCutShort), or its process is gone
- * and nothing finished.
+ * Ends a turn that leaves no mark, neither the bubble for one finished out of sight nor its
+ * question: the user cut it short in that tab, or its process is gone and nothing finished.
  */
 export function endTurnQuietly(tab: TabState): void {
   tab.inTurn = false;
-  // As in setTurn.
   tab.waitingAt = undefined;
+  tab.askers = undefined;
 }
 
 /**
@@ -134,18 +133,10 @@ export function settleWithoutProcess(tab: TabState): void {
   tab.status = tab.openedInTerminal ? "stopped" : "ready";
 }
 
-/** Whether a question left standing already said this turn's end — see setTurn. */
-export function endLeavesQuestion(tab: TabState, agent: AgentDefinition): boolean {
-  return agent.turns?.questionOutlivesTurn === true && tab.waitingAt !== undefined;
-}
-
 /**
- * Whether terminal input can answer a standing question (see `write`). Besides an agent's
- * `answered`, only this and either end of the turn (setTurn) clear the mark. Enter and a printable
- * character count (Claude Code's permission prompt takes a digit without Enter). Arrows, Tab,
- * Shift+Tab, a bare Escape and the mouse do not: a mouse report cannot tell an answer from a click
- * that only focuses the terminal or that the CLI ignores (Codex's dialog), and a click that does
- * answer (Claude Code's) is reported as `answered` by the tool call's run.
+ * Whether terminal input can answer a question told by a hook (HOOK_ASKER, see `write`): Codex reports
+ * nothing of one skipped. Enter and any character count, its skip key (Ctrl+]) among them. Arrows,
+ * Tab and the mouse do not, nor a bare Escape, which only closes its dialog, the question still open.
  */
 export function answersQuestion(data: string): boolean {
   if (data.includes("\r") || data.includes("\n")) {

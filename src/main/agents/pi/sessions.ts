@@ -28,9 +28,8 @@ const HOME_ENV = "PI_CODING_AGENT_DIR";
  * - line 1 is the header `{"type":"session","version":3,"id":"<uuid>","timestamp":"<ISO>",
  *   "cwd":"<path>"}`; its id is what `--session` matches
  * - later lines are entries with an 8-hex `id`, a `parentId` (a tree: pi branches in place) and an
- *   ISO `timestamp`; `message` entries carry `message.role` and, for the assistant, `stopReason`
- *   (`"aborted"` for an Escape-abort)
- * - the file appears with the first user message; harmless, since turns are reported per tab
+ *   ISO `timestamp`; `message` entries carry `message.role`
+ * - the file appears with the first user message; harmless, since turns are told per tab
  * - the display name is the LAST `session_info` in file order, whatever its tree position, a blank
  *   one clearing it; without one pi shows the first user message
  */
@@ -96,7 +95,6 @@ function listIn(root: string, cwd: string, paths = path): Promise<AgentSessionIn
         // mtime: only compared for change, and a rename bumps it.
         updatedAt: mtimeMs,
         createdAt: head.createdAt ?? mtimeMs,
-        turnEndedAt: tail.turnEndedAt,
         // No provisionalTitle: pi never names a session, so reconcile would poll in vain.
       };
     },
@@ -268,21 +266,17 @@ function messageText(content: unknown): string | undefined {
 interface TranscriptTail {
   /** The last session_info's name, trimmed; "" clears it (pi reads `entry.name?.trim() || undefined`). */
   name?: string;
-  /** The last assistant message's time, however its turn ended (an Escape-abort is one with `stopReason:
-   *  "aborted"`), bar one calling a tool. Its ms timestamp, else the entry's ISO one, as pi's
-   *  getMessageActivityTime reads it. */
-  turnEndedAt?: number;
 }
 
-/** Only lines naming one of these are parsed: most of a transcript is tool output. */
-const TAIL_ENTRY_TYPES = ['"session_info"', '"assistant"'];
+/** Only lines naming it are parsed: most of a transcript is tool output. */
+const TAIL_ENTRY_TYPE = '"session_info"';
 
 /** The last scan per path; only a growing transcript is read again, from where that scan ended. */
 const scanCache = new Map<string, { size: number; tail: TranscriptTail }>();
 
 /**
- * Reads backwards for the two entries whose *last* occurrence counts, to the file's start if
- * needed: an old rename is still the name.
+ * Reads backwards for the last session_info, to the file's start if needed: an old rename is still
+ * the name.
  */
 function scanTail(filePath: string): Promise<ScannedTail<TranscriptTail>> {
   return scanTranscriptTail(filePath, scanCache, {
@@ -290,37 +284,26 @@ function scanTail(filePath: string): Promise<ScannedTail<TranscriptTail>> {
     create: (): TranscriptTail => ({}),
     read: (lines, tail) => {
       readTailEntries(lines, tail);
-      return tail.name !== undefined && tail.turnEndedAt !== undefined;
+      return tail.name !== undefined;
     },
     merge: (tail, previous) => {
       tail.name ??= previous.name;
-      tail.turnEndedAt ??= previous.turnEndedAt;
     },
   });
 }
 
 function readTailEntries(lines: string[], tail: TranscriptTail): void {
-  for (let i = lines.length - 1; i >= 0; i -= 1) {
+  for (let i = lines.length - 1; i >= 0 && tail.name === undefined; i -= 1) {
     const line = lines[i];
-    if (!TAIL_ENTRY_TYPES.some((type) => line.includes(type))) {
+    if (!line.includes(TAIL_ENTRY_TYPE)) {
       continue;
     }
     const entry = parseLine(line);
     if (!entry) {
       continue;
     }
-    if (tail.name === undefined && entry.type === "session_info") {
+    if (entry.type === "session_info") {
       tail.name = typeof entry.name === "string" ? entry.name.trim() : "";
-    } else if (tail.turnEndedAt === undefined && entry.type === "message") {
-      const message = entry.message as Record<string, unknown> | undefined;
-      // pi writes each assistant message as it ends, and one calling a tool is mid-turn.
-      if (message?.role !== "assistant" || message.stopReason === "toolUse") {
-        continue;
-      }
-      const ms = typeof message.timestamp === "number" ? message.timestamp : timestampOf(entry.timestamp);
-      if (ms !== undefined && Number.isFinite(ms)) {
-        tail.turnEndedAt = ms;
-      }
     }
   }
 }

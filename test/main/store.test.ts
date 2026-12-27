@@ -795,7 +795,7 @@ describe("the stores", () => {
           colorScheme: "sepia",
           darkTheme: "solarized",
         },
-        notifications: { finished: false, waiting: "yes" },
+        notifications: { finished: false, waiting: "yes", idleReminder: true },
         files: { editorKeybindingPreset: "", excludeGitIgnore: true, compactFolders: "no", sortOrder: "sideways" },
         git: { pushOnCommit: true, checkNewChanges: "yes" },
         prompts: {
@@ -815,7 +815,6 @@ describe("the stores", () => {
     assert.deepEqual(settings.notifications, {
       finished: false,
       waiting: true,
-      idleReminder: false,
       changeRequestOpened: true,
       changeRequestFailed: true,
     });

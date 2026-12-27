@@ -148,7 +148,6 @@ export class PlaceResolver {
       control: channel.control,
       ready,
       warm,
-      idleReminder: this.settings.get().notifications.idleReminder,
       theme: currentTheme(this.settings),
       skills: this.sbxLocal.skills(projectId),
       environmentValues: await this.sbxLocal.environmentValues(projectId),

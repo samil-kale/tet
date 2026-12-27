@@ -5,7 +5,7 @@ import { createByteThresholdCheck } from "../cli-ready";
 import { codexIcon } from "./icon";
 import type { SandboxedAgent } from "../agent";
 import { hookSessionId } from "../hook-payload";
-import { codexHookReply, codexStopCutShort, codexToolCall, setupCodexHooks } from "./hooks";
+import { codexHookReply, setupCodexHooks } from "./hooks";
 import { listModels } from "./app-server-client";
 import { codexHome, codexSandboxSessions, codexSessionProvider } from "./sessions";
 
@@ -22,7 +22,7 @@ export const codexAgent: SandboxedAgent = {
   // Its input field is no shell: only a space needs quoting, in double quotes.
   quotePath: (filePath) => (/\s/.test(filePath) ? `"${filePath}"` : filePath),
   executable: () => "codex",
-  install: { versionArgs: ["--version"], verifiedVersion: "0.174.0" },
+  install: { versionArgs: ["--version"], verifiedVersion: "0.180.0" },
   terminal: {
     // The positional prompt of an interactive session, after the `-c` options.
     initialPromptArgs: (prompt) => [prompt],
@@ -42,13 +42,7 @@ export const codexAgent: SandboxedAgent = {
     modelArgs: (model) => ["--model", model],
   },
   sessions: codexSessionProvider,
-  turns: {
-    sessionIdOf: hookSessionId,
-    toolCallOf: codexToolCall,
-    questionOutlivesTurn: true,
-    stopCutShort: codexStopCutShort,
-    hookReply: codexHookReply,
-  },
+  turns: { sessionIdOf: hookSessionId, hookReply: codexHookReply },
   host: {
     // Nothing is written (setupCodexHooks), so nothing can fail.
     prepare: () => Promise.resolve({ args: [...BASE_ARGS, ...setupCodexHooks()] }),

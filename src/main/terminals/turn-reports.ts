@@ -1,11 +1,10 @@
 import { getAgent } from "../agents";
-import type { AgentDefinition } from "../agents/agent";
 import type { HookEvent } from "../../shared/ctl";
 import type { AgentId } from "../../shared/types/agents";
 import type { NoticeMark } from "../../shared/types/app";
 import type { NotificationSettings } from "../../shared/types/settings";
 import type { ProgramStatus } from "./program-status";
-import { endLeavesQuestion, endTurnQuietly, setTurn, type TabState } from "./tab-state";
+import { answer, ask, endTurnQuietly, HOOK_ASKER, PROGRAM_ASKER, type TabState } from "./tab-state";
 import { reportApplies } from "./turn-order";
 
 /** What a hook shows the user (ctl-verb.ts's ControlTerminals.hookEvent). */
@@ -16,7 +15,7 @@ export interface HookNotification {
   agentId: AgentId;
 }
 
-export type NotificationKind = "finished" | "failed" | "permission" | "question" | "idle";
+export type NotificationKind = "finished" | "failed" | "permission" | "question";
 
 export interface TurnReportOutcome {
   changed: boolean;
@@ -26,130 +25,84 @@ export interface TurnReportOutcome {
 const UNCHANGED: TurnReportOutcome = { changed: false };
 
 /**
- * A hook report applied to its tab's marks ("Turns and tab marks" in AGENTS.md), the tab changed in
- * place. `at` is when the hook *fired*, not arrived (turn-order.ts).
+ * A hook report applied to its tab's marks: only what the agent's program status does not say. Its
+ * question stands until the next prompt, which answers it, or until typed into; the turn may work on
+ * meanwhile, or end.
  */
-export function applyTurnReport(tab: TabState, event: HookEvent, payload: string, at: number): TurnReportOutcome {
-  // A stale report gets no mark and no notification, which would contradict the marks — "Finished" over
-  // a tab working again (turn-order.ts).
-  const fresh = reportApplies(tab.turnReportAt, at);
-  // A report sent before the exit can arrive after it (Codex's aborted hook, an extension's post, a
-  // sandbox's latency) and would mark a tab whose process is gone until the next stop.
-  const exited = tab.status === "stopped" || tab.status === "error";
-  const agent = getAgent(tab.agentId);
+export function applyHookReport(tab: TabState, event: HookEvent, at: number): TurnReportOutcome {
   switch (event) {
     case "session-start":
-      // Only names the session (bindReportedSession). Codex fires it with the first prompt, whose turn
-      // prompt-submit marks.
+      // Only names the session (bindReportedSession).
       return UNCHANGED;
     case "prompt-submit":
-      if (fresh && !exited) {
-        setTurn(tab, true, at);
-        // No context for the model: TET's system prompt went in once per session (system-prompt.ts).
-        return { changed: true };
-      }
-      return UNCHANGED;
-    case "stop": {
-      if (!fresh) {
-        return UNCHANGED;
-      }
-      if (agent.turns?.workOutlivesStop?.(payload)) {
-        return UNCHANGED;
-      }
-      // A turn the user cut short (AgentTurns.stopCutShort) ends as reconcile ends one, no mark
-      // and no notification.
-      if (agent.turns?.stopCutShort?.(payload)) {
-        endTurnQuietly(tab);
-        tab.turnReportAt = at;
-        return { changed: true };
-      }
-      return endTurn(tab, agent, at, "finished");
-    }
-    case "stop-failure":
-      // An error ended the turn, in place of `stop`: marked as finished, told apart.
-      return fresh ? endTurn(tab, agent, at, "failed") : UNCHANGED;
-    case "permission":
+      return answer(tab, (asker) => asker === HOOK_ASKER) ? { changed: true } : UNCHANGED;
     case "question":
-      if (!fresh || exited) {
+      // Sent before the exit, it can arrive after it (a sandbox's latency) and would mark a tab whose
+      // process is gone.
+      if (tab.status === "stopped" || tab.status === "error") {
         return UNCHANGED;
       }
-      // Not through setTurn: the turn is still open, `inTurn` is untouched.
-      tab.turnReportAt = at;
-      // One question can report twice (Claude Code's AskUserQuestion fires `question`, then
-      // `permission`): only the first marks and notifies.
-      if (tab.waitingAt !== undefined) {
-        return UNCHANGED;
-      }
-      tab.waitingAt = at;
-      tab.waitingFor = agent.turns?.toolCallOf?.(payload);
-      return { changed: true, notify: event };
-    case "answered":
-      // The dialog closed, whatever closed it; the turn, if any, runs on.
-      if (!fresh || exited || tab.waitingAt === undefined) {
-        return UNCHANGED;
-      }
-      // Reported by a hook on every tool call: another call finishing says nothing of the question,
-      // nor does any of a question that names no call (an MCP server's).
-      if (agent.turns?.toolCallOf && agent.turns.toolCallOf(payload) !== tab.waitingFor) {
-        return UNCHANGED;
-      }
-      tab.waitingAt = undefined;
-      tab.turnReportAt = at;
-      return { changed: true };
-    case "idle":
-      // About a turn already ended, so nothing to mark. Its hook exists only while the switch is on
-      // (AgentPaths.idleReminder), sparing a process per idle prompt.
-      return fresh ? { changed: false, notify: "idle" } : UNCHANGED;
+      return ask(tab, HOOK_ASKER, at) ? { changed: true, notify: "question" } : UNCHANGED;
   }
 }
 
 /**
- * A program status report (AgentTurns.programStatus) applied to its tab's marks, as the `event` it
- * comes to. The same state is reported again when only its text changed, and `done` also of no turn
- * that is open: neither may mark or notify twice.
+ * A program status report applied to its tab's marks ("Turns and tab marks" in AGENTS.md), the tab
+ * changed in place. The same state is reported again when only its text changed, and `done` also of no
+ * turn that is open: neither may mark or notify twice. A question can stand outside a turn (a dialog
+ * of a command, the trust question at the start), so any state but `blocked` answers its asker's, and
+ * no other's.
  */
-export function applyProgramStatus(tab: TabState, { state, kind }: ProgramStatus, at: number): TurnReportOutcome & { event?: HookEvent } {
-  const as = (event: HookEvent): TurnReportOutcome & { event: HookEvent } => ({ event, ...applyTurnReport(tab, event, "", at) });
+export function applyProgramStatus(tab: TabState, { state, kind, part }: ProgramStatus, at: number): TurnReportOutcome {
+  const reporter = part ?? PROGRAM_ASKER;
+  // Not `auth`: a CLI renewing its login reports it too, with nothing to answer.
+  if (state === "blocked" && (kind === "permission" || kind === "question")) {
+    return ask(tab, reporter, at) ? { changed: true, notify: kind } : UNCHANGED;
+  }
+  // The program's own clear takes its parts along.
+  const clearsParts = part === undefined && state === "clear";
+  const sameTurn = { changed: answer(tab, (asker) => (clearsParts ? asker !== HOOK_ASKER : asker === reporter)) };
+  if (part !== undefined) {
+    // Only its question counts: the turn is the program's own.
+    return sameTurn;
+  }
   switch (state) {
-    case "working":
-      if (!tab.inTurn) {
-        return as("prompt-submit");
-      }
-      return tab.waitingAt === undefined ? UNCHANGED : as("answered");
     case "blocked":
-      // Not `auth`: a CLI renewing its login reports it too, with nothing to answer.
-      return kind === "permission" || kind === "question" ? as(kind) : UNCHANGED;
+      return sameTurn;
+    case "working":
+      if (tab.inTurn) {
+        return sameTurn;
+      }
+      tab.inTurn = true;
+      return { changed: true };
     case "done":
-      return tab.inTurn ? as("stop") : UNCHANGED;
     case "error":
-      return tab.inTurn ? as("stop-failure") : UNCHANGED;
+      if (!tab.inTurn) {
+        return sameTurn;
+      }
+      tab.inTurn = false;
+      if (tab.waitingAt !== undefined) {
+        // A question still stands and already notified: more urgent than a bubble beside it.
+        return { changed: true };
+      }
+      tab.finishedAt = at;
+      return { changed: true, notify: state === "done" ? "finished" : "failed" };
     case "idle":
     case "clear":
       // In a turn, one the user cut short: a finished one is `done` first.
       if (!tab.inTurn) {
-        return UNCHANGED;
+        return sameTurn;
       }
       endTurnQuietly(tab);
-      tab.turnReportAt = at;
-      return { event: "stop", changed: true };
+      return { changed: true };
   }
-}
-
-/** A turn's end, told as `kind`. */
-function endTurn(tab: TabState, agent: AgentDefinition, at: number, kind: NotificationKind): TurnReportOutcome {
-  // Read before setTurn, which may clear it.
-  const asked = endLeavesQuestion(tab, agent);
-  setTurn(tab, false, at, asked);
-  // The question already notified this moment (see setTurn).
-  return asked ? { changed: true } : { changed: true, notify: kind };
 }
 
 /**
  * Records the session a report names, for a tab with none or one that moved on (`/clear`, `/new`,
- * `/resume`). Whatever the turn marks' age (`turnReportAt`), but ordered against the reports naming
- * sessions (turn-order.ts): a late hook of the session left behind would take it back. Reconcile
- * claims it once listed; the session left behind becomes its own tab next start. Returns whether
- * the tab named a session it had not before.
+ * `/resume`), ordered against the other reports naming one (turn-order.ts): a late hook of the
+ * session left behind would take it back. Reconcile claims it once listed; the session left behind
+ * becomes its own tab next start. Returns whether the tab named a session it had not before.
  */
 export function bindReportedSession(tab: TabState, reported: string, at: number): boolean {
   if (!reportApplies(tab.sessionReportAt, at)) {
@@ -168,7 +121,6 @@ const NOTIFICATIONS: Record<NotificationKind, { title: string; mark: NoticeMark;
   failed: { title: "Failed", mark: "finished", setting: "finished" },
   permission: { title: "Permission", mark: "waiting", setting: "waiting" },
   question: { title: "Question", mark: "waiting", setting: "waiting" },
-  idle: { title: "Idle", mark: "finished", setting: "idleReminder" },
 };
 
 /** Where a turn's notice says its tab is; the tab's title tells two tabs of one agent apart. */

@@ -2,9 +2,9 @@ import * as path from "node:path";
 import { createByteThresholdCheck } from "../cli-ready";
 import { claudeIcon } from "./icon";
 import type { SandboxedAgent } from "../agent";
-import { hookSessionId, hookToolCall } from "../hook-payload";
+import { hookSessionId } from "../hook-payload";
 import { SANDBOX_HOME, SANDBOX_TARGET } from "../hook-target";
-import { claudeHookReply, claudeStopCutShort, claudeWorkOutlivesStop, setupClaudeHooks } from "./hooks";
+import { setupClaudeHooks } from "./hooks";
 import { claudeConfigDir, claudeSandboxSessions, claudeSessionProvider } from "./sessions";
 import { systemPrompt } from "../system-prompt";
 import { HOST_SIDE, SANDBOX_SIDE, type ControlSide } from "../../../shared/ctl-side";
@@ -29,7 +29,7 @@ export const claudeAgent: SandboxedAgent = {
   // Its input field is no shell: only a space needs quoting, in double quotes.
   quotePath: (filePath) => (/\s/.test(filePath) ? `"${filePath}"` : filePath),
   executable: () => "claude",
-  install: { versionArgs: ["--version"], verifiedVersion: "2.1.337" },
+  install: { versionArgs: ["--version"], verifiedVersion: "2.1.358" },
   terminal: {
     // The positional prompt of an interactive session.
     initialPromptArgs: (prompt) => [prompt],
@@ -49,13 +49,7 @@ export const claudeAgent: SandboxedAgent = {
     modelArgs: (model) => ["--model", model],
   },
   sessions: claudeSessionProvider,
-  turns: {
-    sessionIdOf: hookSessionId,
-    toolCallOf: hookToolCall,
-    workOutlivesStop: claudeWorkOutlivesStop,
-    stopCutShort: claudeStopCutShort,
-    hookReply: claudeHookReply,
-  },
+  turns: { sessionIdOf: hookSessionId },
   host: {
     prepare: (_executable, paths) => {
       let args: string[] = [];

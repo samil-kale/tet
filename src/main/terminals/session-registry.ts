@@ -148,10 +148,6 @@ export class SessionManagerRegistry {
     this.hostSetups.themeChanged();
   }
 
-  idleReminderChanged(): void {
-    this.hostSetups.idleReminderChanged();
-  }
-
   async close(ref: ProjectRef): Promise<void> {
     const refKey = refKeyOf(ref);
     const manager = this.managers.get(refKey);

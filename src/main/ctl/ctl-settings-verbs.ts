@@ -111,11 +111,7 @@ export function settingsVerbs(deps: ControlDeps, refFrom: RefFrom): HandlersOf<"
     "general.lightTheme": theme("light"),
     "general.backgroundGradient": (args) => save({ general: { backgroundGradient: onOff(args, "value") } }),
     "general.keepAwake": (args) => save({ general: { keepAwake: onOff(args, "value") } }),
-    ...each("notifications", NOTIFICATION_IDS, (id) => (args) => {
-      save({ notifications: { [id]: onOff(args, "value") } });
-      // Only the idle reminder is set up with a tab (AgentPaths); the others act on the next report.
-      return id === "idleReminder";
-    }),
+    ...each("notifications", NOTIFICATION_IDS, (id) => (args) => save({ notifications: { [id]: onOff(args, "value") } })),
     ...each("files", ["excludeGitIgnore", "compactFolders"], (id) => (args) => save({ files: { [id]: onOff(args, "value") } })),
     "files.sortOrder": (args) => save({ files: { sortOrder: oneOf(args, "value", "sort order", EXPLORER_SORT_ORDERS) } }),
     "files.editorKeybindingPreset": (args) => {

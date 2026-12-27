@@ -133,9 +133,9 @@ describe("the agents as installed", { skip: !HOST && "TET_AGENT_TEST=1 only" }, 
     assert.equal(pressed.status, 0, pressed.stderr);
   }
 
-  async function hookEventsOf(tabId: string, since: number): Promise<ControlEvent[]> {
+  async function eventsOf(tabId: string, since: number): Promise<ControlEvent[]> {
     const events = (await ctl("events-tail", "--tail", "200", "--project", currentProject().id)).result as ControlEvent[];
-    return events.filter((event) => event.tabId === tabId && event.kind === "hook" && event.at >= since);
+    return events.filter((event) => event.tabId === tabId && event.at >= since);
   }
 
   /** Read straight from where the CLI keeps them. */
@@ -237,18 +237,18 @@ describe("the agents as installed", { skip: !HOST && "TET_AGENT_TEST=1 only" }, 
           () => `the turn's end, events ${JSON.stringify(events)}, tab ${JSON.stringify(last)}, output ending in:\n${output.slice(-3000)}`,
           async () => {
             last = await tabOf(tabId);
-            events = await hookEventsOf(tabId, since);
+            events = await eventsOf(tabId, since);
             output = await outputOf(tabId);
             if (last?.waitingAt !== undefined) {
               assert.fail(`${agent.displayName} stopped for the user instead of answering:\n${output}`);
             }
-            return events.some((event) => event.event === "stop") && last?.inTurn === false;
+            return events.some((event) => event.state === "done") && last?.inTurn === false;
           },
           TURN_MS,
         );
         assert.ok(
-          events.some((event) => event.event === "prompt-submit"),
-          `a prompt-submit among ${JSON.stringify(events)}`,
+          events.some((event) => event.state === "working"),
+          `a working among ${JSON.stringify(events)}`,
         );
         if (agentId === "codex" || agentId === "antigravity") {
           // Both fire SessionStart with the first prompt: TET's system prompt rides on its answer.
@@ -259,8 +259,7 @@ describe("the agents as installed", { skip: !HOST && "TET_AGENT_TEST=1 only" }, 
         }
         const sessionId = last?.reportedSessionId;
         assert.ok(sessionId, "a hook named the session");
-        // A program status names none (AgentTurns.programStatus).
-        for (const event of events.filter((entry) => entry.sessionId !== undefined || !agent.turns?.programStatus)) {
+        for (const event of events.filter((entry) => entry.kind === "hook")) {
           assert.equal(event.sessionId, sessionId, `${event.event} names the same session`);
         }
         state.sessionId = sessionId;

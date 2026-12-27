@@ -26,7 +26,6 @@ const DEFAULTS: AppSettings = {
   notifications: {
     finished: true,
     waiting: true,
-    idleReminder: false,
     changeRequestOpened: true,
     changeRequestFailed: true,
   },

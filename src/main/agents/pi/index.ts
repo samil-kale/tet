@@ -5,7 +5,7 @@ import { createByteThresholdCheck } from "../cli-ready";
 import { piIcon } from "./icon";
 import type { SandboxedAgent } from "../agent";
 import { hookSessionId } from "../hook-payload";
-import { piStopCutShort, writePiExtension } from "./extension";
+import { writePiExtension } from "./extension";
 import { listPiModels } from "./models";
 import { piAgentDir, piSandboxSessions, piSessionProvider } from "./sessions";
 import { systemPrompt } from "../system-prompt";
@@ -17,8 +17,8 @@ import { logError } from "../../util/error-log";
 const systemPromptArgs = (side: ControlSide): string[] => ["--append-system-prompt", systemPrompt(side)];
 
 /**
- * pi (`@earendil-works/pi-coding-agent`): a minimal TUI read through JSONL transcripts, reporting
- * turns through a generated extension. It is fullscreen by default: it owns the viewport on the
+ * pi (`@earendil-works/pi-coding-agent`): a minimal TUI read through JSONL transcripts, naming
+ * its session through a generated extension. It is fullscreen by default: it owns the viewport on the
  * alternate screen, so a resize redraws in place, and turns on mouse reporting: pi scrolls,
  * selects and pastes on a right click itself (terminal-views.ts).
  *
@@ -33,7 +33,7 @@ export const piAgent: SandboxedAgent = {
   quotePath: (filePath) => (/\s/.test(filePath) ? `"${filePath}"` : filePath),
   executable: () => "pi",
   // On win32 a `pi.cmd` npm shim, routed through cmd.exe by resolveCommand.
-  install: { versionArgs: ["--version"], verifiedVersion: "1.8.0" },
+  install: { versionArgs: ["--version"], verifiedVersion: "1.12.0" },
   terminal: {
     // A positional message, submitted as the first prompt.
     initialPromptArgs: (prompt) => [prompt],
@@ -51,7 +51,7 @@ export const piAgent: SandboxedAgent = {
   ask: { args: ["-p", "--no-session", "--no-tools"], models: listPiModels, modelArgs: (model) => ["--model", model] },
   sessions: piSessionProvider,
   // The extension sends the session manager's id with every report.
-  turns: { sessionIdOf: hookSessionId, stopCutShort: piStopCutShort },
+  turns: { sessionIdOf: hookSessionId },
   host: {
     prepare: (_executable, paths) => {
       const args: string[] = [];

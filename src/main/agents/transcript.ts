@@ -293,11 +293,6 @@ interface TailScan<T> {
   create: () => T;
   /** Takes one chunk's lines into `tail`; true once nothing further is wanted. */
   read: (lines: string[], tail: T) => boolean;
-  /** After a scan of the new lines alone: true where what they leave open depends on lines below
-   *  them, so the whole window must be scanned (as for a first scan). */
-  undecided?: (tail: T) => boolean;
-  /** Runs after the backward read, before `merge`. */
-  finish?: (tail: T) => void;
   /** Fills what this scan did not find from the previous one. */
   merge: (tail: T, previous: T) => void;
 }
@@ -313,9 +308,8 @@ export interface ScannedTail<T> {
  * Reads a transcript backwards for the agent's `read`, answering an unchanged file from `cache` by
  * a stat, without opening it: an open costs far more. A grown file is read only from the start of
  * the line the previous scan ended in (so one caught half-written is read again complete), the
- * rest merged from the old answer; where that line's start is unknown, or the reader finds the new
- * lines `undecided`, from a window below the previous end, as a first scan. The caller owns and
- * evicts the cache.
+ * rest merged from the old answer; where that line's start is unknown, from a window below the
+ * previous end. The caller owns and evicts the cache.
  *
  * A file that cannot be opened or stat'ed rejects, failing the listing; a failed read is logged
  * and answers what it found.
@@ -337,20 +331,13 @@ export async function scanTranscriptTail<T>(
     if (cached?.size === size) {
       return { tail: cached.tail, size, mtimeMs };
     }
-    let tail = scan.create();
+    const tail = scan.create();
     try {
       const previous = cached && cached.size < size ? cached : undefined;
       const windowFloor = previous ? Math.max(0, previous.size - TRANSCRIPT_SCAN_BYTES) : 0;
       // A last line begun before the window is cut by it, so its start is no use.
       const lineStart = previous?.lineStart !== undefined && previous.lineStart >= windowFloor ? previous.lineStart : undefined;
-      const readFrom = (floor: number): Promise<number | undefined> =>
-        readLinesBackwards(handle, size, floor, (lines) => scan.read(lines, tail));
-      let lastLineStart = await readFrom(lineStart ?? windowFloor);
-      if (lineStart !== undefined && scan.undecided?.(tail)) {
-        tail = scan.create();
-        lastLineStart = await readFrom(windowFloor);
-      }
-      scan.finish?.(tail);
+      const lastLineStart = await readLinesBackwards(handle, size, lineStart ?? windowFloor, (lines) => scan.read(lines, tail));
       if (previous) {
         scan.merge(tail, previous.tail);
       }

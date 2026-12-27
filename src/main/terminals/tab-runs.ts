@@ -12,17 +12,18 @@ import type { RuntimeRef } from "../store/runtime-ref";
 import type { SettingsStore } from "../store/settings";
 import { logError } from "../util/error-log";
 import { openExternalTerminal } from "../util/process";
-import { createProgramStatusReader, type ProgramStatus } from "./program-status";
+import { createProgramStatusReader, PROGRAM_STATUS_QUERY, type ProgramStatus } from "./program-status";
 import type { AgentRuntime } from "./agent-runtime";
 import type { AgentPlaces } from "./place-resolver";
 import { spawnAgentProcess, storedEnvOf, type TerminalEnv } from "./pty";
-import { INTERRUPT_RECONCILE_MS } from "./reconcile-scheduler";
 import type { StartIndicators } from "./start-indicators";
 import type { HandoverFiles, Launch, LaunchInput, StartingPlace, TabPlace } from "./tab-place";
 import {
+  answer,
   answersQuestion,
   awaitsClaim,
   endTurnQuietly,
+  HOOK_ASKER,
   isSavedCommandTab,
   resumeArgsOf,
   type InitialFile,
@@ -67,8 +68,8 @@ export interface RunsTarget {
   /** PlaceResolver.resolvePlace. */
   resolvePlace(tab: TabState, places: AgentPlaces): Promise<StartingPlace | "stranded">;
   postTabs(): void;
-  /** The tab's CLI reported how its turn stands (AgentTurns.programStatus). */
-  programStatus(tab: TabState, status: ProgramStatus): void;
+  /** The tab's CLI reported how its turn stands (program-status.ts). */
+  programStatus(tabId: string, status: ProgramStatus): void;
   indicators: StartIndicators;
 }
 
@@ -391,7 +392,7 @@ export class TabRuns {
     if (isCliReady) {
       this.target.indicators.acquire(tabId);
     }
-    const readProgramStatus = agent.turns?.programStatus && createProgramStatusReader();
+    const readProgramStatus = agent.turns && createProgramStatusReader();
     const hideIndicator = (): void => {
       if (!isCliReady) {
         return;
@@ -407,7 +408,7 @@ export class TabRuns {
     const moved = this.target.placeOf(tab).sandbox !== place.sandbox;
     tab.place = place;
     // A new process is in no turn, but a late report of the last one may have marked a tab waiting
-    // for this start (applyTurnReport's `exited` covers only a process gone).
+    // for this start (applyHookReport covers only a process gone).
     if (turnMarked(tab)) {
       endTurnQuietly(tab);
       this.target.postTabs();
@@ -442,10 +443,14 @@ export class TabRuns {
         onOutput: (data) => {
           this.reportOutput(tab, data);
           if (readProgramStatus) {
-            for (const status of readProgramStatus(data)) {
+            const { reports, asked } = readProgramStatus(data);
+            if (asked) {
+              session.write(PROGRAM_STATUS_QUERY);
+            }
+            for (const status of reports) {
               // As in onStatusChange: a process ending or replaced says nothing of its tab.
               if (this.target.isOpen(tab) && this.sessionOf(tabId) === session) {
-                this.target.programStatus(tab, status);
+                this.target.programStatus(tabId, status);
               }
             }
           }
@@ -491,17 +496,10 @@ export class TabRuns {
   }
 
   write(tabId: string, data: string): void {
-    // Typing into the asking tab answers it: a declined one reports no `answered`, an allowed one
-    // only once its tool has run. Cleared before forwarding.
+    // Only a hook's question: the program status says itself when one of its own is answered.
     const tab = this.target.tabOf(tabId);
-    if (tab?.waitingAt !== undefined && answersQuestion(data)) {
-      tab.waitingAt = undefined;
+    if (tab && answersQuestion(data) && answer(tab, (asker) => asker === HOOK_ASKER)) {
       this.target.postTabs();
-    }
-    // A turn cut short is read off the session record (turnEndedAt): looked at soon, not after the
-    // output debounce.
-    if (tab?.inTurn && data === "\x1b") {
-      this.target.runtimeFor(tab.agentId).reconciler?.schedule(INTERRUPT_RECONCILE_MS);
     }
     if (tab && !tab.sessionId && tab.reportedSessionId === undefined && data.includes("\r")) {
       tab.submittedAt = Date.now();

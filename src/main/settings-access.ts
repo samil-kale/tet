@@ -10,7 +10,7 @@ import type { AppWindow } from "./window";
 export interface SettingsAccessDeps {
   settings: SettingsStore;
   window: Pick<AppWindow, "shownTheme" | "showTheme" | "showBackgroundGradient">;
-  tabManagers: Pick<SessionManagerRegistry, "themeChanged" | "idleReminderChanged">;
+  tabManagers: Pick<SessionManagerRegistry, "themeChanged">;
   repositories: Pick<RepositoryManager, "announceFilesChanged">;
   keepAwake: Pick<KeepAwake, "settingChanged">;
   mail: Pick<Mail, "newSenderDaysChanged">;
@@ -39,7 +39,7 @@ function applyTheme({ settings, window, tabManagers }: SettingsAccessDeps): bool
 
 /** Every settings change, from the window or tet-ctl: stored, then handed on at once. */
 export function settingsAccessOf(deps: SettingsAccessDeps): SettingsAccess {
-  const { settings, tabManagers, repositories } = deps;
+  const { settings, repositories } = deps;
   return {
     get: () => settings.get(),
     patch(edits) {
@@ -47,9 +47,6 @@ export function settingsAccessOf(deps: SettingsAccessDeps): SettingsAccess {
       const restartRequired = applyTheme(deps);
       if (edits.general?.backgroundGradient !== undefined) {
         deps.window.showBackgroundGradient(settings.get().general.backgroundGradient);
-      }
-      if (edits.notifications?.idleReminder !== undefined) {
-        tabManagers.idleReminderChanged();
       }
       if (
         edits.files?.excludeGitIgnore !== undefined ||

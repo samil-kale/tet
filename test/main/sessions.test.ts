@@ -136,59 +136,6 @@ describe("Claude Code's transcripts", () => {
     assert.deepEqual(await at(claudeSessionProvider, cwd).files("gone"), []);
   });
 
-  it("reports when a turn ended without its Stop hooks, and only then", async () => {
-    const turn = (parentUuid: string, extra: Record<string, unknown> = {}): unknown => ({
-      type: "system",
-      subtype: "turn_duration",
-      timestamp: LATER,
-      parentUuid,
-      uuid: "t",
-      ...extra,
-    });
-    const interrupt = (text: string, timestamp = LATER, extra: Record<string, unknown> = {}): unknown => ({
-      type: "user",
-      timestamp,
-      message: { role: "user", content: [{ type: "text", text }] },
-      ...extra,
-    });
-    transcripts({
-      hooked: [prompt("p"), { type: "system", subtype: "stop_hook_summary", uuid: "h1" }, turn("h1")],
-      cut: [prompt("p"), turn("nothing-below")],
-      cutAfterEarlier: [prompt("p"), { type: "system", subtype: "stop_hook_summary", uuid: "h0" }, turn("h0"), turn("h9")],
-      renamedBetween: [
-        prompt("p"),
-        { type: "system", subtype: "stop_hook_summary", uuid: "h1" },
-        { type: "custom-title", customTitle: "x", sessionId: "renamedBetween" },
-        turn("h1"),
-      ],
-      sidechain: [prompt("p"), turn("none", { isSidechain: true })],
-      escaped: [
-        prompt("p"),
-        { type: "system", subtype: "stop_hook_summary", uuid: "h0" },
-        turn("h0", { timestamp: AT }),
-        prompt("q"),
-        interrupt("[Request interrupted by user]"),
-      ],
-      escapedInTool: [
-        prompt("p"),
-        { type: "system", subtype: "stop_hook_summary", uuid: "h0" },
-        turn("h0", { timestamp: AT }),
-        interrupt("[Request interrupted by user for tool use]", AT),
-        turn("i1"),
-      ],
-      escapedInSidechain: [prompt("p"), interrupt("[Request interrupted by user]", LATER, { isSidechain: true })],
-    });
-    const ends = Object.fromEntries((await at(claudeSessionProvider, cwd).list()).map((s) => [s.id, s.turnEndedAt]));
-    assert.equal(ends.hooked, undefined, "the hooks ran — the marker is authoritative");
-    assert.equal(ends.cut, ms(LATER), "no summary beneath it: interrupted");
-    assert.equal(ends.cutAfterEarlier, ms(LATER), "an earlier turn's own summary is not this one's");
-    assert.equal(ends.renamedBetween, undefined, "a rename between the two says nothing");
-    assert.equal(ends.sidechain, undefined, "a subagent's turn is not the session's");
-    assert.equal(ends.escaped, ms(LATER), "Escape outside a tool writes no turn_duration, only the interrupt");
-    assert.equal(ends.escapedInTool, ms(LATER), "Escape during a tool writes both; the turn_duration dates it");
-    assert.equal(ends.escapedInSidechain, undefined, "a subagent's interrupt is not the session's");
-  });
-
   it("orders by creation and survives a line that is not JSON", async () => {
     transcripts({
       newer: [prompt("second", LATER)],
@@ -233,7 +180,6 @@ describe("Codex's rollouts", () => {
     payload: { role: "user", content: [{ type: "input_text", text: "<environment_context>…" }] },
   };
   const typed = (text: string): unknown => ({ type: "event_msg", payload: { type: "user_message", message: text } });
-  const end = (type: string, at = LATER): unknown => ({ type: "event_msg", timestamp: at, payload: { type } });
 
   it("are those of the project's home, else the machine's", async () => {
     rollouts({ one: [meta("kept"), typed("p")] });
@@ -246,7 +192,7 @@ describe("Codex's rollouts", () => {
   it("lists this repository's interactive sessions only, titled by the index or the first prompt", async () => {
     rollouts(
       {
-        one: [meta("s1"), injected, typed("Add tests"), end("task_complete")],
+        one: [meta("s1"), injected, typed("Add tests")],
         two: [
           meta("s2", "cli", LATER),
           injected,
@@ -264,17 +210,12 @@ describe("Codex's rollouts", () => {
     );
     const sessions = await at(codexSessionProvider, cwd).list();
     assert.deepEqual(
-      sessions.map((s) => [s.id, s.title, s.turnEndedAt, s.createdAt]),
+      sessions.map((s) => [s.id, s.title, s.createdAt]),
       [
-        ["s1", "Named", ms(LATER), ms(AT)],
-        ["s2", "Typed the other way", undefined, ms(LATER)],
+        ["s1", "Named", ms(AT)],
+        ["s2", "Typed the other way", ms(LATER)],
       ],
     );
-  });
-
-  it("takes an aborted turn as an end too, and the last one", async () => {
-    rollouts({ one: [meta("s1"), typed("p"), end("task_complete", AT), end("turn_aborted", LATER)] });
-    assert.equal((await at(codexSessionProvider, cwd).list())[0].turnEndedAt, ms(LATER));
   });
 
   it("hands over every rollout of a session", async () => {
@@ -364,32 +305,6 @@ describe("pi's transcripts", () => {
         ["s3", "Fix the tests", ms(LATER), undefined],
       ],
       "the header's timestamp is the created time, a blank last session_info is pi's own clear",
-    );
-  });
-
-  it("takes the last assistant message as the turn's end, an aborted one included", async () => {
-    transcripts({
-      s1: [header("s1"), modelChange, user("p"), assistant("stop", AT), user("q", "u2"), assistant("aborted", LATER, "a2")],
-      s2: [header("s2", LATER), modelChange, user("p")],
-    });
-    const sessions = await at(piSessionProvider, cwd).list();
-    assert.deepEqual(
-      sessions.map((s) => [s.id, s.turnEndedAt]),
-      [
-        ["s1", ms(LATER)],
-        ["s2", undefined],
-      ],
-    );
-  });
-
-  it("does not take an assistant message calling a tool as the turn's end", async () => {
-    transcripts({
-      s1: [header("s1"), modelChange, user("p"), assistant("stop", AT), user("q", "u2"), assistant("toolUse", LATER, "a2"), toolResult],
-    });
-    const sessions = await at(piSessionProvider, cwd).list();
-    assert.deepEqual(
-      sessions.map((s) => [s.id, s.turnEndedAt]),
-      [["s1", ms(AT)]],
     );
   });
 

@@ -22,10 +22,7 @@ function access(shown: (settings: SettingsStore) => ThemeDefinition | undefined 
       },
       showBackgroundGradient: (on) => calls.push(`gradient ${on}`),
     },
-    tabManagers: {
-      themeChanged: () => calls.push("theme"),
-      idleReminderChanged: () => calls.push("idle reminder"),
-    },
+    tabManagers: { themeChanged: () => calls.push("theme") },
     repositories: { announceFilesChanged: () => calls.push("files") },
     keepAwake: { settingChanged: () => calls.push("keep awake") },
     mail: { newSenderDaysChanged: () => calls.push("new sender days") },
@@ -36,13 +33,12 @@ function access(shown: (settings: SettingsStore) => ThemeDefinition | undefined 
 describe("a settings change", () => {
   it("is stored and read back", () => {
     const { settings, settingsAccess } = access();
-    settingsAccess.patch({ notifications: { finished: false, waiting: true, idleReminder: true } });
+    settingsAccess.patch({ notifications: { finished: false } });
     assert.equal(settings.get().notifications.finished, false);
     assert.equal(settingsAccess.get().notifications.finished, false);
   });
 
   for (const [reached, call, unrelated, own] of [
-    ["the tabs", "idle reminder", { files: {} }, { notifications: { finished: true, waiting: true, idleReminder: true } }],
     ["the Explorer", "files", { general: { keepAwake: false } }, { files: { compactFolders: true } }],
     ["the computer's sleep", "keep awake", { files: { compactFolders: true } }, { general: { keepAwake: false } }],
     ["the mail account", "new sender days", { files: { compactFolders: true } }, { contacts: { newSenderDays: 7 } }],

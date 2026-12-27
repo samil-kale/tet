@@ -135,23 +135,19 @@ export interface ControlVerb {
 }
 
 /**
- * Hook events in TET's own vocabulary; each agent's hooks (pi: its extension) map its events onto
- * these. `permission` and `question` are one mark with two notification wordings, `answered` clears
- * it; `stop` and `stop-failure` (a turn an error ended) are one end with two wordings;
- * `session-start` marks nothing.
+ * What an agent's hooks (pi: its extension) report, in TET's own vocabulary: what its program status
+ * does not say. `session-start` and `prompt-submit` name the session, `prompt-submit` also answers a
+ * `question`, one the status leaves out.
  */
-export const HOOK_EVENTS = [
-  "session-start",
-  "prompt-submit",
-  "stop",
-  "stop-failure",
-  "permission",
-  "question",
-  "answered",
-  "idle",
-] as const;
+export const HOOK_EVENTS = ["session-start", "prompt-submit", "question"] as const;
 
 export type HookEvent = (typeof HOOK_EVENTS)[number];
+
+/** How a program says its turn stands, by the program status protocol (OSC 7501). `idle` or `clear` in
+ *  a turn is one the user cut short. */
+export const PROGRAM_STATES = ["idle", "working", "done", "blocked", "error", "clear"] as const;
+
+export type ProgramState = (typeof PROGRAM_STATES)[number];
 
 /** A switch is `true` when given; a value flag takes the next argument. Which of them a verb takes:
  *  `ControlVerb.flags`. */
@@ -249,12 +245,19 @@ export interface ControlEvent {
   /** When it arrived here, ms since epoch. */
   at: number;
   tabId: string;
-  /** A turn's report, a hook's or one read off the output (AgentTurns.programStatus); a tab claiming a reported session (reconcile); a closed tab. */
-  kind: "hook" | "claimed" | "closed";
+  /** A hook's report; a program status read off the output that changed the tab's marks
+   *  (program-status.ts); a tab claiming a reported session (reconcile); a closed tab. */
+  kind: "hook" | "status" | "claimed" | "closed";
   /** For `hook`. */
   event?: HookEvent;
-  /** ControlRequest.at, for a hook's. */
+  /** ControlRequest.at, for `hook`. */
   reportedAt?: number;
+  /** For `status`. */
+  state?: ProgramState;
+  /** What a `blocked` one waits for: `permission` or `question`. */
+  waitsFor?: string;
+  /** The part of the program a `status` is about; omitted: the program itself. */
+  part?: string;
   /** The session the report named, or the one claimed. */
   sessionId?: string;
 }
@@ -286,7 +289,7 @@ const CONTROL_SETTINGS = [
     keys: dotted("notifications", NOTIFICATION_IDS),
     value: "<on|off>",
     summary:
-      "The desktop's notification of a finished turn, an agent waiting for an answer, or an idle reminder (Claude Code only; applies to tabs started afterwards); the window's notice of a new pull or merge request, or of failed checks of one of the account's.",
+      "The desktop's notification of a finished turn or an agent waiting for an answer; the window's notice of a new pull or merge request, or of failed checks of one of the account's.",
   },
   {
     keys: ["files.excludeGitIgnore", "files.compactFolders"],
@@ -654,7 +657,8 @@ const VERBS = [
     verb: "events-tail",
     group: "tabs",
     usage: "events-tail [--tail <count>] [TARGET]",
-    summary: "The latest hook reports, session claims and closed tabs, with when each arrived; shows why a tab shows what it shows.",
+    summary:
+      "The latest hook reports, turn status changes, session claims and closed tabs, with when each arrived; shows why a tab shows what it shows.",
     positionals: [],
     flags: ["tail", ...TARGET],
     sandbox: "ownProject",
@@ -1475,7 +1479,7 @@ const VERBS = [
   {
     verb: "hook",
     usage: "hook <event>",
-    summary: `An agent's hook reports a turn (${HOOK_EVENTS.join("|")}). Not for you to call.`,
+    summary: `An agent's hook reports (${HOOK_EVENTS.join("|")}). Not for you to call.`,
     positionals: ["event"],
     unlisted: true,
     stdin: true,

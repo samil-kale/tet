@@ -104,31 +104,24 @@ describe("TET, driven through tet-ctl", { timeout: 4 * STARTUP_MS }, () => {
 
   // An agent's hook end to end: CLI off the tab's environment, control server, session manager,
   // tabs-list. A shell tab stands in for the agent.
-  it("marks a tab's turn from its own hook, and adds nothing to the prompt", async () => {
+  it("marks a tab's question from its own hook, and adds nothing to the prompt answering it", async () => {
     const [project] = await projects();
-    const open = async (): Promise<string> =>
-      ((await ctl("tabs-create", "--agent", "shell", "--project", project.id)).result as TabDescriptor).tabId;
-    const tab = await open();
-    // A second tab becomes active: the renderer clears a finished mark on the active tab.
-    const activeTab = await open();
+    const tab = ((await ctl("tabs-create", "--agent", "shell", "--project", project.id)).result as TabDescriptor).tabId;
     const hook = (event: string): Promise<{ status: number; stdout: string }> =>
       tetCtl(["hook", event], started().asTab(project.id, tab), "{}");
-    const state = async (): Promise<TabDescriptor | undefined> => (await tabsOf(project.id)).find((entry) => entry.tabId === tab);
+    const waiting = async (): Promise<boolean> => (await tabsOf(project.id)).find((entry) => entry.tabId === tab)?.waitingAt !== undefined;
 
-    // A turn reported while the tab is still starting is cleared by its start.
+    // A question reported while the tab is still starting is cleared by its start.
     await tabWaited(project.id, tab, "--status", "running");
 
-    const start = await hook("prompt-submit");
-    assert.equal(start.status, 0);
-    assert.equal(start.stdout, "", "nothing for the prompt: TET's system prompt went in at spawn");
-    await tabWaited(project.id, tab, "--working");
+    assert.equal((await hook("question")).status, 0);
+    await eventually("the question marked", waiting, 10_000);
 
-    assert.equal((await hook("stop")).status, 0);
-    await tabWaited(project.id, tab, "--stopped");
-    assert.notEqual((await state())?.finishedAt, undefined, "and left the mark that outlives it");
-    for (const id of [tab, activeTab]) {
-      assert.equal((await ctl("tabs-close", id, "--project", project.id)).status, 0);
-    }
+    const answer = await hook("prompt-submit");
+    assert.equal(answer.status, 0);
+    assert.equal(answer.stdout, "", "nothing for the prompt: TET's system prompt went in at spawn");
+    await eventually("the question answered", async () => !(await waiting()), 10_000);
+    assert.equal((await ctl("tabs-close", tab, "--project", project.id)).status, 0);
   });
 
   // The pty's size as its program sees it, the only size tet-ctl can reach: a tab fitted while

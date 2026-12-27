@@ -202,8 +202,7 @@ export interface SbxStart {
   ready: Exclude<Awaited<ReturnType<typeof checkSbxReady>>, { notReady: string }>;
   /** The `ensureRunning` begun alongside the readiness check (SbxRunRequest.warm). */
   warm?: Promise<boolean>;
-  /** The window's settings the sandbox setup takes (AgentPaths). */
-  idleReminder: boolean;
+  /** The window's theme, which the sandbox setup takes (AgentPaths). */
   theme: AgentPaths["theme"];
   /** This machine's SBX settings for the project (SbxLocalStore). */
   skills: SbxSkillsSettings;
@@ -287,9 +286,9 @@ export class SandboxPlace implements TabPlace {
   }
 
   /** What AgentSandbox.prepare is handed; the folder is created only when asked for. */
-  protected paths(idleReminder: boolean, theme: AgentPaths["theme"]): AgentPaths {
+  protected paths(theme: AgentPaths["theme"]): AgentPaths {
     fs.mkdirSync(this.agentDir, { recursive: true });
-    return { agentDir: this.agentDir, idleReminder, theme };
+    return { agentDir: this.agentDir, theme };
   }
 
   /** Where the agent's sessions land on the host (AgentSandbox.sessions' mounts). */
@@ -321,7 +320,7 @@ class SandboxStart extends SandboxPlace implements StartingPlace {
   async launch(input: LaunchInput): Promise<Launch> {
     const { at, onNotice, agent } = this.context;
     const { start } = this;
-    const paths = this.paths(start.idleReminder, start.theme);
+    const paths = this.paths(start.theme);
     const hooks = agent.sandbox.prepare(paths);
     const handoverDir = input.handover && sandboxHandoverDir(this.agentDir, input.handover.from, input.handover.sessionId);
     try {

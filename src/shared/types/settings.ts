@@ -36,8 +36,6 @@ export interface NotificationSettings {
   finished: boolean;
   /** Blocked mid-turn on a permission prompt, an elicitation, or a question. */
   waiting: boolean;
-  /** Idle waiting for the next prompt; only Claude Code raises this event. */
-  idleReminder: boolean;
   /** A notice in the window: a change request opened, or made ready, by someone else. */
   changeRequestOpened: boolean;
   /** A notice in the window: the checks of a change request of the account failed. */
@@ -47,7 +45,6 @@ export interface NotificationSettings {
 export const NOTIFICATION_IDS = [
   "finished",
   "waiting",
-  "idleReminder",
   "changeRequestOpened",
   "changeRequestFailed",
 ] as const satisfies readonly (keyof NotificationSettings)[];

@@ -50,7 +50,7 @@ const AGENTS = [
 
 let settings: AppSettings = {
   general: { colorScheme: "dark", darkTheme: "dark-github", lightTheme: "light-github", backgroundGradient: true, keepAwake: true },
-  notifications: { finished: true, waiting: true, idleReminder: false, changeRequestOpened: true, changeRequestFailed: true },
+  notifications: { finished: true, waiting: true, changeRequestOpened: true, changeRequestFailed: true },
   files: { editorKeybindingPreset: "vscode", excludeGitIgnore: false, compactFolders: true, sortOrder: "default" },
   git: {
     checkNewChanges: true,

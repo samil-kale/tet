@@ -6,6 +6,7 @@ import type { SessionProvider } from "../../src/main/agents/agent";
 import { claudeAgent } from "../../src/main/agents/claude";
 import { setAgentHomes, type AgentHomes } from "../../src/main/agents/homes";
 import { HOST_CALLER } from "../../src/main/ctl/caller-side";
+import { PROGRAM_STATUS_QUERY } from "../../src/main/terminals/program-status";
 import { PlaceResolver, type AgentPlaces } from "../../src/main/terminals/place-resolver";
 import type { TabSessionManager } from "../../src/main/terminals/session-manager";
 import { HostPlace, type LaunchInput } from "../../src/main/terminals/tab-place";
@@ -370,7 +371,7 @@ describe("a file typed into a tab", () => {
         });
       assert.deepEqual(manager.typeFile(tabId, { ...FILE, content }), { ok: true });
       assert.equal(tab(tabId)?.starting, true);
-      manager.hookEvent(tabId, "permission", '{"session_id":"s1"}', Date.now(), HOST_CALLER);
+      manager.programStatus(tabId, { state: "blocked", kind: "permission" });
       assert.notEqual(tab(tabId)?.waitingAt, undefined);
       fetched();
       await eventually("the progress ends", () => tab(tabId)?.starting !== true);
@@ -390,7 +391,7 @@ describe("a tab whose session could not be deleted", () => {
   it("comes back in no turn and starts at its next fit", async () => {
     await withLifecycle(async ({ manager, runningTab, spawned, tab, failRemoves, notices }) => {
       const tabId = await runningTab();
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', Date.now(), HOST_CALLER);
+      manager.programStatus(tabId, { state: "working" });
       failRemoves(true);
       await manager.closeTabs([tabId]);
       assert.equal(tab(tabId)?.status, "ready");
@@ -490,15 +491,62 @@ describe("a tab opened in a terminal", () => {
   });
 });
 
+describe("a CLI asking for a terminal that reads its program status", () => {
+  it("is answered, and its reports mark the tab", async () => {
+    await withLifecycle(async ({ manager, runningTab, processes, tab }) => {
+      const tabId = await runningTab();
+      processes[0].print(PROGRAM_STATUS_QUERY);
+      assert.equal(processes[0].written.join("").split(PROGRAM_STATUS_QUERY).length, 2, "once");
+      processes[0].print("\x1b]7501;state=working\x1b\\");
+      assert.equal(tab(tabId)?.inTurn, true);
+      processes[0].print("\x1b]7501;state=working\x1b\\");
+      processes[0].print("\x1b]7501;state=blocked:kind=permission:id=a\x1b\\");
+      processes[0].print("\x1b]7501;state=done\x1b\\");
+      assert.equal(tab(tabId)?.inTurn, false);
+      assert.deepEqual(
+        manager.events().map(({ kind, state, waitsFor, part }) => [kind, state, waitsFor, part]),
+        [
+          ["status", "working", undefined, undefined],
+          ["status", "blocked", "permission", "a"],
+          ["status", "done", undefined, undefined],
+        ],
+        "recorded once each, the repeated one left out",
+      );
+    });
+  });
+});
+
+describe("typing into a tab waiting for an answer", () => {
+  it("answers a question its hook told, and leaves one the CLI reports to its report", async () => {
+    await withLifecycle(async ({ manager, runningTab, tab }) => {
+      const tabId = await runningTab();
+      const waits = (): boolean => tab(tabId)?.waitingAt !== undefined;
+      manager.programStatus(tabId, { state: "working" });
+      manager.programStatus(tabId, { state: "blocked", kind: "permission", part: "a" });
+      manager.programStatus(tabId, { state: "blocked", kind: "permission", part: "b" });
+      manager.write(tabId, "1");
+      manager.programStatus(tabId, { state: "working", part: "a" });
+      assert.equal(waits(), true, "the other part still asks");
+      manager.programStatus(tabId, { state: "working", part: "b" });
+      assert.equal(waits(), false);
+      manager.hookEvent(tabId, "question", "{}", Date.now(), HOST_CALLER);
+      manager.write(tabId, "\x1b");
+      assert.equal(waits(), true, "Escape only closes its dialog");
+      manager.write(tabId, "\x1d");
+      assert.equal(waits(), false);
+    });
+  });
+});
+
 describe("a turn across a restart", () => {
   it("ends with a process that left in time, and starts anew with what the new one reports", async () => {
     await withLifecycle(async ({ manager, runningTab, spawned, tab }) => {
       const tabId = await runningTab();
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', Date.now(), HOST_CALLER);
+      manager.programStatus(tabId, { state: "working" });
       void manager.restartTab(tabId, true);
       await spawned(2);
       assert.equal(tab(tabId)?.inTurn, false);
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', Date.now(), HOST_CALLER);
+      manager.programStatus(tabId, { state: "working" });
       assert.equal(tab(tabId)?.inTurn, true);
     });
   });
@@ -507,7 +555,7 @@ describe("a turn across a restart", () => {
     await withLifecycle(async ({ manager, processes, runningTab, hangNext, spawned, tab, notices }) => {
       hangNext();
       const tabId = await runningTab();
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', Date.now(), HOST_CALLER);
+      manager.programStatus(tabId, { state: "working" });
       assert.ok(manager.restartTab(tabId, true));
       await eventually("the notice", () => notices.length === 1, OUTLIVED_STOP_MS);
       assert.equal(processes.length, 1, "two processes must not write one session");
@@ -528,7 +576,7 @@ describe("a turn across a restart", () => {
       await manager.closeKeepingSessions([tabId]);
       await eventually("the process quits", () => live() === 0);
       await manager.reopenArchived(tabId);
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', Date.now(), HOST_CALLER);
+      manager.programStatus(tabId, { state: "working" });
       assert.equal(tab(tabId)?.inTurn, true);
       manager.handleResize(tabId, 80, 24);
       await spawned(2);

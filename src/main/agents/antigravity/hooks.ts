@@ -14,7 +14,7 @@ import type { ControlSide } from "../../../shared/ctl-side";
  * `.agents/hooks.json` runs beside the user's.
  *
  * They hand over TET's system prompt and name the session; the turn is told by the CLI's program
- * status (AgentTurns.programStatus). `SessionStart` fires for a new conversation alone, so every
+ * status (AgentTurns). `SessionStart` fires for a new conversation alone, so every
  * model call names it too: the user may have switched to another.
  */
 export function setupAntigravityHooks(agentDir: string): string[] {

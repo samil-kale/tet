@@ -27,8 +27,8 @@ import type { TabDescriptor } from "../../src/shared/types/terminals";
 import { deferred, eventually, isolateGitConfig, tempDir, withEnv, withEnvAsync } from "../helpers";
 import { FakeProcess, NO_CALLBACKS, NO_TERMINAL_ENV, noTrackedLinks, withEmptyPath } from "../helpers/session-manager";
 import { reportApplies, REPORT_STALE_MS } from "../../src/main/terminals/turn-order";
-import { createProgramStatusReader, type ProgramStatus } from "../../src/main/terminals/program-status";
-import { applyProgramStatus, notificationFor } from "../../src/main/terminals/turn-reports";
+import { createProgramStatusReader, PROGRAM_STATUS_QUERY, type ProgramStatus } from "../../src/main/terminals/program-status";
+import { applyHookReport, applyProgramStatus, notificationFor } from "../../src/main/terminals/turn-reports";
 import { answersQuestion, type TabState } from "../../src/main/terminals/tab-state";
 
 /** terminals/: a tab's turns and marks, its token and environment, when sessions are listed. */
@@ -42,9 +42,10 @@ describe("a turn's notification", () => {
     const root = tempDir("tet-notification-");
     const settings = new SettingsStore(root);
     settings.patch({
-      notifications: { finished: true, waiting: true, idleReminder: true, changeRequestOpened: true, changeRequestFailed: true },
+      notifications: { finished: true, waiting: true, changeRequestOpened: true, changeRequestFailed: true },
     });
     let pushed: TabDescriptor[] = [];
+    let told: string[] = [];
     const manager = new TabSessionManager(
       { ref: { projectId: "p" }, path: root, name: () => "repo" },
       root,
@@ -53,39 +54,48 @@ describe("a turn's notification", () => {
       new HostSetups(root, settings, () => undefined),
       noTrackedLinks(root),
       NO_TERMINAL_ENV,
-      { ...NO_CALLBACKS, onTabs: (_projectId, tabs) => (pushed = tabs) },
+      {
+        ...NO_CALLBACKS,
+        onTabs: (_projectId, tabs) => (pushed = tabs),
+        onNotification: (_ref, _tabId, { title }) => told.push(title),
+      },
     );
     const { tabId } = manager.createTab("shell");
-    let at = Date.now();
-    const hook = (event: HookEvent) => manager.hookEvent(tabId, event, "{}", (at += 1000), HOST_CALLER);
-    const waitingEvents = ["permission", "question", "idle"] as const;
+    const hook = (event: HookEvent) => manager.hookEvent(tabId, event, "{}", Date.now(), HOST_CALLER);
+    /** The titles a report notified with. */
+    const status = (state: ProgramStatus["state"], kind?: string): string[] => {
+      told = [];
+      manager.programStatus(tabId, { state, kind });
+      return told;
+    };
     try {
       manager.setOnScreen([tabId]);
-      assert.deepEqual(hook("prompt-submit"), { stdout: "" }, "nothing for the prompt: TET's system prompt went in once per session");
-      assert.equal(hook("stop").notification, undefined, "a turn finished with its tab on screen");
+      status("working");
+      assert.deepEqual(status("done"), [], "a turn finished with its tab on screen");
       assert.notEqual(
         pushed.find((tab) => tab.tabId === tabId)?.finishedAt,
         undefined,
         "the mark is still set: whether it shows is the renderer's call",
       );
-      for (const event of waitingEvents) {
-        hook("prompt-submit");
-        assert.equal(hook(event).notification, undefined, event);
-      }
+      status("working");
+      assert.deepEqual(status("blocked", "permission"), []);
+      status("idle");
+      assert.equal(hook("question").notification, undefined);
 
       // The renderer reports another tab on screen, or none (focus lost, a dialog up).
       for (const onScreen of [["new-other"], []]) {
         manager.setOnScreen(onScreen);
         hook("prompt-submit");
-        assert.match(hook("stop").notification?.title ?? "", /Finished/, `on screen: [${onScreen.join(",")}]`);
-        for (const event of waitingEvents) {
-          hook("prompt-submit");
-          assert.notEqual(hook(event).notification, undefined, `${event}, on screen: [${onScreen.join(",")}]`);
+        status("working");
+        assert.match(status("done").join(), /Finished/, `on screen: [${onScreen.join(",")}]`);
+        status("working");
+        for (const kind of ["permission", "question"]) {
+          assert.equal(status("blocked", kind).length, 1, `${kind}, on screen: [${onScreen.join(",")}]`);
+          status("working");
         }
-        // A question reporting twice is told once.
-        hook("prompt-submit");
-        hook("question");
-        assert.equal(hook("permission").notification, undefined, "the same question, reported again");
+        assert.match(hook("question").notification?.title ?? "", /Question/);
+        assert.deepEqual(status("blocked", "permission"), [], "one standing already told");
+        status("idle");
       }
     } finally {
       await manager.dispose();
@@ -101,7 +111,7 @@ describe("a tab's reported session", () => {
       manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at, HOST_CALLER);
       // `/clear`: the new session starts while the old one's stop hook is still on its way.
       manager.hookEvent(tabId, "session-start", '{"session_id":"s2"}', at + 2000, HOST_CALLER);
-      manager.hookEvent(tabId, "stop", '{"session_id":"s1"}', at + 1000, HOST_CALLER);
+      manager.hookEvent(tabId, "question", '{"session_id":"s1"}', at + 1000, HOST_CALLER);
       assert.equal(manager.inspect().find((tab) => tab.tabId === tabId)?.reportedSessionId, "s2");
     });
   });
@@ -314,58 +324,9 @@ describe("the window's restore", () => {
   });
 });
 
-describe("a permission reported answered", () => {
-  const ask = (tool: string, command: string, agentId?: string) =>
-    JSON.stringify({ tool_name: tool, tool_input: { command, description: "d" }, agent_id: agentId });
-  const ran = (tool: string, command: string, agentId?: string) =>
-    JSON.stringify({ tool_name: tool, tool_input: { command }, agent_id: agentId });
-
-  it("is cleared by the run of the call it waits on, not by another call finishing", async () => {
-    await withEmptyPath({}, (manager) => {
-      const { tabId } = manager.createTab("codex");
-      const inspected = () => manager.inspect().find((tab) => tab.tabId === tabId);
-      const at = Date.now();
-      manager.hookEvent(tabId, "prompt-submit", "{}", at, HOST_CALLER);
-      manager.hookEvent(tabId, "permission", ask("Bash", "echo hi"), at + 1000, HOST_CALLER);
-      manager.hookEvent(tabId, "answered", ran("Bash", "ls"), at + 2000, HOST_CALLER);
-      assert.notEqual(inspected()?.waitingAt, undefined, "a parallel call");
-      manager.hookEvent(tabId, "answered", ran("Bash", "echo hi", "sub1"), at + 3000, HOST_CALLER);
-      assert.notEqual(inspected()?.waitingAt, undefined, "a subagent's call");
-      manager.hookEvent(tabId, "answered", ran("Bash", "echo hi"), at + 4000, HOST_CALLER);
-      assert.equal(inspected()?.waitingAt, undefined);
-      assert.equal(inspected()?.inTurn, true, "the turn runs on");
-    });
-  });
-
-  it("stands through every call's run when it names no call of its own", async () => {
-    await withEmptyPath({}, (manager) => {
-      const { tabId } = manager.createTab("claude");
-      const at = Date.now();
-      manager.hookEvent(tabId, "prompt-submit", "{}", at, HOST_CALLER);
-      manager.hookEvent(tabId, "permission", "{}", at + 1000, HOST_CALLER);
-      manager.hookEvent(tabId, "answered", ran("Bash", "ls"), at + 2000, HOST_CALLER);
-      assert.notEqual(manager.inspect().find((tab) => tab.tabId === tabId)?.waitingAt, undefined);
-    });
-  });
-
-  it("is cleared by any answer where the agent names no tool", async () => {
-    await withEmptyPath({}, (manager) => {
-      const { tabId } = manager.createTab("pi");
-      const inspected = () => manager.inspect().find((tab) => tab.tabId === tabId);
-      const at = Date.now();
-      manager.hookEvent(tabId, "prompt-submit", "{}", at, HOST_CALLER);
-      manager.hookEvent(tabId, "permission", ask("Bash", "echo hi"), at + 1000, HOST_CALLER);
-      assert.notEqual(inspected()?.waitingAt, undefined);
-      manager.hookEvent(tabId, "answered", ran("Bash", "ls"), at + 2000, HOST_CALLER);
-      assert.equal(inspected()?.waitingAt, undefined);
-      assert.equal(inspected()?.inTurn, true, "the turn runs on");
-    });
-  });
-});
-
 describe("a turn's notification", () => {
   const tab = (title: string): TabState => ({ tabId: "t", agentId: "claude", title, status: "running" });
-  const all = { finished: true, waiting: true, idleReminder: true, changeRequestOpened: true, changeRequestFailed: true };
+  const all = { finished: true, waiting: true, changeRequestOpened: true, changeRequestFailed: true };
 
   it("names the project and the session alone, and the mark it stands for", () => {
     assert.deepEqual(notificationFor(tab("Fix the bug"), "finished", "tet", all), {
@@ -375,7 +336,6 @@ describe("a turn's notification", () => {
       agentId: "claude",
     });
     assert.equal(notificationFor(tab(""), "finished", "tet", all)?.message, "tet", "no title yet");
-    assert.equal(notificationFor(tab("x"), "idle", "tet", all)?.mark, "finished");
     assert.deepEqual(notificationFor(tab("x"), "failed", "tet", all), {
       title: "Failed [claude]",
       message: "tet - x",
@@ -394,47 +354,14 @@ describe("a turn's notification", () => {
   });
 });
 
-describe("a Claude Code turn an API error ended", () => {
-  it("ends the turn with the finished mark and a notification of its own", async () => {
-    await withEmptyPath({}, (manager) => {
-      const { tabId } = manager.createTab("claude");
-      const inspected = () => manager.inspect().find((tab) => tab.tabId === tabId);
-      const at = Date.now();
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at, HOST_CALLER);
-      const outcome = manager.hookEvent(tabId, "stop-failure", '{"session_id":"s1","error":"rate_limit"}', at + 1000, HOST_CALLER);
-      assert.equal(outcome.notification?.title, "Failed [claude]");
-      assert.equal(inspected()?.inTurn, false, "the turn ends");
-      assert.notEqual(inspected()?.finishedAt, undefined, "the bubble, as for a finished turn");
-    });
-  });
-});
-
-describe("what in a tab answers a standing question", () => {
-  it("is Enter or a typed character, not the mouse, an arrow or a bare Escape", () => {
-    for (const data of ["\r", "\n", "1", "y", "text\r"]) {
+describe("what in a tab answers a question a hook told", () => {
+  it("is Enter, a typed character or Codex's skip key, not the mouse, an arrow or a bare Escape", () => {
+    for (const data of ["\r", "\n", "1", "y", "text\r", "\x1d"]) {
       assert.equal(answersQuestion(data), true, JSON.stringify(data));
     }
     for (const data of ["\x1b", "\x1b[A", "\x1b[<0;10;5M", "\t", " "]) {
       assert.equal(answersQuestion(data), false, JSON.stringify(data));
     }
-  });
-});
-
-describe("a pi turn the user cut short", () => {
-  it("ends the turn without a mark and without a notification", async () => {
-    await withEmptyPath({}, (manager) => {
-      const { tabId } = manager.createTab("pi");
-      const inspected = () => manager.inspect().find((tab) => tab.tabId === tabId);
-      const at = Date.now();
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at, HOST_CALLER);
-      assert.equal(inspected()?.inTurn, true);
-      // Escape: pi settles the run as aborted (its extension sends `aborted`).
-      const outcome = manager.hookEvent(tabId, "stop", '{"session_id":"s1","aborted":true}', at + 1000, HOST_CALLER);
-      assert.equal(outcome.notification, undefined, "the user was in that tab");
-      assert.equal(inspected()?.inTurn, false, "the turn ends");
-      assert.equal(inspected()?.finishedAt, undefined, "no bubble for it");
-      assert.notEqual(manager.hookEvent(tabId, "stop", '{"session_id":"s1"}', at + 2000, HOST_CALLER).notification, undefined);
-    });
   });
 });
 
@@ -444,36 +371,42 @@ describe("the program status in a tab's output", () => {
   it("is read wherever a chunk cuts it", () => {
     const output = `text${osc("state=working:app=a")}\x1b]0;title\x07${osc("state=blocked:kind=question:msg=V2hpY2ggY29sb3I/", "\x07")}more`;
     const expected = [
-      { state: "working", kind: undefined },
-      { state: "blocked", kind: "question" },
+      { state: "working", kind: undefined, part: undefined },
+      { state: "blocked", kind: "question", part: undefined },
     ];
-    assert.deepEqual(createProgramStatusReader()(output), expected);
+    assert.deepEqual(createProgramStatusReader()(output), { reports: expected, asked: false });
     for (let cut = 1; cut < output.length; cut += 1) {
       const read = createProgramStatusReader();
-      assert.deepEqual([...read(output.slice(0, cut)), ...read(output.slice(cut))], expected, `cut at ${cut}`);
+      assert.deepEqual([...read(output.slice(0, cut)).reports, ...read(output.slice(cut)).reports], expected, `cut at ${cut}`);
     }
     const read = createProgramStatusReader();
-    assert.deepEqual([...output].flatMap(read), expected, "character by character");
+    assert.deepEqual(
+      [...output].flatMap((character) => read(character).reports),
+      expected,
+      "character by character",
+    );
   });
 
-  it("leaves out a query, a part's report, an unknown state, a broken-off one and one too long", () => {
+  it("leaves out an unknown state, a broken-off one and one too long", () => {
     const read = createProgramStatusReader();
-    const refused = [
-      osc("?"),
-      osc("id=build:state=done"),
-      osc("state=napping"),
-      osc("state=done", "\x18"),
-      osc(`state=done:msg=${"A".repeat(5000)}`),
-    ];
-    assert.deepEqual(read(refused.join("")), []);
-    assert.deepEqual(read(`\x1b]7501;state=done:msg=${"A".repeat(5000)}`), [], "never ended");
-    assert.deepEqual(read(osc("state=idle")), [{ state: "idle", kind: undefined }], "the next one is read");
+    const refused = [osc("state=napping"), osc("state=done", "\x18"), osc(`state=done:msg=${"A".repeat(5000)}`)];
+    assert.deepEqual(read(refused.join("")), { reports: [], asked: false });
+    assert.deepEqual(read(`\x1b]7501;state=done:msg=${"A".repeat(5000)}`).reports, [], "never ended");
+    assert.deepEqual(read(osc("state=idle")).reports, [{ state: "idle", kind: undefined, part: undefined }], "the next one is read");
   });
 
-  function reported(): { tab: TabState; report: (state: ProgramStatus["state"], kind?: string) => string | undefined } {
+  it("says when the program asks for a terminal that reads it", () => {
+    const read = createProgramStatusReader();
+    assert.equal(read(PROGRAM_STATUS_QUERY.slice(0, 5)).asked, false);
+    assert.equal(read(PROGRAM_STATUS_QUERY.slice(5)).asked, true);
+    assert.equal(read("more").asked, false, "once");
+    assert.equal(read(osc("?", "\x07")).asked, true);
+  });
+
+  function reported(): { tab: TabState; report: (state: ProgramStatus["state"], kind?: string, part?: string) => string | undefined } {
     const tab: TabState = { tabId: "t", agentId: "antigravity", title: "", status: "running" };
     let at = Date.now();
-    return { tab, report: (state, kind) => applyProgramStatus(tab, { state, kind }, (at += 10)).notify };
+    return { tab, report: (state, kind, part) => applyProgramStatus(tab, { state, kind, part }, (at += 10)).notify };
   }
 
   it("marks a turn, its question and its end once", () => {
@@ -507,7 +440,88 @@ describe("the program status in a tab's output", () => {
     assert.deepEqual([tab.inTurn, tab.waitingAt, tab.finishedAt], [false, undefined, undefined]);
   });
 
-  it("is alone in marking an agent's tab that has it, its hooks only naming the session", async () => {
+  it("ends a question asked outside a turn with whatever follows it", () => {
+    for (const next of ["idle", "clear", "done", "working"] as const) {
+      const { tab, report } = reported();
+      report("idle");
+      assert.equal(report("blocked", "permission"), "permission");
+      assert.ok(!tab.inTurn);
+      assert.equal(report(next), undefined);
+      assert.equal(tab.waitingAt, undefined, next);
+      assert.equal(tab.finishedAt, undefined, next);
+      assert.equal(Boolean(tab.inTurn), next === "working", next);
+    }
+  });
+
+  it("waits while a part does, whose other states say nothing of the turn", () => {
+    const { tab, report } = reported();
+    // Codex's trust question, before its first own report.
+    assert.equal(report("blocked", "permission", "startup/trust"), "permission");
+    report("idle");
+    assert.notEqual(tab.waitingAt, undefined, "the program is idle beside it");
+    report("clear", undefined, "startup/trust");
+    assert.equal(tab.waitingAt, undefined);
+    report("working");
+    report("done", undefined, "agent");
+    assert.deepEqual([tab.inTurn, tab.finishedAt], [true, undefined], "a part's end is not the turn's");
+    report("blocked", "auth", "agent");
+    assert.equal(tab.waitingAt, undefined);
+    report("blocked", "question", "a");
+    assert.equal(report("blocked", "question", "b"), undefined, "told once");
+    report("working", undefined, "a");
+    assert.notEqual(tab.waitingAt, undefined, "the other still waits");
+    report("working", undefined, "b");
+    assert.equal(tab.waitingAt, undefined);
+    report("blocked", "permission");
+    report("working", undefined, "a");
+    assert.notEqual(tab.waitingAt, undefined, "a part working on answers nothing of the program's own");
+    report("clear");
+    assert.deepEqual([tab.inTurn, tab.waitingAt], [false, undefined], "the program's own clear takes its parts along");
+  });
+
+  it("leaves a question a hook told standing, until the next prompt or a turn cut short", () => {
+    const { tab, report } = reported();
+    report("working");
+    assert.equal(applyHookReport(tab, "question", Date.now()).notify, "question");
+    report("blocked", "permission");
+    report("working");
+    assert.notEqual(tab.waitingAt, undefined, "the turn works on");
+    assert.equal(report("done"), undefined, "the question told of it");
+    report("idle");
+    assert.notEqual(tab.waitingAt, undefined, "a key pressed after the turn");
+    assert.deepEqual([tab.inTurn, tab.finishedAt], [false, undefined]);
+    applyHookReport(tab, "prompt-submit", Date.now());
+    assert.equal(tab.waitingAt, undefined);
+    report("working");
+    applyHookReport(tab, "question", Date.now());
+    report("idle");
+    assert.equal(tab.waitingAt, undefined, "an Escape takes it along");
+  });
+
+  it("keeps a hook's question that came while the program asked one of its own", () => {
+    const { tab, report } = reported();
+    report("working");
+    assert.equal(report("blocked", "permission"), "permission");
+    assert.equal(applyHookReport(tab, "question", Date.now()).notify, undefined, "told once");
+    applyHookReport(tab, "question", Date.now());
+    report("working");
+    assert.notEqual(tab.waitingAt, undefined, "the program's own answered");
+    assert.equal(applyHookReport(tab, "prompt-submit", Date.now()).changed, true);
+    assert.equal(tab.waitingAt, undefined);
+  });
+
+  it("keeps the program's own question where the prompt answers a hook's", () => {
+    const { tab, report } = reported();
+    report("working");
+    applyHookReport(tab, "question", Date.now());
+    report("blocked", "permission");
+    assert.equal(applyHookReport(tab, "prompt-submit", Date.now()).changed, false);
+    assert.notEqual(tab.waitingAt, undefined);
+    report("working");
+    assert.equal(tab.waitingAt, undefined);
+  });
+
+  it("is alone in marking an agent's turn, its hooks only naming the session", async () => {
     await withEmptyPath({}, (manager) => {
       const { tabId } = manager.createTab("antigravity");
       manager.hookEvent(tabId, "prompt-submit", '{"conversationId":"c1"}', Date.now(), HOST_CALLER);
@@ -518,122 +532,7 @@ describe("the program status in a tab's output", () => {
   });
 });
 
-describe("a Claude Code turn cut short", () => {
-  it("ends without a mark and without a notification when the user stopped it, as finished otherwise", async () => {
-    await withEmptyPath({}, (manager) => {
-      const { tabId } = manager.createTab("claude");
-      const inspected = () => manager.inspect().find((tab) => tab.tabId === tabId);
-      const interrupt = (source: string, reason: string): string =>
-        JSON.stringify({ session_id: "s1", hook_event_name: "Interrupt", source, reason, via: "terminal" });
-      const at = Date.now();
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at, HOST_CALLER);
-      manager.hookEvent(tabId, "permission", '{"session_id":"s1","tool_name":"Write"}', at + 500, HOST_CALLER);
-      assert.notEqual(inspected()?.waitingAt, undefined);
-      // A declined permission interrupts the turn, as an Escape or a Ctrl+C does.
-      const outcome = manager.hookEvent(tabId, "stop", interrupt("user", "permission_denied"), at + 1000, HOST_CALLER);
-      assert.equal(outcome.notification, undefined, "the user was in that tab");
-      assert.equal(inspected()?.inTurn, false, "the turn ends");
-      assert.equal(inspected()?.waitingAt, undefined, "the question with it");
-      assert.equal(inspected()?.finishedAt, undefined, "no bubble for it");
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 2000, HOST_CALLER);
-      assert.notEqual(manager.hookEvent(tabId, "stop", interrupt("system", "stop"), at + 3000, HOST_CALLER).notification, undefined);
-    });
-  });
-});
-
-describe("a Codex question asked asynchronously", () => {
-  it("stands through its own run, other runs and the turn's end, until the next prompt", async () => {
-    await withEmptyPath({}, (manager) => {
-      const { tabId } = manager.createTab("codex");
-      const waitingAt = () => manager.inspect().find((tab) => tab.tabId === tabId)?.waitingAt;
-      const tool = (event: string, name: string): string =>
-        JSON.stringify({ session_id: "s1", hook_event_name: event, tool_name: name, tool_input: { questions: [] } });
-      const at = Date.now();
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at, HOST_CALLER);
-      manager.hookEvent(tabId, "question", tool("PreToolUse", "request_user_input_async"), at + 500, HOST_CALLER);
-      assert.notEqual(waitingAt(), undefined);
-      // The tool returns at once, unanswered; the model may wait on another.
-      manager.hookEvent(tabId, "answered", tool("PostToolUse", "request_user_input_async"), at + 1000, HOST_CALLER);
-      manager.hookEvent(tabId, "answered", tool("PostToolUse", "clocksleep"), at + 1500, HOST_CALLER);
-      assert.notEqual(waitingAt(), undefined, "no run answers it");
-      const ended = manager.hookEvent(tabId, "stop", '{"session_id":"s1","hook_event_name":"Stop"}', at + 2000, HOST_CALLER);
-      assert.notEqual(waitingAt(), undefined, "the next prompt answers it, after the turn too");
-      assert.equal(ended.notification, undefined, "the question told of it");
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 3000, HOST_CALLER);
-      assert.equal(waitingAt(), undefined);
-    });
-  });
-
-  it("leaves the blocking question to its own run", async () => {
-    await withEmptyPath({}, (manager) => {
-      const { tabId } = manager.createTab("codex");
-      const waitingAt = () => manager.inspect().find((tab) => tab.tabId === tabId)?.waitingAt;
-      const tool = (event: string): string =>
-        JSON.stringify({ session_id: "s1", hook_event_name: event, tool_name: "request_user_input", tool_input: {} });
-      const at = Date.now();
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at, HOST_CALLER);
-      manager.hookEvent(tabId, "question", tool("PreToolUse"), at + 500, HOST_CALLER);
-      manager.hookEvent(tabId, "answered", tool("PostToolUse"), at + 1000, HOST_CALLER);
-      assert.equal(waitingAt(), undefined);
-    });
-  });
-});
-
-describe("a Codex turn cut short", () => {
-  it("ends without a mark and without a notification, its question with it", async () => {
-    await withEmptyPath({}, (manager) => {
-      const { tabId } = manager.createTab("codex");
-      const inspected = () => manager.inspect().find((tab) => tab.tabId === tabId);
-      const ended = (event: string): string => JSON.stringify({ session_id: "s1", hook_event_name: event });
-      const at = Date.now();
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at, HOST_CALLER);
-      manager.hookEvent(tabId, "question", '{"session_id":"s1","tool_name":"request_user_input"}', at + 500, HOST_CALLER);
-      assert.notEqual(inspected()?.waitingAt, undefined);
-      // An Escape, as a declined approval, interrupts the turn.
-      const outcome = manager.hookEvent(tabId, "stop", ended("Interrupt"), at + 1000, HOST_CALLER);
-      assert.equal(outcome.notification, undefined, "the user was in that tab");
-      assert.equal(inspected()?.inTurn, false, "the turn ends");
-      assert.equal(inspected()?.waitingAt, undefined, "the question goes with it, unlike at a finished turn's end");
-      assert.equal(inspected()?.finishedAt, undefined, "no bubble for it");
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 2000, HOST_CALLER);
-      assert.notEqual(manager.hookEvent(tabId, "stop", ended("Stop"), at + 3000, HOST_CALLER).notification, undefined);
-    });
-  });
-});
-
-describe("a Claude Code turn leaving background work running", () => {
-  it("keeps the tab working, without a notification, until the stop naming none", async () => {
-    await withEmptyPath({}, (manager) => {
-      const { tabId } = manager.createTab("claude");
-      const inTurn = (): boolean | undefined => manager.inspect().find((tab) => tab.tabId === tabId)?.inTurn;
-      const stop = (tasks: object[]): string => JSON.stringify({ session_id: "s1", background_tasks: tasks });
-      const agent = { id: "a1", type: "subagent", status: "running" };
-      const shell = { id: "b1", type: "shell", status: "running" };
-      const monitor = { id: "c1", type: "monitor", status: "running" };
-      const at = Date.now();
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at, HOST_CALLER);
-      assert.deepEqual(manager.hookEvent(tabId, "stop", stop([agent, shell]), at + 1000, HOST_CALLER), { stdout: "{}" });
-      assert.equal(inTurn(), true, "a background agent runs on");
-      // Its end starts a turn of its own.
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 2000, HOST_CALLER);
-      manager.hookEvent(tabId, "stop", stop([shell]), at + 3000, HOST_CALLER);
-      assert.equal(inTurn(), true, "a background shell runs on");
-      // A monitor watches without end: its Stop finishes the turn, and each of its events is a turn of
-      // its own.
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 4000, HOST_CALLER);
-      assert.notEqual(manager.hookEvent(tabId, "stop", stop([monitor]), at + 5000, HOST_CALLER).notification, undefined);
-      assert.equal(inTurn(), false, "a monitor does not keep it working");
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 6000, HOST_CALLER);
-      manager.hookEvent(tabId, "stop", stop([{ ...shell, status: "completed" }]), at + 7000, HOST_CALLER);
-      assert.equal(inTurn(), false, "a finished one does not");
-      manager.hookEvent(tabId, "prompt-submit", '{"session_id":"s1"}', at + 8000, HOST_CALLER);
-      manager.hookEvent(tabId, "stop", stop([{ id: "d1", type: "unknown", status: "running" }]), at + 9000, HOST_CALLER);
-      assert.equal(inTurn(), false, "nor work of a type not listed");
-    });
-  });
-});
-
-describe("a turn reported after its tab's process exited", () => {
+describe("a question reported after its tab's process exited", () => {
   it("marks nothing: the report was sent before the exit and arrived after it", async () => {
     const statuses: string[] = [];
     // A tab in `error` without a process: sbx is missing, so its sandboxed start fails. A pty
@@ -647,11 +546,8 @@ describe("a turn reported after its tab's process exited", () => {
         () => statuses.at(-1) === "error",
         10_000,
       );
-      const at = Date.now();
-      manager.hookEvent(tabId, "prompt-submit", "{}", at, HOST_CALLER);
-      assert.deepEqual(manager.hookEvent(tabId, "permission", "{}", at + 1000, HOST_CALLER), { stdout: "" });
+      assert.deepEqual(manager.hookEvent(tabId, "question", "{}", Date.now(), HOST_CALLER), { stdout: "" });
       const inspected = manager.inspect().find((candidate) => candidate.tabId === tabId);
-      assert.notEqual(inspected?.inTurn, true);
       assert.equal(inspected?.waitingAt, undefined);
     });
   });
@@ -1032,18 +928,15 @@ describe("whether a tab works a turn", () => {
       const worktree = registry.open({ ref: { projectId: "p", worktree: "w" }, path: worktreeDir, name: () => "w" });
       const first = repository.createTab("shell").tabId;
       const second = worktree.createTab("shell").tabId;
-      let at = Date.now();
-      const hook = (manager: TabSessionManager, tabId: string, event: HookEvent) =>
-        manager.hookEvent(tabId, event, "{}", (at += 1000), HOST_CALLER);
       try {
-        hook(repository, first, "prompt-submit");
-        hook(worktree, second, "prompt-submit");
+        repository.programStatus(first, { state: "working" });
+        worktree.programStatus(second, { state: "working" });
         assert.deepEqual(told, [true], "once, for the first");
-        hook(repository, first, "stop");
+        repository.programStatus(first, { state: "done" });
         assert.deepEqual(told, [true], "the worktree's tab still works");
-        hook(worktree, second, "question");
+        worktree.programStatus(second, { state: "blocked", kind: "question" });
         assert.deepEqual(told, [true, false], "a question waits on the user, it does not work");
-        hook(repository, first, "prompt-submit");
+        repository.programStatus(first, { state: "working" });
         assert.deepEqual(told, [true, false, true]);
         await registry.close({ projectId: "p" });
         assert.deepEqual(told, [true, false, true, false], "a closed repository's turn ends with it");
@@ -1054,8 +947,8 @@ describe("whether a tab works a turn", () => {
   });
 });
 
-describe("which of two turn reports counts", () => {
-  // The wrong way round, a finished turn would go back to working.
+describe("which of two hook reports counts", () => {
+  // The wrong way round, a tab would go back to the session it left.
   it("drops the one that lost the race, and takes one whose clock jumped backwards", () => {
     const now = Date.now();
     assert.equal(reportApplies(undefined, now), true, "nothing has been applied here yet");

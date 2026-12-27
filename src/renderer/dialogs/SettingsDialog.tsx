@@ -80,9 +80,6 @@ const CHANGE_REQUEST_SWITCHES: { key: keyof NotificationSettings; label: string 
 const NOTIFICATION_SWITCHES: { key: keyof NotificationSettings; label: string }[] = [
   { key: "finished", label: "Finished - the turn ended" },
   { key: "waiting", label: "Permission or question - the agent waits for an answer" },
-  // Not live: its hook is in the agent's host setup only when on, redone on a change (HostSetups),
-  // so it reaches tabs started afterwards (AgentPaths.idleReminder).
-  { key: "idleReminder", label: "Idle - no new prompt for a while (Claude Code only)" },
 ];
 
 /** What is checked to begin with. */

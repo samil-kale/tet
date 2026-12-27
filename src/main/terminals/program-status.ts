@@ -1,13 +1,27 @@
-/** One report of the program status protocol (OSC 7501), of the program itself. */
+import { PROGRAM_STATES, type ProgramState } from "../../shared/ctl";
+
+/** One report of the program status protocol (OSC 7501). */
 export interface ProgramStatus {
-  state: "idle" | "working" | "done" | "blocked" | "error" | "clear";
+  state: ProgramState;
   /** What a `blocked` one waits for, where it says. */
   kind?: string;
+  /** The part of the program it is about, beside the program's own: a dialog at its start, say, or a
+   *  subagent. Omitted: the program itself. */
+  part?: string;
 }
 
-const STATES: readonly string[] = ["idle", "working", "done", "blocked", "error", "clear"] satisfies ProgramStatus["state"][];
-
 const START = "\x1b]7501;";
+
+/** What a program sends to ask whether the terminal reads its reports, and the answer that it does:
+ *  Claude Code and pi report nothing without it. */
+export const PROGRAM_STATUS_QUERY = `${START}?\x1b\\`;
+
+/** What one chunk of output held. */
+export interface ProgramStatusOutput {
+  reports: ProgramStatus[];
+  /** The program asked (PROGRAM_STATUS_QUERY), and waits for the same back. */
+  asked: boolean;
+}
 
 /** The longest sequence the protocol allows: what grows past it is dropped. */
 const MAX_LENGTH = 4096;
@@ -25,12 +39,12 @@ function parse(body: string): ProgramStatus | undefined {
       values.set(key, value);
     }
   }
-  const state = values.get("state");
-  // One with an id is of a part of the program, a subagent say; a query (`?`) has no state.
-  if (state === undefined || !STATES.includes(state) || values.has("id")) {
+  const state = PROGRAM_STATES.find((known) => known === values.get("state"));
+  // The query has no state.
+  if (state === undefined) {
     return undefined;
   }
-  return { state: state as ProgramStatus["state"], kind: values.get("kind") };
+  return { state, kind: values.get("kind"), part: values.get("id") };
 }
 
 /** How much of the end of `text` may be the start of a sequence. */
@@ -44,28 +58,31 @@ function startedAtEnd(text: string): string {
 }
 
 /** Reads the reports out of one process's output, chunk by chunk, which can cut one anywhere. */
-export function createProgramStatusReader(): (chunk: string) => ProgramStatus[] {
+export function createProgramStatusReader(): (chunk: string) => ProgramStatusOutput {
   let held = "";
   return (chunk) => {
     const text = held + chunk;
     held = "";
     const reports: ProgramStatus[] = [];
+    let asked = false;
     let start = text.indexOf(START);
     while (start !== -1) {
       END.lastIndex = start + START.length;
       const end = END.exec(text);
       if (!end) {
         held = text.length - start <= MAX_LENGTH ? text.slice(start) : "";
-        return reports;
+        return { reports, asked };
       }
       const brokenOff = end[0] === "\x18" || end[0] === "\x1a" || end.index - start > MAX_LENGTH;
-      const report = brokenOff ? undefined : parse(text.slice(start + START.length, end.index));
+      const body = brokenOff ? "" : text.slice(start + START.length, end.index);
+      asked ||= body === "?";
+      const report = parse(body);
       if (report) {
         reports.push(report);
       }
       start = text.indexOf(START, end.index);
     }
     held = startedAtEnd(text);
-    return reports;
+    return { reports, asked };
   };
 }

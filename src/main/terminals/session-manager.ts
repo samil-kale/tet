@@ -37,22 +37,14 @@ import { removeHandoverCopy, TabRuns, type RunCallbacks } from "./tab-runs";
 import type { ProgramStatus } from "./program-status";
 import type { InitialFile } from "./tab-state";
 import {
+  applyHookReport,
   applyProgramStatus,
-  applyTurnReport,
   bindReportedSession,
   notificationFor,
   type HookNotification,
   type NotificationKind,
 } from "./turn-reports";
-import {
-  awaitsClaim,
-  endTurnQuietly,
-  sessionFieldsOf,
-  settleWithoutProcess,
-  titleUnsettled,
-  toDescriptor,
-  type TabState,
-} from "./tab-state";
+import { awaitsClaim, sessionFieldsOf, settleWithoutProcess, titleUnsettled, toDescriptor, type TabState } from "./tab-state";
 import { ReconcileScheduler } from "./reconcile-scheduler";
 import { StartIndicators } from "./start-indicators";
 import { PLATFORM } from "../util/host-platform";
@@ -71,7 +63,7 @@ export interface SessionManagerCallbacks extends RunCallbacks {
   onArchived: (ref: ProjectRef, tabs: TabDescriptor[]) => void;
   /** Whether anything here is still starting: drives the Tabs section's bar. */
   onStartupProgress: (ref: ProjectRef, show: boolean) => void;
-  /** Of a turn told in the tab's output (AgentTurns.programStatus); a hook's goes with its answer
+  /** Of a turn told in the tab's output (program-status.ts); a hook's goes with its answer
    *  (HookOutcome). */
   onNotification: (ref: ProjectRef, tabId: string, notification: HookNotification) => void;
 }
@@ -169,7 +161,7 @@ export class TabSessionManager {
         placeOf: (tab) => this.placeOf(tab),
         resolvePlace: (tab, places) => this.places.resolvePlace(tab, places),
         postTabs: () => this.postTabs(),
-        programStatus: (tab, status) => this.programStatus(tab, status),
+        programStatus: (tabId, status) => this.programStatus(tabId, status),
         indicators: this.indicators,
       },
       spawnProcess,
@@ -200,7 +192,7 @@ export class TabSessionManager {
     });
   }
 
-  /** What `events-tail` answers: the latest hook reports, claims and closes, oldest first. */
+  /** What `events-tail` answers: the latest hook reports, status changes, claims and closes, oldest first. */
   events(): ControlEvent[] {
     return [...this.recorded];
   }
@@ -907,10 +899,9 @@ export class TabSessionManager {
   }
 
   /**
-   * A tab's hook report: how turns reach TET ("Turns and tab marks" in AGENTS.md); only a turn the
-   * user cut short is ended otherwise (reconcile, AgentSessionInfo.turnEndedAt). Addressed by tab
-   * (`TET_TAB_ID` in the hook's environment, passed into a sandbox by prepareSbxRun), so no turn is
-   * reported for a session no tab has claimed.
+   * A tab's hook report: its session, and what its program status leaves out ("Turns and tab marks"
+   * in AGENTS.md). Addressed by tab (`TET_TAB_ID` in the hook's environment, passed into a sandbox by
+   * prepareSbxRun).
    *
    * Answers the agent's stdout and the notification, composed here so settings are read at the
    * event, not baked in at setup. Showing a mark is the renderer's call; no notification for a tab
@@ -939,8 +930,7 @@ export class TabSessionManager {
   ): Omit<HookOutcome, "stdout"> {
     const sessionId = bound ? getAgent(bound.agentId).turns?.sessionIdOf(payload) : undefined;
     this.record({ tabId, kind: "hook", event, reportedAt, sessionId });
-    // When the hook *fired*, not arrived: two hooks of a turn race, and arrival order could leave a
-    // finished tab working.
+    // When the hook *fired*, not arrived (turn-order.ts).
     const at = typeof reportedAt === "number" && Number.isFinite(reportedAt) && reportedAt > 0 ? reportedAt : Date.now();
     if (bound && sessionId && bindReportedSession(bound, sessionId, at)) {
       this.runs.sessionNamed(bound.tabId);
@@ -951,29 +941,28 @@ export class TabSessionManager {
     if (!tab) {
       return {};
     }
-    if (getAgent(tab.agentId).turns?.programStatus) {
-      return {};
-    }
-    const { changed, notify } = applyTurnReport(tab, event, payload, at);
+    // By this machine's clock, as the program status is, not a sandbox's.
+    const { changed, notify } = applyHookReport(tab, event, Date.now());
     if (changed) {
       this.postTabs();
     }
     return notify ? { notification: this.notification(tab, notify) } : {};
   }
 
-  /** RunsTarget.programStatus: hookEvent for a report read off the tab's output, which nothing
-   *  answers. */
-  private programStatus(tab: TabState, status: ProgramStatus): void {
-    const { event, changed, notify } = applyProgramStatus(tab, status, Date.now());
-    if (event) {
-      this.record({ tabId: tab.tabId, kind: "hook", event });
+  /** RunsTarget.programStatus: how a tab's turn reaches TET. */
+  programStatus(tabId: string, status: ProgramStatus): void {
+    const tab = this.tabOf(tabId);
+    if (!tab) {
+      return;
     }
+    const { changed, notify } = applyProgramStatus(tab, status, Date.now());
     if (changed) {
+      this.record({ tabId, kind: "status", state: status.state, waitsFor: status.kind, part: status.part });
       this.postTabs();
     }
     const notification = notify && this.notification(tab, notify);
     if (notification) {
-      this.callbacks.onNotification(this.at.ref, tab.tabId, notification);
+      this.callbacks.onNotification(this.at.ref, tabId, notification);
     }
   }
 
@@ -986,8 +975,8 @@ export class TabSessionManager {
   }
 
   /**
-   * A tab on screen has its finished turn seen. A question stays: it ends with an answer (`write`,
-   * `answered`) or the turn (setTurn).
+   * A tab on screen has its finished turn seen. A question stays: it ends with its answer (`write`,
+   * turn-reports.ts) or the turn.
    */
   markSeen(tabId: string): void {
     const tab = this.tabOf(tabId);
@@ -1052,13 +1041,6 @@ export class TabSessionManager {
       }
       // Even with an unchanged label: a name equal to the stand-in still ends polling.
       tab.provisionalTitle = info.provisionalTitle;
-      // A turn the user cut short that no hook reported (AgentTurns.stopCutShort reports one): only
-      // the session record has the end. Only an end later than the turn's start counts, and it
-      // leaves no mark, as the user was in that tab.
-      if (tab.inTurn && info.turnEndedAt !== undefined && info.turnEndedAt > (tab.turnStartedAt ?? 0)) {
-        endTurnQuietly(tab);
-        changed = true;
-      }
       if (info.title !== tab.title || info.updatedAt !== tab.updatedAt) {
         tab.title = info.title;
         tab.updatedAt = info.updatedAt;
