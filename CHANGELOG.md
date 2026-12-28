@@ -3,13 +3,6 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
-## 0.34.2 (2026-12-29)
-
-- **New tabs on top.** A new tab opens at the top of the Tabs section. After that only a drag moves it: showing it in another pane no longer changes its place.
-- **Sessions named by what they are about.** A tab opened by Send to Agent is named after its issue, pull or merge request or contact, such as "Issue: #123 | Login fails", and one resolving conflicts is named so too. A handed over session keeps its name.
-- **Lanes follow the window.** The lanes keep their share of the window's width when it is resized.
-- **Create Issue removed from contacts.** A contact's message no longer has a button for it, and `tet-ctl contacts-create-issue` is gone. Send the message to an agent and ask it for the issue instead.
-
 ## 0.34.1 (2026-12-28)
 
 - **Suggestions from Antigravity.** Antigravity can now suggest commit messages and the text of a pull or merge request, as the other agents do.
