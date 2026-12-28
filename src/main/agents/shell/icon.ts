@@ -1,13 +1,18 @@
 import type { AgentIcon } from "../../../shared/types/agents";
 
-/** The shell has no upstream icon: a plain prompt glyph. */
+/**
+ * Lucide's square-terminal, as the Commands lane's toggle draws it (SquareTerminalIcon), on its own
+ * 24 grid: the extent puts the whole grid in the box, the stroke comes out as Lucide's 2.
+ */
 export const shellIcon: AgentIcon = {
   kind: "stroke",
-  extent: 13.4,
-  cy: 8 - 1.29,
+  extent: 19.2,
+  cx: 12,
+  cy: 12,
+  stroke: 4 / 3,
   shapes: [
-    { element: "rect", attributes: { x: 1.5, y: 2.5, width: 13, height: 11, rx: 1.5 } },
-    { element: "path", attributes: { d: "M4.5 6.5L6.9 8l-2.4 1.5" } },
-    { element: "path", attributes: { d: "M8.6 10.5h3" } },
+    { element: "path", attributes: { d: "m7 11 2-2-2-2" } },
+    { element: "path", attributes: { d: "M11 13h4" } },
+    { element: "rect", attributes: { x: 3, y: 3, width: 18, height: 18, rx: 2 } },
   ],
 };
