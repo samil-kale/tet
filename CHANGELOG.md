@@ -3,6 +3,13 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.34.1 (2026-12-28)
+
+- **Suggestions from Antigravity.** Antigravity can now suggest commit messages and the text of a pull or merge request, as the other agents do.
+- **Pull and merge request options per project.** A new pull or merge request starts with the checkboxes as the project's last one had them. Their defaults are gone from Settings.
+- **Shell set apart.** In the New Tab menu the shell stands below the agents, behind a separator, and has a new icon.
+- **Fixes.** Antigravity's sessions are listed even while one of its CLIs starts or quits.
+
 ## 0.34.0 (2026-12-28)
 
 - **Antigravity as an agent.** Google's Antigravity CLI, `agy`, runs in tabs beside Claude Code, Codex and pi, with its sessions listed, renamed and archived in TET and its tabs marked as working, waiting or finished. It does not run in a Docker sandbox: where SBX is enabled for a project, it opens no new tabs.
