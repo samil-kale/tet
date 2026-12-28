@@ -1,3 +1,4 @@
+import { laneShare } from "../../src/renderer/lanes/use-lanes";
 import type { ProjectRef } from "../../src/shared/types/project";
 import * as data from "./data";
 import { emit, patchTab, play, wait, type Step } from "./mock";
@@ -328,9 +329,9 @@ export function installStorage(scene: Scene): void {
   const put = (key: string, value: string): void => void kept.set(`tet.layout.${key}`, value);
   put("active-ref", scene.active ?? "acme-shop");
   put("lanes-shown", "projects");
-  put("lane-width", String((scene.leftWidth ?? 290) / window.innerWidth));
+  put("lane-width", String(laneShare(scene.leftWidth ?? 290)));
   put("right-lanes-shown", scene.right ?? "none");
-  put("right-lane-width", String((scene.rightWidth ?? 320) / window.innerWidth));
+  put("right-lane-width", String(laneShare(scene.rightWidth ?? 320)));
   put("projects-height", "330");
   put("branch-tree", "430");
   Object.entries(scene.store ?? {}).forEach(([key, value]) => put(key, value));

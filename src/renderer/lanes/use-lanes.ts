@@ -10,15 +10,28 @@ const CHOICES: Record<LaneSide, readonly (Lane | "none")[]> = {
   right: [...LANES.right, "none"],
 };
 
-/** A side's share of the window until dragged: 300 of the first start's 1400 pixels. */
-const INITIAL_SHARE = 300 / 1400;
+/** The window's width a side's share is stated at: the first start's. */
+const REFERENCE_WIDTH = 1400;
+/** A side's share until dragged. */
+const INITIAL_SHARE = 300 / REFERENCE_WIDTH;
+
+/** What a side's share is taken of. It grows with the square root of the window's width, so the
+ *  wider the window, the more of what it gains goes to the tab area. */
+function sharedWidth(windowWidth: number): number {
+  return Math.sqrt(windowWidth * REFERENCE_WIDTH);
+}
+
+/** The share that makes a side `size` pixels wide in the window as it is. */
+export function laneShare(size: number): number {
+  return size / sharedWidth(window.innerWidth);
+}
 
 function onWindowResize(listener: () => void): () => void {
   window.addEventListener("resize", listener);
   return () => window.removeEventListener("resize", listener);
 }
 
-const windowWidth = (): number => window.innerWidth;
+const currentSharedWidth = (): number => sharedWidth(window.innerWidth);
 
 interface SideLanes {
   /** The lane shown, or none; the side's first one in place of a hidden one, none where that is hidden too. */
@@ -40,16 +53,15 @@ interface Lanes extends Record<LaneSide, SideLanes> {
   showChanges: (refKey: string) => void;
 }
 
-/** Which lane is shown and its share of the window's width are the window's layout storage, under
- *  `shownKey` and `widthKey`. A share, so the lanes and the tab area keep their proportions as the
- *  window is resized. */
+/** Which lane is shown and its share of `sharedWidth` are the window's layout storage, under
+ *  `shownKey` and `widthKey`. A share, so the width follows the window as it is resized. */
 function useSideLanes(side: LaneSide, hiddenLanes: readonly Lane[], shownKey: string, widthKey: string, initial: Lane | "none"): SideLanes {
   const [choice, setChoice] = useStoredChoice(shownKey, CHOICES[side], initial);
   const wanted = choice !== "none" && hiddenLanes.includes(choice) ? LANES[side][0] : choice;
   const shownLane = wanted === "none" || hiddenLanes.includes(wanted) ? null : wanted;
   const [share, setShare] = useStoredShare(widthKey, INITIAL_SHARE);
-  const width = Math.max(MIN_AREA_WIDTH, Math.round(share * useSyncExternalStore(onWindowResize, windowWidth)));
-  const setWidth = useCallback((size: number) => setShare(size / windowWidth()), [setShare]);
+  const width = Math.max(MIN_AREA_WIDTH, Math.round(share * useSyncExternalStore(onWindowResize, currentSharedWidth)));
+  const setWidth = useCallback((size: number) => setShare(laneShare(size)), [setShare]);
   /** Read on a click, so the callbacks stay the same across one. */
   const live = useLatest({ shownLane, hiddenLanes });
 
