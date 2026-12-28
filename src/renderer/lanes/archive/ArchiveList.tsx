@@ -37,7 +37,7 @@ function lastActive({ updatedAt, createdAt }: TabDescriptor) {
 
 /**
  * The tabs taken out of the Tabs section with their sessions kept (`tabs.archive`). A row reopens its
- * tab at the end of it, or deletes its session for good. Rows drag to reorder, newest archived on top
+ * tab at the top of it, or deletes its session for good. Rows drag to reorder, newest archived on top
  * otherwise. A row dragged onto a pane reopens its tab there, and a tab dropped on the lane is
  * archived. Keyed by repository or worktree by the app.
  */

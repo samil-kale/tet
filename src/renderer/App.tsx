@@ -108,7 +108,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
    * across every pane — one tab per pane (`visibleTabIds`). A pane asks for a selection change
    * through `onActivateTab`. See "Split view" in AGENTS.md.
    */
-  const { layouts, activateTab, snapTab, appendTab, reorderTabs, focusPane, placeTab } = useProjectLayouts(paneTabs, starting);
+  const { layouts, activateTab, snapTab, reorderTabs, focusPane, placeTab } = useProjectLayouts(paneTabs, starting);
   /** Keeps the editors in step with the tabs, the layout and the states. */
   useEditorSync(editorTabs, layouts, states);
   /** The branch commands' gate, and the git lane's and project list's ways in. */
@@ -274,10 +274,10 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
       if (activeResolvedRef.current) {
         const { ref, refKey } = activeResolvedRef.current;
         const paneId = focusedPaneRef.current;
-        void window.tet.tabs.create(ref, agentId).then((tab) => appendTab(refKey, tab.tabId, paneId));
+        void window.tet.tabs.create(ref, agentId).then((tab) => activateTab(refKey, tab.tabId, paneId));
       }
     },
-    [activeResolvedRef, focusedPaneRef, appendTab],
+    [activeResolvedRef, focusedPaneRef, activateTab],
   );
 
   const openShellTab = useCallback(

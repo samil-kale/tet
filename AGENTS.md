@@ -18,7 +18,7 @@ the date it goes.
 
 References:
 - **GitHub Desktop** for the git half (shapes, not scope).
-- **VS Code** for the UI: classic layout, Dark Modern's palette, tab semantics, theme names.
+- **VS Code** for the UI: classic layout, Dark Modern's palette, preview tabs, theme names.
 - **IntelliJ** where VS Code has no answer, and for the git lane's tree (the commit view's
   checkboxes, tree headers, toolbar spacing), its themes, its font (JetBrains Mono for terminals and
   editor) and an issue's text rendered from its Markdown (`tracked-text.ts`).
@@ -248,7 +248,8 @@ per-line decision is for an agent.
   toggled by the Navigation Bar at the window's right edge: all others. Each side shows one at most
   (`use-lanes.ts`); a lane the active project has nothing for is left out (`App`'s `hiddenLanes`).
   No pinning, no reordering. The Tabs section lists the tabs of the active repository or worktree in
-  one order (`tab-groups.ts`), with VS Code's preview rule (`editor-tab.ts`); no pane has a tab
+  one order, a new one on top, what a session is linked to below it (`tab-groups.ts`), then moved by a
+  drag alone, with VS Code's preview rule (`editor-tab.ts`); no pane has a tab
   strip, but every tab a bar naming it (`.editor-bar`).
 - **Section titles are the screen's, code names the code's**: Projects `ProjectList`, Tabs `TabList`, Commands
   `CommandList`, Branches `BranchTree` (its header's button swaps it for Graph `CommitGraph`),

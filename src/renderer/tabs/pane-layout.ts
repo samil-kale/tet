@@ -85,8 +85,8 @@ export interface ProjectLayout {
   tabPane: Record<string, PaneId>;
   activeTab: Partial<Record<PaneId, string | null>>;
   /**
-   * Every tab's place in the Tabs section, by tab id, all panes in one list (`inOrder`): moved by a
-   * drag (`reorderTabs`), a new tab placed beside its pane's active one (`normalizeLayout`).
+   * Every tab's place in the Tabs section, by tab id, all panes in one list (`inOrder`): a new tab
+   * first (`normalizeLayout`), then moved by a drag alone (`reorderTabs`).
    */
   order: string[];
   /**
@@ -127,13 +127,6 @@ function insertBefore(order: readonly string[], tabId: string, before: string | 
   const index = before === undefined ? -1 : rest.indexOf(before);
   rest.splice(index < 0 ? rest.length : index, 0, tabId);
   return rest;
-}
-
-/** `order` with `tabId` taken out and put back right after `after`, or at the end without one. */
-function insertAfter(order: readonly string[], tabId: string, after: string | null | undefined): string[] {
-  const rest = order.filter((id) => id !== tabId);
-  const index = after == null ? -1 : rest.indexOf(after);
-  return insertBefore(rest, tabId, index < 0 ? undefined : rest[index + 1]);
 }
 
 /** `recent` with `tabIds` made the most recent, the first of them most. */
@@ -194,8 +187,8 @@ function pickActive(list: LayoutTab[], previousList: LayoutTab[], wanted: string
     // The pane's first: the session last worked in.
     return [...list].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0].tabId;
   }
-  // Closed: the pane's most recently active other tab; where none was ever active, the neighbour on
-  // the right, else the left.
+  // Closed: the pane's most recently active other tab; where none was ever active, the one
+  // below it in the Tabs section, else above.
   const mostRecent = recent.find((tabId) => list.some((tab) => tab.tabId === tabId));
   if (mostRecent !== undefined) {
     return mostRecent;
@@ -213,8 +206,8 @@ function pickActive(list: LayoutTab[], previousList: LayoutTab[], wanted: string
  * An entry for a tab in neither list is kept: sessions arrive agent by agent at startup. One that
  * never comes lasts until the next `serializeLayout`, which writes only what exists.
  *
- * A tab new to `order` goes right of its pane's active tab, as VS Code opens one; while `listing`
- * (the bootstrap's sessions arriving), where main lists it among the others instead.
+ * A tab new to `order` goes first, so the newest is on top; while `listing` (the bootstrap's sessions
+ * arriving), a terminal goes by main's list instead, which is oldest first: above the next older one.
  *
  * Returns `layout` itself when nothing changed: a new object re-renders every memoized view.
  */
@@ -240,20 +233,15 @@ export function normalizeLayout(layout: ProjectLayout, tabs: LayoutTab[], previo
   let order = layout.order.filter(kept);
   let recent = layout.recent.filter(kept);
   const placed = new Set(order);
-  /** Per pane, the tab the next new one goes right of: its active one, then the one placed last. */
-  const anchors: Partial<Record<PaneId, string | null>> = {};
   for (const [index, tab] of tabs.entries()) {
     if (placed.has(tab.tabId)) {
       continue;
     }
-    if (listing) {
-      order = insertBefore(order, tab.tabId, tabs.slice(index + 1).find((later) => placed.has(later.tabId))?.tabId);
+    if (listing && !isEditorTabId(tab.tabId)) {
+      const older = tabs.slice(0, index).filter(({ tabId }) => placed.has(tabId));
+      order = insertBefore(order, tab.tabId, older.at(-1)?.tabId);
     } else {
-      const paneId = tabPane[tab.tabId];
-      const active = layout.activeTab[paneId];
-      const anchor = paneId in anchors ? anchors[paneId] : active && placed.has(active) ? active : null;
-      order = insertAfter(order, tab.tabId, anchor);
-      anchors[paneId] = tab.tabId;
+      order = [tab.tabId, ...order];
     }
     placed.add(tab.tabId);
   }
@@ -358,8 +346,8 @@ function retarget(layout: ProjectLayout, preset: SplitPreset, remap: PaneRemap, 
 /**
  * A tab becomes `target`'s active one, written whether or not it has arrived in `tabs`
  * (`normalizeLayout` leaves a pending one alone), and its most recent. Focus follows. The source
- * pane falls back as on a close (`pickActive`). A tab new to `order`, or moved to another pane,
- * goes right of `target`'s active one (`normalizeLayout` places one arriving first).
+ * pane falls back as on a close (`pickActive`). A tab new to `order` goes first, any other
+ * keeps its place, in another pane too.
  */
 export function moveTab(layout: ProjectLayout, tabId: string, target: PaneId, tabs: LayoutTab[]): ProjectLayout {
   const source = paneOf(layout, tabId);
@@ -381,24 +369,14 @@ export function moveTab(layout: ProjectLayout, tabId: string, target: PaneId, ta
       shown.push(next);
     }
   }
-  const placed = layout.order.includes(tabId) && target === source;
   return {
     ...layout,
     focusedPane: target,
     tabPane: layout.tabPane[tabId] === target ? layout.tabPane : { ...layout.tabPane, [tabId]: target },
     activeTab: { ...activeTab, [target]: tabId },
-    order: placed ? layout.order : insertAfter(layout.order, tabId, layout.activeTab[target]),
+    order: layout.order.includes(tabId) ? layout.order : [tabId, ...layout.order],
     recent: sameIds(layout.recent, madeRecent(layout.recent, shown)),
   };
-}
-
-/** A tab opened from the Tabs section's plus: shown in `paneId` as `activateTab` shows it, and last
- *  in the order. */
-export function appendTab(layout: ProjectLayout, tabId: string, paneId: PaneId, tabs: LayoutTab[]): ProjectLayout {
-  // The pane may have collapsed while the tab was being created.
-  const target = PRESET_PANES[layout.preset].includes(paneId) ? paneId : layout.focusedPane;
-  const shown = activateTab(layout, tabId, target, tabs);
-  return { ...shown, order: sameIds(shown.order, insertBefore(shown.order, tabId, undefined)) };
 }
 
 /** The tabs put in the order of `tabIds` by a drag in the Tabs section, which activates none of
@@ -712,6 +690,9 @@ interface PersistedLayout {
   preset: SplitPreset;
   focusedPane: PaneId;
   tabs: PersistedTab[];
+  /** Whether `tabs` was ordered with the newest session on top; without it, `loadPersisted` leaves the
+   *  sessions' order to the listing. Goes with that fallback on 2027-02-28. */
+  newestFirst: true;
   /**
    * Each pane's active tab, by the same ids. Its pane waits for it while the sessions are listed; a
    * stale one (session deleted between runs) gives way once they are (`collapseEmpty`).
@@ -783,7 +764,7 @@ export function loadPersisted(refKey: string): { layout: ProjectLayout; tabs: Pe
     if (typeof parsed !== "object" || parsed === null) {
       return fallback;
     }
-    const { preset, focusedPane, tabs, activeTab, recent, commandPane } = parsed as Record<string, unknown>;
+    const { preset, focusedPane, tabs, newestFirst, activeTab, recent, commandPane } = parsed as Record<string, unknown>;
     if (!isSplitPreset(preset) || !isPaneId(focusedPane) || !Array.isArray(tabs)) {
       return fallback;
     }
@@ -821,7 +802,9 @@ export function loadPersisted(refKey: string): { layout: ProjectLayout; tabs: Pe
       focusedPane: PRESET_PANES[preset].includes(focusedPane) ? focusedPane : PRESET_PANES[preset][0],
       tabPane: Object.fromEntries(kept.map((tab) => [tab.id, tab.pane])),
       activeTab: active,
-      order: kept.map((tab) => tab.id),
+      // A record from before the newest came first: its sessions are placed as they are listed
+      // (`normalizeLayout`). Read until 2027-02-28.
+      order: kept.filter((tab) => newestFirst === true || tab.kind !== "session").map((tab) => tab.id),
       recent: Array.isArray(recent) ? recent.filter((tabId): tabId is string => typeof tabId === "string") : NO_IDS,
       commandPane: places,
     };
@@ -881,6 +864,7 @@ export function serializeLayout(layout: ProjectLayout, tabs: LayoutTab[], editor
     preset: kept.preset,
     focusedPane: kept.focusedPane,
     tabs: persistedTabs,
+    newestFirst: true,
     activeTab,
     recent: kept.recent.flatMap((tabId) => persistedIds.get(tabId) ?? []),
     commandPane,

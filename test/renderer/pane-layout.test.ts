@@ -3,7 +3,6 @@ import { beforeEach, describe, it } from "node:test";
 import {
   SNAP_TRANSITIONS,
   activateTab,
-  appendTab,
   activeEditorTab,
   collapseClosed,
   collapseEmptied,
@@ -34,6 +33,8 @@ function tab(tabId: string, updatedAt?: number, sessionId?: string): TabDescript
 }
 
 const NONE: TabDescriptor[] = [];
+
+const EDITOR = "tet:editor:x-1";
 
 const NO_EDITOR = (): undefined => undefined;
 
@@ -79,9 +80,9 @@ describe("normalizeLayout", () => {
     assert.equal(normalizeLayout(once, tabs, tabs, false), once);
   });
 
-  it("moves a pane's selection to the right neighbour, or left from the end", () => {
+  it("moves a pane's selection to the tab below, or above from the end", () => {
     const tabs = [tab("t1"), tab("t2"), tab("t3")];
-    const layout = normalizeLayout({ ...defaultLayout(), activeTab: { a: "t2" } }, tabs, NONE, false);
+    const layout = normalizeLayout({ ...defaultLayout(), order: ["t1", "t2", "t3"], activeTab: { a: "t2" } }, tabs, NONE, false);
     const withoutT2 = [tab("t1"), tab("t3")];
     assert.equal(normalizeLayout(layout, withoutT2, tabs, false).activeTab.a, "t3");
     const onT3 = { ...layout, activeTab: { a: "t3" } };
@@ -156,17 +157,18 @@ describe("the most recent tab", () => {
 describe("the order of the tabs", () => {
   const settled = (): ProjectLayout => layoutOf("single", "a", {}, [tab("t1"), tab("t2"), tab("t3")], { a: "t2" });
 
-  it("puts a new tab right of its pane's active one, several in the order they came", () => {
+  it("puts a new tab first, the newest of several on top", () => {
     const tabs = [tab("t1"), tab("t2"), tab("t3")];
-    const next = normalizeLayout(settled(), [...tabs, tab("n1"), tab("n2")], tabs, false);
-    assert.deepEqual(next.order, ["t1", "t2", "n1", "n2", "t3"]);
+    const next = normalizeLayout(settled(), [...tabs, tab("n1"), tab(EDITOR)], tabs, false);
+    assert.deepEqual(next.order, [EDITOR, "n1", "t3", "t2", "t1"]);
   });
 
-  it("takes main's place for a tab while the sessions are listed", () => {
+  it("lists the sessions newest first as they arrive, main's list being oldest first", () => {
     const first = [tab("t1"), tab("t3")];
     const listed = normalizeLayout({ ...defaultLayout(), activeTab: { a: "t1" } }, first, NONE, true);
     const all = [tab("t1"), tab("t2"), tab("t3"), tab("t4")];
-    assert.deepEqual(normalizeLayout(listed, all, first, true).order, ["t1", "t2", "t3", "t4"]);
+    assert.deepEqual(normalizeLayout(listed, all, first, true).order, ["t4", "t3", "t2", "t1"]);
+    assert.deepEqual(normalizeLayout(listed, [...first, tab(EDITOR)], first, true).order, [EDITOR, "t3", "t1"], "an editor is new");
   });
 
   it("keeps a restored place for a tab not listed yet, and drops a closed one's", () => {
@@ -175,11 +177,17 @@ describe("the order of the tabs", () => {
     assert.deepEqual(next.order, ["s2", "s1"]);
   });
 
-  it("places a tab activated ahead of its push right of the target's active one", () => {
+  it("places a tab activated ahead of its push as one whose push came first", () => {
     const tabs = [tab("t1"), tab("t2"), tab("t3")];
-    const moved = moveTab(settled(), "e1", "a", tabs);
-    assert.deepEqual(moved.order, ["t1", "t2", "e1", "t3"]);
-    assert.equal(normalizeLayout(moved, [...tabs, tab("e1")], tabs, false).order, moved.order);
+    for (const tabId of ["n1", EDITOR]) {
+      const order = [tabId, "t3", "t2", "t1"];
+      const withNew = [...tabs, tab(tabId)];
+      const ahead = activateTab(settled(), tabId, "a", tabs);
+      assert.deepEqual([ahead.order, ahead.activeTab.a], [order, tabId]);
+      assert.equal(normalizeLayout(ahead, withNew, tabs, false).order, ahead.order);
+      const pushed = normalizeLayout(settled(), withNew, tabs, false);
+      assert.deepEqual(activateTab(pushed, tabId, "a", withNew).order, order);
+    }
   });
 
   it("follows a drag, which shows and moves no tab, one not named keeping its place behind", () => {
@@ -190,20 +198,10 @@ describe("the order of the tabs", () => {
     assert.deepEqual({ ...dragged, order: layout.order }, layout);
   });
 
-  it("puts a tab opened from the plus last, whether its push came first or not", () => {
-    const tabs = [tab("t1"), tab("t2"), tab("t3")];
-    const withNew = [...tabs, tab("n1")];
-    const ahead = appendTab(settled(), "n1", "a", tabs);
-    assert.deepEqual([ahead.order, ahead.activeTab.a], [["t1", "t2", "t3", "n1"], "n1"]);
-    assert.equal(normalizeLayout(ahead, withNew, tabs, false).order, ahead.order);
-    const pushed = normalizeLayout(settled(), withNew, tabs, false);
-    assert.deepEqual(appendTab(pushed, "n1", "a", withNew).order, ["t1", "t2", "t3", "n1"]);
-  });
-
-  it("puts a tab moved to another pane right of that pane's active one", () => {
+  it("keeps a tab's place when it moves to another pane", () => {
     const tabs = [tab("t1"), tab("t2"), tab("t3"), tab("t4")];
     const layout = layoutOf("cols2", "a", { t1: "a", t2: "a", t3: "b", t4: "b" }, tabs, { a: "t1", b: "t3" });
-    assert.deepEqual(moveTab(layout, "t2", "b", tabs).order, ["t1", "t3", "t2", "t4"]);
+    assert.equal(moveTab(layout, "t2", "b", tabs).order, layout.order);
     assert.equal(moveTab(layout, "t2", "a", tabs).order, layout.order, "a click where it lives moves nothing");
   });
 
@@ -217,13 +215,16 @@ describe("the order of the tabs", () => {
 
 describe("moveTab", () => {
   const tabs = [tab("t1"), tab("t2"), tab("t3"), tab("t4")];
-  const cols2 = layoutOf("cols2", "a", { t1: "a", t2: "a", t3: "a", t4: "b" }, tabs, { a: "t2" });
+  const cols2: ProjectLayout = {
+    ...layoutOf("cols2", "a", { t1: "a", t2: "a", t3: "a", t4: "b" }, tabs, { a: "t2" }),
+    order: ["t1", "t2", "t3", "t4"],
+  };
 
   it("moves the tab, focuses the target, and leaves the source as a close would", () => {
     const next = moveTab(cols2, "t2", "b", tabs);
     assert.equal(next.focusedPane, "b");
     assert.equal(next.tabPane.t2, "b");
-    assert.deepEqual(next.activeTab, { a: "t3", b: "t2" }, "none used before: the neighbour on the right");
+    assert.deepEqual(next.activeTab, { a: "t3", b: "t2" }, "none used before: the one below");
     assert.equal(moveTab({ ...cols2, recent: ["t1"] }, "t2", "b", tabs).activeTab.a, "t1", "the most recent one");
     assert.equal(moveTab(cols2, "t1", "b", tabs).activeTab.a, "t2", "the first tab leaves the next one");
     assert.deepEqual(moveTab(cols2, "t4", "a", tabs).activeTab, { a: "t4", b: null }, "an emptied pane shows nothing");
@@ -542,6 +543,7 @@ describe("what is persisted", () => {
         { id: "s2", pane: "b", kind: "session" },
         { id: "s1", pane: "a", kind: "session" },
       ],
+      newestFirst: true,
       activeTab: { a: "s1", b: "s2" },
       recent: ["s2", "s1"],
       commandPane: {},
@@ -556,6 +558,18 @@ describe("what is persisted", () => {
       recent: ["s2", "s1"],
       commandPane: {},
     });
+  });
+
+  it("sorts the sessions of a record from before the newest came first once, as they are listed", () => {
+    const shell = { id: "sh", pane: "a", kind: "shell" };
+    const sessions = ["s1", "s3", "s2"].map((id) => ({ id, pane: "a", kind: "session" }));
+    const record = { preset: "single", focusedPane: "a", tabs: [shell, ...sessions], activeTab: {}, commandPane: {} };
+    const listed = [tab("s1", 0, "s1"), tab("s2", 0, "s2"), tab("s3", 0, "s3"), { ...tab("sh"), agentId: "shell" as const }];
+    storage.set("tet.layout.terminals.m.layout", JSON.stringify(record));
+    const sorted = normalizeLayout(loadLayout("m"), listed, NONE, true);
+    assert.deepEqual(sorted.order, ["sh", "s3", "s2", "s1"]);
+    storage.set("tet.layout.terminals.m.layout", serializeLayout(reorderTabs(sorted, ["s1", "s3", "sh", "s2"]), listed, NO_EDITOR));
+    assert.deepEqual(normalizeLayout(loadLayout("m"), listed, NONE, true).order, ["s1", "s3", "sh", "s2"], "a drag since is kept");
   });
 
   it("keeps a pane on its restored active tab while the sessions are listed, and lets a stale one go", () => {
@@ -622,6 +636,7 @@ describe("what is persisted", () => {
       preset: "single",
       focusedPane: "a",
       tabs: [{ id: "s1", pane: "a", kind: "session" }],
+      newestFirst: true,
       activeTab: { a: "s1" },
       recent: [],
       commandPane: { "npm test": { preset: "cols2", pane: "b" } },
@@ -665,14 +680,14 @@ describe("what is persisted", () => {
       serializeLayout(layout, tabs, () => entry),
     );
     assert.deepEqual(loadPersisted("e").tabs, [
-      { id: "s1", pane: "a", kind: "session" },
+      { id: "sh", pane: "b", kind: "shell" },
       {
         id: editorTab.tabId,
         pane: "b",
         kind: "editor",
         editor: { ...entry, commit: undefined, tracked: undefined, contact: undefined },
       },
-      { id: "sh", pane: "b", kind: "shell" },
+      { id: "s1", pane: "a", kind: "session" },
     ]);
   });
 
@@ -751,9 +766,9 @@ describe("an editor tab", () => {
     assert.deepEqual(
       written.map(({ id, kind }) => [id, kind]),
       [
-        ["s1", "session"],
-        [EDITOR_TAB_ID, "editor"],
         ["sh", "shell"],
+        [EDITOR_TAB_ID, "editor"],
+        ["s1", "session"],
       ],
     );
   });
