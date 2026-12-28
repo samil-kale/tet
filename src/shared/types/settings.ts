@@ -1,4 +1,5 @@
 import type { SuggesterEntry } from "./agents";
+import type { ContactShownBy } from "./contacts";
 import type { ExplorerSettings } from "./files";
 
 export const COLOR_SCHEMES = ["system", "light", "dark"] as const;
@@ -89,7 +90,6 @@ export const PROMPT_IDS = [
   "changeRequestTab",
   "contact",
   "contactMessage",
-  "contactIssue",
 ] as const;
 
 export type PromptId = (typeof PROMPT_IDS)[number];
@@ -116,6 +116,8 @@ export interface ContactsSettings {
   /** How many days back a mail from someone TET does not know yet makes them a contact; one never
    *  touched goes again once their last mail is older. */
   newSenderDays: number;
+  /** Switched in the Contacts section's header, not in the dialog. */
+  shownBy: ContactShownBy;
 }
 
 export const NEW_SENDER_DAYS = { min: 1, max: 365 } as const;

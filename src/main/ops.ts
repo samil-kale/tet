@@ -36,8 +36,8 @@ export interface TrackedOps {
   nameOf(number: number): string;
   /** It, with its text: its tab's, and the file a tab opened on it starts with. */
   read(projectId: string, number: number): Promise<{ detail: TrackedDetail; markdown: string }>;
-  /** The text and first prompt of a tab of the repository or worktree `ref` opened on it. */
-  agentFile(ref: ProjectRef, number: number): Promise<{ content: string; prompt: string }>;
+  /** The text, first prompt and title of a tab of the repository or worktree `ref` opened on it. */
+  agentFile(ref: ProjectRef, number: number): Promise<{ content: string; prompt: string; title: string }>;
   /** An image of its text as a data url; null when it takes no token or cannot be read. */
   image(projectId: string, source: string): Promise<string | null>;
   fieldOptions(projectId: string, number: number, fieldId: string): Promise<TrackedOption[]>;

@@ -109,8 +109,6 @@ interface Calls {
   contactsOpened: [string, number, boolean, boolean][];
   /** `[refKey, contactId, messageId, agentId, sandboxOnly]` per tab opened on a contact's message. */
   contactAgents: [string, number, string | undefined, string, boolean][];
-  /** The same per tab opened to make an issue of a contact's message. */
-  contactIssues: [string, number, string, string, boolean][];
   added: string[];
   removed: string[];
   /** `[projectId, profileId]`. */
@@ -637,7 +635,7 @@ function deps(): ControlDeps {
     tracked: {
       issue: {
         nameOf: (number) => `issue #${number}`,
-        agentFile: async () => ({ content: "", prompt: "" }),
+        agentFile: async () => ({ content: "", prompt: "", title: "" }),
         markSeen: async (projectId, number) => {
           calls.issueCalls.push(`seen:${projectId}:${number ?? "all"}`);
         },
@@ -694,7 +692,7 @@ function deps(): ControlDeps {
         read: async () => {
           throw new Error("404 Not Found");
         },
-        agentFile: async () => ({ content: "", prompt: "" }),
+        agentFile: async () => ({ content: "", prompt: "", title: "" }),
         image: async () => null,
         fieldOptions: async () => [],
         setField: async () => undefined,
@@ -798,10 +796,6 @@ function deps(): ControlDeps {
     sendContactToAgent: async (ref, contactId, messageId, agentId, sandboxOnly) => {
       calls.contactAgents.push([refKeyOf(ref), contactId, messageId, agentId, sandboxOnly]);
       return messageId === "11:gone" ? { ok: false, error: "The message is not known" } : { ok: true, tab: tab("tab-contact") };
-    },
-    createContactIssue: async (ref, contactId, messageId, agentId, sandboxOnly) => {
-      calls.contactIssues.push([refKeyOf(ref), contactId, messageId, agentId, sandboxOnly]);
-      return messageId === "11:gone" ? { ok: false, error: "The message is not known" } : { ok: true, tab: tab("tab-issue") };
     },
     shutdown: (relaunch) => {
       calls.shutdown.push(relaunch);
@@ -951,7 +945,6 @@ describe("tet-ctl against the control server", () => {
       contactCalls: [],
       contactsOpened: [],
       contactAgents: [],
-      contactIssues: [],
       added: [],
       removed: [],
       profilesApplied: [],
@@ -1020,12 +1013,11 @@ describe("tet-ctl against the control server", () => {
           changeRequestTab: "",
           contact: "",
           contactMessage: "",
-          contactIssue: "",
         },
         commitSuggesters: [],
       },
       environment: { encryptValues: true },
-      contacts: { newSenderDays: 30 },
+      contacts: { newSenderDays: 30, shownBy: "name" },
     };
     for (const list of Object.values(calls) as unknown[][]) {
       list.length = 0;
@@ -1868,27 +1860,6 @@ describe("tet-ctl against the control server", () => {
     assert.deepEqual((await tetCtl(["contacts-send-to-agent", "1", "--agent", "claude"])).result, tab("tab-contact"));
     assertUsage(await tetCtl(["contacts-send-to-agent", "3", "--agent", "claude"]), /contact 3 is not in one/);
     assert.deepEqual(calls.contactAgents, [[PROJECT.id, 1, undefined, "claude", false]]);
-    assert.equal((await tetCtl(["contacts-create-issue", "1", "--agent", "claude"])).status, EXIT_CODES.usage, "no message");
-    assert.deepEqual(calls.contactIssues, []);
-  });
-
-  it("opens a tab of an agent making an issue of a message of the project's contact and brings it to the front", async () => {
-    assert.deepEqual(
-      (await tetCtl(["contacts-create-issue", "1", "11:c", "--agent", "claude", "--worktree", "four"])).result,
-      tab("tab-issue"),
-    );
-    assert.deepEqual(calls.shown, [[refKeyOf(WORKTREE), "tab-issue"]]);
-    await tetCtl(["contacts-create-issue", "1", "11:c", "--agent", "claude", "--background"]);
-    assert.equal(calls.shown.length, 1, "--background leaves it behind");
-    assertUsage(await tetCtl(["contacts-create-issue", "3", "31:a", "--agent", "claude"]), /contact 3 is not in one/);
-    assertUsage(await tetCtl(["contacts-create-issue", "1", "11:c", "--agent", "shell"]), /a shell tab takes no contact/);
-    assertUsage(await tetCtl(["contacts-create-issue", "1", "11:gone", "--agent", "claude"]), /The message is not known/);
-    assert.deepEqual(calls.contactIssues, [
-      [refKeyOf(WORKTREE), 1, "11:c", "claude", false],
-      [PROJECT.id, 1, "11:c", "claude", false],
-      [PROJECT.id, 1, "11:gone", "claude", false],
-    ]);
-    assert.deepEqual(calls.contactAgents, [], "Send to Agent's path is not taken");
   });
 
   it("links a tab's session to the project's contact, takes it off and answers it", async () => {
@@ -1922,8 +1893,6 @@ describe("tet-ctl against the control server", () => {
     assert.deepEqual([calls.contactCalls, calls.contactsOpened], [[], []]);
     await tetCtl(["contacts-send-to-agent", "1", "11:c", "--agent", "claude"], FROM_SANDBOX);
     assert.deepEqual(calls.contactAgents, [[PROJECT.id, 1, "11:c", "claude", true]]);
-    await tetCtl(["contacts-create-issue", "1", "11:c", "--agent", "claude"], FROM_SANDBOX);
-    assert.deepEqual(calls.contactIssues, [[PROJECT.id, 1, "11:c", "claude", true]]);
     assertRefused(
       await tetCtl(["contacts-create", "--email", "ole@example.org", "--project", OTHER.id], FROM_SANDBOX),
       /own project/,
@@ -2352,7 +2321,6 @@ describe("tet-ctl against the control server", () => {
       ["contacts-remove-from-project", "1"],
       ["contacts-open", "1"],
       ["contacts-send-to-agent", "1", "11:c", "--agent", "claude"],
-      ["contacts-create-issue", "1", "11:c", "--agent", "claude"],
       ["contacts-session", "1"],
     ];
     const answered = [...tabVerbs, ["sbx-get"], ["sbx-set-environment", "MODE=1"], ...issueVerbs, ...changeRequestVerbs, ...contactVerbs];

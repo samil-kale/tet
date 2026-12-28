@@ -80,7 +80,8 @@ export function registerTerminalsIpc({
     if (!repository.hasConflicts()) {
       return { ok: false, error: "No conflicts are left to resolve" };
     }
-    return { ok: true, tab: manager.createTab(agentId, false, effectivePrompt(settings.get().prompts.texts, "conflicts")) };
+    const prompt = effectivePrompt(settings.get().prompts.texts, "conflicts");
+    return { ok: true, tab: manager.createTab(agentId, false, prompt, "Resolve conflicts") };
   });
 
   handle("archive:list", (_event, ref: ProjectRef): TabDescriptor[] => {

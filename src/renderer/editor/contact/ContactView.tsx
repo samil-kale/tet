@@ -18,7 +18,6 @@ import { WhatsAppCard } from "./WhatsAppCard";
 import { useMailStatus, useWhatsAppStatus } from "./use-channel-status";
 import { useContactMessages } from "./use-contact-messages";
 import { contactOf, useContacts, useShownBy } from "./use-contacts";
-import { useHasIssueTracker } from "./use-issue-tracker";
 
 /** How close to the top, in px, a scroll reads older messages. */
 const OLDER_AT = 80;
@@ -31,8 +30,7 @@ const FOLLOW_WITHIN = 40;
  * among them (`NoteCard`), each day named; beside them what TET keeps of the contact (`ContactSide`);
  * at the end the box the user writes in (`MessageBox`). It opens at the newest message and reads older
  * ones as it is scrolled up. While on screen, the contact counts as read. A message goes to an agent
- * from its row, or into the contact's session once it has one in the project, and where the project has
- * an issue tracker to an agent making an issue of it too. A message's media and a mail's attachment
+ * from its row, or into the contact's session once it has one in the project. A message's media and a mail's attachment
  * open in the system's own app or are saved where the user picks, from their menu.
  */
 export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef; tabId: string; contactId: number; onScreen: boolean }) {
@@ -41,7 +39,6 @@ export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef
   const { messages, more, loadOlder } = useContactMessages(contactId);
   const session = useLinkedSessions("contact", at.projectId)[contactId];
   const agents = useAgents();
-  const hasTracker = useHasIssueTracker(at.projectId, onScreen);
   const sessionButton = useSessionButton(session, agents, (agentId) => void sendContactToAgent(at, contactId, undefined, agentId));
   const mediaMenu = useContextMenu<MediaRef>();
   const selectionMenu = useSelectionContextMenu();
@@ -88,7 +85,7 @@ export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef
   }
   const name = shownName(contact, shownBy);
   const refusals = channelRefusals(contact, whatsapp, mail);
-  const card = { at, contactId, session, agents, hasTracker, onMediaMenu: mediaMenu.open };
+  const card = { at, contactId, session, agents, onMediaMenu: mediaMenu.open };
   return (
     <>
       <div className="editor-bar contact-bar" draggable>

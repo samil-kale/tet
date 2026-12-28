@@ -2,7 +2,7 @@ import { failure } from "../shared/errors";
 import { effectivePrompt } from "../shared/prompts";
 import type { AgentId } from "../shared/types/agents";
 import { worktreeName, worktreeOf, type ProjectRef } from "../shared/types/project";
-import { capitalized, trackedFileName, type TrackedKind, type TrackedRef } from "../shared/types/providers";
+import { capitalized, changeRequestName, titleCased, trackedFileName, type TrackedKind, type TrackedRef } from "../shared/types/providers";
 import type { HandoverResult, LinkKind, LinkRef, TabDescriptor, LinkedSession } from "../shared/types/terminals";
 import {
   changeRequestsEnabled,
@@ -57,6 +57,12 @@ export async function offeredKinds(
   return { issue, "change-request": changeRequest };
 }
 
+/** The name of a session opened on something, one line: what it is, which one, and its topic, "" for
+ *  none known. */
+export function sessionTitle(kind: string, name: string, topic: string): string {
+  return `${kind}: ${name}${topic.trim() && ` | ${topic}`}`.replace(/\s+/g, " ").trim();
+}
+
 /**
  * What an issue and a change request do alike: the tab of either, the session linked to it and the
  * `tet-ctl` verbs of both. An issue goes to the Issues section's tracker (issues.ts), a change
@@ -70,10 +76,14 @@ export function trackedOps(deps: TrackedDeps): Record<TrackedKind, TrackedOps> {
         const detail = await readIssue(deps, projectId, number);
         return { detail, markdown: issueMarkdown(detail) };
       },
-      agentFile: async (ref, number) => ({
-        content: issueMarkdown(await readIssue(deps, ref.projectId, number)),
-        prompt: issuePrompt(effectivePrompt(deps.settings.get().prompts.texts, "issue"), number),
-      }),
+      agentFile: async (ref, number) => {
+        const issue = await readIssue(deps, ref.projectId, number);
+        return {
+          content: issueMarkdown(issue),
+          prompt: issuePrompt(effectivePrompt(deps.settings.get().prompts.texts, "issue"), number),
+          title: sessionTitle("Issue", `#${number}`, issue.title),
+        };
+      },
       image: (projectId, source) => issueImage(deps, projectId, source),
       fieldOptions: (projectId, number, fieldId) => issueFieldOptions(deps, projectId, number, fieldId),
       setField: (projectId, number, fieldId, value) => setIssueField(deps, projectId, number, fieldId, value),
@@ -91,7 +101,11 @@ export function trackedOps(deps: TrackedDeps): Record<TrackedKind, TrackedOps> {
       },
       agentFile: async (ref, number) => {
         const request = await readChangeRequest(deps, ref.projectId, number);
-        return { content: changeRequestMarkdown(request), prompt: changeRequestPrompt(deps, ref, request) };
+        return {
+          content: changeRequestMarkdown(request),
+          prompt: changeRequestPrompt(deps, ref, request),
+          title: sessionTitle(titleCased(request.kind.noun), changeRequestName(request.kind, number), request.title),
+        };
       },
       image: (projectId, source) => changeRequestImage(deps, projectId, source),
       fieldOptions: (projectId, number, fieldId) => changeRequestFieldOptions(deps, projectId, number, fieldId),
@@ -144,15 +158,15 @@ export function linkedSessions(
 
 /**
  * A new tab of the agent in the repository or worktree, the file `read` gives its first prompt.
- * With `linked`, its session is linked to `linked.link` once it has one, refused for a link that
- * has a session: `linked.name` says whose. The caller checks that the agent takes a prompt.
+ * Its session is linked to `linked.link` once it has one, refused for a link that has a session:
+ * `linked.name` says whose. The caller checks that the agent takes a prompt.
  * `sandboxOnly`: opened from a sandbox, so it never runs on this machine
  * (`TabSessionManager.createTab`).
  */
 export async function sendFileToAgent(
   deps: Pick<TrackedDeps, "store" | "tabManagers">,
   ref: ProjectRef,
-  linked: { link: LinkRef; name: string } | undefined,
+  linked: { link: LinkRef; name: string },
   read: () => Promise<InitialFile>,
   agentId: AgentId,
   sandboxOnly = false,
@@ -163,7 +177,7 @@ export async function sendFileToAgent(
       throw new Error(notOpenMessage(deps.store, ref));
     }
     const refuseTaken = (): void => {
-      if (linked && linked.link.number in linkedSessions(deps, ref.projectId, linked.link.kind)) {
+      if (linked.link.number in linkedSessions(deps, ref.projectId, linked.link.kind)) {
         throw new Error(`${capitalized(linked.name)} has a session already`);
       }
     };
@@ -175,10 +189,8 @@ export async function sendFileToAgent(
     }
     refuseTaken();
     const tab = manager.createTabOnFile(agentId, file, sandboxOnly);
-    if (linked) {
-      // A fresh tab has no session yet, so this only notes it on the tab.
-      manager.link(tab.tabId, linked.link);
-    }
+    // A fresh tab has no session yet, so this only notes it on the tab.
+    manager.link(tab.tabId, linked.link);
     return { ok: true, tab };
   } catch (error) {
     return failure(error);

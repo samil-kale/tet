@@ -311,6 +311,11 @@ export function whatsappNumberOf(text: string): string | undefined {
   return digits !== undefined && /^[1-9]\d{6,14}$/.test(digits) ? digits : undefined;
 }
 
+/** What every view shows a contact by, and a session opened on one is named by (`ContactsSettings`). */
+export const SHOWN_BY = ["name", "company"] as const;
+
+export type ContactShownBy = (typeof SHOWN_BY)[number];
+
 /** An address in words: a number with its plus, an email address as it is. */
 export function addressWords(address: ContactAddress): string {
   if (address.channel === "mail") {
@@ -319,16 +324,14 @@ export function addressWords(address: ContactAddress): string {
   return address.phone ? `+${address.phone}` : "Hidden number";
 }
 
-/** TET's name for the contact, else the one its first named address gives, else its first address. */
+/** TET's name for the contact, else the one its first named address gives; undefined for neither. */
+export function givenName(contact: Pick<Contact, "name" | "addresses">): string | undefined {
+  return contact.name || contact.addresses.find((address) => address.label)?.label;
+}
+
+/** The contact's `givenName`, else its first address. */
 export function contactName(contact: Pick<Contact, "name" | "addresses">): string {
-  if (contact.name) {
-    return contact.name;
-  }
-  const labelled = contact.addresses.find((address) => address.label);
-  if (labelled) {
-    return labelled.label;
-  }
-  return contact.addresses.length > 0 ? addressWords(contact.addresses[0]) : "Unknown";
+  return givenName(contact) ?? (contact.addresses.length > 0 ? addressWords(contact.addresses[0]) : "Unknown");
 }
 
 export function reaches(contact: Pick<Contact, "addresses">, channel: Channel): boolean {

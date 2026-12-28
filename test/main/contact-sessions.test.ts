@@ -5,7 +5,6 @@ import {
   contactMarkdown,
   contactMessageMarkdown,
   createContact,
-  createContactIssue,
   saveContactEdit,
   mergeContacts,
   sendContactToAgent,
@@ -16,7 +15,15 @@ import {
 import type { AgentMessage } from "../../src/main/contacts/protocol";
 import type { FetchedContent } from "../../src/main/terminals/tab-state";
 import type { AgentId } from "../../src/shared/types/agents";
-import type { Contact, ContactChange, ContactEdit, MailMessage, NewContact, WhatsAppMessage } from "../../src/shared/types/contacts";
+import type {
+  Contact,
+  ContactChange,
+  ContactEdit,
+  ContactShownBy,
+  MailMessage,
+  NewContact,
+  WhatsAppMessage,
+} from "../../src/shared/types/contacts";
 import type { Project, ProjectRef } from "../../src/shared/types/project";
 import { PROMPT_IDS, type PromptTexts } from "../../src/shared/types/settings";
 import type { LinkRef, TabDescriptor } from "../../src/shared/types/terminals";
@@ -94,7 +101,7 @@ const CHAT_FILES = ["/data/contacts/media/1/c.jpg"];
 
 interface Made {
   agentId: AgentId;
-  file: { name: string; content: () => Promise<FetchedContent>; prompt: string };
+  file: { name: string; content: () => Promise<FetchedContent>; prompt: string; title: string };
 }
 
 /** One repository with `tabs` open and `archived` in its archive; the contacts answer `agent`
@@ -104,6 +111,7 @@ function depsWith(
   tabs: TabDescriptor[] = [],
   contacts: Contact[] = [CONTACT],
   archived: TabDescriptor[] = [],
+  shownBy: ContactShownBy = "name",
 ): {
   deps: ContactDeps;
   made: Made[];
@@ -150,7 +158,7 @@ function depsWith(
   };
   const texts = Object.fromEntries(PROMPT_IDS.map((id) => [id, ""])) as PromptTexts;
   const deps = {
-    settings: { get: () => ({ prompts: { texts } }) },
+    settings: { get: () => ({ prompts: { texts }, contacts: { shownBy } }) },
     store: { get: (id: string) => (id === PROJECT.id ? PROJECT : undefined) },
     tabManagers: {
       get: () => manager,
@@ -236,7 +244,10 @@ describe("sendContactToAgent", () => {
     assert.equal(made.length, 1);
     assert.equal(made[0].file.name, "contact-7.md");
     assert.deepEqual(fetches, [], "the tab is there before its files are fetched");
-    assert.deepEqual(await made[0].file.content(), { text: contactMessageMarkdown(CHAT, true), attachments: CHAT_FILES });
+    assert.deepEqual(await made[0].file.content(), {
+      text: `Tab title: Contact: Mira | <topic>\n\n${contactMessageMarkdown(CHAT, true)}`,
+      attachments: CHAT_FILES,
+    });
     assert.match(made[0].file.prompt, /ask the user whether to mark the message done/);
     assert.match(made[0].file.prompt, /`tet-ctl contacts-set-done 7 <message-id> on`, its id quoted for your shell: 1:c\n\nThe file:$/);
     assert.deepEqual(links, [{ kind: "contact", number: 7 }]);
@@ -255,6 +266,36 @@ describe("sendContactToAgent", () => {
     const result = await sendContactToAgent(deps, REF, 7, "1:c", "claude");
     assert.deepEqual(result, { ok: false, error: "The contact has a session already" });
     assert.equal(made.length, 0);
+  });
+});
+
+describe("the title of a contact's tab", () => {
+  const titleOf = async (agent: AgentMessage, shownBy?: ContactShownBy): Promise<string> => {
+    const { deps, made } = depsWith(agent, [], [agent.contact], [], shownBy);
+    assert.equal((await sendContactToAgent(deps, REF, 7, "x", "claude")).ok, true);
+    return made[0].file.title;
+  };
+
+  it("names the contact as it is shown, and a mail's subject", async () => {
+    assert.equal(await titleOf(THREAD), "Contact: Mira | Re: Login fails");
+    assert.equal(await titleOf(THREAD, "company"), "Contact: Acme | Re: Login fails");
+    assert.equal(await titleOf({ ...THREAD, contact: { ...CONTACT, company: "" } }, "company"), "Contact: Mira | Re: Login fails");
+  });
+
+  it("names a contact without a name by its id, never by an address", async () => {
+    const addresses = CONTACT.addresses.map((address) => ({ ...address, label: "" }));
+    assert.equal(await titleOf({ ...THREAD, contact: { ...CONTACT, name: "", addresses } }), "Contact: #7 | Re: Login fails");
+  });
+
+  it("leaves the topic to the agent where the message has no subject, and only there", async () => {
+    const chat = depsWith(CHAT);
+    await sendContactToAgent(chat.deps, REF, 7, "1:c", "claude");
+    assert.equal(chat.made[0].file.title, "Contact: Mira");
+    assert.match(chat.made[0].file.prompt, /`tet-ctl tabs-rename <tab-id> <title>`/);
+    assert.match((await chat.made[0].file.content()).text, /^Tab title: Contact: Mira \| <topic>\n\n# Contact: Mira/);
+    const thread = depsWith(THREAD);
+    await sendContactToAgent(thread.deps, REF, 7, "2:m3", "claude");
+    assert.doesNotMatch(thread.made[0].file.prompt, /tabs-rename/);
   });
 });
 
@@ -301,6 +342,7 @@ describe("sendContactToSession", () => {
     assert.deepEqual(acted, ["typed into t1"]);
     assert.equal(typed[0].name, "contact-7.md");
     assert.deepEqual(await typed[0].content(), { text: contactMessageMarkdown(CHAT, true), attachments: CHAT_FILES });
+    assert.doesNotMatch(typed[0].prompt, /tabs-rename/, "its session has its name");
     assert.match(typed[0].prompt, /`tet-ctl contacts-set-done 7 <message-id> on`, its id quoted for your shell: 1:c\n\nThe file:$/);
     assert.equal(made.length, 0);
     assert.deepEqual(links, []);
@@ -322,39 +364,6 @@ describe("sendContactToSession", () => {
     const { deps, acted } = depsWith({ ...CHAT, contact: { ...CONTACT, projects: ["p2"] } }, [linked]);
     assert.deepEqual(await sendContactToSession(deps, "p1", 7, "1:c"), { ok: false, error: "The contact is not in this project" });
     assert.deepEqual(acted, []);
-  });
-});
-
-describe("createContactIssue", () => {
-  it("opens a tab on the message's file that makes an issue of it, linking nothing to the contact", async () => {
-    const { deps, made, links } = depsWith(CHAT);
-    const result = await createContactIssue(deps, REF, 7, "1:c", "claude");
-    assert.equal(result.ok, true);
-    assert.equal(made.length, 1);
-    assert.equal(made[0].file.name, "contact-7.md");
-    assert.deepEqual(await made[0].file.content(), { text: contactMessageMarkdown(CHAT, true), attachments: CHAT_FILES });
-    assert.match(made[0].file.prompt, /^Read the customer's message .* Create an issue on the project's tracker/);
-    assert.match(made[0].file.prompt, /`tet-ctl issues-create <title> <description>`/);
-    assert.match(
-      made[0].file.prompt,
-      /`tet-ctl issues-link-session <number> <tab-id>`, your tab's id in the environment variable TET_TAB_ID/,
-    );
-    assert.match(made[0].file.prompt, /`tet-ctl contacts-set-done 7 <message-id> on`, its id quoted for your shell: 1:c\n\nThe file:$/);
-    assert.deepEqual(links, []);
-  });
-
-  it("opens one beside the contact's session", async () => {
-    const linked: TabDescriptor = { tabId: "t1", agentId: "claude", title: "", status: "running", linked: { contact: 7 } };
-    const { deps, made } = depsWith(CHAT, [linked]);
-    assert.equal((await createContactIssue(deps, REF, 7, "1:c", "claude")).ok, true);
-    assert.equal(made.length, 1);
-  });
-
-  it("refuses a contact not in the project", async () => {
-    const { deps, made } = depsWith({ ...CHAT, contact: { ...CONTACT, projects: ["p2"] } });
-    const result = await createContactIssue(deps, REF, 7, "1:c", "claude");
-    assert.deepEqual(result, { ok: false, error: "The contact is not in this project" });
-    assert.equal(made.length, 0);
   });
 });
 

@@ -842,6 +842,14 @@ describe("the stores", () => {
       fs.writeFileSync(file, JSON.stringify({ contacts: { newSenderDays } }));
       assert.equal(new SettingsStore(dir).get().contacts.newSenderDays, read, `${JSON.stringify(newSenderDays)} is read as ${read}`);
     }
+    assert.equal(settings.contacts.shownBy, "name", "contacts are shown by their name unless set");
+    for (const [shownBy, read] of [
+      ["company", "company"],
+      ["phone", "name"],
+    ] as const) {
+      fs.writeFileSync(file, JSON.stringify({ contacts: { shownBy } }));
+      assert.equal(new SettingsStore(dir).get().contacts.shownBy, read);
+    }
     assert.equal(settings.general.colorScheme, "system");
     assert.equal(settings.general.darkTheme, "solarized", "an unknown id is left standing for the readers to fall back from");
     assert.equal(settings.general.lightTheme, "light-modern");
@@ -862,7 +870,6 @@ describe("the stores", () => {
         changeRequestTab: "",
         contact: "",
         contactMessage: "",
-        contactIssue: "",
       },
       "TET's own text spelled out is stored as none",
     );
@@ -886,7 +893,6 @@ describe("the stores", () => {
           changeRequestTab: "",
           contact: "",
           contactMessage: "",
-          contactIssue: "",
         },
         "commitMessage",
       ),

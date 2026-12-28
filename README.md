@@ -143,8 +143,8 @@ the checks fail, and your agent can take it from there.
 
 ### Contacts
 
-The people who write to you, their WhatsApp chats and mails merged in one tab each. Answer there,
-hand a message to an agent, or have the agent make an issue of it.
+The people who write to you, their WhatsApp chats and mails merged in one tab each. Answer there
+or hand a message to an agent.
 
 </td>
 <td width="50%">

@@ -64,7 +64,6 @@ export interface InvokeChannels {
   "issues:upload": TETApi["issues"]["upload"];
   "issues:save-upload": TETApi["issues"]["saveUpload"];
   "issues:set-source": TETApi["issues"]["setSource"];
-  "issues:has-tracker": TETApi["issues"]["hasTracker"];
   "change-requests:list": TETApi["changeRequests"]["list"];
   "change-requests:latest": TETApi["changeRequests"]["latest"];
   "change-requests:filter-options": TETApi["changeRequests"]["filterOptions"];
@@ -172,7 +171,6 @@ export interface InvokeChannels {
   "contacts:react": TETApi["contacts"]["react"];
   "contacts:send-to-agent": TETApi["contacts"]["sendToAgent"];
   "contacts:send-to-session": TETApi["contacts"]["sendToSession"];
-  "contacts:create-issue": TETApi["contacts"]["createIssue"];
   "contacts:open-media": TETApi["contacts"]["openMedia"];
   "contacts:save-media": TETApi["contacts"]["saveMedia"];
   "whatsapp:status": TETApi["whatsapp"]["status"];

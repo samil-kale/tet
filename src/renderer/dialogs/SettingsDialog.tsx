@@ -64,7 +64,6 @@ const PROMPT_LABELS: Record<PromptId, string> = {
   changeRequestTab: "Send pull/merge request to agent",
   contact: "Send contact to agent",
   contactMessage: "Send contact message to agent",
-  contactIssue: "Create issue from contact message",
 };
 
 /** The Prompts tab's entry beside the prompts: the agents and models every background prompt is asked with. */

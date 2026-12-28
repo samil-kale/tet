@@ -91,7 +91,6 @@ const api: TETApi = {
     upload: (projectId, name, dataBase64) => invoke("issues:upload", projectId, name, dataBase64),
     saveUpload: (projectId, source) => invoke("issues:save-upload", projectId, source),
     setSource: (projectId, source) => invoke("issues:set-source", projectId, source),
-    hasTracker: (projectId) => invoke("issues:has-tracker", projectId),
   },
   changeRequests: {
     list: (projectId, filter, limit, after) => invoke("change-requests:list", projectId, filter, limit, after),
@@ -250,7 +249,6 @@ const api: TETApi = {
     react: (contactId, messageId, emoji) => invoke("contacts:react", contactId, messageId, emoji),
     sendToAgent: (ref, contactId, messageId, agentId) => invoke("contacts:send-to-agent", ref, contactId, messageId, agentId),
     sendToSession: (projectId, contactId, messageId) => invoke("contacts:send-to-session", projectId, contactId, messageId),
-    createIssue: (ref, contactId, messageId, agentId) => invoke("contacts:create-issue", ref, contactId, messageId, agentId),
     media: (contactId, messageId) => invoke("contacts:media", contactId, messageId),
     picture: (addressId, size) => invoke("contacts:picture", addressId, size),
     openMedia: (contactId, messageId, part) => invoke("contacts:open-media", contactId, messageId, part),

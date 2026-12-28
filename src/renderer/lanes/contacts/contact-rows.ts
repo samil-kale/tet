@@ -1,5 +1,13 @@
-import { addressWords, CHANNELS, contactName, reaches, type Channel, type Contact } from "../../../shared/types/contacts";
-import { lastMessageWhen, shownName, type ContactShownBy } from "../../editor/contact/contact-words";
+import {
+  addressWords,
+  CHANNELS,
+  contactName,
+  reaches,
+  type Channel,
+  type Contact,
+  type ContactShownBy,
+} from "../../../shared/types/contacts";
+import { lastMessageWhen, shownName } from "../../editor/contact/contact-words";
 
 /** The project's contacts, or the others, to assign and merge them. */
 export type ContactListView = "contacts" | "others";

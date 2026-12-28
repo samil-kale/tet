@@ -9,6 +9,7 @@ import {
   type Contact,
   type ContactAddress,
   type ContactMessage,
+  type ContactShownBy,
   type MailAttachment,
   type MailMessage,
   type MailStatus,
@@ -17,11 +18,6 @@ import {
   type WhatsAppStatus,
 } from "../../../shared/types/contacts";
 import { dayOf } from "../tracked/tracked-words";
-
-/** What every view shows a contact by (`useShownBy`). */
-export type ContactShownBy = "name" | "company";
-
-export const SHOWN_BY: readonly ContactShownBy[] = ["name", "company"];
 
 /** The name a contact is shown by: its company where `by` says so and it has one, else `contactName`. */
 export function shownName(contact: Pick<Contact, "name" | "company" | "addresses">, by: ContactShownBy): string {

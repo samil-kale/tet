@@ -207,12 +207,6 @@ export async function sendContactToSession(session: LinkedSession, contactId: nu
   }
 }
 
-/** Shows a new tab of the agent in the repository or worktree that makes an issue of the contact's
- *  message; a notice when it cannot be made. */
-export async function createContactIssue(ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId): Promise<void> {
-  showOpened(ref, await window.tet.contacts.createIssue(ref, contactId, messageId, agentId));
-}
-
 /** Brings a linked session to the front, an archived one reopened first; a notice when it cannot
  *  be. */
 export async function openLinkedSession({ ref, tabId, archived }: LinkedSession): Promise<void> {

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import type { TrackedOps } from "../../src/main/ops";
 import type { TrackedDeps } from "../../src/main/issues";
 import { PROJECT_NOT_FOUND } from "../../src/main/store/runtime-ref";
-import { sendTrackedToAgent, trackedOps, linkedSessions } from "../../src/main/tracked";
+import { sendTrackedToAgent, trackedOps, linkedSessions, sessionTitle } from "../../src/main/tracked";
 import type { AgentId } from "../../src/shared/types/agents";
 import { projectRef, type Project, type ProjectRef } from "../../src/shared/types/project";
 import type { TrackedKind, TrackedRef } from "../../src/shared/types/providers";
@@ -31,7 +31,7 @@ function tab(tabId: string, linked?: TabDescriptor["linked"]): TabDescriptor {
 interface Made {
   ref: ProjectRef;
   agentId: AgentId;
-  file: { name: string; content: string; prompt?: string };
+  file: { name: string; content: string; prompt?: string; title: string };
   sandboxOnly: boolean;
 }
 
@@ -73,7 +73,7 @@ function opsWith(refusal?: string): Record<TrackedKind, TrackedOps> {
         if (refusal !== undefined) {
           throw new Error(refusal);
         }
-        return { content: `text of ${number}`, prompt: `prompt of ${number}` };
+        return { content: `text of ${number}`, prompt: `prompt of ${number}`, title: `title of ${number}` };
       },
     }) as unknown as TrackedOps;
   return { issue: opsOf("issue"), "change-request": opsOf("change-request") };
@@ -102,6 +102,13 @@ describe("the sessions of a project's issues and change requests", () => {
   });
 });
 
+describe("the title of a session", () => {
+  it("is one line of what it is on and its topic, where there is one", () => {
+    assert.equal(sessionTitle("Issue", "#7", " Login\n fails "), "Issue: #7 | Login fails");
+    assert.equal(sessionTitle("Contact", "Mira", ""), "Contact: Mira");
+  });
+});
+
 describe("an issue or change request sent to an agent", () => {
   it("opens a tab of the agent on its text, its prompt the first, and links the tab to it", async () => {
     const { deps, made, links } = depsWith([{ ref: projectRef("p1") }, { ref: projectRef("p1", "k1") }]);
@@ -111,7 +118,7 @@ describe("an issue or change request sent to an agent", () => {
       {
         ref: projectRef("p1", "k1"),
         agentId: "codex",
-        file: { name: "change-request-7.md", content: "text of 7", prompt: "prompt of 7" },
+        file: { name: "change-request-7.md", content: "text of 7", prompt: "prompt of 7", title: "title of 7" },
         sandboxOnly: true,
       },
     ]);

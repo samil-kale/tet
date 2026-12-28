@@ -47,6 +47,7 @@ import {
 import { awaitsClaim, sessionFieldsOf, settleWithoutProcess, titleUnsettled, toDescriptor, type TabState } from "./tab-state";
 import { ReconcileScheduler } from "./reconcile-scheduler";
 import { StartIndicators } from "./start-indicators";
+import { logError } from "../util/error-log";
 import { PLATFORM } from "../util/host-platform";
 
 // How far back `tet-ctl events-tail` can look.
@@ -549,14 +550,18 @@ export class TabSessionManager {
     return this.tabs.some((tab) => tab.tabId === tabId);
   }
 
-  /** `prompt` only for an agent with a `terminal`; the caller checks. */
-  createTab(agentId: AgentId, sandboxOnly = false, prompt?: string): TabDescriptor {
-    return this.addTab(agentId, { ...(sandboxOnly && { sandboxOnly }), ...(prompt !== undefined && { initialPrompt: prompt }) });
+  /** `prompt` only for an agent with a `terminal`; the caller checks. `title`: `TabState.givenTitle`. */
+  createTab(agentId: AgentId, sandboxOnly = false, prompt?: string, title?: string): TabDescriptor {
+    return this.addTab(agentId, {
+      ...(sandboxOnly && { sandboxOnly }),
+      ...(prompt !== undefined && { initialPrompt: prompt }),
+      ...(title !== undefined && { givenTitle: title }),
+    });
   }
 
   /** Only for an agent with a `terminal`; the caller checks. */
   createTabOnFile(agentId: AgentId, file: InitialFile, sandboxOnly = false): TabDescriptor {
-    return this.addTab(agentId, { initialFile: file, ...(sandboxOnly && { sandboxOnly }) });
+    return this.addTab(agentId, { initialFile: file, givenTitle: file.title, ...(sandboxOnly && { sandboxOnly }) });
   }
 
   /**
@@ -596,7 +601,9 @@ export class TabSessionManager {
       return { ok: false, error: `The ${agent.displayName} session's files were not found` };
     }
     const handover = { from: tab.agentId, sessionId, files, within: actions?.root };
-    const taking = this.addTab(agentId, { handover, ...(sandboxOnly && { sandboxOnly }) });
+    // Its name goes along, but for a stand-in.
+    const givenTitle = tab.provisionalTitle ? undefined : tab.title || undefined;
+    const taking = this.addTab(agentId, { handover, givenTitle, ...(sandboxOnly && { sandboxOnly }) });
     // The new session takes over this one's issue, change request and contact once it has an id:
     // each has one session.
     for (const kind of LINK_KINDS) {
@@ -689,7 +696,7 @@ export class TabSessionManager {
     const tab: TabState = {
       tabId: `new-${RUN_STAMP}-${newTabCounter}`,
       agentId,
-      title: "",
+      title: extra.givenTitle ?? "",
       status: this.canStart(runtime) ? "ready" : "missing",
       ...extra,
     };
@@ -777,7 +784,8 @@ export class TabSessionManager {
   }
 
   /**
-   * Without a sessionId nothing is renamed, and the renderer's optimistic label reverts. Answers
+   * Without a sessionId nothing is renamed, and the renderer's optimistic label reverts, but for a tab
+   * whose session TET is to name (`givenTitle`): it gets this name instead. Answers
    * what the agent refused rather than notifying it: the window's question shows it under its
    * field, and `tabs-rename` fails.
    */
@@ -788,9 +796,14 @@ export class TabSessionManager {
     }
     const { agent } = this.runtimeFor(tab.agentId);
     if (!tab.sessionId || !agent.sessions) {
+      if (tab.givenTitle !== undefined && title.trim() !== "") {
+        tab.givenTitle = title.trim();
+        tab.title = tab.givenTitle;
+      }
       this.postTabs();
       return { ok: true };
     }
+    tab.givenTitle = undefined;
     try {
       await this.placeOf(tab).sessionActions()?.rename(tab.sessionId, title);
       tab.title = title.trim();
@@ -1070,7 +1083,7 @@ export class TabSessionManager {
       }
       claimed.add(match.id);
       this.record({ tabId: tab.tabId, kind: "claimed", sessionId: match.id });
-      Object.assign(tab, sessionFieldsOf(match));
+      Object.assign(tab, sessionFieldsOf(match), tab.givenTitle !== undefined && { title: tab.givenTitle, provisionalTitle: false });
       // A detached tab is gone from the UI; claiming its id is all that's needed.
       if (this.tabs.includes(tab)) {
         this.trackedLinks.claimed(this.at.ref, tab.tabId, match.id);
@@ -1086,6 +1099,10 @@ export class TabSessionManager {
       if (!info) {
         continue;
       }
+      if (tab.givenTitle !== undefined) {
+        // Just claimed: named below.
+        continue;
+      }
       // Even with an unchanged label: a name equal to the stand-in still ends polling.
       tab.provisionalTitle = info.provisionalTitle;
       if (info.title !== tab.title || info.updatedAt !== tab.updatedAt) {
@@ -1097,6 +1114,25 @@ export class TabSessionManager {
 
     if (changed) {
       this.postTabs();
+    }
+    for (const tab of ownTabs) {
+      await this.giveTitle(tab);
+    }
+  }
+
+  /** Names a claimed session `TabState.givenTitle`, once: refused, it keeps the agent's own name. */
+  private async giveTitle(tab: TabState): Promise<void> {
+    const { givenTitle, sessionId } = tab;
+    // Closed meanwhile, its session is being deleted.
+    if (givenTitle === undefined || !sessionId || !this.tabs.includes(tab)) {
+      return;
+    }
+    // Taken first: a rename from here on goes to the session itself and stands.
+    tab.givenTitle = undefined;
+    try {
+      await this.placeOf(tab).sessionActions()?.rename(sessionId, givenTitle);
+    } catch (error) {
+      logError(`could not name a ${tab.agentId} session`, error);
     }
   }
 

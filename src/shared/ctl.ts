@@ -803,16 +803,6 @@ const VERBS = [
     sandbox: "ownProject",
   },
   {
-    verb: "contacts-create-issue",
-    group: "contacts",
-    usage: "contacts-create-issue <id> <message-id> --agent <id> [--background] [TARGET]",
-    summary:
-      "Open a tab of an agent (see agents-list) that makes an issue of a message of the project's contact (its id from contacts-read) on the project's tracker and links its session to it, as Create Issue in the contact's tab does, and bring it to the front. The contact's session is left alone.",
-    positionals: ["contact", "messageId"],
-    flags: ["agent", "background", ...TARGET],
-    sandbox: "ownProject",
-  },
-  {
     verb: "contacts-link-session",
     group: "contacts",
     usage: "contacts-link-session <id> <tab-id> [TARGET]",
@@ -1664,7 +1654,6 @@ export type ControlResults = EveryVerb<{
   "contacts-add-mail-address": { added: string; merged?: number };
   "contacts-open": { opened: number; keep: boolean };
   "contacts-send-to-agent": TabDescriptor;
-  "contacts-create-issue": TabDescriptor;
   "contacts-link-session": { linked: number; tabId: string; movedFrom: number | undefined; replacedSession: true | undefined };
   "contacts-unlink-session": { unlinked: number; tabId: string };
   "contacts-session": ControlLinkedSession;

@@ -4,10 +4,10 @@ import type { ProjectRef } from "../../../shared/types/project";
 import type { LinkedSession } from "../../../shared/types/terminals";
 import { AgentIcon, agentMenuEntries } from "../../ui/agent-icons";
 import { IconButton } from "../../ui/IconButton";
-import { ChannelIcon, DoneIcon, DownloadIcon, IssuesIcon, ReactIcon, SendIcon } from "../../ui/icons";
+import { ChannelIcon, DoneIcon, DownloadIcon, ReactIcon, SendIcon } from "../../ui/icons";
 import { MenuButton } from "../../ui/MenuButton";
 import { notify } from "../../ui/Notices";
-import { createContactIssue, sendContactToAgent, sendContactToSession } from "../editor-tab";
+import { sendContactToAgent, sendContactToSession } from "../editor-tab";
 import { attachmentWords, timeOf } from "./contact-words";
 
 /** Opens a message's media, or a mail's attachment by its `part`, with the system's own app; a notice
@@ -119,7 +119,6 @@ export interface CardProps<Message extends ContactMessage> {
   /** The contact's session in the project. */
   session: LinkedSession | undefined;
   agents: readonly AgentInfo[];
-  hasTracker: boolean;
   onMediaMenu: (event: React.MouseEvent, media: MediaRef) => void;
 }
 
@@ -127,8 +126,7 @@ export interface CardProps<Message extends ContactMessage> {
  * A message's card, drawn as an issue's comment is (`.tracked-card`): headed by its channel and time,
  * the contact's on the left, the user's own on the right. The head of a contact's message or a note
  * offers to send it to an agent of `agents`, picked from a list as in an issue's bar (`TrackedBar`),
- * or into the contact's session where it has one, and with `hasTracker` to an agent making an issue of
- * it. Every message but a deleted one, the user's own too, is marked done there, and one of WhatsApp
+ * or into the contact's session where it has one. Every message but a deleted one, the user's own too, is marked done there, and one of WhatsApp
  * reacted to. A note has `actions` of its own.
  */
 export function MessageCard({
@@ -137,7 +135,6 @@ export function MessageCard({
   message,
   session,
   agents,
-  hasTracker,
   actions,
   children,
 }: Omit<CardProps<ContactMessage>, "onMediaMenu"> & {
@@ -181,16 +178,6 @@ export function MessageCard({
                 menuClassName="new-tab-menu"
               >
                 <SendIcon />
-              </MenuButton>
-            )}
-            {hasTracker && (
-              <MenuButton
-                className="icon-button"
-                title="Create Issue with Agent"
-                entries={agentMenuEntries(agents, (agentId) => void createContactIssue(at, contactId, message.id, agentId))}
-                menuClassName="new-tab-menu"
-              >
-                <IssuesIcon />
               </MenuButton>
             )}
           </>

@@ -238,9 +238,6 @@ export interface TETApi {
     saveUpload: (projectId: string, source: string) => Promise<IssueUploadSaveResult>;
     /** Checks a path against the tracker and saves it in tet.json; empty removes it. */
     setSource: (projectId: string, source: string) => Promise<ActionResult>;
-    /** Whether the project's repository has a remote on a host TET has an account for. Read without
-     *  asking the host. */
-    hasTracker: (projectId: string) => Promise<boolean>;
   };
   /** The pull or merge requests of the project's repository's own remote, as `issues` reads its
    *  issues. */
@@ -561,10 +558,6 @@ export interface TETApi {
      *  runs. Refused for a contact not in the project or without a session there, or a session waiting
      *  for an answer. */
     sendToSession: (projectId: string, contactId: number, messageId: string) => Promise<ActionResult>;
-    /** A new tab of the agent in the repository or worktree that makes an issue of the message on the
-     *  project's tracker and links its session to it, handed the message as `sendToAgent` hands it; the
-     *  contact's session is left alone. Refused for a contact not in the project. */
-    createIssue: (ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) => Promise<HandoverResult>;
     /** A WhatsApp message's media, fetched once and shown from a data URL; too large for one, it is opened. */
     media: (contactId: number, messageId: string) => Promise<MediaResult>;
     /** A WhatsApp address's profile picture as a data URL, asked of WhatsApp once and kept; null where

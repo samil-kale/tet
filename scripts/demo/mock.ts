@@ -70,12 +70,11 @@ let settings: AppSettings = {
       changeRequestTab: "",
       contact: "",
       contactMessage: "",
-      contactIssue: "",
     },
     commitSuggesters: [],
   },
   environment: { encryptValues: true },
-  contacts: { newSenderDays: 30 },
+  contacts: { newSenderDays: 30, shownBy: "name" },
 };
 
 // Tabs and their terminals ------------------------------------------------------------------
@@ -557,7 +556,6 @@ const api = {
     }),
     latest: async (projectId: string) => ({ latest: latestOf(isShop(projectId) ? data.ISSUES.length : 0) }),
     filterOptions: async () => ({ labels: LABELS, people: data.PEOPLE.map((name) => ({ name })) }),
-    hasTracker: async () => true,
     saveUpload: async () => ({ upload: false }),
   },
   changeRequests: {
@@ -838,8 +836,6 @@ const api = {
         "Read the conversation and find out what the customer needs.",
         { contact: id },
       ),
-    createIssue: (ref: ProjectRef, _: number, __: string, agentId: string) =>
-      sendToAgent(ref, agentId, "Create an issue", "Make an issue of this message.", undefined),
     media: async (_: number, messageId: string) =>
       data.MEDIA[messageId] ? { ...done, dataUrl: data.MEDIA[messageId] } : { ok: false, error: "gone" },
     picture: async (addressId: number) =>

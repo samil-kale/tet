@@ -263,14 +263,6 @@ export interface ControlDeps {
     agentId: AgentId,
     sandboxOnly: boolean,
   ): Promise<HandoverResult>;
-  /** contact-sessions.ts's; `sandboxOnly` as for `ControlTerminals.createTab`. */
-  createContactIssue(
-    ref: ProjectRef,
-    contactId: number,
-    messageId: string,
-    agentId: AgentId,
-    sandboxOnly: boolean,
-  ): Promise<HandoverResult>;
   /** main.ts's teardown: ends every session and quits, optionally relaunching. */
   shutdown(relaunch: boolean): void;
   /** Its process starts with the first resize that draws it. */

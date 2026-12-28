@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import { DEFAULT_THEME_IDS, type ThemeKind } from "../../shared/themes";
 import { DEFAULT_PROMPTS } from "../../shared/prompts";
+import { SHOWN_BY } from "../../shared/types/contacts";
 import { EXPLORER_SORT_ORDERS } from "../../shared/types/files";
 import { COLOR_SCHEMES, isNewSenderDays, PROMPT_IDS, withSettings } from "../../shared/types/settings";
 import type { SuggesterEntry } from "../../shared/types/agents";
@@ -52,6 +53,7 @@ const DEFAULTS: AppSettings = {
   },
   contacts: {
     newSenderDays: 30,
+    shownBy: "name",
   },
 };
 
@@ -122,7 +124,10 @@ function normalize(stored: unknown): AppSettings {
 /** A count of days that is no whole number in range takes its default. */
 function contacts(value: Record<string, unknown>): ContactsSettings {
   const days = value.newSenderDays;
-  return { newSenderDays: isNewSenderDays(days) ? days : DEFAULTS.contacts.newSenderDays };
+  return {
+    newSenderDays: isNewSenderDays(days) ? days : DEFAULTS.contacts.newSenderDays,
+    shownBy: SHOWN_BY.find((by) => by === value.shownBy) ?? DEFAULTS.contacts.shownBy,
+  };
 }
 
 function general(value: Record<string, unknown>): GeneralSettings {

@@ -270,6 +270,11 @@ per-line decision is for an agent.
 - **An issue, change request, contact or contact's message goes to an agent** by "Send to Agent": a
   new tab, with it as the first prompt. Each has one session per project, and a session one of each
   kind (`tracked-links.ts`, `contact-sessions.ts`).
+- **A tab TET opens on a first prompt of its own gets its name from TET**, never left to the agent, which
+  would name it after the prompt's stock text: `Kind: which one | topic` (`sessionTitle`, "Issue: #123 |
+  Login fails"), handed over as `InitialFile.title` or `createTab`'s `title`. Where TET knows no topic, the
+  prompt has the agent add it by `tet-ctl tabs-rename` (`TOPIC_PROMPT`). A contact is named as the views
+  show it, else by its id, never by an address. A new place that opens such a tab comes with its title.
 - **TET sends on WhatsApp and by mail only what the user writes** in the contact's tab, and the
   reaction they pick: never a read receipt, and no mail turns seen (`contacts-module.ts`). A note is
   never sent.

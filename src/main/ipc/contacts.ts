@@ -19,7 +19,6 @@ import type { ProjectRef } from "../../shared/types/project";
 import {
   addMailAddress,
   createContact,
-  createContactIssue,
   saveContactEdit,
   mergeContacts,
   sendContactToAgent,
@@ -70,9 +69,6 @@ export function registerContactsIpc({
   );
   handle("contacts:send-to-session", (_event, projectId: string, contactId: number, messageId: string) =>
     sendContactToSession(deps, projectId, contactId, messageId),
-  );
-  handle("contacts:create-issue", (_event, ref: ProjectRef, contactId: number, messageId: string, agentId: AgentId) =>
-    createContactIssue(deps, ref, contactId, messageId, agentId),
   );
   on("contacts:mark-seen", (_event, contactId: number, at: number) => {
     contacts.markSeen(contactId, at).catch((error: unknown) => logError("could not mark a contact read", error));

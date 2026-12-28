@@ -1,9 +1,10 @@
 import { useEffect } from "react";
-import type { Contact } from "../../../shared/types/contacts";
-import { layoutChoice } from "../../ui/layout-storage";
+import { errorMessage } from "../../../shared/errors";
+import type { Contact, ContactShownBy } from "../../../shared/types/contacts";
+import { notify } from "../../ui/Notices";
 import { createStore, useStore } from "../../ui/store";
 import { keepOrder } from "./contact-order";
-import { SHOWN_BY, shownName, type ContactShownBy } from "./contact-words";
+import { shownName } from "./contact-words";
 
 /** Every contact, in main's order but for those read since (`keepOrder`); undefined until main first answered. */
 const contacts = createStore<readonly Contact[] | undefined>(undefined);
@@ -29,7 +30,14 @@ function watch(): void {
       messageListeners.forEach((listener) => listener(change.messages));
     }
   });
-  void window.tet.contacts.list().then(take);
+  // The setting first, so no contact is drawn by the other name before.
+  void window.tet.settings
+    .get()
+    .then((settings) => {
+      shownBy.set(settings.contacts.shownBy);
+      return window.tet.contacts.list();
+    })
+    .then(take);
 }
 
 export function useContacts(): readonly Contact[] {
@@ -48,10 +56,9 @@ export function contactOf(list: readonly Contact[], id: number): Contact | undef
   return list.find((contact) => contact.id === id);
 }
 
-/** What contacts are shown by, as the Contacts section's header switches it: one for the window, in
- *  layout storage. */
-const storedShownBy = layoutChoice<ContactShownBy>("contacts-shown-by", SHOWN_BY, "name");
-const shownBy = createStore<ContactShownBy>(storedShownBy.get());
+/** What contacts are shown by, as the Contacts section's header switches it: the setting
+ *  `contacts.shownBy`, read with the contacts (`watch`). */
+const shownBy = createStore<ContactShownBy>("name");
 
 export function useShownBy(): ContactShownBy {
   return useStore(shownBy);
@@ -63,8 +70,10 @@ export function currentShownBy(): ContactShownBy {
 }
 
 export function setShownBy(next: ContactShownBy): void {
-  storedShownBy.set(next);
   shownBy.set(next);
+  window.tet.settings
+    .patch({ contacts: { shownBy: next } })
+    .catch((error: unknown) => notify("error", `Could not save what contacts are shown by: ${errorMessage(error)}`));
 }
 
 /** A contact's tab's name: the one it is shown by as last read, "Contact" until the contacts are read.

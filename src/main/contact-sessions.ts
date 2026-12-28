@@ -3,6 +3,7 @@ import { effectivePrompt } from "../shared/prompts";
 import type { AgentId } from "../shared/types/agents";
 import {
   contactFileName,
+  givenName,
   isEmailAddress,
   mediaWords,
   whatsappNumberOf,
@@ -12,6 +13,7 @@ import {
   type ContactCreated,
   type ContactEdit,
   type ContactEdited,
+  type ContactShownBy,
   type MailAttachment,
   type MailMessage,
   type NewContact,
@@ -30,11 +32,11 @@ import { notOpenMessage } from "./store/runtime-ref";
 import type { SettingsAccess } from "./store/settings";
 import type { SessionManagerRegistry } from "./terminals/session-registry";
 import type { InitialFile } from "./terminals/tab-state";
-import { linkedSessions, sendFileToAgent } from "./tracked";
+import { linkedSessions, sendFileToAgent, sessionTitle } from "./tracked";
 
 /**
  * What the contacts do beyond reading them: a contact or a message of theirs sent to an agent, as an
- * issue is (`sendFileToAgent`), into the contact's session, or to make an issue of, and the changes
+ * issue is (`sendFileToAgent`), or into the contact's session, and the changes
  * that move its session: taken off a project, or merged into another contact, whose session it becomes
  * where that one has none.
  */
@@ -123,7 +125,12 @@ const CHANNEL_WORDS: Record<TimelineKind, string> = { whatsapp: "WhatsApp", mail
 
 /** The name the agent reads a contact by: TET's, else the one a channel gives, never an address. */
 function agentName(contact: Contact): string {
-  return contact.name || contact.addresses.find((address) => address.label)?.label || "The customer";
+  return givenName(contact) ?? "The customer";
+}
+
+/** The name a contact's session goes by: as the views show the contact, but its id for an address. */
+function titleName(contact: Contact, by: ContactShownBy): string {
+  return (by === "company" && contact.company) || (givenName(contact) ?? `#${contact.id}`);
 }
 
 /** Who the contact is to the user, as a file's opening parts; `channel` is the one a message came
@@ -178,18 +185,14 @@ export function contactPrompt(text: string, contactId: number, messageId: string
   return `${text}\n\nThe message is marked done with \`tet-ctl contacts-set-done ${contactId} <message-id> on\`, its id quoted for your shell: ${messageId}\n\nThe file:`;
 }
 
-/** `contactPrompt` of a tab making an issue of the message, with how the issue is made and the tab's
- *  session linked to it. */
-function contactIssuePrompt(text: string, contactId: number, messageId: string): string {
-  return contactPrompt(
-    `${text}\n\nThe issue is created with \`tet-ctl issues-create <title> <description>\`, which answers its number, and your session linked to it with \`tet-ctl issues-link-session <number> <tab-id>\`, your tab's id in the environment variable TET_TAB_ID.`,
-    contactId,
-    messageId,
-  );
-}
+/** Added to the setting's text where the message has no subject: the agent, reading it, names the topic.
+ *  The title stands in the file (`titleLine`), as the contact's own words may be in it. */
+const TOPIC_PROMPT =
+  "Once you have read the message, name your tab with `tet-ctl tabs-rename <tab-id> <title>`, your tab's id in the environment variable TET_TAB_ID: the title is the file's tab title, <topic> replaced by what the message is about in a few words, quoted for your shell.";
 
-/** The first prompt of a tab on a contact's message, by the setting whose text it starts with. */
-const CONTACT_PROMPTS = { contactMessage: contactPrompt, contactIssue: contactIssuePrompt };
+function titleLine(title: string): string {
+  return `Tab title: ${title} | <topic>`;
+}
 
 function assertInProject(contact: Contact | undefined, projectId: string): asserts contact is Contact {
   if (!contact?.projects.includes(projectId)) {
@@ -207,29 +210,38 @@ async function contactFile(deps: ContactDeps, ref: ProjectRef, contactId: number
     name: contactFileName(contactId),
     content: contactMarkdown(contact),
     prompt: `${text}\n\nTheir messages are read with \`tet-ctl contacts-read ${contactId}\`.\n\nThe file:`,
+    title: sessionTitle("Contact", titleName(contact, deps.settings.get().contacts.shownBy), ""),
   };
 }
 
 /** The file a tab opened on the contact's message reads (`contactMessageMarkdown`), its first prompt
- *  the setting `promptId`'s (`CONTACT_PROMPTS`), its media or attachments handed along: fetched only as
- *  the tab writes the file, so the tab is there at once. Refused for a contact not in the project. */
+ *  `contactPrompt`, its media or attachments handed along: fetched only as
+ *  the tab writes the file, so the tab is there at once. With `opensTab`, the agent names a message
+ *  without a subject (`TOPIC_PROMPT`). Refused for a contact not in the project. */
 async function contactMessageFile(
   deps: ContactDeps,
   ref: ProjectRef,
   contactId: number,
   messageId: string,
-  promptId: keyof typeof CONTACT_PROMPTS,
+  opensTab: boolean,
 ): Promise<InitialFile> {
   const agent = await deps.contacts.agentMessage(contactId, messageId);
   assertInProject(agent.contact, ref.projectId);
-  const text = effectivePrompt(deps.settings.get().prompts.texts, promptId);
+  const { prompts, contacts } = deps.settings.get();
+  const text = effectivePrompt(prompts.texts, "contactMessage");
+  const selected = agent.messages[agent.messages.length - 1];
+  const subject = selected.channel === "mail" ? selected.subject.trim() : "";
+  const title = sessionTitle("Contact", titleName(agent.contact, contacts.shownBy), subject);
+  const agentNames = opensTab && subject === "";
   return {
     name: contactFileName(contactId),
     content: async () => {
       const attachments = await deps.contacts.agentFiles(contactId, messageId);
-      return { text: contactMessageMarkdown(agent, attachments.length > 0), attachments };
+      const markdown = contactMessageMarkdown(agent, attachments.length > 0);
+      return { text: agentNames ? `${titleLine(title)}\n\n${markdown}` : markdown, attachments };
     },
-    prompt: CONTACT_PROMPTS[promptId](text, contactId, messageId),
+    prompt: contactPrompt(agentNames ? `${text}\n\n${TOPIC_PROMPT}` : text, contactId, messageId),
+    title,
   };
 }
 
@@ -249,7 +261,7 @@ export function sendContactToAgent(
   sandboxOnly = false,
 ): Promise<HandoverResult> {
   const read = () =>
-    messageId === undefined ? contactFile(deps, ref, contactId) : contactMessageFile(deps, ref, contactId, messageId, "contactMessage");
+    messageId === undefined ? contactFile(deps, ref, contactId) : contactMessageFile(deps, ref, contactId, messageId, true);
   return sendFileToAgent(deps, ref, { link: { kind: "contact", number: contactId }, name: "the contact" }, read, agentId, sandboxOnly);
 }
 
@@ -266,7 +278,7 @@ export async function sendContactToSession(
   messageId: string,
 ): Promise<ActionResult> {
   try {
-    const file = await contactMessageFile(deps, { projectId }, contactId, messageId, "contactMessage");
+    const file = await contactMessageFile(deps, { projectId }, contactId, messageId, false);
     const session = linkedSessions(deps, projectId, "contact")[contactId];
     if (!session) {
       throw new Error("The contact has no session");
@@ -285,24 +297,6 @@ export async function sendContactToSession(
   } catch (error) {
     return failure(error);
   }
-}
-
-/**
- * A new tab of the agent in the repository or worktree that makes an issue of the contact's message
- * on the project's tracker and links its session to the issue, handed the message as by
- * `sendContactToAgent`. The contact's session is left alone, so each of its messages can become an
- * issue. Refused for a contact not in the project. `sandboxOnly` as `sendFileToAgent` takes it.
- */
-export function createContactIssue(
-  deps: ContactDeps,
-  ref: ProjectRef,
-  contactId: number,
-  messageId: string,
-  agentId: AgentId,
-  sandboxOnly = false,
-): Promise<HandoverResult> {
-  const read = () => contactMessageFile(deps, ref, contactId, messageId, "contactIssue");
-  return sendFileToAgent(deps, ref, undefined, read, agentId, sandboxOnly);
 }
 
 /** Taken off a project, the contact's session there is no longer linked to it, nor a tab waiting to

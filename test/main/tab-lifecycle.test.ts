@@ -43,6 +43,8 @@ interface Lifecycle {
   notices: string[];
   /** The next process ignores being asked to quit and killed. */
   hangNext: () => void;
+  /** Lists the session `id` too. */
+  listAlso: (id: string) => void;
   /** Session deletes throw until set back. */
   failRemoves: (fails: boolean) => void;
   /** `TAB`, its process running. */
@@ -78,6 +80,7 @@ async function withLifecycle(use: (lifecycle: Lifecycle) => Promise<void>): Prom
   let launchGate: Promise<void> | undefined;
   let listGate: Promise<void> | undefined;
   let removesFail = false;
+  const alsoListed: string[] = [];
   const sessions: SessionProvider = {
     homeEnv: "CLAUDE_CONFIG_DIR",
     home: (homes) => homes.CLAUDE_CONFIG_DIR ?? "default",
@@ -86,7 +89,8 @@ async function withLifecycle(use: (lifecycle: Lifecycle) => Promise<void>): Prom
       list: async () => {
         await listGate;
         const id = home === WORK.CLAUDE_CONFIG_DIR ? WORK_TAB : TAB;
-        return home === EMPTY.CLAUDE_CONFIG_DIR ? [] : [{ id, title: "session", updatedAt: 1, createdAt: 1 }];
+        const listed = home === EMPTY.CLAUDE_CONFIG_DIR ? [] : [id, ...alsoListed];
+        return listed.map((sessionId) => ({ id: sessionId, title: "session", updatedAt: 1, createdAt: 1 }));
       },
       remove: async (id) => {
         log.push(`removed ${id}`);
@@ -94,7 +98,9 @@ async function withLifecycle(use: (lifecycle: Lifecycle) => Promise<void>): Prom
           throw new Error("locked");
         }
       },
-      rename: () => Promise.resolve(),
+      rename: async (id, title) => {
+        log.push(`renamed ${id}: ${title}`);
+      },
       files: () => Promise.resolve(["session.jsonl"]),
     }),
   };
@@ -126,6 +132,7 @@ async function withLifecycle(use: (lifecycle: Lifecycle) => Promise<void>): Prom
             hangNext: () => {
               hanging = true;
             },
+            listAlso: (id) => alsoListed.push(id),
             failRemoves: (fails) => {
               removesFail = fails;
             },
@@ -309,7 +316,12 @@ describe("a running tab archived", () => {
 describe("a tab opened on a file", () => {
   it("writes it where the tab runs at its first start, names it in its first prompt, and gives that once", async () => {
     await withLifecycle(async ({ manager, spawned, starts, tab }) => {
-      const { tabId } = manager.createTabOnFile("claude", { name: "issue-7.md", content: "The text", prompt: "Read it:" });
+      const { tabId } = manager.createTabOnFile("claude", {
+        name: "issue-7.md",
+        content: "The text",
+        prompt: "Read it:",
+        title: "Issue: #7",
+      });
       assert.equal(starts.length, 0, "nothing runs before its first fit");
       manager.handleResize(tabId, 80, 24);
       await spawned(1);
@@ -326,10 +338,51 @@ describe("a tab opened on a file", () => {
   });
 });
 
+describe("a tab given a title", () => {
+  const FILE = { name: "issue-7.md", content: "The text", prompt: "Read it:", title: "Issue: #7 | Login" };
+  /** A tab on `FILE`, `TAB`'s session free for it to claim. */
+  const opened = async ({ manager, spawned, tab }: Lifecycle): Promise<string> => {
+    await manager.closeTabs([TAB]);
+    const { tabId, title } = manager.createTabOnFile("claude", FILE);
+    assert.equal(title, FILE.title, "shown before there is a session");
+    manager.handleResize(tabId, 80, 24);
+    await spawned(1);
+    await eventually("the tab runs", () => tab(tabId)?.status === "running");
+    return tabId;
+  };
+  const claim = async ({ manager, tab }: Lifecycle, tabId: string): Promise<void> => {
+    manager.hookEvent(tabId, "prompt-submit", JSON.stringify({ session_id: "fresh" }), Date.now(), HOST_CALLER);
+    await eventually("the session is claimed", () => tab(tabId)?.sessionId === "fresh", 15_000);
+  };
+
+  it("names its session so once it is claimed", async () => {
+    await withLifecycle(async (lifecycle) => {
+      const { log, tab, listAlso } = lifecycle;
+      const tabId = await opened(lifecycle);
+      listAlso("fresh");
+      await claim(lifecycle, tabId);
+      await eventually("the session is named", () => log.includes(`renamed fresh: ${FILE.title}`));
+      assert.equal(tab(tabId)?.title, FILE.title);
+    });
+  });
+
+  it("takes a rename made before its session is claimed", async () => {
+    await withLifecycle(async (lifecycle) => {
+      const { manager, log, tab, listAlso } = lifecycle;
+      const tabId = await opened(lifecycle);
+      assert.deepEqual(await manager.renameTab(tabId, " Mine "), { ok: true });
+      assert.equal(tab(tabId)?.title, "Mine");
+      listAlso("fresh");
+      await claim(lifecycle, tabId);
+      await eventually("the session is named", () => log.includes("renamed fresh: Mine"));
+    });
+  });
+});
+
 describe("a file typed into a tab", () => {
   /** Above Claude Code's readiness threshold (createIsCliReady). */
   const FIRST_FRAME = "x".repeat(600);
-  const FILE = { name: "contact-7.md", content: "The message", prompt: "Read it:\n\nThe file:" };
+  const FILE = { name: "contact-7.md", content: "The message", prompt: "Read it:\n\nThe file:", title: "" };
   /** `FILE`'s prompt as typed: its line breaks as Claude Code's Shift+Enter. */
   const HEAD = "Read it:\x1b\r\x1b\rThe file: ";
   /** The path typed after `HEAD`, unquoted. */

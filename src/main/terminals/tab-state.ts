@@ -11,6 +11,8 @@ export interface InitialFile {
   name: string;
   content: string | (() => Promise<FetchedContent>);
   prompt: string;
+  /** What a tab opened on it is called (`TabState.givenTitle`); of no use to a file typed into one. */
+  title: string;
 }
 
 /** A file's text and `attachments`, files of this machine handed along after it (a message's media). */
@@ -27,6 +29,9 @@ export interface TabState extends TabDescriptor {
   sessionReportAt?: number;
   /** Mirrors AgentSessionInfo.provisionalTitle. */
   provisionalTitle?: boolean;
+  /** The name TET gives the tab's session once it is claimed (reconcile), in place of the agent's own;
+   *  the tab shows it meanwhile. */
+  givenTitle?: string;
   /** Mirrors AgentSessionInfo.sandbox. */
   sandbox?: string;
   /** Where its latest start ran it (resolvePlace); until then where its session was listed. None for a
