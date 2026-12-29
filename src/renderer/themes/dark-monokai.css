@@ -18,7 +18,9 @@
   --tet-textBlockQuote-background: #2d2a30;
   --tet-textBlockQuote-border: #727072;
   --tet-textCodeBlock-background: #2d2a30;
-  --tet-focusBorder: #78dce8;
+  /* Not the theme's #78dce8, a cyan apart from the violet it marks what is active in: the violet its
+     progress bar runs into. */
+  --tet-focusBorder: #ab9df2;
 
   --tet-editor-background: #221f22;
   /* Not the theme's #bcbec4, its punctuation's grey: its identifier color, since a TextMate grammar
@@ -32,15 +34,14 @@
   /* Not the theme's #19181a, darker than the editor: the islands' ground stands lighter than them
      (THEMES.md) — the theme's grey file color. */
   --tet-app-background: #2d2a2e;
-  /* Not the accent, a cyan the violet surfaces don't go with: the violet its toolbar shows in IntelliJ,
-     which the IDE paints and the theme does not set. */
+  /* Not the accent, bluer and paler: the violet its toolbar shows in IntelliJ, which the IDE paints
+     and the theme does not set. */
   --tet-app-gradient: #7b3878;
   /* Not the theme's #332e38, unseen on the ground: its table grid. */
   --tet-app-border: #403e41;
 
-  /* The theme marks what is active in violet and keeps the accent for focus and actions. Not its
-     #4d434f, hardly told from app.border: the gradient's violet. */
-  --tet-tab-activeBorder: #7b3878;
+  /* TET outlines the active tab in the accent, not in the theme's tab underline. */
+  --tet-tab-activeBorder: #ab9df2;
   --tet-tab-activeForeground: #fcfcfa;
   --tet-tab-inactiveForeground: #939293;
 
@@ -66,11 +67,12 @@
   --tet-radio-inactiveForeground: #c1c0c0;
   --tet-radio-inactiveHoverBackground: #5a5d5e80;
 
-  --tet-button-background: #78dce8;
+  /* Not the theme's #78dce8: the accent. */
+  --tet-button-background: #ab9df2;
   --tet-button-foreground: #19181a;
   --tet-button-border: #00000000;
-  /* The theme sets none: its bright cyan. */
-  --tet-button-hoverBackground: #9ae4ee;
+  /* The theme sets none: its bright magenta. */
+  --tet-button-hoverBackground: #c4b5f5;
   /* Not the theme's #221f22, told from the editor by its border alone: its lightest surface grey. */
   --tet-button-secondaryBackground: #403e41;
   --tet-button-secondaryForeground: #fcfcfa;
@@ -82,7 +84,8 @@
   --tet-menu-background: #2a262a;
   --tet-menu-foreground: #fcfcfa;
 
-  --tet-progressBar-background: #78dce8;
+  /* As the button's. */
+  --tet-progressBar-background: #ab9df2;
 
   --tet-noticeErrorIcon-foreground: #ff6188;
   --tet-noticeWarningIcon-foreground: #ffd866;
