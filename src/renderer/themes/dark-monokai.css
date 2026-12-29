@@ -1,26 +1,29 @@
 /*
  * "Monokai": the JetBrains theme Monokai Islands (com.github.smykla-labs.monokai-islands, MIT,
- * Smykla Skalski). Values come from its UI theme and editor scheme, by what each paints; what
- * neither sets is VS Code's default. The token colors are the editor scheme's too, put on TextMate
- * scopes in dark-monokai.json beside this file. See THEMES.md for the layer.
+ * Smykla Skalski), brought closer to Monokai. Values come from its UI theme and editor scheme, by what
+ * each paints; what neither sets is VS Code's default. Where the theme keeps IntelliJ's colors or tints a
+ * surface violet, its own Monokai palette stands instead. The token colors, in dark-monokai.json beside
+ * this file, are its editor scheme's put on TextMate scopes, by the same rule. See THEMES.md for the layer.
  */
 :root[data-theme="dark-monokai"] {
   color-scheme: dark;
 
-  --tet-foreground: #fcfcfa;
-  --tet-descriptionForeground: #fcfcfab3;
+  /* Not the theme's #fcfcfa: Monokai Pro's muted text, which leaves white to what is selected. */
+  --tet-foreground: #c1c0c0;
+  --tet-descriptionForeground: #c1c0c0b3;
   --tet-errorForeground: #ff6188;
-  --tet-textLink-foreground: #78dce8;
-  --tet-textLink-activeForeground: #78dce8;
+  /* Not the theme's #78dce8, which in Monokai is a type's color: its orange. */
+  --tet-textLink-foreground: #fc9867;
+  --tet-textLink-activeForeground: #fc9867;
   --tet-textPreformat-foreground: #a9dc76;
   /* Not the theme's #2d2a30, unseen on a popup and the ground: its lightest surface grey. */
   --tet-textPreformat-background: #403e41;
-  --tet-textBlockQuote-background: #2d2a30;
+  /* Not the theme's violet #2d2a30: the ground's. */
+  --tet-textBlockQuote-background: #2d2a2e;
   --tet-textBlockQuote-border: #727072;
-  --tet-textCodeBlock-background: #2d2a30;
-  /* Not the theme's #78dce8, a cyan apart from the violet it marks what is active in: the violet its
-     progress bar runs into. */
-  --tet-focusBorder: #ab9df2;
+  --tet-textCodeBlock-background: #2d2a2e;
+  /* Not the theme's #78dce8: its yellow, which marks what is active in Monokai Pro, the palette's origin. */
+  --tet-focusBorder: #ffd866;
 
   --tet-editor-background: #221f22;
   /* Not the theme's #bcbec4, its punctuation's grey: its identifier color, since a TextMate grammar
@@ -34,27 +37,22 @@
   /* Not the theme's #19181a, darker than the editor: the islands' ground stands lighter than them
      (THEMES.md) — the theme's grey file color. */
   --tet-app-background: #2d2a2e;
-  /* Not the accent, bluer and paler: the violet its toolbar shows in IntelliJ, which the IDE paints
-     and the theme does not set. */
-  --tet-app-gradient: #7b3878;
   /* Not the theme's #332e38, unseen on the ground: its table grid. */
   --tet-app-border: #403e41;
 
-  /* TET outlines the active tab in the accent, not in the theme's tab underline. */
-  --tet-tab-activeBorder: #ab9df2;
-  --tet-tab-activeForeground: #fcfcfa;
+  /* Not the accent: Monokai Pro names the active tab in yellow, in a grey border. */
+  --tet-tab-activeBorder: #5b595c;
+  --tet-tab-activeForeground: #ffd866;
   --tet-tab-inactiveForeground: #939293;
 
   /* As in dark-modern.css. */
-  --tet-toolbar-hoverBackground: #fcfcfa33;
-  /* Not the theme's #3d304060, unseen on the ground: its lists' selection. */
-  --tet-navigationBar-activeBackground: #6a4a7090;
+  --tet-toolbar-hoverBackground: #c1c0c033;
 
-  /* The theme's project tree's, not its lists' stronger #6a4a7090. */
-  --tet-list-activeSelectionBackground: #382d38;
+  /* Not the theme's violet #382d38: its lightest surface grey. */
+  --tet-list-activeSelectionBackground: #403e41;
   /* Not the theme's #fcfcfacc, dimmer than a row not selected: its text. */
   --tet-list-activeSelectionForeground: #fcfcfa;
-  /* Not the theme's #4a4255, stronger than the selection: its lightest surface grey, translucent. */
+  /* Not the theme's #4a4255, stronger than the selection: the selection's, translucent. */
   --tet-list-hoverBackground: #403e4160;
 
   --tet-input-background: #221f22;
@@ -62,21 +60,23 @@
   --tet-input-placeholderForeground: #fcfcfa80;
 
   --tet-radio-activeForeground: #fcfcfa;
-  --tet-radio-activeBackground: #352a38;
-  --tet-radio-activeBorder: #4d434f;
+  /* Not the theme's violet #352a38 and #4d434f: its greys. */
+  --tet-radio-activeBackground: #403e41;
+  --tet-radio-activeBorder: #5b595c;
   --tet-radio-inactiveForeground: #c1c0c0;
   --tet-radio-inactiveHoverBackground: #5a5d5e80;
 
   /* Not the theme's #78dce8: the accent. */
-  --tet-button-background: #ab9df2;
+  --tet-button-background: #ffd866;
   --tet-button-foreground: #19181a;
   --tet-button-border: #00000000;
-  /* The theme sets none: its bright magenta. */
-  --tet-button-hoverBackground: #c4b5f5;
+  /* The theme sets none: its bright yellow. */
+  --tet-button-hoverBackground: #ffe488;
   /* Not the theme's #221f22, told from the editor by its border alone: its lightest surface grey. */
   --tet-button-secondaryBackground: #403e41;
   --tet-button-secondaryForeground: #fcfcfa;
-  --tet-button-secondaryHoverBackground: #4a4255;
+  /* Not the theme's violet #4a4255: its next grey. */
+  --tet-button-secondaryHoverBackground: #5b595c;
 
   --tet-popup-background: #2a262a;
   --tet-popup-shadow: #0000005c;
@@ -85,21 +85,23 @@
   --tet-menu-foreground: #fcfcfa;
 
   /* As the button's. */
-  --tet-progressBar-background: #ab9df2;
+  --tet-progressBar-background: #ffd866;
 
   --tet-noticeErrorIcon-foreground: #ff6188;
-  --tet-noticeWarningIcon-foreground: #ffd866;
+  /* Not the theme's #ffd866, the accent: its orange. */
+  --tet-noticeWarningIcon-foreground: #fc9867;
   --tet-noticeInfoIcon-foreground: #78dce8;
 
   --tet-scrollbarSlider-background: #ffffff26;
   --tet-scrollbarSlider-hoverBackground: #ffffff4d;
   --tet-scrollbarSlider-activeBackground: #ffffff4d;
 
-  --tet-gitDecoration-modifiedResourceForeground: #70aeff;
-  --tet-gitDecoration-deletedResourceForeground: #6f737a;
-  --tet-gitDecoration-untrackedResourceForeground: #e88f89;
-  --tet-gitDecoration-addedResourceForeground: #73bd79;
-  --tet-gitDecoration-conflictingResourceForeground: #de6a66;
+  /* Not the theme's, which are IntelliJ's: its palette. */
+  --tet-gitDecoration-modifiedResourceForeground: #ffd866;
+  --tet-gitDecoration-deletedResourceForeground: #ff6188;
+  --tet-gitDecoration-untrackedResourceForeground: #fc9867;
+  --tet-gitDecoration-addedResourceForeground: #a9dc76;
+  --tet-gitDecoration-conflictingResourceForeground: #ab9df2;
   /* The theme sets no lane colors: its accents. */
   --tet-graph-foreground1: #ffd866;
   --tet-graph-foreground2: #ab9df2;
@@ -119,9 +121,10 @@
   --tet-diffEditor-removedTextBackground: #ff618840;
   --tet-diffEditorOverview-insertedForeground: #709060;
   --tet-diffEditorOverview-removedForeground: #904858;
-  --tet-editorLineNumber-foreground: #7b8590;
-  --tet-editorLineNumber-activeForeground: #a1a3ab;
-  --tet-editorCursor-foreground: #ced0d6;
+  /* Not the theme's, which are IntelliJ's blue greys: its palette's, as the cursor and the indent guides. */
+  --tet-editorLineNumber-foreground: #727072;
+  --tet-editorLineNumber-activeForeground: #c1c0c0;
+  --tet-editorCursor-foreground: #fcfcfa;
   /* Not the theme's #353035, hardly seen on the editor: its lightest surface grey. */
   --tet-editor-selectionBackground: #403e41;
   --tet-editor-inactiveSelectionBackground: #403e4180;
@@ -130,10 +133,10 @@
   /* The theme's match in a list, as its editor has one color for every match, the current one included. */
   --tet-editor-findMatchBackground: #ffd86640;
   --tet-editor-findMatchHighlightBackground: #2d543f;
-  --tet-editorIndentGuide-background1: #323438;
-  --tet-editorIndentGuide-activeBackground1: #4e5157;
+  --tet-editorIndentGuide-background1: #403e41;
+  --tet-editorIndentGuide-activeBackground1: #5b595c;
 
-  --tet-terminalCursor-foreground: #ced0d6;
+  --tet-terminalCursor-foreground: #fcfcfa;
   /* As the editor's. */
   --tet-terminal-selectionBackground: #403e41;
   --tet-terminal-inactiveSelectionBackground: #403e4180;

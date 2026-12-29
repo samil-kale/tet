@@ -51,14 +51,11 @@ monaco's `defineTheme`, shiki's `theme.colors`: `theme-colors.ts` maps id to var
   once, so nothing falls through from another theme (`test/shared/themes.test.ts`).
 - **Optional**: a variable only some themes declare, for a color VS Code has no id for. It is read
   only behind a fallback chain that ends in a required variable, and some stylesheet reads it
-  (`test/lint.test.ts`). A theme sets one only where its own color differs from the
-  fallback's.
+  (`test/lint.test.ts`). A theme sets one only where its own mark color differs from the accent.
 
 | Optional variable                   | Falls back to            |
 | ----------------------------------- | ------------------------ |
 | `--tet-tabMark-foreground`          | `--tet-focusBorder`      |
-| `--tet-app-gradient`                | `--tet-focusBorder`      |
-| `--tet-navigationBar-activeBackground` | `--tet-toolbar-hoverBackground` |
 | `--tet-settings-checkboxBackground` | `--tet-input-background` |
 | `--tet-settings-checkboxBorder`     | `--tet-app-border`       |
 | `--tet-settings-checkboxForeground` | `--tet-input-foreground` |

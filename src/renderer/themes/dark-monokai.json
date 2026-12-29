@@ -17,7 +17,7 @@
       ],
       "settings": {
         "fontStyle": "italic",
-        "foreground": "#5f826b"
+        "foreground": "#727072"
       }
     },
     {
@@ -34,7 +34,7 @@
     {
       "scope": ["punctuation", "meta.brace", "keyword.operator"],
       "settings": {
-        "foreground": "#bcbec4"
+        "foreground": "#c1c0c0"
       }
     },
     {
@@ -61,12 +61,20 @@
     {
       "scope": ["storage.type.function.arrow"],
       "settings": {
-        "foreground": "#bcbec4"
+        "foreground": "#c1c0c0"
+      }
+    },
+    {
+      "scope": ["storage.modifier"],
+      "settings": {
+        "fontStyle": "italic",
+        "foreground": "#ff6188"
       }
     },
     {
       "scope": ["storage.modifier.import", "storage.modifier.package"],
       "settings": {
+        "fontStyle": "",
         "foreground": "#fcfcfa"
       }
     },
@@ -79,32 +87,32 @@
     {
       "scope": ["constant.character.escape"],
       "settings": {
-        "foreground": "#cf8e6d"
+        "foreground": "#ab9df2"
       }
     },
     {
       "scope": ["string.regexp"],
       "settings": {
-        "foreground": "#42c3d4"
+        "foreground": "#ffd866"
       }
     },
     {
       "scope": ["constant.numeric", "keyword.other.unit"],
       "settings": {
-        "foreground": "#fc9867"
+        "foreground": "#ab9df2"
       }
     },
     {
       "scope": ["constant.language"],
       "settings": {
-        "foreground": "#ff6188"
+        "foreground": "#ab9df2"
       }
     },
     {
       "scope": ["constant.other", "variable.other.constant"],
       "settings": {
         "fontStyle": "italic",
-        "foreground": "#fc9867"
+        "foreground": "#ab9df2"
       }
     },
     {
@@ -118,7 +126,7 @@
       "scope": ["constant.other.color", "constant.other.color punctuation.definition.constant"],
       "settings": {
         "fontStyle": "",
-        "foreground": "#56a8f5"
+        "foreground": "#ab9df2"
       }
     },
     {
@@ -135,15 +143,18 @@
         "variable.other.member",
         "variable.object.property",
         "meta.object-literal.key",
-        "support.type.property-name",
-        "support.type.vendored.property-name",
         "support.variable.property",
         "entity.name.variable.property",
-        "entity.name.variable.field",
-        "punctuation.support.type.property-name"
+        "entity.name.variable.field"
       ],
       "settings": {
-        "foreground": "#ab9df2"
+        "foreground": "#fcfcfa"
+      }
+    },
+    {
+      "scope": ["support.type.property-name", "support.type.vendored.property-name", "punctuation.support.type.property-name"],
+      "settings": {
+        "foreground": "#78dce8"
       }
     },
     {
@@ -158,10 +169,14 @@
         "meta.function-call entity.name.function",
         "meta.function-call.generic",
         "meta.method-call entity.name.function",
-        "support.function",
-        "source.java entity.name.function",
-        "source.go entity.name.function.support.builtin"
+        "source.java entity.name.function"
       ],
+      "settings": {
+        "foreground": "#a9dc76"
+      }
+    },
+    {
+      "scope": ["support.function", "source.go entity.name.function.support.builtin"],
       "settings": {
         "foreground": "#78dce8"
       }
@@ -202,31 +217,31 @@
         "punctuation.definition.annotation"
       ],
       "settings": {
-        "foreground": "#b3ae60"
+        "foreground": "#78dce8"
       }
     },
     {
       "scope": ["entity.name.tag", "punctuation.definition.tag", "meta.tag.metadata.doctype"],
       "settings": {
-        "foreground": "#d5b778"
+        "foreground": "#ff6188"
       }
     },
     {
       "scope": ["support.class.component"],
       "settings": {
-        "foreground": "#2fbaa3"
+        "foreground": "#78dce8"
       }
     },
     {
       "scope": ["entity.other.attribute-name"],
       "settings": {
-        "foreground": "#bcbec4"
+        "foreground": "#78dce8"
       }
     },
     {
       "scope": ["constant.character.entity", "constant.character.entity punctuation.definition.entity"],
       "settings": {
-        "foreground": "#56a8f5"
+        "foreground": "#ab9df2"
       }
     },
     {
@@ -370,7 +385,7 @@
     {
       "scope": ["invalid"],
       "settings": {
-        "foreground": "#f75464"
+        "foreground": "#ff6188"
       }
     }
   ],

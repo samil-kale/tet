@@ -56,18 +56,14 @@ body {
   user-select: none;
 }
 
-/* IntelliJ's colourful toolbar gradient (IslandsGradientPainter.kt) on the ground's top left, fainter:
-   a horizontal ramp from the accent, or the theme's own gradient color, mixed in at the left edge to
-   the ground, faded linearly into the ground towards the bottom. */
+/* IntelliJ's colourful toolbar gradient (IslandsGradientPainter.kt) on the ground's top left,
+   wider and fainter: a horizontal ramp from the accent mixed in at the left edge to the ground,
+   faded linearly into the ground towards the bottom. */
 :root[data-background-gradient] body {
   background:
-    linear-gradient(to bottom, transparent, var(--tet-app-background)) 0 0 / 450px 225px no-repeat,
-    linear-gradient(
-        to right,
-        color-mix(in srgb, var(--tet-app-gradient, var(--tet-focusBorder)) 50%, var(--tet-app-background)),
-        var(--tet-app-background)
-      )
-      0 0 / 450px 225px no-repeat,
+    linear-gradient(to bottom, transparent, var(--tet-app-background)) 0 0 / 1000px 300px no-repeat,
+    linear-gradient(to right, color-mix(in srgb, var(--tet-focusBorder) 50%, var(--tet-app-background)), var(--tet-app-background)) 0 0 /
+      1000px 300px no-repeat,
     var(--tet-app-background);
 }
 
