@@ -145,12 +145,11 @@ export function contactsModule(
     mailWipe: (): Promise<void> => mail.wipe(),
     mailSetNewSenderDays: (days: number): void => mail.setNewSenderDays(days),
 
-    /** Closes both connections at once, their logins kept, writes what is pending and closes the
-     *  database. Each close is bounded, so this answers within the quit's wait for it (main.ts's
-     *  `QUIT_TEARDOWN_TIMEOUT_MS`). */
+    /** Closes both connections at once, their logins kept, and writes what is pending. Each close is
+     *  bounded, so this answers within the quit's wait for it (main.ts's `QUIT_TEARDOWN_TIMEOUT_MS`). */
     async disconnect(): Promise<void> {
       await Promise.all([whatsapp.disconnect(), mail.disconnect()]);
-      store?.close();
+      store?.flush();
       store = undefined;
     },
 

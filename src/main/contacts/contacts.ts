@@ -23,6 +23,7 @@ import type {
 import { logError } from "../util/error-log";
 import { fetchHttpsImage, imageOf } from "../util/image-response";
 import type { UtilityApi } from "../util/utility-client";
+import { STATE_FILE } from "./contact-files";
 import { contactsClient, type ContactsProcess } from "./contacts-client";
 import type { ContactsModule } from "./contacts-module";
 import { Mail } from "./mail";
@@ -209,7 +210,7 @@ export class Contacts implements ContactsProcess {
 
   /** A removed project taken off every contact; nothing to do where no contact was ever kept. */
   async forgetProject(projectId: string): Promise<void> {
-    if (fs.existsSync(path.join(this.dir, "contacts.db"))) {
+    if ([STATE_FILE, "contacts.db"].some((name) => fs.existsSync(path.join(this.dir, name)))) {
       await (await this.api()).forgetProject(projectId);
     }
   }

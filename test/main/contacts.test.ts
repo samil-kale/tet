@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { Readable } from "node:stream";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, it } from "node:test";
 import {
   generateWAMessage,
@@ -252,7 +253,7 @@ function mail(id: string, minutes: number, fields: Partial<StoredMailMessage> = 
 
 const stores: ContactStore[] = [];
 
-/** Written out and closed after the test. */
+/** Written out after the test. */
 function storeIn(dir: string): ContactStore {
   const store = new ContactStore(dir);
   stores.push(store);
@@ -261,7 +262,7 @@ function storeIn(dir: string): ContactStore {
 
 afterEach(() => {
   for (const store of stores.splice(0)) {
-    store.close();
+    store.flush();
   }
 });
 
@@ -853,6 +854,164 @@ describe("ContactStore", () => {
     store.forgetProject("p1");
     assert.deepEqual(store.contact(first).projects, ["p2"]);
     assert.deepEqual(store.contact(second).projects, []);
+  });
+});
+
+describe("the contacts' files", () => {
+  const filesIn = (dir: string): Record<string, string> =>
+    Object.fromEntries(
+      fs
+        .readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => path.join(entry.parentPath, entry.name))
+        .sort()
+        .map((file) => [path.relative(dir, file).split(path.sep).join("/"), fs.readFileSync(file, "utf8")]),
+    );
+  const changedBetween = (before: Record<string, string>, after: Record<string, string>): string[] =>
+    [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((name) => before[name] !== after[name]);
+
+  it("are touched where something changed alone: a message its month's, a contact its own, what is gone deleted", () => {
+    const dir = tempDir("contacts-files");
+    const store = storeIn(dir);
+    const phone = store.ensureWhatsApp(PN, undefined, PHONE);
+    const email = store.ensureMail("mira@acme.example", "");
+    const [id, other] = [store.ownerOf(phone), store.ownerOf(email)];
+    const november = chat("n", 1, { at: Date.UTC(2026, 10, 5) });
+    store.addMessages(phone, [chat("a", 1), november]);
+    store.addMessages(email, [mail("m", 1)]);
+    store.flush();
+    let before = filesIn(dir);
+    assert.deepEqual(
+      Object.keys(before).sort(),
+      [
+        `contacts/${id}.json`,
+        `contacts/${other}.json`,
+        `messages/${email}/2026-10.jsonl`,
+        `messages/${phone}/2026-10.jsonl`,
+        `messages/${phone}/2026-11.jsonl`,
+        "state.json",
+      ].sort(),
+    );
+    const changes = (change: () => void): string[] => {
+      change();
+      store.flush();
+      const after = filesIn(dir);
+      const changed = changedBetween(before, after);
+      before = after;
+      return changed.sort();
+    };
+    assert.deepEqual(
+      changes(() => store.addMessages(phone, [chat("b", 2), november])),
+      [`messages/${phone}/2026-10.jsonl`],
+    );
+    assert.deepEqual(
+      changes(() => store.update(id, { name: "Mira" })),
+      [`contacts/${id}.json`],
+    );
+    assert.deepEqual(
+      changes(() => store.merge(other, id)),
+      [`contacts/${id}.json`, `contacts/${other}.json`].sort(),
+    );
+    assert.deepEqual(
+      changes(() => store.removeMail(email, "m")),
+      [`messages/${email}/2026-10.jsonl`],
+    );
+    assert.equal(fs.existsSync(path.join(dir, "messages", String(email))), false);
+    storeIn(dir).flush();
+    assert.deepEqual(filesIn(dir), before, "the same contents give the same bytes");
+  });
+
+  it("hold their notes, counted anew at a restart", () => {
+    const dir = tempDir("contacts-files");
+    const store = storeIn(dir);
+    const id = store.ownerOf(store.ensureWhatsApp(PN, undefined, PHONE));
+    store.addNote(id, { channel: "note", id: "note:a", at: 1, fromMe: true, text: "a", attachments: [] });
+    store.flush();
+    const again = storeIn(dir);
+    assert.equal(again.contact(id).openNotes, 1);
+    assert.equal(again.note(id, "note:a")?.text, "a");
+  });
+
+  it("are refused when one is broken, and left as they are", () => {
+    for (const name of ["contacts/5.json", "messages/5/2026-10.jsonl", "state.json"]) {
+      const dir = tempDir("contacts-files");
+      const file = path.join(dir, name);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, "{ secret");
+      assert.throws(
+        () => new ContactStore(dir),
+        (error: Error) => error.message.includes("is broken") && !error.message.includes("secret"),
+      );
+      assert.equal(fs.readFileSync(file, "utf8"), "{ secret");
+    }
+  });
+
+  it("are written on after a write that failed", () => {
+    const dir = tempDir("contacts-files");
+    const store = storeIn(dir);
+    const address = store.ensureWhatsApp(PN, undefined, PHONE);
+    store.addMessages(address, [chat("a", 1)]);
+    const blocked = path.join(dir, "messages");
+    fs.writeFileSync(blocked, "");
+    assert.throws(() => store.flush());
+    assert.equal(fs.existsSync(path.join(dir, "state.json")), false, "never says more was read than is kept");
+    fs.rmSync(blocked);
+    store.flush();
+    assert.equal(storeIn(dir).messages(store.ownerOf(address), undefined, 10).messages.length, 1);
+  });
+
+  /** As TET kept them before the files. */
+  const databaseIn = (dir: string): void => {
+    const db = new DatabaseSync(path.join(dir, "contacts.db"));
+    for (const table of ["contacts", "addresses", "names", "folders", "state"]) {
+      db.exec(`CREATE TABLE ${table} (key TEXT PRIMARY KEY, data TEXT NOT NULL)`);
+    }
+    db.exec("CREATE TABLE messages (address_id INTEGER, id TEXT, at INTEGER, data TEXT)");
+    db.exec("CREATE TABLE notes (id TEXT, contact_id INTEGER, at INTEGER, data TEXT)");
+    db.exec("PRAGMA user_version = 1");
+    const record = (table: string, key: string, data: unknown): unknown =>
+      db.prepare(`INSERT INTO ${table} VALUES (?, ?)`).run(key, JSON.stringify(data));
+    record("contacts", "3", { name: "Mira", company: "", notes: "", fields: [], projects: ["p1"], addresses: [7] });
+    record("addresses", "7", { channel: "whatsapp", jids: [PN], phone: PHONE, label: "", readAt: 0 });
+    record("names", LID, "Ole");
+    record("folders", "INBOX", { uidValidity: "7", lastUid: 4 });
+    record("state", "ownEmails", [ME]);
+    const message = chat("a", 1);
+    db.prepare("INSERT INTO messages VALUES (7, ?, ?, ?)").run(message.id, message.at, JSON.stringify(message));
+    const note = { channel: "note", id: "note:a", at: 1, fromMe: true, text: "n", attachments: [] };
+    db.prepare("INSERT INTO notes VALUES (?, 3, ?, ?)").run(note.id, note.at, JSON.stringify(note));
+    db.close();
+  };
+
+  it("take in the database once, its ids kept, and set it aside until a channel's messages are dropped", () => {
+    const dir = tempDir("contacts-files");
+    databaseIn(dir);
+    const store = storeIn(dir);
+    assert.deepEqual(
+      store.messages(3, undefined, 10).messages.map((message) => message.id),
+      ["note:a", "7:a"],
+    );
+    const contact = store.contact(3);
+    assert.deepEqual([contact.name, contact.projects, contact.unread, contact.openNotes], ["Mira", ["p1"], true, 1]);
+    assert.deepEqual([store.folderState("INBOX")?.lastUid, store.isOwnEmail(ME)], [4, true]);
+    assert.equal(fs.existsSync(path.join(dir, "contacts.db")), false);
+    assert.ok(fs.existsSync(path.join(dir, "contacts.db.bak")));
+    store.wipe("whatsapp");
+    assert.equal(fs.existsSync(path.join(dir, "contacts.db.bak")), false);
+  });
+
+  it("leave a database beside them alone once they are there", () => {
+    const dir = tempDir("contacts-files");
+    const store = storeIn(dir);
+    const address = store.ensureMail("ole@shop.example", "");
+    store.flush();
+    databaseIn(dir);
+    const again = storeIn(dir);
+    assert.deepEqual(
+      again.contacts().map((contact) => contact.addresses[0].id),
+      [address],
+    );
+    assert.ok(fs.existsSync(path.join(dir, "contacts.db")));
   });
 });
 

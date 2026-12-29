@@ -125,7 +125,7 @@ change, and every agent added, fits it. The one file TET writes elsewhere is sbx
   askpass/                         for TET's git runs and its host tabs
   update/
   config/<agent>/                  a host tab's setup, once per agent (HostSetups)
-  contacts/                        contacts, messages, notes (contacts.db, SQLite), fetched media, note files, the linked WhatsApp's keys (whatsapp/auth/)
+  contacts/                        contacts, notes and messages, a file per contact and per address and month (contact-files.ts), fetched media, note files, the linked WhatsApp's keys (whatsapp/auth/)
   projects/<id>/                   id: the repository's `tet.id`; laid out in `project-dirs.ts`'s header
     sandboxes/<repository|key>/<agent>/  the agent's sandbox folder, mounted whole
     worktrees/<key>/               a worktree TET made

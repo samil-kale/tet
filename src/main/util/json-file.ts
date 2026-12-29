@@ -33,12 +33,16 @@ export function readRows<T>(file: string, strings: string[], accepts: (entry: Re
   return Array.isArray(parsed) ? parsed.filter((entry): entry is T => hasStrings(entry, ...strings) && accepts(entry)) : [];
 }
 
-/** Writes one of TET's own files as indented JSON, renamed into place; throws when it cannot. For a
- *  store written from a Save someone waits on: its failure reaches them, and the store changes its
- *  contents only once the file has them. For this account alone, as a store may hold variables and
- *  accounts in the clear. */
+/** Writes one of TET's own files, renamed into place; throws when it cannot. For this account alone, as
+ *  a store may hold variables and accounts in the clear. */
+export function writePrivate(file: string, text: string): void {
+  writeFileAtomic.sync(file, text, { encoding: "utf8", mode: 0o600 });
+}
+
+/** The same as indented JSON. For a store written from a Save someone waits on: its failure reaches
+ *  them, and the store changes its contents only once the file has them. */
 export function writeJson(file: string, value: unknown): void {
-  writeFileAtomic.sync(file, JSON.stringify(value, null, 2), { encoding: "utf8", mode: 0o600 });
+  writePrivate(file, JSON.stringify(value, null, 2));
 }
 
 /** A store's write nobody waits on, or a cleanup that must not stop what it cleans up after: a

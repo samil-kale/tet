@@ -406,6 +406,8 @@ export default tseslint.config(
       "src/main/contacts/contacts-host.ts",
       "src/main/contacts/contacts-module.ts",
       "src/main/contacts/contact-store.ts",
+      "src/main/contacts/contact-files.ts",
+      "src/main/contacts/contacts-import.ts",
       "src/main/contacts/whatsapp-connection.ts",
       "src/main/contacts/whatsapp-normalize.ts",
       "src/main/contacts/mail-connection.ts",
