@@ -70,7 +70,7 @@ import { installUncaughtHandler } from "./uncaught";
 import { AppWindow } from "./window";
 import type { ControlChannel } from "./util/control-channel";
 import { logError } from "./util/error-log";
-import { settledWithin } from "./util/async";
+import { settledWithin, yieldToLoop } from "./util/async";
 import { KeepAwake } from "./util/keep-awake";
 import { awaitedNotificationTab, showDesktopNotification, startNotifications } from "./util/notifications";
 import { RepositoryManager } from "./git/repository";
@@ -335,6 +335,7 @@ let workspaceOpened: Promise<void> | undefined;
  */
 function openWorkspace(activeRefKey: string | null): Promise<void> {
   workspaceOpened ??= (async () => {
+    await controlPrepared;
     await resolveStoredIds(projectDeps);
     await openStoredProjects(projectDeps, activeRefKey);
     void startControl();
@@ -348,8 +349,10 @@ function openWorkspace(activeRefKey: string | null): Promise<void> {
 
 const sandboxChannel = (): SandboxChannel => ({ control: controlChannel, dataRoot });
 
-/** Set before any terminal can spawn. */
+/** Set before any terminal can spawn (`controlPrepared`). */
 let controlChannel: ControlChannel | undefined;
+/** Settles once `controlChannel` is set, or could not be; the projects open after it. */
+let controlPrepared: Promise<void> | undefined;
 let controlServer: { close: () => Promise<void> } | undefined;
 
 function findTab(ref: ProjectRef, tabId: string): TabDescriptor | undefined {
@@ -484,15 +487,6 @@ if (!app.requestSingleInstanceLock()) {
     const initialRequirements = pathReady.then(checkRequirements);
     // The renderer receives the failure through startup:check.
     void initialRequirements.catch(() => undefined);
-    sweepDropFiles(dataRoot);
-    store.storeEnvProfiles();
-    void environment.applyEncryption();
-    try {
-      controlChannel = await prepareControl(dataRoot, __dirname, installed, (userDataArg && process.env[CONTROL_ENV.token]) || undefined);
-    } catch (error) {
-      // The window still opens: tet-ctl then reports nothing to reach (startControl).
-      logError("control channel not prepared", error);
-    }
     registerIpc({
       store,
       settings: settingsAccess,
@@ -522,7 +516,20 @@ if (!app.requestSingleInstanceLock()) {
       openWorkspace,
       shutdown,
     });
+    // The checks go ahead where PATH is ready at once, as the window blocks this process while it is made.
+    await yieldToLoop();
+    // Before the rest: its page loads in a process of its own meanwhile.
     createWindow();
+    sweepDropFiles(dataRoot);
+    store.storeEnvProfiles();
+    void environment.applyEncryption();
+    controlPrepared = prepareControl(dataRoot, __dirname, installed, (userDataArg && process.env[CONTROL_ENV.token]) || undefined).then(
+      (channel) => {
+        controlChannel = channel;
+      },
+      // The projects still open: tet-ctl then reports nothing to reach (startControl).
+      (error: unknown) => logError("control channel not prepared", error),
+    );
     // The git process inherits its environment at the fork, so it waits for PATH; started up front
     // while the renderer loads.
     await pathReady;

@@ -11,6 +11,11 @@ export function inTurn<T>(queue: Map<string, Promise<unknown>>, name: string, ac
   return turn;
 }
 
+/** Lets everything already waiting in the event loop run first. */
+export function yieldToLoop(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
 /** Waits for `promise` at most `ms`: true where it settled by then, whichever way. Its outcome is
  *  dropped, so a rejection after the wait is no unhandled one. */
 export function settledWithin(promise: Promise<unknown>, ms: number): Promise<boolean> {

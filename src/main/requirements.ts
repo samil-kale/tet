@@ -4,6 +4,7 @@ import { commandFound } from "./agents/install-check";
 import { worktreesSupported } from "../shared/types/git";
 import type { Requirement, Requirements } from "../shared/types/agents";
 import { git } from "./git/git-client";
+import { yieldToLoop } from "./util/async";
 import { isSimulatedMissing } from "./util/simulate";
 import { augmentAgentPath } from "./agents/agent-path";
 
@@ -54,14 +55,6 @@ export async function checkRequirements(): Promise<Requirements> {
 }
 
 /**
- * Checking an agent spawns it, on win32 mostly via cmd.exe, whose process creation blocks the
- * event loop. A tick between each keeps these blocks from merging into one long freeze.
- */
-function yieldToLoop(): Promise<void> {
-  return new Promise((resolve) => setImmediate(resolve));
-}
-
-/**
  * Whether any agent CLI is installed now, deciding sbx-only: add-repository opens the SBX Settings
  * when none is, and SbxSettingsDialog locks on it. Never stored or polled; PATH is re-read first,
  * since the user may just have installed one (`augmentAgentPath` joins a running call, so beside
@@ -75,6 +68,8 @@ export async function anyAgentInstalled(): Promise<boolean> {
   const checks: Promise<boolean>[] = [];
   for (const agent of INSTALLABLE) {
     checks.push(agentInstalled(agent, cwd, true));
+    // Its process creation blocks the event loop, on win32 mostly via cmd.exe: a turn between each keeps
+    // these blocks from merging into one long freeze.
     await yieldToLoop();
   }
   return (await Promise.all(checks)).some(Boolean);
