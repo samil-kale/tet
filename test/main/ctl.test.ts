@@ -1216,6 +1216,7 @@ describe("tet-ctl against the control server", () => {
       "dark-github:dark",
       "dark-intellij:dark",
       "dark-dracula:dark",
+      "dark-one:dark",
       "dark-claude:dark",
       "light-modern:light",
       "light-github:light",
