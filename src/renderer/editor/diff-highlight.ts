@@ -24,11 +24,9 @@ const THEME_MODULES: Record<ThemeDefinition["shikiTheme"], () => Promise<{ defau
   "github-dark-default": () => import("@shikijs/themes/github-dark-default"),
   "github-light-default": () => import("@shikijs/themes/github-light-default"),
   dracula: () => import("@shikijs/themes/dracula"),
-  "one-dark-pro": () => import("@shikijs/themes/one-dark-pro"),
   "dark-slate": jsonTheme(() => import("../themes/dark-slate.json")),
   "dark-intellij": jsonTheme(() => import("../themes/dark-intellij.json")),
   "light-intellij": jsonTheme(() => import("../themes/light-intellij.json")),
-  "dark-monokai": jsonTheme(() => import("../themes/dark-monokai.json")),
   "dark-claude": jsonTheme(() => import("../themes/dark-claude.json")),
   "light-claude": jsonTheme(() => import("../themes/light-claude.json")),
 };
