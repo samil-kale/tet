@@ -3,6 +3,10 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.34.3 (2026-12-29)
+
+- **Faster start.** The window and the tabs of your projects appear sooner: TET no longer starts every agent's CLI first to see whether it is installed. One that is installed but fails to run now says so in its tab.
+
 ## 0.34.2 (2026-12-29)
 
 - **New tabs on top.** A new tab opens at the top of the Tabs section. After that only a drag moves it: showing it in another pane no longer changes its place.
