@@ -117,7 +117,7 @@ export class TabSessionManager {
     readonly at: RuntimeRef,
     private readonly dataRoot: string,
     private readonly settings: Pick<SettingsStore, "get">,
-    private readonly sbxLocal: SbxLocalStore,
+    sbxLocal: SbxLocalStore,
     private readonly hostSetups: HostSetups,
     /** The registry's, shared by the project's repository and worktrees. */
     private readonly trackedLinks: TrackedLinks,

@@ -317,7 +317,7 @@ function layerConfigs(process, layers, extra = () => []) {
 
 export default tseslint.config(
   {
-    ignores: ["**/dist/**", "**/dist-test/**", "**/dist-demo/**", "**/node_modules/**"],
+    ignores: ["**/dist/**", "**/dist-test/**", "**/node_modules/**"],
   },
   // A disable comment that no longer silences anything is a lint error, not a warning.
   { linterOptions: { reportUnusedDisableDirectives: "error" } },
@@ -507,7 +507,7 @@ export default tseslint.config(
     },
   },
   // A test's stub is async to fit the interface it stands in for.
-  { files: ["test/**/*.ts", "scripts/demo/**/*.ts"], rules: { "@typescript-eslint/require-await": "off" } },
+  { files: ["test/**/*.ts"], rules: { "@typescript-eslint/require-await": "off" } },
   {
     files: ["src/renderer/**"],
     rules: {

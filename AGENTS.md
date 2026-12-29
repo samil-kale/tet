@@ -430,9 +430,6 @@ the `sbx` CLI.
   `--simulate=…` fakes missing commands (`util/simulate.ts`), `--user-data-dir=<dir>` gives a run
   its own profile, `--hide-window` never shows the window.
 - `npm run dist` — package this platform's archives into `release/`.
-- `node scripts/demo/images.js [name …]` — the README's images (`docs/readme/`), taken of the real
-  renderer on a made-up `TETApi` (`scripts/demo/mock.ts`, which a change of `TETApi` is made in
-  too). After a change that shows in an image, offer to retake it.
 - The Linux side is testable from Windows in WSL: clone onto the Linux filesystem, `npm install`
   there, drive the app through `tet-ctl`.
 

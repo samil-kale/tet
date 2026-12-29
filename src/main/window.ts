@@ -230,14 +230,14 @@ export class AppWindow {
     if (flow.paused && flow.chars < OUTPUT_LOW_WATER) {
       this.resumeFlow(flow);
     } else if (flow.paused) {
-      this.armPauseLimit(key, flow);
+      this.armPauseLimit(flow);
     }
     if (flow.chars === 0 && !flow.paused) {
       this.inFlight.delete(key);
     }
   }
 
-  private armPauseLimit(key: string, flow: FlowState): void {
+  private armPauseLimit(flow: FlowState): void {
     clearTimeout(flow.limit);
     flow.limit = setTimeout(() => this.giveUp(flow), OUTPUT_PAUSE_LIMIT_MS);
   }
@@ -289,7 +289,7 @@ export class AppWindow {
     if (flow.chars > OUTPUT_HIGH_WATER && !flow.paused && !flow.gaveUp && !this.outOfSight()) {
       flow.paused = true;
       this.deps.setOutputPaused(ref, tabId, true);
-      this.armPauseLimit(key, flow);
+      this.armPauseLimit(flow);
     }
   }
 
