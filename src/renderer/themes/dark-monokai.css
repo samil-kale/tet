@@ -1,0 +1,154 @@
+/*
+ * "Monokai": the JetBrains theme Monokai Islands (com.github.smykla-labs.monokai-islands, MIT,
+ * Smykla Skalski). Values come from its UI theme and editor scheme, by what each paints; what
+ * neither sets is VS Code's default. The token colors are the editor scheme's too, put on TextMate
+ * scopes in dark-monokai.json beside this file. See THEMES.md for the layer.
+ */
+:root[data-theme="dark-monokai"] {
+  color-scheme: dark;
+
+  --tet-foreground: #fcfcfa;
+  --tet-descriptionForeground: #fcfcfab3;
+  --tet-errorForeground: #ff6188;
+  --tet-textLink-foreground: #78dce8;
+  --tet-textLink-activeForeground: #78dce8;
+  --tet-textPreformat-foreground: #a9dc76;
+  /* Not the theme's #2d2a30, unseen on a popup and the ground: its lightest surface grey. */
+  --tet-textPreformat-background: #403e41;
+  --tet-textBlockQuote-background: #2d2a30;
+  --tet-textBlockQuote-border: #727072;
+  --tet-textCodeBlock-background: #2d2a30;
+  --tet-focusBorder: #78dce8;
+
+  --tet-editor-background: #221f22;
+  /* Not the theme's #bcbec4, its punctuation's grey: its identifier color, since a TextMate grammar
+     leaves many identifiers without a scope. */
+  --tet-editor-foreground: #fcfcfa;
+  --tet-terminal-foreground: #fcfcfa;
+
+  --tet-sectionHeader-foreground: #fcfcfa;
+  --tet-titleBar-activeForeground: #fcfcfa;
+
+  /* Not the theme's #19181a, darker than the editor: the islands' ground stands lighter than them
+     (THEMES.md) — the theme's grey file color. */
+  --tet-app-background: #2d2a2e;
+  /* Not the accent, a cyan the violet surfaces don't go with: the violet its toolbar shows in IntelliJ,
+     which the IDE paints and the theme does not set. */
+  --tet-app-gradient: #7b3878;
+  /* Not the theme's #332e38, unseen on the ground: its table grid. */
+  --tet-app-border: #403e41;
+
+  /* The theme marks what is active in violet and keeps the accent for focus and actions. Not its
+     #4d434f, hardly told from app.border: the gradient's violet. */
+  --tet-tab-activeBorder: #7b3878;
+  --tet-tab-activeForeground: #fcfcfa;
+  --tet-tab-inactiveForeground: #939293;
+
+  /* As in dark-modern.css. */
+  --tet-toolbar-hoverBackground: #fcfcfa33;
+  /* Not the theme's #3d304060, unseen on the ground: its lists' selection. */
+  --tet-navigationBar-activeBackground: #6a4a7090;
+
+  /* The theme's project tree's, not its lists' stronger #6a4a7090. */
+  --tet-list-activeSelectionBackground: #382d38;
+  /* Not the theme's #fcfcfacc, dimmer than a row not selected: its text. */
+  --tet-list-activeSelectionForeground: #fcfcfa;
+  /* Not the theme's #4a4255, stronger than the selection: its lightest surface grey, translucent. */
+  --tet-list-hoverBackground: #403e4160;
+
+  --tet-input-background: #221f22;
+  --tet-input-foreground: #fcfcfa;
+  --tet-input-placeholderForeground: #fcfcfa80;
+
+  --tet-radio-activeForeground: #fcfcfa;
+  --tet-radio-activeBackground: #352a38;
+  --tet-radio-activeBorder: #4d434f;
+  --tet-radio-inactiveForeground: #c1c0c0;
+  --tet-radio-inactiveHoverBackground: #5a5d5e80;
+
+  --tet-button-background: #78dce8;
+  --tet-button-foreground: #19181a;
+  --tet-button-border: #00000000;
+  /* The theme sets none: its bright cyan. */
+  --tet-button-hoverBackground: #9ae4ee;
+  /* Not the theme's #221f22, told from the editor by its border alone: its lightest surface grey. */
+  --tet-button-secondaryBackground: #403e41;
+  --tet-button-secondaryForeground: #fcfcfa;
+  --tet-button-secondaryHoverBackground: #4a4255;
+
+  --tet-popup-background: #2a262a;
+  --tet-popup-shadow: #0000005c;
+
+  --tet-menu-background: #2a262a;
+  --tet-menu-foreground: #fcfcfa;
+
+  --tet-progressBar-background: #78dce8;
+
+  --tet-noticeErrorIcon-foreground: #ff6188;
+  --tet-noticeWarningIcon-foreground: #ffd866;
+  --tet-noticeInfoIcon-foreground: #78dce8;
+
+  --tet-scrollbarSlider-background: #ffffff26;
+  --tet-scrollbarSlider-hoverBackground: #ffffff4d;
+  --tet-scrollbarSlider-activeBackground: #ffffff4d;
+
+  --tet-gitDecoration-modifiedResourceForeground: #70aeff;
+  --tet-gitDecoration-deletedResourceForeground: #6f737a;
+  --tet-gitDecoration-untrackedResourceForeground: #e88f89;
+  --tet-gitDecoration-addedResourceForeground: #73bd79;
+  --tet-gitDecoration-conflictingResourceForeground: #de6a66;
+  /* The theme sets no lane colors: its accents. */
+  --tet-graph-foreground1: #ffd866;
+  --tet-graph-foreground2: #ab9df2;
+  --tet-graph-foreground3: #ff6188;
+  --tet-graph-foreground4: #78dce8;
+  --tet-graph-foreground5: #a9dc76;
+  /* The theme's icons of a local branch, a remote branch and a tag. */
+  --tet-graph-refColor: #a9dc76;
+  --tet-graph-remoteRefColor: #78dce8;
+  --tet-graph-baseRefColor: #fc9867;
+
+  /* Not the theme's opaque #263328 and #2d2228, which would cover the selection: its green and red,
+     translucent. */
+  --tet-diffEditor-insertedLineBackground: #a9dc7626;
+  --tet-diffEditor-removedLineBackground: #ff618826;
+  --tet-diffEditor-insertedTextBackground: #a9dc7640;
+  --tet-diffEditor-removedTextBackground: #ff618840;
+  --tet-diffEditorOverview-insertedForeground: #709060;
+  --tet-diffEditorOverview-removedForeground: #904858;
+  --tet-editorLineNumber-foreground: #7b8590;
+  --tet-editorLineNumber-activeForeground: #a1a3ab;
+  --tet-editorCursor-foreground: #ced0d6;
+  /* Not the theme's #353035, hardly seen on the editor: its lightest surface grey. */
+  --tet-editor-selectionBackground: #403e41;
+  --tet-editor-inactiveSelectionBackground: #403e4180;
+  /* The theme's caret row, as the border TET draws it with. */
+  --tet-editor-lineHighlightBorder: #2a2729;
+  /* The theme's match in a list, as its editor has one color for every match, the current one included. */
+  --tet-editor-findMatchBackground: #ffd86640;
+  --tet-editor-findMatchHighlightBackground: #2d543f;
+  --tet-editorIndentGuide-background1: #323438;
+  --tet-editorIndentGuide-activeBackground1: #4e5157;
+
+  --tet-terminalCursor-foreground: #ced0d6;
+  /* As the editor's. */
+  --tet-terminal-selectionBackground: #403e41;
+  --tet-terminal-inactiveSelectionBackground: #403e4180;
+
+  --tet-terminal-ansiBlack: #403e41;
+  --tet-terminal-ansiRed: #ff6188;
+  --tet-terminal-ansiGreen: #a9dc76;
+  --tet-terminal-ansiYellow: #ffd866;
+  --tet-terminal-ansiBlue: #78dce8;
+  --tet-terminal-ansiMagenta: #ab9df2;
+  --tet-terminal-ansiCyan: #78dce8;
+  --tet-terminal-ansiWhite: #c1c0c0;
+  --tet-terminal-ansiBrightBlack: #727072;
+  --tet-terminal-ansiBrightRed: #ff7a9e;
+  --tet-terminal-ansiBrightGreen: #c1e998;
+  --tet-terminal-ansiBrightYellow: #ffe488;
+  --tet-terminal-ansiBrightBlue: #9ae4ee;
+  --tet-terminal-ansiBrightMagenta: #c4b5f5;
+  --tet-terminal-ansiBrightCyan: #9ae4ee;
+  --tet-terminal-ansiBrightWhite: #fcfcfa;
+}

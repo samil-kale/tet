@@ -7,9 +7,9 @@ export interface ThemeDefinition {
   id: string;
   /** Without "Dark"/"Light": the dialog lists a kind's themes under that kind. */
   label: string;
-  /** Token colors: Dark/Light Modern `include` Dark+/Light+; Dark Slate's is TET's own
-   *  (src/renderer/themes/dark-slate.json), the IntelliJ and Claude themes' their extensions',
-   *  beside it. */
+  /** Token colors: Dark/Light Modern `include` Dark+/Light+; Dark Slate's and Monokai's
+   *  are TET's own (src/renderer/themes/<id>.json), the IntelliJ and Claude themes' their
+   *  extensions', beside them. */
   shikiTheme:
     | "dark-plus"
     | "light-plus"
@@ -19,6 +19,7 @@ export interface ThemeDefinition {
     | "dark-intellij"
     | "dracula"
     | "one-dark-pro"
+    | "dark-monokai"
     | "dark-claude"
     | "light-intellij"
     | "light-claude";
@@ -94,6 +95,16 @@ export const THEMES: ThemeDefinition[] = [
     titleBarSymbolColor: "#abb2bf",
     terminalBackground: "#282c34",
     terminalForeground: "#abb2bf",
+  },
+  {
+    id: "dark-monokai",
+    label: "Monokai",
+    shikiTheme: "dark-monokai",
+    kind: "dark",
+    windowBackground: "#2d2a2e",
+    titleBarSymbolColor: "#fcfcfa",
+    terminalBackground: "#221f22",
+    terminalForeground: "#fcfcfa",
   },
   {
     id: "dark-claude",
