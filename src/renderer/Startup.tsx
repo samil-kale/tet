@@ -9,19 +9,20 @@ import { useWindowDrawn } from "./ui/use-window-drawn";
 
 /**
  * The app, once its requirements are met. Main opens the stored projects only after the check
- * passes, so a failing machine gets the dialog alone.
+ * passes, so a failing machine gets the dialog alone. `firstCheck`: asked before the first render
+ * (main.tsx).
  */
-export function Startup() {
+export function Startup({ firstCheck }: { firstCheck: Promise<Requirements> }) {
   const [requirements, setRequirements] = useState<Requirements | null>(null);
   /** Why the last check failed (opening the stored projects threw): "Check Again" runs it anew. */
   const [failure, setFailure] = useState<string | undefined>();
   const { busy, run } = useBusy(true);
 
   const check = useCallback(
-    () =>
+    (asked?: Promise<Requirements>) =>
       run(async () => {
         try {
-          setRequirements(await window.tet.startup.check(rememberedActive()));
+          setRequirements(await (asked ?? window.tet.startup.check(rememberedActive())));
           setFailure(undefined);
         } catch (error) {
           setFailure(errorMessage(error));
@@ -31,8 +32,8 @@ export function Startup() {
   );
 
   useEffect(() => {
-    void check();
-  }, [check]);
+    void check(firstCheck);
+  }, [check, firstCheck]);
 
   // A met check shows the window from `App`, once its lists are in.
   useWindowDrawn(failure !== undefined || (requirements !== null && !requirements.met));

@@ -24,7 +24,16 @@ import {
   shellInvocation,
   win32AgentDirs,
 } from "../../src/main/agents/agent-path";
-import { agentsMoved, homeEnvOf, homesOf, listAskModels, removeAllSessions, SANDBOXED_AGENTS, withAgentHomes } from "../../src/main/agents";
+import {
+  agentFound,
+  agentsMoved,
+  homeEnvOf,
+  homesOf,
+  listAskModels,
+  removeAllSessions,
+  SANDBOXED_AGENTS,
+  withAgentHomes,
+} from "../../src/main/agents";
 import { agentEnv, agentHomes, setAgentHomes } from "../../src/main/agents/homes";
 import type { AgentDefinition, AgentPaths } from "../../src/main/agents/agent";
 import { askAgent } from "../../src/main/agents/ask";
@@ -155,6 +164,17 @@ describe("an agent's version check", () => {
     assert.equal(answer, undefined, "still waited for");
     t.mock.timers.tick(1);
     assert.equal(await checked, false);
+  });
+});
+
+describe("an agent looked up as a repository opens", () => {
+  it("is found on PATH without being started, and missing where PATH has none", () => {
+    const bin = tempDir("tet-agent-found-");
+    // Fails if run: looked up alone, it still counts.
+    fs.writeFileSync(path.join(bin, "pi"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, "pi.cmd"), "@exit /b 1\r\n");
+    withEnv({ PATH: bin }, () => assert.equal(agentFound(piAgent), true));
+    withEnv({ PATH: path.join(bin, "empty") }, () => assert.equal(agentFound(piAgent), false));
   });
 });
 

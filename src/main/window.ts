@@ -63,6 +63,8 @@ export interface AppWindowDeps {
  */
 export class AppWindow {
   private window: BrowserWindow | undefined;
+  /** Resolves with the page's first `app:drawn`. */
+  readonly drawn: Promise<void>;
   private rendererRebuiltAt = 0;
   /** A rebuild held back by RENDERER_REBUILD_GAP_MS, run once the gap has passed. */
   private rendererRebuildTimer: NodeJS.Timeout | undefined;
@@ -87,7 +89,12 @@ export class AppWindow {
   private backgroundGradient = true;
 
   constructor(private readonly deps: AppWindowDeps) {
-    on("app:drawn", () => this.showOnce(this.liveWindow()));
+    this.drawn = new Promise((resolve) => {
+      on("app:drawn", () => {
+        this.showOnce(this.liveWindow());
+        resolve();
+      });
+    });
     on("tabs:output-ack", (_event, ref, tabId, length) => this.ackOutput(ref, tabId, length));
     on("app:notice-listening", () => {
       this.noticesHeard = true;

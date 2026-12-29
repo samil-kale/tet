@@ -1,11 +1,11 @@
 import * as os from "node:os";
-import { AGENTS, agentInstalled } from "./agents";
+import { AGENTS, agentFound, agentInstalled } from "./agents";
+import { commandFound } from "./agents/install-check";
 import { worktreesSupported } from "../shared/types/git";
 import type { Requirement, Requirements } from "../shared/types/agents";
 import { git } from "./git/git-client";
 import { isSimulatedMissing } from "./util/simulate";
 import { augmentAgentPath } from "./agents/agent-path";
-import { findsExecutable } from "./util/process";
 
 const GIT: Omit<Requirement, "installed"> = {
   name: "Git",
@@ -24,11 +24,6 @@ const SHELL_SUFFICES = process.argv.includes("--allow-shell-only");
 /** The agents to install; the shell has no `install`. */
 const INSTALLABLE = AGENTS.filter((agent) => agent.install !== undefined);
 
-/** Looked up, never started. */
-function found(command: string): boolean {
-  return !isSimulatedMissing(command) && findsExecutable(command);
-}
-
 /**
  * Needed before the app opens: git, and an agent or sbx, as a sandboxed tab runs the agent's CLI in
  * its sandbox (AgentPlaces.sbxOnly). Met, ipc/app.ts's `startup:check` opens the workspace; unmet,
@@ -37,16 +32,16 @@ function found(command: string): boolean {
  *
  * Only git is started: its version says whether worktrees can be made. The agents and sbx are
  * looked up on PATH, as starting each would hold the whole start for the slowest; one that fails to
- * run says so in its tab (`agentInstalled`).
+ * run says so in its tab (`agentFound`).
  */
 export async function checkRequirements(): Promise<Requirements> {
   const gitVersion = isSimulatedMissing(GIT.command) ? Promise.resolve(undefined) : git.version().catch(() => undefined);
   const agents = INSTALLABLE.map((agent) => ({
     name: agent.displayName,
     command: agent.executable(),
-    installed: found(agent.executable()),
+    installed: agentFound(agent),
   }));
-  const sbx = found(SBX.command);
+  const sbx = commandFound(SBX.command);
   const version = await gitVersion;
   const installed = version !== undefined;
   return {
@@ -70,8 +65,8 @@ function yieldToLoop(): Promise<void> {
  * Whether any agent CLI is installed now, deciding sbx-only: add-repository opens the SBX Settings
  * when none is, and SbxSettingsDialog locks on it. Never stored or polled; PATH is re-read first,
  * since the user may just have installed one (`augmentAgentPath` joins a running call, so beside
- * `sbx:status` it costs one login shell). Each agent is started, not looked up: the tabs reuse this
- * answer (`agentInstalled`), so they find an agent installed since they asked.
+ * `sbx:status` it costs one login shell). Each agent is started, not looked up: one that is on PATH but
+ * fails to run is none.
  */
 export async function anyAgentInstalled(): Promise<boolean> {
   await augmentAgentPath();

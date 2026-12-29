@@ -1,5 +1,5 @@
 import * as path from "node:path";
-import { AGENTS, agentInstalled, getAgent } from "../agents";
+import { AGENTS, agentFound, getAgent } from "../agents";
 
 import type { AgentDefinition, AgentSessionInfo } from "../agents/agent";
 import { agentHomes } from "../agents/homes";
@@ -363,7 +363,7 @@ export class TabSessionManager {
     const cwd = this.at.path;
 
     if (agent.install) {
-      runtime.startable = await agentInstalled(agent, cwd);
+      runtime.startable = agentFound(agent);
       // Not here, but the project's sandbox has the CLI. Only the settings are read: checkSbxReady
       // talks to Docker and stays on the spawn (resolvePlace).
       if (!runtime.startable && runtime.sandbox && (await readSbxSettings(cwd)).enabled) {
@@ -437,7 +437,7 @@ export class TabSessionManager {
     if (this.disposed || sbxRuntimes.length === 0) {
       return;
     }
-    // During bootstrap, a running version check's "not startable" is not "no executable here".
+    // During bootstrap, a runtime still being prepared says "not startable", which is not "no executable here".
     await Promise.all(sbxRuntimes.map((runtime) => runtime.ready));
     if (this.disposed) {
       return;

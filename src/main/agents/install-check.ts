@@ -1,16 +1,19 @@
 import { isSimulatedMissing } from "../util/simulate";
-import { runProcess } from "../util/process";
+import { findsExecutable, runProcess } from "../util/process";
 
 /** The last answer per executable: a program installed while TET runs is not on its PATH anyway. */
 const installedChecks = new Map<string, Promise<boolean>>();
 
 /**
- * How long a version check may take before the program counts as missing. It runs before the
- * workspace opens (requirements.ts), so one that never ends would hold the whole start: generous
- * enough for a cold cmd.exe shim behind an antivirus scan. What it kills is reported as not
- * installed, and the tab then offers Restart.
+ * How long a version check may take before the program counts as missing: generous enough for a cold
+ * cmd.exe shim behind an antivirus scan.
  */
 const VERSION_CHECK_TIMEOUT_MS = 10_000;
+
+/** Whether `command` is on PATH: looked up, never started. */
+export function commandFound(command: string): boolean {
+  return !isSimulatedMissing(command) && findsExecutable(command);
+}
 
 /**
  * Always spawns (the requirements re-check needs that) and remembers the answer.

@@ -1,6 +1,6 @@
 import * as os from "node:os";
 import * as path from "node:path";
-import { checkAgentInstalled, isAgentInstalled } from "./install-check";
+import { checkAgentInstalled, commandFound, isAgentInstalled } from "./install-check";
 import { errorMessage } from "../../shared/errors";
 import type { AgentId, AgentInfo, AskModelsResult } from "../../shared/types/agents";
 import { hasSandbox } from "./agent";
@@ -32,6 +32,14 @@ export function agentInstalled(agent: AgentDefinition, cwd: string, fresh = fals
   }
   const check = fresh ? checkAgentInstalled : isAgentInstalled;
   return check(agent.executable(), agent.install.versionArgs, cwd);
+}
+
+/**
+ * Whether `agent`'s CLI is on PATH, for the repositories and worktrees opening: a version check of each
+ * would hold their tabs back for the slowest. One that is there but fails to run says so in its tab.
+ */
+export function agentFound(agent: AgentDefinition): boolean {
+  return !agent.install || commandFound(agent.executable());
 }
 
 /** In registration order. */

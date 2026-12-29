@@ -287,16 +287,17 @@ const tabManagers = new SessionManagerRegistry(dataRoot, settings, sbxLocal, ter
   onNotice: notice,
 });
 
-/** How long the others wait for the one opened first: past it that one hangs (a network drive), and
- *  must not hold them. */
+/** How long the others wait for the one opened first, and every tab listing for the window: past it
+ *  that one hangs (a network drive), or the page never drew, and must not hold them. */
 const HEAD_START_MS = 3000;
 
-/** ProjectDeps.openProjectRef. */
+/** ProjectDeps.openProjectRef. The sessions are listed once the window shows: their reading blocks this
+ *  process, which the page waits on for its first lists. */
 function openProjectRef(ref: ProjectRef, first?: ProjectRef): void {
   const resolved = resolveProjectRef(dataRoot, store, ref);
   const headStart = (reading: Promise<void> | undefined): Promise<unknown> | undefined => reading && settledWithin(reading, HEAD_START_MS);
   repositories.open(resolved, headStart(first && repositories.get(first)?.started()));
-  tabManagers.open(resolved, headStart(first && tabManagers.get(first)?.listed()));
+  tabManagers.open(resolved, headStart((first && tabManagers.get(first)?.listed()) ?? appWindow.drawn));
 }
 
 /** Shared by the window (ipc/) and the control channel. */
@@ -478,6 +479,11 @@ if (!app.requestSingleInstanceLock()) {
     // Before anything reads PATH, add the agents' install dirs to the OS's bare GUI PATH. Awaited
     // only after the window: on macOS/Linux it asks the login shell.
     const pathReady = augmentAgentPath();
+    // The checks overlap all that follows, and with them the git process's start; projects still wait
+    // for startup:check.
+    const initialRequirements = pathReady.then(checkRequirements);
+    // The renderer receives the failure through startup:check.
+    void initialRequirements.catch(() => undefined);
     sweepDropFiles(dataRoot);
     store.storeEnvProfiles();
     void environment.applyEncryption();
@@ -487,10 +493,6 @@ if (!app.requestSingleInstanceLock()) {
       // The window still opens: tet-ctl then reports nothing to reach (startControl).
       logError("control channel not prepared", error);
     }
-    // The checks overlap the renderer's loading; projects still wait for startup:check.
-    const initialRequirements = pathReady.then(checkRequirements);
-    // The renderer receives the failure through startup:check.
-    void initialRequirements.catch(() => undefined);
     registerIpc({
       store,
       settings: settingsAccess,
