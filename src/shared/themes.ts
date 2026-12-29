@@ -90,7 +90,7 @@ export const THEMES: ThemeDefinition[] = [
     label: "One Dark",
     shikiTheme: "one-dark-pro",
     kind: "dark",
-    windowBackground: "#21252b",
+    windowBackground: "#323842",
     titleBarSymbolColor: "#abb2bf",
     terminalBackground: "#282c34",
     terminalForeground: "#abb2bf",

@@ -28,9 +28,9 @@
   --tet-sectionHeader-foreground: #abb2bf;
   --tet-titleBar-activeForeground: #abb2bf;
 
-  /* Darker than the islands, against the rule for a dark theme (THEMES.md): the original's look, on
-     purpose. */
-  --tet-app-background: #21252b;
+  /* Not the theme's #21252b, darker than the editor: the islands' ground stands lighter than them
+     (THEMES.md) — the theme's tab hover. */
+  --tet-app-background: #323842;
   /* Not the theme's #181a1f, a near-black line where the other dark themes draw a lighter one: its
      selection grey. */
   --tet-app-border: #3e4451;
