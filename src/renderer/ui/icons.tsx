@@ -195,8 +195,8 @@ export function Svg({
 
 /**
  * A lucide-react icon as Lucide draws it: its whole 24-unit grid and its stroke of 2, filling the
- * box. One that must read otherwise is cropped like `Svg`: an `extent`, centred unless `cx` says
- * otherwise, and a heavier `stroke` if it says so. The extents hold for the paths lucide-react
+ * box. One that must read otherwise is cropped like `Svg`: an `extent`, centred unless `cx`/`cy`
+ * say otherwise, and a heavier `stroke` if it says so. The extents hold for the paths lucide-react
  * ships.
  */
 function Lucide({
@@ -204,18 +204,20 @@ function Lucide({
   className,
   extent,
   cx = 12,
+  cy = 12,
   stroke = 2,
 }: IconProps & {
   icon: LucideIcon;
   extent?: number;
   cx?: number;
+  cy?: number;
   stroke?: number;
 }) {
   // `size` is the fallback only, as `Svg`'s; a `viewBox` overrides lucide's own.
   if (extent === undefined) {
     return <Icon className={className} size={14} />;
   }
-  const { viewBox, strokeWidth } = geometry(extent, cx, 12, 24, stroke);
+  const { viewBox, strokeWidth } = geometry(extent, cx, cy, 24, stroke);
   return <Icon className={className} size={14} viewBox={viewBox} strokeWidth={strokeWidth} />;
 }
 
@@ -224,9 +226,9 @@ export function PlusIcon(props: IconProps) {
   return <Lucide {...props} icon={Plus} extent={14.79} stroke={2.3} />;
 }
 
-/** Drawn two pixels under the shared size. */
+/** Drawn one pixel under the shared size, and half a pixel below the middle. */
 export function CloseIcon(props: IconProps) {
-  return <Lucide {...props} icon={X} extent={16.9} />;
+  return <Lucide {...props} icon={X} extent={15.4} cy={11.31} />;
 }
 
 /** Shows a row can be dragged to another place. */
@@ -391,7 +393,7 @@ export function SpinnerIcon({ className, ...props }: IconProps) {
   return <Lucide {...props} className={[className, "spinner"].filter(Boolean).join(" ")} icon={LoaderCircle} extent={17.28} />;
 }
 
-/** Two pixels under like `CloseIcon`. */
+/** Drawn two pixels under the shared size. */
 export function PlayIcon(props: IconProps) {
   return <Lucide {...props} icon={Play} extent={22.43} cx={13} />;
 }
