@@ -18,6 +18,7 @@ export interface ThemeDefinition {
     | "dark-slate"
     | "dark-intellij"
     | "dracula"
+    | "one-dark-pro"
     | "dark-claude"
     | "light-intellij"
     | "light-claude";
@@ -83,6 +84,16 @@ export const THEMES: ThemeDefinition[] = [
     titleBarSymbolColor: "#f8f8f2",
     terminalBackground: "#282a36",
     terminalForeground: "#f8f8f2",
+  },
+  {
+    id: "dark-one",
+    label: "One Dark",
+    shikiTheme: "one-dark-pro",
+    kind: "dark",
+    windowBackground: "#21252b",
+    titleBarSymbolColor: "#abb2bf",
+    terminalBackground: "#282c34",
+    terminalForeground: "#abb2bf",
   },
   {
     id: "dark-claude",

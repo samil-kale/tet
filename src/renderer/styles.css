@@ -397,7 +397,7 @@ textarea:focus,
   display: flex;
   flex: 1;
   min-height: 0;
-  padding: 0 0 var(--island-gap) var(--island-gap);
+  padding: 0 0 7px var(--island-gap);
 }
 
 .content {

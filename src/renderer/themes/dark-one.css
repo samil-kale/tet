@@ -1,0 +1,144 @@
+/*
+ * "One Dark": the JetBrains theme One Dark Islands (com.github.bataevvlad.one-dark-islands-theme,
+ * MIT, Vladislav Bataev). Values come from its UI theme and editor scheme, by what each paints; what
+ * neither sets is VS Code's default, marked where it is One Dark Pro's (@shikijs/themes/one-dark-pro,
+ * the same palette), as the token colors are. See THEMES.md for the layer.
+ */
+:root[data-theme="dark-one"] {
+  color-scheme: dark;
+
+  --tet-foreground: #abb2bf;
+  --tet-descriptionForeground: #abb2bfb3;
+  --tet-errorForeground: #e06c75;
+  --tet-textLink-foreground: #61afef;
+  --tet-textLink-activeForeground: #61afef;
+  --tet-textPreformat-foreground: #56b6c2;
+  /* Not the theme's #2c313a, unseen on the editor: its tag background. */
+  --tet-textPreformat-background: #3e4451;
+  /* One Dark Pro's. */
+  --tet-textBlockQuote-background: #2e3440;
+  --tet-textBlockQuote-border: #4b5362;
+  --tet-textCodeBlock-background: #0a0a0a66;
+  --tet-focusBorder: #61afef;
+
+  --tet-editor-background: #282c34;
+  --tet-editor-foreground: #abb2bf;
+  --tet-terminal-foreground: #abb2bf;
+
+  --tet-sectionHeader-foreground: #abb2bf;
+  --tet-titleBar-activeForeground: #abb2bf;
+
+  /* Darker than the islands, against the rule for a dark theme (THEMES.md): the original's look, on
+     purpose. */
+  --tet-app-background: #21252b;
+  /* Not the theme's #181a1f, a near-black line where the other dark themes draw a lighter one: its
+     selection grey. */
+  --tet-app-border: #3e4451;
+
+  --tet-tab-activeBorder: #61afef;
+  --tet-tab-activeForeground: #abb2bf;
+  /* Not the theme's #5c6370, too dim to read a tab's name in: its console's dark white. */
+  --tet-tab-inactiveForeground: #828997;
+
+  /* As in dark-modern.css. */
+  --tet-toolbar-hoverBackground: #abb2bf33;
+
+  --tet-list-activeSelectionBackground: #3e4451;
+  --tet-list-activeSelectionForeground: #abb2bf;
+  --tet-list-hoverBackground: #2c313a;
+
+  --tet-input-background: #1d2026;
+  --tet-input-foreground: #abb2bf;
+  --tet-input-placeholderForeground: #abb2bf80;
+
+  --tet-radio-activeForeground: #abb2bf;
+  --tet-radio-activeBackground: #3e4451;
+  --tet-radio-activeBorder: #61afef;
+  --tet-radio-inactiveForeground: #abb2bf;
+  --tet-radio-inactiveHoverBackground: #5a5d5e80;
+
+  --tet-button-background: #61afef;
+  /* Not the theme's #ffffff, hard to read on the light accent: its editor background. */
+  --tet-button-foreground: #282c34;
+  --tet-button-border: #00000000;
+  --tet-button-hoverBackground: #9ecef5;
+  --tet-button-secondaryBackground: #3e4451;
+  --tet-button-secondaryForeground: #abb2bf;
+  --tet-button-secondaryHoverBackground: #4d5566;
+
+  /* Not the theme's #282c34, the editor it sits over: its tab hover, as the menu's. */
+  --tet-popup-background: #323842;
+  --tet-popup-shadow: #0000005c;
+
+  --tet-menu-background: #323842;
+  --tet-menu-foreground: #abb2bf;
+
+  --tet-progressBar-background: #61afef;
+
+  --tet-noticeErrorIcon-foreground: #e06c75;
+  --tet-noticeWarningIcon-foreground: #e5c07b;
+  --tet-noticeInfoIcon-foreground: #61afef;
+
+  --tet-scrollbarSlider-background: #5c637050;
+  --tet-scrollbarSlider-hoverBackground: #5c637080;
+  --tet-scrollbarSlider-activeBackground: #5c637080;
+
+  --tet-gitDecoration-modifiedResourceForeground: #61afef;
+  --tet-gitDecoration-deletedResourceForeground: #e06c75;
+  --tet-gitDecoration-untrackedResourceForeground: #e06c75;
+  --tet-gitDecoration-addedResourceForeground: #98c379;
+  --tet-gitDecoration-conflictingResourceForeground: #e06c75;
+  /* One Dark Pro's order of hues, in this theme's tones. */
+  --tet-graph-foreground1: #d19a66;
+  --tet-graph-foreground2: #c678dd;
+  --tet-graph-foreground3: #61afef;
+  --tet-graph-foreground4: #56b6c2;
+  --tet-graph-foreground5: #98c379;
+  --tet-graph-refColor: #61afef;
+  --tet-graph-remoteRefColor: #c678dd;
+  --tet-graph-baseRefColor: #d19a66;
+
+  /* Not the theme's opaque #2d3d2d and #3f2d2d, which would cover the selection: its added and
+     deleted colors, translucent. */
+  --tet-diffEditor-insertedLineBackground: #98c37926;
+  --tet-diffEditor-removedLineBackground: #e06c7526;
+  --tet-diffEditor-insertedTextBackground: #98c37940;
+  --tet-diffEditor-removedTextBackground: #e06c7540;
+  --tet-diffEditorOverview-insertedForeground: #98c379;
+  --tet-diffEditorOverview-removedForeground: #e06c75;
+  --tet-editorLineNumber-foreground: #4b5263;
+  --tet-editorLineNumber-activeForeground: #abb2bf;
+  --tet-editorCursor-foreground: #528bff;
+  --tet-editor-selectionBackground: #3e4451;
+  --tet-editor-inactiveSelectionBackground: #3e445180;
+  /* The theme's caret row, as the border TET draws it with. */
+  --tet-editor-lineHighlightBorder: #2c313c;
+  /* One Dark Pro's: the theme has one color for every match, the current one included. */
+  --tet-editor-findMatchBackground: #d19a6644;
+  --tet-editor-findMatchHighlightBackground: #314365;
+  --tet-editorIndentGuide-background1: #3b4048;
+  --tet-editorIndentGuide-activeBackground1: #abb2bf;
+
+  --tet-terminalCursor-foreground: #abb2bf;
+  --tet-terminal-selectionBackground: #3e4451;
+  --tet-terminal-inactiveSelectionBackground: #3e445180;
+
+  /* The theme's Console.Dark* colors, and as the bright ones its plain Console.*. */
+  --tet-terminal-ansiBlack: #1d2026;
+  --tet-terminal-ansiRed: #be5046;
+  --tet-terminal-ansiGreen: #7a9f60;
+  --tet-terminal-ansiYellow: #d19a66;
+  --tet-terminal-ansiBlue: #528bff;
+  --tet-terminal-ansiMagenta: #a352b3;
+  --tet-terminal-ansiCyan: #3e9099;
+  --tet-terminal-ansiWhite: #828997;
+  /* Not the theme's #3f4451, unreadable on the terminal: its comment grey. */
+  --tet-terminal-ansiBrightBlack: #5c6370;
+  --tet-terminal-ansiBrightRed: #e06c75;
+  --tet-terminal-ansiBrightGreen: #98c379;
+  --tet-terminal-ansiBrightYellow: #e5c07b;
+  --tet-terminal-ansiBrightBlue: #61afef;
+  --tet-terminal-ansiBrightMagenta: #c678dd;
+  --tet-terminal-ansiBrightCyan: #56b6c2;
+  --tet-terminal-ansiBrightWhite: #abb2bf;
+}
