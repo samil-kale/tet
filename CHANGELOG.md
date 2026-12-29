@@ -3,6 +3,11 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.35.0 (2026-12-29)
+
+- **Contacts in files of their own.** TET keeps contacts, messages and notes in small files under `~/.tet/contacts`, one per contact and one per month of messages, instead of one database, so a backup or sync takes only what changed. What you have is taken over at the first start, the old database kept beside it as `contacts.db.bak`. Do not go back to an older version afterwards: it starts without your contacts, and the WhatsApp messages it receives are missing here later.
+- **One Dark.** A new dark theme, for the window, the terminal and the editor.
+
 ## 0.34.3 (2026-12-29)
 
 - **Faster start.** The window and the tabs of your projects appear sooner: TET no longer starts every agent's CLI first to see whether it is installed. One that is installed but fails to run now says so in its tab.
