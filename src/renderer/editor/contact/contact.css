@@ -250,3 +250,10 @@ video.message-media::-webkit-media-controls-time-remaining-display {
   padding: 0 6px;
   font-size: 16px;
 }
+
+/* Monochrome as the icons: an emoji's font brings its own colours, out of reach of `color`. In
+   greys, not `#foreground-tint`, which would leave a face its outline alone. */
+.message-reaction > span,
+.reaction-menu > .context-menu-item > span {
+  filter: grayscale(1);
+}

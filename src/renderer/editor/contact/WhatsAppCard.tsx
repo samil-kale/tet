@@ -104,7 +104,7 @@ export const WhatsAppCard = memo(function WhatsAppCard({ onMediaMenu, ...card }:
             <div className="message-reactions">
               {message.reactions.contact && (
                 <span className="message-reaction" title="The contact's reaction">
-                  {message.reactions.contact}
+                  <span>{message.reactions.contact}</span>
                 </span>
               )}
               {message.reactions.own && (
@@ -114,7 +114,7 @@ export const WhatsAppCard = memo(function WhatsAppCard({ onMediaMenu, ...card }:
                   title="Remove Your Reaction"
                   onClick={() => void react(contactId, message.id, "")}
                 >
-                  {message.reactions.own}
+                  <span>{message.reactions.own}</span>
                 </button>
               )}
             </div>
