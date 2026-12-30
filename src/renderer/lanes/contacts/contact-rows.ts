@@ -9,7 +9,7 @@ import {
 } from "../../../shared/types/contacts";
 import { lastMessageWhen, shownName } from "../../editor/contact/contact-words";
 
-/** The project's contacts, or the others, to assign and merge them. */
+/** The project's contacts, or the others, which can be assigned and merged there. */
 export type ContactListView = "contacts" | "others";
 
 export const CONTACT_LIST_VIEWS: readonly ContactListView[] = ["contacts", "others"];

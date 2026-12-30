@@ -109,24 +109,26 @@ export function trackedMenu(
 }
 
 /** A menu's entry for an issue: opening its session where it has one, else the agents to send it
- *  to. */
+ *  to; `refusal` says why it can be sent to none. */
 export function trackedSessionEntry(
   session: LinkedSession | undefined,
   agents: readonly AgentInfo[],
   send: (agentId: AgentId) => void,
+  refusal?: string,
 ): ContextMenuEntry {
   return session
     ? { label: "Open Session", run: () => void openLinkedSession(session) }
-    : { label: "Send to Agent", entries: promptAgentEntries(agents, send) };
+    : { label: "Send to Agent", title: refusal, entries: refusal === undefined ? promptAgentEntries(agents, send) : undefined };
 }
 
 /** A bar's button for the session of what its tab shows: opening it, by its agent's icon, where there is
- *  one, else sending to an agent picked from the list below. `menu` is drawn beside the bar, whose
+ *  one, else sending to an agent picked from the list below, off where `refusal` says why. `menu` is drawn beside the bar, whose
  *  stacking it slides out from behind. */
 export function useSessionButton(
   session: LinkedSession | undefined,
   agents: readonly AgentInfo[],
   send: (agentId: AgentId) => void,
+  refusal?: string,
 ): { button: React.ReactNode; menu: React.ReactNode } {
   const agentMenu = useAnchoredMenu(barMenuPlace, true);
   return {
@@ -135,7 +137,13 @@ export function useSessionButton(
         <AgentIcon agentId={session.agentId} className="line-icon" />
       </IconButton>
     ) : (
-      <button type="button" className="icon-button" title="Send to Agent" onMouseDown={agentMenu.open}>
+      <button
+        type="button"
+        className="icon-button"
+        title={refusal ?? "Send to Agent"}
+        disabled={refusal !== undefined}
+        onMouseDown={agentMenu.open}
+      >
         <SendIcon />
       </button>
     ),

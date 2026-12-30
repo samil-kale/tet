@@ -4,13 +4,13 @@ import type { Contact } from "../../../shared/types/contacts";
 import type { ProjectRef } from "../../../shared/types/project";
 import { grouped, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { IconButton } from "../../ui/IconButton";
-import { BarCloseIcon, ContactsIcon, MergeIcon, PencilIcon, UserMinusIcon } from "../../ui/icons";
+import { BarCloseIcon, ContactsIcon, MergeIcon, PencilIcon, UserMinusIcon, UserPlusIcon } from "../../ui/icons";
 import { useAgents } from "../../ui/use-agents";
 import { useSelectionContextMenu } from "../../ui/use-selection-context-menu";
 import { sendContactToAgent } from "../editor-tab";
 import { trackedSessionEntry, useSessionButton } from "../tracked/TrackedBar";
 import { linkedSessionsOf, useLinkedSessions } from "../tracked/use-linked-sessions";
-import { channelRefusals, shownName, withDays } from "./contact-words";
+import { agentRefusal, channelRefusals, shownName, withDays } from "./contact-words";
 import { askContactEdits, askMergeContact, assignContact, ContactSide } from "./ContactSide";
 import { MailCard } from "./MailCard";
 import { MessageBox } from "./MessageBox";
@@ -21,18 +21,30 @@ import { useMailStatus, useWhatsAppStatus } from "./use-channel-status";
 import { useContactMessages } from "./use-contact-messages";
 import { contactOf, currentContacts, useContacts, useShownBy } from "./use-contacts";
 
+/** Putting the contact into the project or taking it off, for its menu and its bar. */
+function assignAction(contact: Contact, projectId: string): { label: string; assigned: boolean; run: () => void } {
+  const assigned = contact.projects.includes(projectId);
+  return {
+    label: assigned ? "Remove from Project" : "Add to Project",
+    assigned,
+    run: () => void assignContact(contact, projectId, !assigned),
+  };
+}
+
 /** What the menu of a contact's row and of its tab's row offers, in the order of its tab's bar. */
 export function contactMenu(at: ProjectRef, contact: Contact, agents: readonly AgentInfo[]): ContextMenuEntry[] {
   const session = trackedSessionEntry(
     linkedSessionsOf("contact", at.projectId)[contact.id],
     agents,
     (agentId) => void sendContactToAgent(at, contact.id, undefined, agentId),
+    agentRefusal(contact, at.projectId),
   );
+  const { label, run } = assignAction(contact, at.projectId);
   return grouped(
     [{ label: "Edit...", run: () => void askContactEdits(contact) }],
     [session],
     [{ label: "Merge Into...", run: () => void askMergeContact(contact, currentContacts()) }],
-    [{ label: "Remove from Project", run: () => void assignContact(contact, at.projectId, false) }],
+    [{ label, run }],
   );
 }
 
@@ -47,7 +59,8 @@ const FOLLOW_WITHIN = 40;
  * among them (`NoteCard`), each day named; beside them what TET keeps of the contact (`ContactSide`);
  * at the end the box the user writes in (`MessageBox`). It opens at the newest message and reads older
  * ones as it is scrolled up. While on screen, the contact counts as read. A message goes to an agent
- * from its row, or into the contact's session once it has one in the project. A message's media and a mail's attachment
+ * from its row, or into the contact's session once it has one in the project; a contact not in the
+ * project is sent to no agent until it is added (`agentRefusal`). A message's media and a mail's attachment
  * open in the system's own app or are saved where the user picks, from their menu.
  */
 export function ContactView({
@@ -68,7 +81,13 @@ export function ContactView({
   const { messages, more, loadOlder } = useContactMessages(contactId);
   const session = useLinkedSessions("contact", at.projectId)[contactId];
   const agents = useAgents();
-  const sessionButton = useSessionButton(session, agents, (agentId) => void sendContactToAgent(at, contactId, undefined, agentId));
+  const sendRefusal = contact && agentRefusal(contact, at.projectId);
+  const sessionButton = useSessionButton(
+    session,
+    agents,
+    (agentId) => void sendContactToAgent(at, contactId, undefined, agentId),
+    sendRefusal,
+  );
   const mediaMenu = useContextMenu<MediaRef>();
   const selectionMenu = useSelectionContextMenu();
   const whatsapp = useWhatsAppStatus();
@@ -114,7 +133,8 @@ export function ContactView({
   }
   const name = shownName(contact, shownBy);
   const refusals = channelRefusals(contact, whatsapp, mail);
-  const card = { at, contactId, session, agents, onMediaMenu: mediaMenu.open };
+  const assign = assignAction(contact, at.projectId);
+  const card = { at, contactId, session, agents, sendRefusal, onMediaMenu: mediaMenu.open };
   return (
     <>
       <div className="editor-bar contact-bar" draggable>
@@ -132,8 +152,8 @@ export function ContactView({
           <IconButton title="Merge Into..." onClick={() => void askMergeContact(contact, currentContacts())}>
             <MergeIcon />
           </IconButton>
-          <IconButton title="Remove from Project" onClick={() => void assignContact(contact, at.projectId, false)}>
-            <UserMinusIcon />
+          <IconButton title={assign.label} onClick={assign.run}>
+            {assign.assigned ? <UserMinusIcon /> : <UserPlusIcon />}
           </IconButton>
           <IconButton title="Close" onClick={onClose}>
             <BarCloseIcon />

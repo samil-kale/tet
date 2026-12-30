@@ -259,11 +259,6 @@
   background: var(--tet-terminal-ansiYellow);
 }
 
-/* A contact's row in Other Contacts, which only assigns and merges: it opens nothing. */
-.contact-row.assigns {
-  cursor: default;
-}
-
 /* A contact's large picture, where the pointer rests on its avatar (`LargePicture`): its size
    fixed so the small picture standing in takes the place the large one fills. */
 .contact-picture-popup {

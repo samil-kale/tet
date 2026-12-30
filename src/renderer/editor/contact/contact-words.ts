@@ -24,6 +24,11 @@ export function withProject(contact: Contact, projectId: string, assigned: boole
   return assigned ? [...rest, projectId] : rest;
 }
 
+/** Why the contact cannot be sent to an agent in the project; undefined where it can. */
+export function agentRefusal(contact: Pick<Contact, "projects">, projectId: string): string | undefined {
+  return contact.projects.includes(projectId) ? undefined : "Add the contact to the project to send it to an agent.";
+}
+
 /** The name a contact is shown by: its company where `by` says so and it has one, else `contactName`. */
 export function shownName(contact: Pick<Contact, "name" | "company" | "addresses">, by: ContactShownBy): string {
   return by === "company" && contact.company ? contact.company : contactName(contact);

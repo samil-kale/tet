@@ -166,9 +166,9 @@ export function useEditorOpening(
 
   useEffect(
     () =>
-      setContactGoneHandler((contactId, projectId) => {
+      setContactGoneHandler((contactId) => {
         for (const [refKey, tabs] of Object.entries(editorTabsRef.current)) {
-          const gone = tabs.filter((tab) => tab.contact === contactId && (projectId === undefined || tab.ref.projectId === projectId));
+          const gone = tabs.filter((tab) => tab.contact === contactId);
           if (gone.length > 0) {
             closeEditors(
               refKey,

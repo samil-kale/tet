@@ -1,7 +1,7 @@
 import { memo, useMemo, useRef, useState } from "react";
 import type { Channel, Contact, NewContact, NewContactField } from "../../../shared/types/contacts";
 import type { Project, ProjectRef } from "../../../shared/types/project";
-import { askContactEdits, askMergeContact, assignContact } from "../../editor/contact/ContactSide";
+import { askMergeContact, assignContact } from "../../editor/contact/ContactSide";
 import { setShownBy, useContacts, useListedContacts, useShownBy } from "../../editor/contact/use-contacts";
 import { useTrackedRows } from "../../editor/tracked/use-tracked-rows";
 import { openContactTab, type OpenEditor } from "../../editor/editor-tab";
@@ -9,7 +9,7 @@ import { contactMenu } from "../../editor/contact/ContactView";
 import { useLinkedSessions } from "../../editor/tracked/use-linked-sessions";
 import type { ResolvedRef } from "../../resolved-ref";
 import { ActionLink } from "../../ui/ActionLink";
-import { SEPARATOR, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
+import { useContextMenu } from "../../ui/ContextMenu";
 import { filled, prompt, type PromptFields } from "../../ui/dialog/Dialog";
 import { TextField } from "../../ui/dialog/Field";
 import { StateFilter } from "../../ui/FilterControl";
@@ -47,14 +47,12 @@ function ContactRowView({
   onPictureHover: (hover: PictureHover | undefined) => void;
 }) {
   const { contact } = row;
-  // Other Contacts only assigns and merges: a contact opens from the project's own list.
-  const opens = view === "contacts";
   return (
     <div
-      className={`list-row tracked-row two-line contact-row${active ? " active" : ""}${opens ? "" : " assigns"}`}
+      className={`list-row tracked-row two-line contact-row${active ? " active" : ""}`}
       title={row.tooltip}
-      onClick={opens ? () => onOpen({}) : undefined}
-      onDoubleClick={opens ? () => onOpen({ keep: true }) : undefined}
+      onClick={() => onOpen({})}
+      onDoubleClick={() => onOpen({ keep: true })}
       onContextMenu={onMenu}
     >
       <span className="list-main">
@@ -87,9 +85,9 @@ function ContactRowView({
 }
 
 /**
- * The contacts, of every channel or the one picked: those assigned to the active project ("Contacts"),
- * which open here as a file does — a click in the preview tab, a double click kept — or those not in it
- * ("Other Contacts"), to assign them and merge one into another. A contact can be in several projects;
+ * The contacts, of every channel or the one picked: those assigned to the active project ("Contacts")
+ * or those not in it ("Other Contacts"), whose rows also assign them and merge one into another. Both
+ * open here as a file does: a click in the preview tab, a double click kept. A contact can be in several projects;
  * its session is the project's own. A row shows a dot of its own colour while a note of the contact is
  * not marked done, beside the unread one. While WhatsApp hands over the chats after linking, the bar
  * runs.
@@ -209,18 +207,6 @@ export const ContactList = memo(function ContactList({
     }
   };
 
-  const menuEntries = ({ contact }: ContactRow): ContextMenuEntry[] => {
-    if (view === "others") {
-      return [
-        { label: "Add to Project", run: () => void assignContact(contact, projectId, true) },
-        { label: "Merge Into...", run: () => void askMergeContact(contact, contacts) },
-        SEPARATOR,
-        { label: "Edit...", run: () => void askContactEdits(contact) },
-      ];
-    }
-    return contactMenu(resolved.ref, contact, agents);
-  };
-
   const other: ContactListView = view === "contacts" ? "others" : "contacts";
   return (
     <div className={`lane-content${shown ? "" : " hidden"}`}>
@@ -284,7 +270,7 @@ export const ContactList = memo(function ContactList({
             <RowSpacer height={windowing.after} />
           </div>
         </div>
-        {menu.render(menuEntries)}
+        {menu.render(({ contact }) => contactMenu(resolved.ref, contact, agents))}
         {shown && pictureHover && <LargePicture hover={pictureHover} />}
       </Section>
     </div>

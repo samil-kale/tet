@@ -119,6 +119,8 @@ export interface CardProps<Message extends ContactMessage> {
   /** The contact's session in the project. */
   session: LinkedSession | undefined;
   agents: readonly AgentInfo[];
+  /** Why no message can be sent to an agent (`agentRefusal`). */
+  sendRefusal: string | undefined;
   onMediaMenu: (event: React.MouseEvent, media: MediaRef) => void;
 }
 
@@ -135,6 +137,7 @@ export function MessageCard({
   message,
   session,
   agents,
+  sendRefusal,
   actions,
   children,
 }: Omit<CardProps<ContactMessage>, "onMediaMenu"> & {
@@ -173,7 +176,8 @@ export function MessageCard({
             ) : (
               <MenuButton
                 className="icon-button"
-                title="Send to Agent"
+                title={sendRefusal ?? "Send to Agent"}
+                disabled={sendRefusal !== undefined}
                 entries={agentMenuEntries(agents, (agentId) => void sendContactToAgent(at, contactId, message.id, agentId))}
                 menuClassName="new-tab-menu"
               >

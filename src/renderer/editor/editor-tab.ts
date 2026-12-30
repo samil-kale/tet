@@ -140,12 +140,11 @@ export function trackedGone(projectId: string, tracked: TrackedRef): void {
   trackedGoneHandler?.(projectId, tracked);
 }
 
-/** Closes every tab of a contact in the project's repository and worktrees, as it is taken off the
- *  project, or in every project (no `projectId`), as it is merged into another. Set by
+/** Closes every tab of a contact, in every project, as it is merged into another. Set by
  *  `useEditorOpening`. */
-let contactGoneHandler: ((contactId: number, projectId?: string) => void) | undefined;
+let contactGoneHandler: ((contactId: number) => void) | undefined;
 
-export function setContactGoneHandler(handler: (contactId: number, projectId?: string) => void): () => void {
+export function setContactGoneHandler(handler: (contactId: number) => void): () => void {
   contactGoneHandler = handler;
   return () => {
     if (contactGoneHandler === handler) {
@@ -154,8 +153,8 @@ export function setContactGoneHandler(handler: (contactId: number, projectId?: s
   };
 }
 
-export function contactGone(contactId: number, projectId?: string): void {
-  contactGoneHandler?.(contactId, projectId);
+export function contactGone(contactId: number): void {
+  contactGoneHandler?.(contactId);
 }
 
 /** Shows a tab opened on an issue or change request or linked to one, making its repository or

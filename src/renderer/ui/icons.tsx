@@ -381,7 +381,7 @@ export function UserIcon(props: IconProps) {
   return <Lucide {...props} icon={User} />;
 }
 
-/** The Issues and change requests sections' account to add. */
+/** The Issues and change requests sections' account to add, and a contact's bar's "Add to Project". */
 export function UserPlusIcon(props: IconProps) {
   return <Lucide {...props} icon={UserPlus} />;
 }
