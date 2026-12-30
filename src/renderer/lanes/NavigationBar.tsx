@@ -11,9 +11,12 @@ import {
   GearIcon,
   GitIcon,
   IssuesIcon,
+  KeepAwakeIcon,
+  KeepAwakeOffIcon,
   SquareTerminalIcon,
   type IconProps,
 } from "../ui/icons";
+import { toggleKeepAwake, useKeepAwake } from "./use-keep-awake";
 
 /** In `LANES`' fixed order; Notifications has the bell. */
 const TOGGLED_LANES = LANES.right.filter((lane) => lane !== "notifications");
@@ -32,7 +35,7 @@ const LANE_TOGGLES: Record<
 };
 
 /** The right lanes' toggles, full height at the window's right edge (VS Code's Activity Bar), at its
- *  foot settings and below it the bell. */
+ *  foot keep awake, settings and below them the bell. */
 export const NavigationBar = memo(function NavigationBar({
   shownLane,
   hiddenLanes,
@@ -45,6 +48,7 @@ export const NavigationBar = memo(function NavigationBar({
   onToggleLane: (lane: Lane) => void;
   onOpenSettings: () => void;
 }) {
+  const keepAwake = useKeepAwake();
   const toggleNotifications = useCallback(() => onToggleLane("notifications"), [onToggleLane]);
   return (
     <div className="navigation-bar">
@@ -61,7 +65,11 @@ export const NavigationBar = memo(function NavigationBar({
           </IconButton>
         );
       })}
-      <IconButton className="navigation-bar-settings" title={`Settings (${shortcutLabel("settings")})`} onClick={onOpenSettings}>
+      {/* Its state is the icon's, not `active`: the filled box is the shown lane's. */}
+      <IconButton className="navigation-bar-keep-awake" title={`Keep awake: ${keepAwake ? "on" : "off"}`} onClick={toggleKeepAwake}>
+        {keepAwake ? <KeepAwakeIcon /> : <KeepAwakeOffIcon />}
+      </IconButton>
+      <IconButton title={`Settings (${shortcutLabel("settings")})`} onClick={onOpenSettings}>
         <GearIcon />
       </IconButton>
       <NoticesButton active={shownLane === "notifications"} onToggle={toggleNotifications} />

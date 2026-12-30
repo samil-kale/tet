@@ -1,4 +1,4 @@
-/* The right lanes' toggles, at its foot settings and the notification center's button, on the ground at
+/* The right lanes' toggles, at its foot keep awake, settings and the notification center's button, on the ground at
    the window's right edge. Its icons 1.2x the rest of the app's (`--icon-size`) in IntelliJ's tool
    window stripe's boxes (`--action-size`). */
 .navigation-bar {
@@ -13,7 +13,7 @@
   --action-size: 32px;
 }
 
-.navigation-bar-settings {
+.navigation-bar-keep-awake {
   margin-top: auto;
 }
 

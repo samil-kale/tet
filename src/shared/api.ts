@@ -169,6 +169,8 @@ export interface TETApi {
     /** Leaves the keys not named as stored (settings.ts's patch). A switch applies to agents set up
      *  after it. */
     patch: (edits: SettingsEdits) => Promise<void>;
+    /** `GeneralSettings.keepAwake`, from settings-access.ts's patch. */
+    onKeepAwake: (listener: (on: boolean) => void) => Unsubscribe;
   };
   projects: {
     list: () => Promise<Project[]>;

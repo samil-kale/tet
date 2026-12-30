@@ -16,6 +16,7 @@ import {
   CircleDot,
   CircleX,
   Code,
+  Coffee,
   Columns2,
   Copy,
   Download,
@@ -476,9 +477,23 @@ export function RemoteIcon(props: IconProps) {
   return <Lucide {...props} icon={Globe} />;
 }
 
-/** Drawn a little larger: its teeth read thin beside the other lanes. */
 export function GearIcon(props: IconProps) {
-  return <Lucide {...props} icon={Settings} extent={17.5} />;
+  return <Lucide {...props} icon={Settings} />;
+}
+
+/** The computer is kept awake while an agent works. */
+export function KeepAwakeIcon(props: IconProps) {
+  return <Lucide {...props} icon={Coffee} />;
+}
+
+/** It may sleep: Lucide's cup without its steam, which Lucide has none of, on the same grid so that
+ *  the cup stays in place as it is switched. */
+export function KeepAwakeOffIcon(props: IconProps) {
+  return (
+    <Svg {...props} extent={19.2} cx={12} cy={12} grid={24} stroke={2}>
+      <path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1" />
+    </Svg>
+  );
 }
 
 /** The files lane. */

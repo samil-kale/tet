@@ -40,7 +40,7 @@ export function holdSleep(): SleepHold {
 }
 
 /**
- * Keeps the computer awake while a tab works a turn and the System tab wants it
+ * Keeps the computer awake while a tab works a turn and the Navigation Bar's toggle wants it
  * (`GeneralSettings.keepAwake`), and for `RELEASE_GRACE_MS` after; switched off, it lets go at
  * once.
  */

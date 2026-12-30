@@ -21,6 +21,7 @@ function access(shown: (settings: SettingsStore) => ThemeDefinition | undefined 
         calls.push(`shown ${theme.id}`);
       },
       showBackgroundGradient: (on) => calls.push(`gradient ${on}`),
+      send: (channel, payload) => calls.push(`${channel} ${JSON.stringify(payload)}`),
     },
     tabManagers: { themeChanged: () => calls.push("theme") },
     repositories: { announceFilesChanged: () => calls.push("files") },
@@ -41,6 +42,7 @@ describe("a settings change", () => {
   for (const [reached, call, unrelated, own] of [
     ["the Explorer", "files", { general: { keepAwake: false } }, { files: { compactFolders: true } }],
     ["the computer's sleep", "keep awake", { files: { compactFolders: true } }, { general: { keepAwake: false } }],
+    ["the Navigation Bar", "settings:keep-awake-changed false", { files: { compactFolders: true } }, { general: { keepAwake: false } }],
     ["the mail account", "new sender days", { files: { compactFolders: true } }, { contacts: { newSenderDays: 7 } }],
   ] as const) {
     it(`reaches ${reached} only where it changes what they read, without a restart`, () => {

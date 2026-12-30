@@ -321,14 +321,6 @@ export function SettingsDialog({ tab: openedOn, onHomesSaved, onClose }: Setting
               onChange={(backgroundGradient) => edit({ general: { backgroundGradient } })}
             />
           </FieldGroup>
-          {/* No restart caveat: Save holds or lets go of the computer's sleep at once (settings-access.ts). */}
-          <FieldGroup label="Power">
-            <Checkbox
-              label="Keep the computer awake while an agent works"
-              checked={settings.general.keepAwake}
-              onChange={(keepAwake) => edit({ general: { keepAwake } })}
-            />
-          </FieldGroup>
         </>
       )}
       {shown === "notifications" && settings && (
