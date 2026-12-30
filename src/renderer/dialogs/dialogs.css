@@ -256,7 +256,7 @@
 .master-list {
   display: flex;
   flex-direction: column;
-  width: 200px;
+  width: 240px;
   flex: none;
   overflow-y: auto;
   scrollbar-gutter: stable;
