@@ -3,9 +3,12 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
-## 0.35.1 (2026-12-30)
+## 0.35.2 (2026-12-30)
 
-- **One Dark removed.** The theme added in 0.35.0 is gone again. Where it was picked, TET uses Dark Modern instead.
+- **Monokai.** A new dark theme, for the window, the terminal and the editor. One Dark's window background is now lighter than its editor, as in the other dark themes.
+- **Keep awake in the Navigation Bar.** Whether the computer stays awake while an agent works is now switched by a button above the settings gear, no longer in Settings.
+- **Tabs named by their title.** The tab of an issue, pull or merge request shows its number and title, such as "#123 Login fails", and a tab opened by Send to Agent is named the same way. After a restart these tabs and those of contacts have their names at once.
+- **Fixes.** A session's name can be longer than 50 characters, and reactions to WhatsApp messages are drawn in grey like the icons.
 
 ## 0.35.0 (2026-12-29)
 
