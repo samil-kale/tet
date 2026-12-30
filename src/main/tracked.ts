@@ -2,7 +2,7 @@ import { failure } from "../shared/errors";
 import { effectivePrompt } from "../shared/prompts";
 import type { AgentId } from "../shared/types/agents";
 import { worktreeName, worktreeOf, type ProjectRef } from "../shared/types/project";
-import { capitalized, changeRequestName, titleCased, trackedFileName, type TrackedKind, type TrackedRef } from "../shared/types/providers";
+import { capitalized, oneLine, trackedFileName, trackedTitle, type TrackedKind, type TrackedRef } from "../shared/types/providers";
 import type { HandoverResult, LinkKind, LinkRef, TabDescriptor, LinkedSession } from "../shared/types/terminals";
 import {
   changeRequestsEnabled,
@@ -57,10 +57,9 @@ export async function offeredKinds(
   return { issue, "change-request": changeRequest };
 }
 
-/** The name of a session opened on something, one line: what it is, which one, and its topic, "" for
- *  none known. */
-export function sessionTitle(kind: string, name: string, topic: string): string {
-  return `${kind}: ${name}${topic.trim() && ` | ${topic}`}`.replace(/\s+/g, " ").trim();
+/** The name of a session opened on something, one line: which one, and its topic, "" for none known. */
+export function sessionTitle(name: string, topic: string): string {
+  return oneLine(`${name}${topic.trim() && `: ${topic}`}`);
 }
 
 /**
@@ -81,7 +80,7 @@ export function trackedOps(deps: TrackedDeps): Record<TrackedKind, TrackedOps> {
         return {
           content: issueMarkdown(issue),
           prompt: issuePrompt(effectivePrompt(deps.settings.get().prompts.texts, "issue"), number),
-          title: sessionTitle("Issue", `#${number}`, issue.title),
+          title: trackedTitle({ kind: "issue", number }, issue.title),
         };
       },
       image: (projectId, source) => issueImage(deps, projectId, source),
@@ -104,7 +103,7 @@ export function trackedOps(deps: TrackedDeps): Record<TrackedKind, TrackedOps> {
         return {
           content: changeRequestMarkdown(request),
           prompt: changeRequestPrompt(deps, ref, request),
-          title: sessionTitle(titleCased(request.kind.noun), changeRequestName(request.kind, number), request.title),
+          title: trackedTitle({ kind: "change-request", number }, request.title),
         };
       },
       image: (projectId, source) => changeRequestImage(deps, projectId, source),

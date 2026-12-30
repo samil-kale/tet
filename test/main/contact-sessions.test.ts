@@ -245,7 +245,7 @@ describe("sendContactToAgent", () => {
     assert.equal(made[0].file.name, "contact-7.md");
     assert.deepEqual(fetches, [], "the tab is there before its files are fetched");
     assert.deepEqual(await made[0].file.content(), {
-      text: `Tab title: Contact: Mira | <topic>\n\n${contactMessageMarkdown(CHAT, true)}`,
+      text: `Tab title: Mira: <topic>\n\n${contactMessageMarkdown(CHAT, true)}`,
       attachments: CHAT_FILES,
     });
     assert.match(made[0].file.prompt, /ask the user whether to mark the message done/);
@@ -277,22 +277,22 @@ describe("the title of a contact's tab", () => {
   };
 
   it("names the contact as it is shown, and a mail's subject", async () => {
-    assert.equal(await titleOf(THREAD), "Contact: Mira | Re: Login fails");
-    assert.equal(await titleOf(THREAD, "company"), "Contact: Acme | Re: Login fails");
-    assert.equal(await titleOf({ ...THREAD, contact: { ...CONTACT, company: "" } }, "company"), "Contact: Mira | Re: Login fails");
+    assert.equal(await titleOf(THREAD), "Mira: Re: Login fails");
+    assert.equal(await titleOf(THREAD, "company"), "Acme: Re: Login fails");
+    assert.equal(await titleOf({ ...THREAD, contact: { ...CONTACT, company: "" } }, "company"), "Mira: Re: Login fails");
   });
 
   it("names a contact without a name by its id, never by an address", async () => {
     const addresses = CONTACT.addresses.map((address) => ({ ...address, label: "" }));
-    assert.equal(await titleOf({ ...THREAD, contact: { ...CONTACT, name: "", addresses } }), "Contact: #7 | Re: Login fails");
+    assert.equal(await titleOf({ ...THREAD, contact: { ...CONTACT, name: "", addresses } }), "#7: Re: Login fails");
   });
 
   it("leaves the topic to the agent where the message has no subject, and only there", async () => {
     const chat = depsWith(CHAT);
     await sendContactToAgent(chat.deps, REF, 7, "1:c", "claude");
-    assert.equal(chat.made[0].file.title, "Contact: Mira");
+    assert.equal(chat.made[0].file.title, "Mira");
     assert.match(chat.made[0].file.prompt, /`tet-ctl tabs-rename <tab-id> <title>`/);
-    assert.match((await chat.made[0].file.content()).text, /^Tab title: Contact: Mira \| <topic>\n\n# Contact: Mira/);
+    assert.match((await chat.made[0].file.content()).text, /^Tab title: Mira: <topic>\n\n# Contact: Mira/);
     const thread = depsWith(THREAD);
     await sendContactToAgent(thread.deps, REF, 7, "2:m3", "claude");
     assert.doesNotMatch(thread.made[0].file.prompt, /tabs-rename/);

@@ -143,7 +143,7 @@ export async function askFieldValue(field: TypedField, edit: (value: TrackedFiel
     confirmLabel: "Save",
     value: field.value === undefined ? "" : String(field.value),
     ready: () => true,
-    render: singleField(field.name, undefined, field.kind === "date" ? "date" : undefined),
+    render: singleField(field.name, field.kind === "date" ? "date" : undefined),
     submit: (typed) => {
       const text = typed.trim();
       return edit(text === "" ? null : field.kind === "number" ? Number(text) : text);

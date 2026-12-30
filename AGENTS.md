@@ -134,7 +134,8 @@ change, and every agent added, fits it. The one file TET writes elsewhere is sbx
 - **Machine-wide or per project, nothing between.** The top level holds what is global or secret;
   `projects/<id>/` only what a sandbox may see — never a setting, a token or an sbx value; its JSON
   files hold session ids and issue, change request or contact ids with timestamps alone
-  (a contact's addresses, name and messages stay in `contacts/`). Removing a project deletes its folder.
+  (a contact's addresses, name and messages stay in `contacts/`, but the name an open tab is
+  restored with, in the window's layout: never an address). Removing a project deletes its folder.
 - **A sandbox sees its agent folder, and nothing else of `~/.tet`** — but the worktree it runs in,
   and a worktree or path handed to it (dropped, or by `worktrees-agent-merge`), mounted as a drop.
   What a sandboxed tab needs from TET lies in its agent folder; nothing of TET's gets a mount of its
@@ -272,10 +273,12 @@ per-line decision is for an agent.
   new tab, with it as the first prompt. Each has one session per project, and a session one of each
   kind (`tracked-links.ts`, `contact-sessions.ts`).
 - **A tab TET opens on a first prompt of its own gets its name from TET**, never left to the agent, which
-  would name it after the prompt's stock text: `Kind: which one | topic` (`sessionTitle`, "Issue: #123 |
-  Login fails"), handed over as `InitialFile.title` or `createTab`'s `title`. Where TET knows no topic, the
-  prompt has the agent add it by `tet-ctl tabs-rename` (`TOPIC_PROMPT`). A contact is named as the views
-  show it, else by its id, never by an address. A new place that opens such a tab comes with its title.
+  would name it after the prompt's stock text: `which one: topic` (`sessionTitle`, "Mira: Login
+  fails"), an issue's "#123 Login fails" and a change request's "!45 Fix login" as their own tabs
+  (`trackedTitle`), handed over as `InitialFile.title` or `createTab`'s `title`. Where TET knows no
+  topic, the prompt has the agent add it by `tet-ctl tabs-rename` (`TOPIC_PROMPT`). A contact is named
+  as the views show it, else by its id, never by an address. A new place that opens such a tab comes
+  with its title.
 - **TET sends on WhatsApp and by mail only what the user writes** in the contact's tab, and the
   reaction they pick: never a read receipt, and no mail turns seen (`contacts-module.ts`). A note is
   never sent.

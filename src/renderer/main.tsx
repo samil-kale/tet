@@ -4,6 +4,7 @@ import "./themes/dark-dracula.css";
 import "./themes/dark-github.css";
 import "./themes/dark-intellij.css";
 import "./themes/dark-modern.css";
+import "./themes/dark-one.css";
 import "./themes/dark-slate.css";
 import "./themes/light-claude.css";
 import "./themes/light-github.css";

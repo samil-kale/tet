@@ -320,7 +320,7 @@ describe("a tab opened on a file", () => {
         name: "issue-7.md",
         content: "The text",
         prompt: "Read it:",
-        title: "Issue: #7",
+        title: "#7",
       });
       assert.equal(starts.length, 0, "nothing runs before its first fit");
       manager.handleResize(tabId, 80, 24);
@@ -339,7 +339,7 @@ describe("a tab opened on a file", () => {
 });
 
 describe("a tab given a title", () => {
-  const FILE = { name: "issue-7.md", content: "The text", prompt: "Read it:", title: "Issue: #7 | Login" };
+  const FILE = { name: "issue-7.md", content: "The text", prompt: "Read it:", title: "#7 Login" };
   /** A tab on `FILE`, `TAB`'s session free for it to claim. */
   const opened = async ({ manager, spawned, tab }: Lifecycle): Promise<string> => {
     await manager.closeTabs([TAB]);

@@ -216,6 +216,16 @@ export function titleCased(text: string): string {
   return text.replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+export function oneLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+/** The name of an issue's or change request's own tab and of a session opened on it: `#123 Login fails`,
+ *  a change request's with `!` on every host, which tells it from an issue. */
+export function trackedTitle({ kind, number }: TrackedRef, topic: string): string {
+  return oneLine(`${kind === "issue" ? "#" : "!"}${number} ${topic}`);
+}
+
 /** A linked issue as its field names it: its number, then its title. */
 export function linkedIssueName(number: number, title: string): string {
   return `#${number} ${title}`;

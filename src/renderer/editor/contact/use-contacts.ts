@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { errorMessage } from "../../../shared/errors";
-import type { Contact, ContactShownBy } from "../../../shared/types/contacts";
+import { givenName, type Contact, type ContactShownBy } from "../../../shared/types/contacts";
 import { notify } from "../../ui/Notices";
 import { createStore, useStore } from "../../ui/store";
 import { keepOrder } from "./contact-order";
@@ -76,11 +76,30 @@ export function setShownBy(next: ContactShownBy): void {
     .catch((error: unknown) => notify("error", `Could not save what contacts are shown by: ${errorMessage(error)}`));
 }
 
-/** A contact's tab's name: the one it is shown by as last read, "Contact" until the contacts are read.
+/** The names restored tabs had their contacts by, until the contacts are read. */
+const restoredTitles = new Map<number, string>();
+
+export function keepContactTitle(contactId: number, title: string): void {
+  restoredTitles.set(contactId, title);
+}
+
+/** The name a contact's tab is brought back with; undefined for one shown by an address, which stays
+ *  with the contacts. */
+export function contactTitle(contactId: number): string | undefined {
+  const list = contacts.get();
+  if (list === undefined) {
+    return restoredTitles.get(contactId);
+  }
+  const contact = contactOf(list, contactId);
+  return contact && givenName(contact) !== undefined ? shownName(contact, shownBy.get()) : undefined;
+}
+
+/** A contact's tab's name: the one it is shown by as last read, until the contacts are read the one it
+ *  was restored with, else "Contact".
  *  Read once, not followed: a view that shows it calls `useContacts` and `useShownBy` to draw it again. */
 export function contactLabel(contactId: number): string {
   const contact = contactOf(contacts.get() ?? NO_CONTACTS, contactId);
-  return contact ? shownName(contact, shownBy.get()) : "Contact";
+  return contact ? shownName(contact, shownBy.get()) : (contactTitle(contactId) ?? "Contact");
 }
 
 /** Calls `listener` with the contacts whose messages changed; returns the stop. */

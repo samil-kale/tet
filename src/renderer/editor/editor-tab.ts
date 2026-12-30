@@ -102,6 +102,8 @@ export interface EditorEntry {
   commit?: CommitSide;
   tracked?: TrackedRef;
   contact?: number;
+  /** Its issue's or change request's title or its contact's name, for the tab's name until read again. */
+  title?: string;
   preview: boolean;
   diff: boolean;
   markdownPreview: MarkdownPreviewMode;

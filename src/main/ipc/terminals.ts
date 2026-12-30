@@ -6,6 +6,7 @@ import type { ProjectRef } from "../../shared/types/project";
 import type { HandoverResult, LinkRef, LinkResult, TabDescriptor } from "../../shared/types/terminals";
 import { effectivePrompt } from "../../shared/prompts";
 import { notOpenMessage } from "../store/runtime-ref";
+import { sessionTitle } from "../tracked";
 import type { IpcDeps } from "./deps";
 
 /** The terminals, plus what only the renderer knows about its editor tabs and shown notices. */
@@ -81,7 +82,10 @@ export function registerTerminalsIpc({
       return { ok: false, error: "No conflicts are left to resolve" };
     }
     const prompt = effectivePrompt(settings.get().prompts.texts, "conflicts");
-    return { ok: true, tab: manager.createTab(agentId, false, prompt, "Resolve conflicts") };
+    // Detached, as a rebase leaves it, HEAD names no branch.
+    const { head, detached } = repository.getState();
+    const branch = detached ? "" : head;
+    return { ok: true, tab: manager.createTab(agentId, false, prompt, sessionTitle("Resolve conflicts", branch)) };
   });
 
   handle("archive:list", (_event, ref: ProjectRef): TabDescriptor[] => {

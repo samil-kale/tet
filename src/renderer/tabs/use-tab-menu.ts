@@ -19,9 +19,6 @@ import { keepMoved, kindOf, paneTabKind, type PaneTab, type PaneTabKind } from "
 import { LINK_FACES } from "./tab-face";
 import { clearTerminalOutput, hasTerminal, isTabAnnotating, resetMouseModes, setAnnotating } from "./terminal-views";
 
-/** As VS Code's own tab rename. */
-export const MAX_TITLE_LENGTH = 50;
-
 /** An entry of a terminal's tab menu, or a button of its bar titled by the label. */
 type TerminalAction = ContextMenuAction & { label: string };
 
@@ -191,7 +188,6 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
         title: "Rename Session",
         current: tab.title,
         confirmLabel: "Rename",
-        maxLength: MAX_TITLE_LENGTH,
         submit: async (name) => refusal(await window.tet.tabs.rename(at, tab.tabId, name)),
       });
     },

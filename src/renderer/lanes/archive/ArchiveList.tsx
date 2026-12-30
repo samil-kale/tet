@@ -12,7 +12,6 @@ import { agentName, useAgents } from "../../ui/use-agents";
 import { reorder, useDragReorder } from "../../ui/drag-reorder";
 import { useDropTarget } from "../../ui/use-drop-target";
 import type { ResolvedRef } from "../../resolved-ref";
-import { MAX_TITLE_LENGTH } from "../../tabs/use-tab-menu";
 import { ARCHIVED_TAB_DRAG_TYPE, SESSION_TAB_DRAG_TYPE } from "../../tabs/pane-layout";
 import { useArchive } from "./use-archive";
 
@@ -87,7 +86,6 @@ export const ArchiveList = memo(function ArchiveList({ resolved, shown, onOpenTa
       title: "Rename Session",
       current: tab.title,
       confirmLabel: "Rename",
-      maxLength: MAX_TITLE_LENGTH,
       submit: async (name) => refusal(await window.tet.archive.rename(resolved.ref, tab.tabId, name)),
     });
   };

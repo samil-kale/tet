@@ -6,7 +6,7 @@ import { PROJECT_NOT_FOUND } from "../../src/main/store/runtime-ref";
 import { sendTrackedToAgent, trackedOps, linkedSessions, sessionTitle } from "../../src/main/tracked";
 import type { AgentId } from "../../src/shared/types/agents";
 import { projectRef, type Project, type ProjectRef } from "../../src/shared/types/project";
-import type { TrackedKind, TrackedRef } from "../../src/shared/types/providers";
+import { trackedTitle, type TrackedKind, type TrackedRef } from "../../src/shared/types/providers";
 import type { TabDescriptor } from "../../src/shared/types/terminals";
 
 /** tracked.ts with the store and the tab managers faked: which session each issue or change request
@@ -104,8 +104,14 @@ describe("the sessions of a project's issues and change requests", () => {
 
 describe("the title of a session", () => {
   it("is one line of what it is on and its topic, where there is one", () => {
-    assert.equal(sessionTitle("Issue", "#7", " Login\n fails "), "Issue: #7 | Login fails");
-    assert.equal(sessionTitle("Contact", "Mira", ""), "Contact: Mira");
+    assert.equal(sessionTitle("Mira", " Login\n fails "), "Mira: Login fails");
+    assert.equal(sessionTitle("Mira", ""), "Mira");
+  });
+
+  it("tells an issue from a change request by its sign", () => {
+    assert.equal(trackedTitle({ kind: "issue", number: 7 }, " Login\n fails "), "#7 Login fails");
+    assert.equal(trackedTitle({ kind: "change-request", number: 7 }, "Fix login"), "!7 Fix login");
+    assert.equal(trackedTitle({ kind: "issue", number: 7 }, ""), "#7");
   });
 });
 

@@ -162,7 +162,6 @@ interface TextFieldProps {
    *  none. */
   type?: "text" | "password" | "date";
   placeholder?: string;
-  maxLength?: number;
   disabled?: boolean;
   /** The field a refusal returns the focus to. */
   ref?: Ref<HTMLInputElement>;
@@ -174,19 +173,7 @@ interface TextFieldProps {
   onEnter?: () => void;
 }
 
-export function TextField({
-  label,
-  action,
-  value,
-  onChange,
-  type = "text",
-  placeholder,
-  maxLength,
-  disabled,
-  ref,
-  error,
-  onEnter,
-}: TextFieldProps) {
+export function TextField({ label, action, value, onChange, type = "text", placeholder, disabled, ref, error, onEnter }: TextFieldProps) {
   const textMenu = useTextContextMenu(onChange);
   return (
     <Field label={label} action={action} error={error}>
@@ -194,7 +181,6 @@ export function TextField({
         type={type}
         value={value}
         placeholder={placeholder}
-        maxLength={maxLength}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={

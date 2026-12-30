@@ -1,9 +1,9 @@
 import type { AgentInfo } from "../../shared/types/agents";
-import type { TrackedKind } from "../../shared/types/providers";
+import { trackedTitle } from "../../shared/types/providers";
 import type { TabDescriptor } from "../../shared/types/terminals";
 import { contactLabel } from "../editor/contact/use-contacts";
 import { isEditorTabId, type EditorTab } from "../editor/editor-tab";
-import { keepEditor } from "../editor/editor-views";
+import { keepEditor, trackedTopic } from "../editor/editor-views";
 import { baseName } from "../paths";
 import { agentInfo, agentName } from "../ui/use-agents";
 
@@ -27,20 +27,13 @@ export function kindOf(tab: PaneTab): KindedTab {
   return { kind: paneTabKind(tab.tabId), tab } as KindedTab;
 }
 
-/** What an editor tab is named on an issue or change request, until its tab has read what its host
- *  calls a change request (`useTrackedLabel`). */
-const TRACKED_LABELS: Record<TrackedKind, (number: number) => string> = {
-  issue: (number) => `Issue #${number}`,
-  "change-request": (number) => `Request ${number}`,
-};
-
 /** An editor tab's name: its file, with the short commit id for a commit's file; an issue's or change
- *  request's number; a contact's name. */
-export function editorLabel({ path, commit, tracked, contact }: EditorTab): string {
+ *  request's number and title; a contact's name. Read once: `useTrackedLabel` follows a title read since. */
+export function editorLabel({ tabId, path, commit, tracked, contact }: EditorTab): string {
   if (contact !== undefined) {
     return contactLabel(contact);
   }
-  return tracked ? TRACKED_LABELS[tracked.kind](tracked.number) : baseName(path) + (commit ? ` (${commit.sha.slice(0, 7)})` : "");
+  return tracked ? trackedTitle(tracked, trackedTopic(tabId) ?? "") : baseName(path) + (commit ? ` (${commit.sha.slice(0, 7)})` : "");
 }
 
 /** A terminal's name: the session title; a session-less agent's name, else a placeholder. */

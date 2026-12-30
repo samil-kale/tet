@@ -24,6 +24,8 @@ import {
 } from "./markdown";
 import type { CommitSide, EditorEntry, EditorReveal, MarkdownPreviewMode, OpenEditor } from "./editor-tab";
 import { inWorkingTree, MARKDOWN_PREVIEW_MODES, openFile } from "./editor-tab";
+import { contactTitle, keepContactTitle } from "./contact/use-contacts";
+import { keepTitle, knownTitle } from "./tracked/tracked-titles";
 import { editorFontFamily } from "../themes/theme-colors";
 
 /**
@@ -322,6 +324,13 @@ function applyViewState(view: EditorView): void {
   editor.restoreViewState(state);
 }
 
+/** The title of the tab's issue or change request: as the tab read it, until then as last known. */
+export function trackedTopic(tabId: string): string | undefined {
+  const view = views.get(tabId);
+  const { tracked, trackedDetail } = view?.snapshot ?? CLOSED;
+  return trackedDetail?.title ?? (view && tracked && knownTitle(view.ref.projectId, tracked));
+}
+
 /** What a restart brings back of the tab; its view state is the editor's own, or the one it was
  *  restored with and has yet to show. */
 export function editorEntry(tabId: string): EditorEntry | undefined {
@@ -331,7 +340,8 @@ export function editorEntry(tabId: string): EditorEntry | undefined {
   }
   const { path, commit, tracked, contact, preview, diff, markdownPreview } = view.snapshot;
   const viewState = view.pendingViewState ?? (view.models && activeEditor(view)?.saveViewState()) ?? undefined;
-  return { path, commit, tracked, contact, preview, diff, markdownPreview, viewState };
+  const title = contact !== undefined ? contactTitle(contact) : trackedTopic(tabId);
+  return { path, commit, tracked, contact, title, preview, diff, markdownPreview, viewState };
 }
 
 /** A match in a tab already open (`App.openEditor`), which needs no new read. */
@@ -543,6 +553,12 @@ export function editorContent(tabId: string): string | undefined {
  */
 export function openEditorFile(ref: ProjectRef, tabId: string, path: string, preview: boolean, how: OpenEditor): void {
   const { commit, tracked, contact, diff } = how.restored ?? how;
+  const title = how.restored?.title;
+  if (title !== undefined && contact !== undefined) {
+    keepContactTitle(contact, title);
+  } else if (title !== undefined && tracked && knownTitle(ref.projectId, tracked) === undefined) {
+    keepTitle(ref.projectId, tracked, title);
+  }
   let view = views.get(tabId);
   if (!view) {
     const host = document.createElement("div");

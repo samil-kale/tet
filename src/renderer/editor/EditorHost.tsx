@@ -1,11 +1,10 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { ProjectRef } from "../../shared/types/project";
 import { ImageView } from "./ImageView";
-import { isChangeRequest } from "../../shared/types/providers";
+import { isChangeRequest, trackedTitle } from "../../shared/types/providers";
 import { TrackedView } from "./tracked/TrackedView";
 import { ContactView } from "./contact/ContactView";
-import { numberOf } from "./tracked/tracked-words";
-import { trackedNoun } from "./tracked/tracked-words";
+import { trackedRefOf } from "./tracked/tracked-words";
 import type { TrackedActions } from "./tracked/tracked-actions";
 import { AnnotateMarks, annotationEntries, SendAnnotationsButton } from "./AnnotateEditor";
 import { isMarkdown } from "./diff-highlight";
@@ -82,11 +81,11 @@ export function useEditorPreview(tabId: string): boolean {
   return useEditorStore(tabId, preview);
 }
 
-/** A change request's tab's name once it read what its host calls one, "Pull Request #142"; undefined
- *  for any other tab, and before. */
+/** An issue's or change request's tab's name once it is read, as a session opened on it is named:
+ *  "#142 Login fails"; undefined for any other tab, and before. */
 function trackedLabel(snapshot: EditorSnapshot): string | undefined {
   const detail = snapshot.trackedDetail;
-  return detail && isChangeRequest(detail) ? `${trackedNoun(detail)} ${numberOf(detail)}` : undefined;
+  return detail && trackedTitle(trackedRefOf(detail), detail.title);
 }
 
 export function useTrackedLabel(tabId: string): string | undefined {

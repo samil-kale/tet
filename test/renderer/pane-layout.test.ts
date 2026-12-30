@@ -685,7 +685,7 @@ describe("what is persisted", () => {
         id: editorTab.tabId,
         pane: "b",
         kind: "editor",
-        editor: { ...entry, commit: undefined, tracked: undefined, contact: undefined },
+        editor: { ...entry, commit: undefined, tracked: undefined, contact: undefined, title: undefined },
       },
       { id: "s1", pane: "a", kind: "session" },
     ]);
@@ -699,6 +699,7 @@ describe("what is persisted", () => {
       const entry: EditorEntry = {
         path: `${tracked.kind}-${tracked.number}.md`,
         tracked,
+        title: "Login fails",
         preview: false,
         diff: false,
         markdownPreview: "only",
@@ -710,6 +711,7 @@ describe("what is persisted", () => {
         serializeLayout(layout, [editorTab], () => entry),
       );
       assert.deepEqual(loadPersisted("i").tabs[0].editor?.tracked, tracked);
+      assert.equal(loadPersisted("i").tabs[0].editor?.title, "Login fails");
       assert.equal(workingTreePathOf([editorTab], editorTab.tabId), null);
     }
   });

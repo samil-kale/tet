@@ -191,7 +191,7 @@ const TOPIC_PROMPT =
   "Once you have read the message, name your tab with `tet-ctl tabs-rename <tab-id> <title>`, your tab's id in the environment variable TET_TAB_ID: the title is the file's tab title, <topic> replaced by what the message is about in a few words, quoted for your shell.";
 
 function titleLine(title: string): string {
-  return `Tab title: ${title} | <topic>`;
+  return `Tab title: ${sessionTitle(title, "<topic>")}`;
 }
 
 function assertInProject(contact: Contact | undefined, projectId: string): asserts contact is Contact {
@@ -210,7 +210,7 @@ async function contactFile(deps: ContactDeps, ref: ProjectRef, contactId: number
     name: contactFileName(contactId),
     content: contactMarkdown(contact),
     prompt: `${text}\n\nTheir messages are read with \`tet-ctl contacts-read ${contactId}\`.\n\nThe file:`,
-    title: sessionTitle("Contact", titleName(contact, deps.settings.get().contacts.shownBy), ""),
+    title: sessionTitle(titleName(contact, deps.settings.get().contacts.shownBy), ""),
   };
 }
 
@@ -231,7 +231,7 @@ async function contactMessageFile(
   const text = effectivePrompt(prompts.texts, "contactMessage");
   const selected = agent.messages[agent.messages.length - 1];
   const subject = selected.channel === "mail" ? selected.subject.trim() : "";
-  const title = sessionTitle("Contact", titleName(agent.contact, contacts.shownBy), subject);
+  const title = sessionTitle(titleName(agent.contact, contacts.shownBy), subject);
   const agentNames = opensTab && subject === "";
   return {
     name: contactFileName(contactId),

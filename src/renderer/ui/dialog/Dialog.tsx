@@ -159,18 +159,9 @@ export function refusal(result: GitActionResult, fallback?: string): string | un
 }
 
 /** `render` for a question asking one line of text, e.g. a name. */
-export function singleField(label: ReactNode, maxLength?: number, type?: "date"): PromptOptions<string>["render"] {
+export function singleField(label: ReactNode, type?: "date"): PromptOptions<string>["render"] {
   return ({ value, onChange, error, busy, field }) => (
-    <TextField
-      label={label}
-      type={type}
-      value={value}
-      onChange={onChange}
-      maxLength={maxLength}
-      disabled={busy}
-      ref={field}
-      error={error}
-    />
+    <TextField label={label} type={type} value={value} onChange={onChange} disabled={busy} ref={field} error={error} />
   );
 }
 
@@ -183,20 +174,19 @@ interface NameOptions {
   /** The name as it stands, for a rename: handed back unchanged it is done, nothing run. Left out
    *  for a new one. */
   current?: string;
-  maxLength?: number;
   /** Runs the name typed, trimmed (`PromptOptions.submit`). */
   submit: (name: string) => Promise<string | undefined>;
 }
 
 /** The question every create and rename asks: one name, required and trimmed. */
-export async function askName({ title, detail, label = "Name", confirmLabel, current, maxLength, submit }: NameOptions): Promise<void> {
+export async function askName({ title, detail, label = "Name", confirmLabel, current, submit }: NameOptions): Promise<void> {
   await prompt({
     title,
     detail,
     confirmLabel,
     value: current ?? "",
     ready: filled,
-    render: singleField(label, maxLength),
+    render: singleField(label),
     submit: (typed) => {
       const name = typed.trim();
       return name === current ? Promise.resolve(undefined) : submit(name);

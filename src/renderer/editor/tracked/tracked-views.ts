@@ -18,6 +18,7 @@ import { toBase64 } from "../../ui/base64";
 import { refusal } from "../../ui/dialog/Dialog";
 import { notify, notifying } from "../../ui/Notices";
 import { isMarkdown } from "../diff-highlight";
+import { keepTitle } from "./tracked-titles";
 import { issueGone, openFile, revealTracked, sendTrackedToAgent, trackedChanged } from "../editor-tab";
 import { allViews, disposed, publish, stale, viewOf, type EditorView } from "../editor-views";
 import { keepSeen } from "./tracked-seen";
@@ -202,6 +203,9 @@ export function reloadTrackedTabs(kind: TrackedKind, projectId: string): void {
 /** Reads again every tab of the project whose issue or change request `rows` lists as changed since
  *  the tab read it, or with its checks standing otherwise. One not listed stays as it is. */
 export function reloadChangedTabs(kind: TrackedKind, projectId: string, rows: (TrackedRow & { checks?: ChecksState })[]): void {
+  for (const { number, title } of rows) {
+    keepTitle(projectId, { kind, number }, title);
+  }
   for (const { tabId, number, read } of trackedTabsOf(kind, projectId)) {
     const listed = rows.find((candidate) => candidate.number === number);
     if (read && listed && (listed.updatedAt !== read.updatedAt || listed.checks !== checksOf(read))) {
