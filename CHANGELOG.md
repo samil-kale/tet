@@ -3,6 +3,14 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.35.3 (2026-12-30)
+
+- **Delete merge requests.** A GitLab merge request can be deleted, from its menu or with `tet-ctl change-requests-delete`. GitHub does not support this for pull requests.
+- **What your account may do.** In issues, pull and merge requests, what your account has no right to is switched off, and its tooltip says why. Comments of others can be edited and deleted where you have the right to.
+- **One menu for row and tab.** An issue, pull or merge request or contact offers the same menu in its section and on its tab, with Close, Reopen and Copy Link new for issues and requests. Their tabs also have a close button in the bar.
+- **Terminal actions rearranged.** Open in Terminal is now in a terminal's bar as well, beside Hand Over To, which has a new icon. Restart and Annotate are found only in the bar, no longer in the tab's menu.
+- **Fixes.** What you type in a terminal appears with less delay.
+
 ## 0.35.2 (2026-12-30)
 
 - **Monokai.** A new dark theme, for the window, the terminal and the editor. One Dark's window background is now lighter than its editor, as in the other dark themes.
