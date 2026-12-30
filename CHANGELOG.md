@@ -3,6 +3,10 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.35.1 (2026-12-30)
+
+- **One Dark removed.** The theme added in 0.35.0 is gone again. Where it was picked, TET uses Dark Modern instead.
+
 ## 0.35.0 (2026-12-29)
 
 - **Contacts in files of their own.** TET keeps contacts, messages and notes in small files under `~/.tet/contacts`, one per contact and one per month of messages, instead of one database, so a backup or sync takes only what changed. What you have is taken over at the first start, the old database kept beside it as `contacts.db.bak`. Do not go back to an older version afterwards: it starts without your contacts, and the WhatsApp messages it receives are missing here later.
