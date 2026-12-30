@@ -124,20 +124,20 @@ export interface EditorTab {
   contact?: number;
 }
 
-/** Closes every tab of an issue that is gone, in the repository and its worktrees. Set by `useEditorOpening`. */
-let issueGoneHandler: ((projectId: string, number: number) => void) | undefined;
+/** Closes every tab of a deleted issue or change request, in the repository and its worktrees. Set by `useEditorOpening`. */
+let trackedGoneHandler: ((projectId: string, tracked: TrackedRef) => void) | undefined;
 
-export function setIssueGoneHandler(handler: (projectId: string, number: number) => void): () => void {
-  issueGoneHandler = handler;
+export function setTrackedGoneHandler(handler: (projectId: string, tracked: TrackedRef) => void): () => void {
+  trackedGoneHandler = handler;
   return () => {
-    if (issueGoneHandler === handler) {
-      issueGoneHandler = undefined;
+    if (trackedGoneHandler === handler) {
+      trackedGoneHandler = undefined;
     }
   };
 }
 
-export function issueGone(projectId: string, number: number): void {
-  issueGoneHandler?.(projectId, number);
+export function trackedGone(projectId: string, tracked: TrackedRef): void {
+  trackedGoneHandler?.(projectId, tracked);
 }
 
 /** Closes every tab of a contact in the project's repository and worktrees, as it is taken off the

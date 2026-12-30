@@ -34,6 +34,8 @@ interface PaneProps {
   onTabMenu: (event: MouseEvent, tabId: string) => void;
   /** What a terminal's bar offers (`useTabMenu`). */
   terminalActions: (terminal: TabDescriptor) => TerminalActions;
+  /** The close of an editor tab's bar (`useTabMenu`). */
+  onCloseTabs: (tabIds: string[]) => Promise<void>;
   /**
    * Pixels: one of the two for a sash-sized pane, neither for the filling one. Numbers, not a
    * style object, for the memo.
@@ -74,6 +76,7 @@ export const Pane = memo(function Pane({
   onNewTab,
   onTabMenu,
   terminalActions,
+  onCloseTabs,
   dragOver,
   onDragOverChange,
   onDropTab,
@@ -182,7 +185,17 @@ export const Pane = memo(function Pane({
           const active = tab.tabId === activeTabId;
           switch (kinded.kind) {
             case "editor":
-              return <EditorHost key={tab.tabId} at={at} tabId={tab.tabId} active={active} visible={visible} focused={focused} />;
+              return (
+                <EditorHost
+                  key={tab.tabId}
+                  at={at}
+                  tabId={tab.tabId}
+                  active={active}
+                  visible={visible}
+                  focused={focused}
+                  onCloseTabs={onCloseTabs}
+                />
+              );
             case "terminal":
               return (
                 <TerminalHost

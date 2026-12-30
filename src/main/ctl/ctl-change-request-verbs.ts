@@ -118,6 +118,16 @@ export function changeRequestVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab
       return { result: { created: number, url, ...applied, assignError, reviewError, approveError, autoMergeError } };
     },
 
+    "change-requests-delete": (args, caller) => {
+      const { project } = refFrom(args, caller);
+      const number = requestNumber(args);
+      requireConfirm(args, `deleting merge request !${number} removes it from the host for good.`);
+      return refusable(async () => {
+        await deps.changeRequests.delete(project.id, number);
+        return { result: { deleted: number } };
+      });
+    },
+
     "change-requests-approve": (args, caller) => {
       const { project } = refFrom(args, caller);
       const number = requestNumber(args);

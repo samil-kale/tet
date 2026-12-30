@@ -12,6 +12,7 @@ import type { ProjectRef } from "../shared/types/project";
 import type {
   ChangeRequestFilter,
   ChangeRequestKind,
+  ChangeRequestListResult,
   ChangeRequestRow,
   ChangeRequestsLatest,
   Issue,
@@ -93,18 +94,19 @@ export interface IssueOps {
 export interface ChangeRequestOps {
   /** What the host calls one; undefined without an account for it. */
   kind(projectId: string): Promise<ChangeRequestKind | undefined>;
-  /** As `IssueOps.page`. */
+  /** As `IssueOps.page`, and whether the account may open one. */
   page(
     projectId: string,
     filter: ChangeRequestFilter,
     limit: number,
     after?: string,
-  ): Promise<ListPage<ChangeRequestRow> & { latest?: ChangeRequestsLatest }>;
+  ): Promise<ListPage<ChangeRequestRow> & Pick<ChangeRequestListResult, "latest" | "canCreate">>;
   list(projectId: string, filter: ChangeRequestFilter): Promise<ChangeRequestRow[]>;
   latest(projectId: string, filter: ChangeRequestFilter): Promise<ChangeRequestsLatest>;
   filterOptions(projectId: string): Promise<{ labels: string[]; people: TrackedOption[] }>;
   /** Those changed, or whose checks failed, since their tab last showed them (`isChangeRequestUnread`). */
   unread(projectId: string): Promise<ChangeRequestRow[]>;
+  delete(projectId: string, number: number): Promise<void>;
   approve(projectId: string, number: number): Promise<void>;
   /** By the repository's own method; `whenChecksPass` has the host merge it once they did. */
   merge(projectId: string, number: number, whenChecksPass: boolean): Promise<void>;

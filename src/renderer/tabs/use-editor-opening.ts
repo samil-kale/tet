@@ -6,7 +6,7 @@ import { forget } from "../identity";
 import {
   nextEditorTabId,
   setContactGoneHandler,
-  setIssueGoneHandler,
+  setTrackedGoneHandler,
   setTrackedTabHandler,
   setRevealHandler,
   showsSame,
@@ -150,9 +150,9 @@ export function useEditorOpening(
 
   useEffect(
     () =>
-      setIssueGoneHandler((projectId, number) => {
+      setTrackedGoneHandler((projectId, tracked) => {
         for (const [refKey, tabs] of Object.entries(editorTabsRef.current)) {
-          const gone = tabs.filter((tab) => tab.ref.projectId === projectId && sameTracked(tab.tracked, { kind: "issue", number }));
+          const gone = tabs.filter((tab) => tab.ref.projectId === projectId && sameTracked(tab.tracked, tracked));
           if (gone.length > 0) {
             closeEditors(
               refKey,

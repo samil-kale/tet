@@ -8,12 +8,14 @@ import {
   fieldMethods,
   fetchOk,
   ApiError,
+  withAllowed,
 } from "../provider";
 import {
   headers,
   isDotcom,
   issueNodeId,
   mutate,
+  readRepository,
   readIssueNode,
   readsWithToken,
   repositoryIds,
@@ -25,7 +27,9 @@ import { fieldHandlerOf, readExtras, readTarget, updateIssueWrite } from "./fiel
 import {
   assigneesOf,
   avatarsOf,
+  canComment,
   carriesAll,
+  type GitHubAccess,
   type GitHubComment,
   type GitHubEvent,
   type GitHubIssue,
@@ -44,6 +48,7 @@ import {
   LATEST_QUERY,
   ISSUE_QUERY,
   COMMENTS_QUERY,
+  REPOSITORY_ACCESS,
   TIMELINE_QUERY,
 } from "./queries";
 
@@ -152,7 +157,7 @@ export const githubIssues: GitProviderIssues = {
     const variables = { ...repositoryOf(path), number };
     const [issueData, extras] = await Promise.all([send(ISSUE_QUERY, variables), readExtras(send, variables)]);
     const data = issueData as {
-      repository: {
+      repository: GitHubAccess & {
         issue: GitHubIssue & { commentPage: GraphqlPage<GitHubComment>; timelineItems: GraphqlPage<GitHubEvent> };
       };
     };
@@ -189,7 +194,9 @@ export const githubIssues: GitProviderIssues = {
         ...items.map((item) => item.actor),
       ]),
       events: toEvents(items),
-      fields: toFields(found, extras),
+      // GitHub ties assignees, milestone and parent to the role that labels.
+      fields: withAllowed(toFields(found, extras), found.viewerCanLabel),
+      canComment: canComment(data.repository, found.locked),
       description: found.body ?? "",
       comments: comments.map(toComment),
     };
@@ -225,6 +232,16 @@ export const githubIssues: GitProviderIssues = {
   },
 
   ...fieldMethods({ graphql: sender, handlerOf: fieldHandlerOf, readTarget, mutate }),
+
+  async canCreate({ host, token, path }) {
+    const send = sender(host, token);
+    try {
+      return (await readRepository<{ viewerCanCreateIssues: boolean }>(send, path, "viewerCanCreateIssues")).viewerCanCreateIssues;
+    } catch {
+      // A GitHub Enterprise Server may lack the field: there everyone who reads the repository may.
+      return !(await readRepository<GitHubAccess>(send, path, REPOSITORY_ACCESS)).isArchived;
+    }
+  },
 
   confidential: false,
 

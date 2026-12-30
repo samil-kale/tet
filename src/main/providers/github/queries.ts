@@ -1,12 +1,17 @@
 import type { IssueFilter, ChangeRequestFilter, ChangeRequestState } from "../../../shared/types/providers";
 
-export const ISSUE_ROW = `number title url state createdAt updatedAt
+const TRACKED_ROW = `number title url state createdAt updatedAt viewerCanUpdate viewerCanClose viewerCanReopen
   author { login avatarUrl }
   assignees(first: 100) { nodes { login avatarUrl } }
   labels(first: 100) { nodes { name } }`;
 
+export const ISSUE_ROW = `${TRACKED_ROW} viewerCanDelete`;
+
 export const COMMENT_PAGE = `pageInfo { hasNextPage endCursor }
-  nodes { id body createdAt author { login avatarUrl } }`;
+  nodes { id body createdAt viewerCanUpdate viewerCanDelete author { login avatarUrl } }`;
+
+/** What tells the account's rights beyond the `viewerCan` fields (`canComment`, `canPush`). */
+export const REPOSITORY_ACCESS = "isArchived viewerPermission";
 
 export const ACTOR = "createdAt actor { login avatarUrl }";
 
@@ -70,8 +75,10 @@ export const ISSUE_VARIABLES = "$owner: String!, $name: String!, $number: Int!";
 
 export const ISSUE_QUERY = `query(${ISSUE_VARIABLES}) {
   repository(owner: $owner, name: $name) {
+    ${REPOSITORY_ACCESS}
     issue(number: $number) {
       ${ISSUE_ROW}
+      locked viewerCanLabel
       body
       milestone { title }
       participants(first: 100) { nodes { login avatarUrl } }
@@ -133,7 +140,7 @@ export const TIMELINE_QUERY = `query(${ISSUE_VARIABLES}, $cursor: String) {
 }`;
 
 /** A pull request as a row reads it. */
-export const PULL_REQUEST_ROW = `${ISSUE_ROW} isDraft headRepository { nameWithOwner }
+export const PULL_REQUEST_ROW = `${TRACKED_ROW} isDraft headRepository { nameWithOwner }
   head: commits(last: 1) { nodes { commit { oid statusCheckRollup { state } } } }`;
 
 /** GraphQL's `pullRequests` narrows by no person, so a list is GitHub's search (`pullRequestSearch`). */
@@ -174,8 +181,10 @@ export const REVIEW_THREAD_PAGE = `pageInfo { hasNextPage endCursor }
 
 export const PULL_REQUEST_QUERY = `query(${ISSUE_VARIABLES}) {
   repository(owner: $owner, name: $name) {
+    ${REPOSITORY_ACCESS}
     pullRequest(number: $number) {
-      ${ISSUE_ROW}
+      ${TRACKED_ROW}
+      locked viewerCanLabel viewerDidAuthor
       isDraft body baseRefName headRefName additions deletions mergeable mergeStateStatus reviewDecision mergedAt
       mergedBy { login }
       autoMergeRequest { enabledAt } viewerCanEnableAutoMerge

@@ -60,6 +60,7 @@ export interface InvokeChannels {
   "issues:latest": TETApi["issues"]["latest"];
   "issues:filter-options": TETApi["issues"]["filterOptions"];
   "issues:create": TETApi["issues"]["create"];
+  "issues:can-delete": TETApi["issues"]["canDelete"];
   "issues:delete": TETApi["issues"]["delete"];
   "issues:upload": TETApi["issues"]["upload"];
   "issues:save-upload": TETApi["issues"]["saveUpload"];
@@ -67,6 +68,7 @@ export interface InvokeChannels {
   "change-requests:list": TETApi["changeRequests"]["list"];
   "change-requests:latest": TETApi["changeRequests"]["latest"];
   "change-requests:filter-options": TETApi["changeRequests"]["filterOptions"];
+  "change-requests:delete": TETApi["changeRequests"]["delete"];
   "change-requests:approve": TETApi["changeRequests"]["approve"];
   "change-requests:merge": TETApi["changeRequests"]["merge"];
   "tracked:offered": TETApi["tracked"]["offered"];

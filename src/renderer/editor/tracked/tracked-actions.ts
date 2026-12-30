@@ -16,7 +16,7 @@ export interface TrackedActions {
   comment: (body: string, internal: boolean) => Promise<boolean>;
   editComment: (id: string, body: string) => Promise<boolean>;
   deleteComment: (id: string) => Promise<void>;
-  deleteIssue: () => Promise<void>;
+  deleteTracked: () => Promise<void>;
   update: (change: TrackedChange) => void;
   describe: (description: string) => Promise<boolean>;
   /** Answers what the tracker refused, for the dialog that asked (`askName`). */

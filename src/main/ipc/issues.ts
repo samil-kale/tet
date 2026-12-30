@@ -12,6 +12,7 @@ import type {
   IssueUploadResult,
   IssueUploadSaveResult,
 } from "../../shared/types/providers";
+import { canDeleteIssue } from "../issues";
 import { NoAccountError } from "../providers/tracker";
 import { readSeen } from "../store/tracked-seen";
 import type { IpcDeps } from "./deps";
@@ -64,6 +65,10 @@ export function registerIssuesIpc({
         return failure(error);
       }
     },
+  );
+
+  handle("issues:can-delete", (_event, projectId: string, number: number) =>
+    canDeleteIssue(trackedDeps, projectId, number).catch(() => undefined),
   );
 
   handle("issues:delete", (_event, projectId: string, number: number) => attempt(() => issues.delete(projectId, number)));

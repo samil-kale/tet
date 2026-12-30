@@ -384,12 +384,13 @@ interface CheckboxProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
+  title?: string;
 }
 
 /** A checkbox with its label beside it; the box is drawn by TET, never by Chrome. */
-export function Checkbox({ label, checked, onChange, disabled }: CheckboxProps) {
+export function Checkbox({ label, checked, onChange, disabled, title }: CheckboxProps) {
   return (
-    <label className="checkbox-label">
+    <label className="checkbox-label" title={title}>
       <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
       <span>{label}</span>
     </label>

@@ -72,6 +72,13 @@ export async function repositoryHas(
   return reached(repository, path)[field];
 }
 
+/** The repository as `selection` reads it. */
+export async function readRepository<T>(send: GraphqlSend, path: string, selection: string): Promise<T> {
+  const query = `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${selection} } }`;
+  const { repository } = (await send(query, repositoryOf(path))) as { repository: T | null };
+  return reached(repository, path);
+}
+
 /** Every node of one of a repository's connections, up to the cap; `args` beyond the paging. */
 export function repositoryNodes<T>(send: GraphqlSend, path: string, connection: string, selection: string, args = ""): Promise<T[]> {
   const query = `query($owner: String!, $name: String!, $cursor: String) {

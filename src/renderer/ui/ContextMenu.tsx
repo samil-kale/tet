@@ -10,6 +10,7 @@ import { useTopDialog } from "./window-covered";
 export interface ContextMenuAction {
   /** What the entry does; a sentence naming what it acts on is `named`. */
   label: ReactNode;
+  title?: string;
   /** Leads the label. */
   icon?: ReactNode;
   run?: () => void;
@@ -22,6 +23,11 @@ export interface ContextMenuAction {
 export const SEPARATOR = "separator";
 
 export type ContextMenuEntry = ContextMenuAction | typeof SEPARATOR;
+
+/** The groups as one menu, a separator between each two that hold an entry. */
+export function grouped(...groups: ContextMenuEntry[][]): ContextMenuEntry[] {
+  return groups.filter((group) => group.length > 0).flatMap((group, index) => (index === 0 ? group : [SEPARATOR, ...group]));
+}
 
 /** How long the pointer rests on an entry before its submenu opens or another one closes, so
  *  crossing entries on the way into an open submenu leaves it open (VS Code's delay). */
@@ -215,6 +221,7 @@ export function ContextMenu({
         ) : (
           <div
             key={index}
+            title={entry.title}
             className={`context-menu-item${entry.run || entry.entries?.length ? "" : " disabled"}${submenu?.index === index ? " open" : ""}`}
             onMouseEnter={(event) => hover(index, entry, event.currentTarget)}
             onClick={(event) => {

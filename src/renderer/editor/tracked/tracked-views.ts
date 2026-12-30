@@ -18,8 +18,9 @@ import { toBase64 } from "../../ui/base64";
 import { refusal } from "../../ui/dialog/Dialog";
 import { notify, notifying } from "../../ui/Notices";
 import { isMarkdown } from "../diff-highlight";
+import type { TrackedActions } from "./tracked-actions";
 import { keepTitle } from "./tracked-titles";
-import { issueGone, openFile, revealTracked, sendTrackedToAgent, trackedChanged } from "../editor-tab";
+import { openFile, revealTracked, sendTrackedToAgent, trackedChanged, trackedGone } from "../editor-tab";
 import { allViews, disposed, publish, stale, viewOf, type EditorView } from "../editor-views";
 import { keepSeen } from "./tracked-seen";
 
@@ -194,10 +195,45 @@ export function trackedTabsOf(kind: TrackedKind, projectId: string): { tabId: st
   });
 }
 
-export function reloadTrackedTabs(kind: TrackedKind, projectId: string): void {
-  for (const { tabId } of trackedTabsOf(kind, projectId)) {
-    void reloadTracked(tabId);
+/** Every tab of the kind, or those of one `number`. */
+export function reloadTrackedTabs(kind: TrackedKind, projectId: string, number?: number): void {
+  for (const tab of trackedTabsOf(kind, projectId)) {
+    if (number === undefined || tab.number === number) {
+      void reloadTracked(tab.tabId);
+    }
   }
+}
+
+function deleteOnTracker(projectId: string, { kind, number }: TrackedRef): Promise<ActionResult> {
+  return (kind === "issue" ? window.tet.issues : window.tet.changeRequests).delete(projectId, number);
+}
+
+/** What the menu of a section's row does, through the section's own `write` (`useTrackedList`). The tabs
+ *  are read again here: a change can take the row out of the list's filter. */
+export function listedTrackedActions(
+  projectId: string,
+  tracked: TrackedRef,
+  write: (action: () => Promise<ActionResult>) => Promise<ActionResult>,
+): Pick<TrackedActions, "update" | "rename" | "deleteTracked"> {
+  const change = async (parts: TrackedChange): Promise<string | undefined> => {
+    const result = await write(() => window.tet.tracked.update(projectId, tracked, parts));
+    if (result.ok) {
+      reloadTrackedTabs(tracked.kind, projectId, tracked.number);
+    }
+    return refusal(result);
+  };
+  return {
+    update: notifying(change),
+    rename: (title) => change({ title }),
+    deleteTracked: async () => {
+      const result = await write(() => deleteOnTracker(projectId, tracked));
+      if (result.ok) {
+        trackedGone(projectId, tracked);
+      } else {
+        notify("error", result.error);
+      }
+    },
+  };
 }
 
 /** Reads again every tab of the project whose issue or change request `rows` lists as changed since
@@ -264,8 +300,8 @@ export async function mergeChangeRequest(tabId: string, asked: TrackedRef | unde
   }
 }
 
-/** Deletes the tab's issue on the tracker and closes its tabs, or a notice when refused. */
-export async function deleteIssue(tabId: string, asked: TrackedRef | undefined): Promise<void> {
+/** Deletes the tab's issue or change request and closes its tabs, or a notice when refused. */
+export async function deleteTracked(tabId: string, asked: TrackedRef | undefined): Promise<void> {
   const tab = trackedTab(tabId);
   if (!tab) {
     return;
@@ -275,13 +311,14 @@ export async function deleteIssue(tabId: string, asked: TrackedRef | undefined):
     return;
   }
   const { projectId } = tab.view.ref;
-  const result = await underTrackedBar(tab.view, () => window.tet.issues.delete(projectId, tab.tracked.number));
+  const { tracked } = tab;
+  const result = await underTrackedBar(tab.view, () => deleteOnTracker(projectId, tracked));
   if (!result.ok) {
     notify("error", result.error);
     return;
   }
-  trackedChanged("issue", projectId);
-  issueGone(projectId, tab.tracked.number);
+  trackedChanged(tracked.kind, projectId);
+  trackedGone(projectId, tracked);
 }
 
 /** Undefined, with a notice, when the tracker cannot say. */
@@ -400,7 +437,11 @@ export function changeParts(tabId: string, change: TrackedChange): Promise<strin
 }
 
 /** `changeParts`, with a notice if the tracker refuses. */
-export function updateTracked(tabId: string, change: TrackedChange): void {
+export function updateTracked(tabId: string, change: TrackedChange, asked?: TrackedRef): void {
+  if (asked && !stillShows(tabId, asked)) {
+    notify("warning", MOVED_ON);
+    return;
+  }
   notifying(changeParts)(tabId, change);
 }
 

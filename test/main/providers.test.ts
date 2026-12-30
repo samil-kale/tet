@@ -8,6 +8,8 @@ import { AccountStore } from "../../src/main/providers/accounts";
 import { PROVIDERS } from "../../src/main/providers";
 import { github } from "../../src/main/providers/github";
 import {
+  canComment,
+  canPush,
   ownPullRequest,
   toIssue as toGitHubIssue,
   carriesAll,
@@ -83,6 +85,8 @@ import {
   type GraphqlPage,
   type GraphqlSend,
   type Tracker,
+  pickField,
+  withAllowed,
 } from "../../src/main/providers/provider";
 import { RepositoryCache } from "../../src/main/providers/repository-cache";
 import { readIssueSource } from "../../src/main/store/tet-json";
@@ -125,23 +129,33 @@ describe("the issues of a tracker", () => {
   };
 
   it("reads GitHub's and GitLab's issues as one row, a deleted account as ghost", () => {
-    assert.deepEqual(toGitHubIssue(githubIssue), {
-      number: 412,
-      title: "Focus is lost",
-      url: "https://github.com/o/r/issues/412",
-      open: true,
-      author: "mira",
-      assignee: "jonas",
-      createdAt: "2026-10-01T10:00:00Z",
-      updatedAt: "2026-10-04T10:00:00Z",
-      labels: ["bug", "terminals"],
-      avatars: {
-        mira: "https://avatars.example.com/u/1?v=4&s=40",
-        jonas: "https://avatars.example.com/u/2?v=4&s=40",
-        lena: "https://avatars.example.com/u/3?s=40",
+    assert.deepEqual(
+      toGitHubIssue({ ...githubIssue, viewerCanDelete: false, viewerCanUpdate: true, viewerCanClose: true, viewerCanReopen: false }),
+      {
+        canDelete: false,
+        canUpdate: true,
+        canClose: true,
+        canReopen: false,
+        number: 412,
+        title: "Focus is lost",
+        url: "https://github.com/o/r/issues/412",
+        open: true,
+        author: "mira",
+        assignee: "jonas",
+        createdAt: "2026-10-01T10:00:00Z",
+        updatedAt: "2026-10-04T10:00:00Z",
+        labels: ["bug", "terminals"],
+        avatars: {
+          mira: "https://avatars.example.com/u/1?v=4&s=40",
+          jonas: "https://avatars.example.com/u/2?v=4&s=40",
+          lena: "https://avatars.example.com/u/3?s=40",
+        },
       },
-    });
-    assert.deepEqual(toGitLabIssue(gitlabIssue), {
+    );
+    assert.deepEqual(toGitLabIssue({ ...gitlabIssue, userPermissions: { updateIssue: false, reopenIssue: true } }), {
+      canUpdate: false,
+      canClose: false,
+      canReopen: true,
       number: 12,
       title: "VAT",
       url: "https://gitlab.example.com/g/t/-/issues/12",
@@ -710,10 +724,10 @@ describe("the issues of a tracker", () => {
       toGitHubFields(
         { ...issue, participants: undefined },
         {
-          issueType: { current: "Bug", available: ["Bug", "Task"], editable: false },
+          issueType: { current: "Bug", available: ["Bug", "Task"], allowed: false },
           parent,
           issueFields: {
-            editable: true,
+            allowed: true,
             pinned: ["Areas", "Priority", "Customer"],
             definitions: [
               { __typename: "IssueFieldSingleSelect", id: "F1", name: "Priority", options: [{ id: "O1", name: "High" }] },
@@ -736,22 +750,47 @@ describe("the issues of a tracker", () => {
       [
         ["assignees", true, { name: "Assignees", kind: "pick", value: ["jonas", "lena"], several: true, shown: "people" }],
         ["labels", true, { name: "Labels", kind: "pick", value: ["bug", "terminals"], several: true, shown: "labels" }],
-        ["type", false, { name: "Type", kind: "pick", value: ["Bug"], several: false, shown: "text" }],
+        ["type", true, { allowed: false, name: "Type", kind: "pick", value: ["Bug"], several: false, shown: "text" }],
         ["milestone", true, { name: "Milestone", kind: "pick", value: ["May"], several: false, shown: "text" }],
         ["parent", true, { name: "Parent", kind: "pick", value: ["Epic one (o/epics#7)"], several: false, shown: "text" }],
-        ["F2", true, { name: "Areas", kind: "pick", value: ["UI"], several: true, shown: "labels" }],
-        ["F1", true, { name: "Priority", kind: "pick", value: ["High"], several: false, shown: "text" }],
-        ["F3", true, { name: "Customer", kind: "text", value: undefined }],
-        ["F4", true, { name: "Estimate", kind: "number", value: 5 }],
-        ["F5", true, { name: "Target", kind: "date", value: "2026-11-30" }],
+        ["F2", true, { allowed: true, name: "Areas", kind: "pick", value: ["UI"], several: true, shown: "labels" }],
+        ["F1", true, { allowed: true, name: "Priority", kind: "pick", value: ["High"], several: false, shown: "text" }],
+        ["F3", true, { allowed: true, name: "Customer", kind: "text", value: undefined }],
+        ["F4", true, { allowed: true, name: "Estimate", kind: "number", value: 5 }],
+        ["F5", true, { allowed: true, name: "Target", kind: "date", value: "2026-11-30" }],
       ],
       "the pinned fields in their order, held or not, then the others that hold a value",
     );
     assert.deepEqual(
-      summary({ issueType: { current: null, available: [], editable: true }, parent: null }).map(([id]) => id),
+      summary({ issueType: { current: null, available: [], allowed: true }, parent: null }).map(([id]) => id),
       ["assignees", "labels", "milestone", "parent", "participants"],
       "a repository without types has no type field, an issue with no parent still offers one",
     );
+  });
+
+  it("gives a field the account's right, but one told apart its own and one never changed none", () => {
+    const labels = pickField("labels", "Labels", []);
+    const type = { ...pickField("type", "Type", []), allowed: false };
+    const participants = pickField("participants", "Participants", [], { editable: false });
+    assert.deepEqual(
+      withAllowed([labels, type, participants], true).map(({ allowed }) => allowed),
+      [true, false, undefined],
+    );
+    assert.equal(withAllowed([labels], undefined)[0].allowed, undefined);
+  });
+
+  it("lets GitHub's conversation be written in by its rights, a locked one by those who push", () => {
+    const access = (viewerPermission: string | null, isArchived = false) => ({ viewerPermission, isArchived });
+    assert.deepEqual(
+      ["ADMIN", "MAINTAIN", "WRITE", "TRIAGE", "READ", null].map((role) => canPush(access(role))),
+      [true, true, true, false, false, false],
+    );
+    assert.equal(canPush(access("ADMIN", true)), false);
+    assert.deepEqual(
+      [canComment(access("READ"), false), canComment(access("READ"), true), canComment(access("WRITE"), true)],
+      [true, false, true],
+    );
+    assert.equal(canComment(access("ADMIN", true), false), false);
   });
 
   it("has a handler for each field a GitHub issue lists as changeable, and for no other", () => {
@@ -765,9 +804,9 @@ describe("the issues of a tracker", () => {
     const listed = toGitHubFields(
       { ...githubIssue, participants: { nodes: [] } },
       {
-        issueType: { current: "Bug", available: ["Bug"], editable: true },
+        issueType: { current: "Bug", available: ["Bug"], allowed: true },
         parent: null,
-        issueFields: { editable: true, pinned: definitions.map((definition) => definition.name), values: [], definitions },
+        issueFields: { allowed: true, pinned: definitions.map((definition) => definition.name), values: [], definitions },
       },
     );
     assert.equal(listed.length, 11);
@@ -1103,6 +1142,7 @@ describe("a pull or merge request", () => {
       prefix: "!",
       checks: "pipeline",
       selfApproval: true,
+      deletable: true,
       deletesSourceBranch: true,
     });
   });

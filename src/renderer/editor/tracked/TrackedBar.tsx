@@ -1,33 +1,47 @@
 import type { AgentInfo, AgentId } from "../../../shared/types/agents";
-import { titleCased, type TrackedDetail } from "../../../shared/types/providers";
+import { titleCased, type ChangeRequestKind, type TrackedDetail, type TrackedRow } from "../../../shared/types/providers";
 import type { LinkedSession } from "../../../shared/types/terminals";
 import { AgentIcon, agentMenuEntries, promptAgentEntries } from "../../ui/agent-icons";
-import { barMenuPlace, useAnchoredMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
+import { barMenuPlace, grouped, useAnchoredMenu, type ContextMenuAction, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { CopyLinkButton } from "../../ui/CopyLinkButton";
 import { askName, confirmed } from "../../ui/dialog/Dialog";
 import { IconButton } from "../../ui/IconButton";
-import { ChangeRequestIcon, IssuesIcon, RemoteIcon, SendIcon, PencilIcon, TrashIcon } from "../../ui/icons";
+import { ChangeRequestIcon, CloseIcon, IssuesIcon, PencilIcon, RemoteIcon, SendIcon } from "../../ui/icons";
 import { useAgents } from "../../ui/use-agents";
 import { openLinkedSession } from "../editor-tab";
+import { isRequestRow, trackedReadAction } from "./tracked-seen";
 import type { TrackedActions } from "./tracked-actions";
-import { changeRequestOf, numberOf, stateOf, trackedNoun } from "./tracked-words";
+import { changeRequestOf, numberOf, rightRefusal, stateOf, trackedNoun } from "./tracked-words";
 
-export function askTrackedTitle(
-  current: string,
-  submit: (title: string) => Promise<string | undefined>,
-  detail?: TrackedDetail,
-): Promise<void> {
-  const noun = detail ? trackedNoun(detail) : "Issue";
+function askTrackedTitle(current: string, submit: (title: string) => Promise<string | undefined>, noun: string): Promise<void> {
   return askName({ title: `Rename ${noun}`, label: "Title", current, confirmLabel: "Rename", submit });
 }
 
-export function confirmDeleteIssue(number: number): Promise<boolean> {
-  return confirmed({
-    title: "Delete Issue",
-    message: `Delete issue #${number}?`,
+function deleteReason(row: TrackedRow, kind?: ChangeRequestKind): string | undefined {
+  if (kind && !kind.deletable) {
+    return "The GitHub API does not support deleting pull requests.";
+  }
+  if (kind && row.canDelete === false) {
+    return "Only project owners and administrators can delete merge requests.";
+  }
+  return rightRefusal(row.canDelete, `delete this ${kind?.noun ?? "issue"}`);
+}
+
+function renameReason(row: TrackedRow, noun: string): string | undefined {
+  return rightRefusal(row.canUpdate, `rename this ${noun.toLowerCase()}`);
+}
+
+async function askDelete({ number }: TrackedRow, remove: TrackedActions["deleteTracked"], kind?: ChangeRequestKind): Promise<void> {
+  const noun = kind?.noun ?? "issue";
+  const confirming = confirmed({
+    title: `Delete ${titleCased(noun)}`,
+    message: `Delete ${noun} ${kind?.prefix ?? "#"}${number}?`,
     detail: "It is deleted on the tracker for good, with its comments.",
     confirmLabel: "Delete",
   });
+  if (await confirming) {
+    await remove();
+  }
 }
 
 /** Asked because the tracker deletes it for good. */
@@ -38,6 +52,50 @@ export function confirmDeleteOnTracker(what: string): Promise<boolean> {
     detail: "It is deleted on the tracker for good.",
     confirmLabel: "Delete",
   });
+}
+
+/** Closing or reopening it, for its menu and its comment box; without `run`, `title` says why. */
+export function stateAction(row: TrackedRow, noun: string, update: TrackedActions["update"]): ContextMenuAction & { label: string } {
+  const verb = row.open ? "Close" : "Reopen";
+  const title =
+    isRequestRow(row) && row.state === "merged"
+      ? `This ${noun.toLowerCase()} is already merged.`
+      : rightRefusal(row.open ? row.canClose : row.canReopen, `${verb.toLowerCase()} this ${noun.toLowerCase()}`);
+  return { label: `${verb} ${noun}`, title, run: title === undefined ? () => update({ state: row.open ? "closed" : "open" }) : undefined };
+}
+
+/** What an issue's or change request's row and tab offer, in the order of its tab's bar (`TrackedBar`),
+ *  which shows the most used alone. `checking`: whether it may be deleted is still being asked. */
+export function trackedMenu(
+  projectId: string,
+  row: TrackedRow,
+  kind: ChangeRequestKind | undefined,
+  session: ContextMenuEntry,
+  actions: Pick<TrackedActions, "rename" | "deleteTracked" | "update">,
+  checking = false,
+): ContextMenuEntry[] {
+  const noun = kind ? titleCased(kind.noun) : isRequestRow(row) ? "Change Request" : "Issue";
+  const unnamable = renameReason(row, noun);
+  const undeletable = checking ? "Checking whether this account can delete this issue." : deleteReason(row, kind);
+  return grouped(
+    [
+      {
+        label: "Rename...",
+        title: unnamable,
+        run: unnamable ? undefined : () => void askTrackedTitle(row.title, actions.rename, noun),
+      },
+    ],
+    [
+      { label: "Open in Browser", run: () => void window.tet.shell.openUrl(row.url) },
+      { label: "Copy Link", run: () => void navigator.clipboard.writeText(row.url) },
+    ],
+    [session],
+    [...(row.open ? [trackedReadAction(projectId, row)] : []), stateAction(row, noun, actions.update)],
+    // Without its kind, what a change request's host can do is not known yet.
+    isRequestRow(row) && !kind
+      ? []
+      : [{ label: "Delete...", title: undeletable, run: undeletable ? undefined : () => void askDelete(row, actions.deleteTracked, kind) }],
+  );
 }
 
 /** A menu's entry for an issue: opening its session where it has one, else the agents to send it
@@ -81,13 +139,17 @@ export function TrackedBar({
   detail,
   session,
   actions,
+  onClose,
 }: {
   detail: TrackedDetail;
   session: LinkedSession | undefined;
   actions: TrackedActions;
+  onClose: () => void;
 }) {
   const agents = useAgents();
   const request = changeRequestOf(detail);
+  const noun = trackedNoun(detail);
+  const unnamable = renameReason(detail, noun);
   const sessionButton = useSessionButton(session, agents, actions.sendToAgent);
   return (
     <>
@@ -99,23 +161,21 @@ export function TrackedBar({
         <span className="tracked-state">{stateOf(detail)}</span>
         <span className="tracked-bar-number">{numberOf(detail)}</span>
         <div className="toolbar editor-bar-actions">
+          <IconButton
+            title={unnamable ?? `Rename ${noun}...`}
+            disabled={unnamable !== undefined}
+            onClick={() => void askTrackedTitle(detail.title, actions.rename, noun)}
+          >
+            <PencilIcon />
+          </IconButton>
           <IconButton title="Open in Browser" onClick={() => void window.tet.shell.openUrl(detail.url)}>
             <RemoteIcon />
           </IconButton>
           <CopyLinkButton url={detail.url} />
           {sessionButton.button}
-          <IconButton title={`Rename ${trackedNoun(detail)}...`} onClick={() => void askTrackedTitle(detail.title, actions.rename, detail)}>
-            <PencilIcon />
+          <IconButton title="Close" onClick={onClose}>
+            <CloseIcon />
           </IconButton>
-          {/* A change request is closed, never deleted. */}
-          {!request && (
-            <IconButton
-              title="Delete Issue..."
-              onClick={() => void confirmDeleteIssue(detail.number).then((answer) => (answer ? actions.deleteIssue() : undefined))}
-            >
-              <TrashIcon />
-            </IconButton>
-          )}
         </div>
       </div>
       {sessionButton.menu}

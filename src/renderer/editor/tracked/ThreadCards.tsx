@@ -3,7 +3,8 @@ import type { ReviewThread, TrackedDetail } from "../../../shared/types/provider
 import { Checkbox } from "../../ui/dialog/Field";
 import { TextBox, TrackedText } from "./TextBox";
 import type { TrackedActions, TextWriting, TextRendering } from "./tracked-actions";
-import { agoOf, changeRequestOf, label, listed, login, trackedNoun } from "./tracked-words";
+import { agoOf, label, listed, login, rightRefusal, trackedNoun } from "./tracked-words";
+import { stateAction } from "./TrackedBar";
 import { IconButton } from "../../ui/IconButton";
 import { ChevronIcon, PencilIcon, TrashIcon } from "../../ui/icons";
 import { Person } from "./Person";
@@ -33,14 +34,14 @@ export interface CommentBoxProps {
 }
 
 export function CommentBox({ detail, internalNotes, actions, writing }: CommentBoxProps) {
-  const { open } = detail;
-  const request = changeRequestOf(detail);
   const noun = trackedNoun(detail);
+  const state = stateAction(detail, noun, actions.update);
   const [text, setText] = useState("");
   const [internal, setInternal] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const typed = text.trim() !== "";
+  const refusal = rightRefusal(detail.canComment, `comment on this ${noun.toLowerCase()}`);
   useDraft(actions.draft, typed);
   const written = internal ? "Internal Note" : "Comment";
   const reset = (): void => {
@@ -56,30 +57,57 @@ export function CommentBox({ detail, internalNotes, actions, writing }: CommentB
   };
   /** What was typed goes up first: refused, the state stays as well. */
   const changeState = async (): Promise<void> => {
+    if (!state.run) {
+      return;
+    }
     setBusy(true);
     if (!typed || (await actions.comment(text, internal))) {
       reset();
-      actions.update({ state: open ? "closed" : "open" });
+      state.run();
     }
     setBusy(false);
   };
   return (
     <div className="tracked-comment">
-      <div className="tracked-card">
+      <div className="tracked-card" title={refusal}>
         <div className="tracked-card-edit">
-          <TextBox label="Add a comment" value={text} onChange={setText} disabled={busy} writing={writing} onUploading={setUploading} />
+          <TextBox
+            label="Add a comment"
+            value={text}
+            onChange={setText}
+            disabled={busy || refusal !== undefined}
+            writing={writing}
+            onUploading={setUploading}
+          />
         </div>
       </div>
       <div className="tracked-line">
-        {internalNotes && <Checkbox label="Make this an internal note" checked={internal} onChange={setInternal} disabled={busy} />}
-        {/* A merged change request has no state left to change. */}
-        {request?.state !== "merged" && (
-          <button type="button" className="button secondary" disabled={busy || uploading} onClick={() => void changeState()}>
-            {open ? `Close ${noun}` : `Reopen ${noun}`}
-            {typed && ` with ${written}`}
-          </button>
+        {internalNotes && (
+          <Checkbox
+            label="Make this an internal note"
+            checked={internal}
+            onChange={setInternal}
+            disabled={busy || refusal !== undefined}
+            title={refusal}
+          />
         )}
-        <button type="button" className="button" disabled={busy || uploading || !typed} onClick={() => void submit()}>
+        <button
+          type="button"
+          className="button secondary"
+          title={state.title}
+          disabled={!state.run || busy || uploading}
+          onClick={() => void changeState()}
+        >
+          {state.label}
+          {typed && ` with ${written}`}
+        </button>
+        <button
+          type="button"
+          className="button"
+          title={refusal}
+          disabled={busy || uploading || !typed || refusal !== undefined}
+          onClick={() => void submit()}
+        >
           {internal ? "Add Internal Note" : "Comment"}
         </button>
       </div>
@@ -100,12 +128,28 @@ export interface TrackedCardProps {
   internal?: boolean;
   /** Offered where it can be changed; false keeps the box open. */
   onEdit?: (text: string) => Promise<boolean>;
+  /** Why the account may not: the button is then off. */
+  editRefusal?: string;
   /** Told while the box is open (`TrackedActions.draft`). */
   onDraft: TrackedActions["draft"];
   onDelete?: () => void;
+  deleteRefusal?: string;
 }
 
-export function TrackedCard({ author, avatar, opened, at, text, writing, internal, onEdit, onDraft, onDelete }: TrackedCardProps) {
+export function TrackedCard({
+  author,
+  avatar,
+  opened,
+  at,
+  text,
+  writing,
+  internal,
+  onEdit,
+  editRefusal,
+  onDraft,
+  onDelete,
+  deleteRefusal,
+}: TrackedCardProps) {
   const [draft, setDraft] = useState<string>();
   useDraft(onDraft, draft !== undefined);
   const [busy, setBusy] = useState(false);
@@ -131,12 +175,16 @@ export function TrackedCard({ author, avatar, opened, at, text, writing, interna
           </span>
         )}
         {onEdit && (
-          <IconButton title="Edit" disabled={draft !== undefined} onClick={() => setDraft(text)}>
+          <IconButton
+            title={editRefusal ?? "Edit"}
+            disabled={editRefusal !== undefined || draft !== undefined}
+            onClick={() => setDraft(text)}
+          >
             <PencilIcon />
           </IconButton>
         )}
         {onDelete && (
-          <IconButton title="Delete..." onClick={onDelete}>
+          <IconButton title={deleteRefusal ?? "Delete..."} disabled={deleteRefusal !== undefined} onClick={onDelete}>
             <TrashIcon />
           </IconButton>
         )}

@@ -1,15 +1,19 @@
 import { useCallback, useEffect, type ReactNode } from "react";
 import type { AgentId, AgentInfo } from "../../shared/types/agents";
+import { sameTracked } from "../../shared/types/providers";
 import type { ProjectRef } from "../../shared/types/project";
 import { LINK_KINDS, turnMarked, type LinkKind, type LinkRef, type TabDescriptor } from "../../shared/types/terminals";
 import { openContactTab, openTrackedTab, type OpenEditor } from "../editor/editor-tab";
+import { contactMenu } from "../editor/contact/ContactView";
+import { contactOf, currentContacts } from "../editor/contact/use-contacts";
+import { changeRequestOf, trackedRefOf } from "../editor/tracked/tracked-words";
 import { getEditorSnapshot, keepEditor } from "../editor/editor-views";
-import { sendTabTrackedToAgent } from "../editor/tracked/tracked-views";
-import { trackedSessionEntry } from "../editor/tracked/TrackedBar";
+import { deleteTracked, renameTracked, sendTabTrackedToAgent, updateTracked } from "../editor/tracked/tracked-views";
+import { trackedMenu, trackedSessionEntry } from "../editor/tracked/TrackedBar";
 import { linkedSessionsOf } from "../editor/tracked/use-linked-sessions";
 import type { ResolvedRef } from "../resolved-ref";
 import { agentEntry } from "../ui/agent-icons";
-import { SEPARATOR, useContextMenu, type ContextMenuAction, type ContextMenuEntry } from "../ui/ContextMenu";
+import { grouped, useContextMenu, type ContextMenuAction, type ContextMenuEntry } from "../ui/ContextMenu";
 import { askName, confirmed, refusal } from "../ui/dialog/Dialog";
 import { notify } from "../ui/Notices";
 import { agentInfo } from "../ui/use-agents";
@@ -17,13 +21,15 @@ import { useLatest } from "../ui/use-latest";
 import { PANE_LABELS, paneOf, PRESET_PANES, type PaneId, type ProjectLayout } from "./pane-layout";
 import { keepMoved, kindOf, paneTabKind, type PaneTab, type PaneTabKind } from "./pane-tab";
 import { LINK_FACES } from "./tab-face";
-import { clearTerminalOutput, hasTerminal, isTabAnnotating, resetMouseModes, setAnnotating } from "./terminal-views";
+import { clearTerminalOutput, resetMouseModes } from "./terminal-views";
 
 /** An entry of a terminal's tab menu, or a button of its bar titled by the label. */
 type TerminalAction = ContextMenuAction & { label: string };
 
-/** What a terminal's menu and its bar (`TerminalBar`) both offer. One without `run` or `entries` is
- *  disabled for now, one left out is nothing its agent can do. */
+/** Actions for a terminal's menu and its bar (`TerminalBar`), offered by both in one order: rename,
+ *  what it is linked to, hand over, the terminal's own, open in a terminal, archive, close. Annotate and
+ *  Restart are the bar's alone, the mounts the menu's. One without `run` or `entries` is disabled for
+ *  now, one left out is nothing its agent can do. */
 export interface TerminalActions {
   /** Opens what the session is linked to. */
   linked: (TerminalAction & { kind: LinkKind })[];
@@ -31,6 +37,8 @@ export interface TerminalActions {
   clear?: TerminalAction;
   rename?: TerminalAction;
   archive?: TerminalAction;
+  openInTerminal?: TerminalAction;
+  mount?: TerminalAction[];
   handOver?: TerminalAction;
   close: TerminalAction;
 }
@@ -214,12 +222,23 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
         restart: { label: "Restart", run: restartable ? () => restartTab(tabId) : undefined },
         // Plain line output only (AgentInfo.clearable): an agent's TUI would not redraw what was wiped.
         ...(info?.clearable === true && { clear: { label: "Clear", run: () => clearTerminalOutput(at, tabId) } }),
+        // Each kind of path has its own native picker.
+        ...(terminal.sandboxed === true && {
+          mount: [
+            { label: "Mount File...", run: () => void mountPath(tabId, "file") },
+            { label: "Mount Folder...", run: () => void mountPath(tabId, "folder") },
+          ],
+        }),
         // These act on a session: an agent that keeps none never offers them.
         ...(info?.hasSessions === true && {
           // No persisted session, nothing to rename: the host would revert the label.
           rename: { label: "Rename...", run: withSession && (() => void askRename(withSession)) },
           // Unlike Close, keeps the session; without one it would only close (closeKeepingSessions).
           archive: { label: "Archive", run: withSession && (() => archiveTab(tabId)) },
+          // A sandbox's session resumes with TET's mounts alone.
+          ...(terminal.sandboxed !== true && {
+            openInTerminal: { label: "Open in Terminal", run: withSession && (() => void openInTerminal(withSession)) },
+          }),
           ...(handOverAgents.length > 0 && {
             handOver: {
               label: "Hand Over To",
@@ -230,7 +249,7 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
         close: { label: "Close", run: () => void closeTabs([tabId]) },
       };
     },
-    [at, agents, openLinked, restartTab, archiveTab, askRename, handOver, closeTabs],
+    [at, agents, openLinked, restartTab, archiveTab, askRename, handOver, closeTabs, mountPath, openInTerminal],
   );
 
   /**
@@ -246,19 +265,13 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
       label,
       run: targets.length > 0 ? () => void closeTabs(targets) : undefined,
     });
-    const moveEntries: ContextMenuEntry[] =
-      siblingPanes.length > 0
-        ? [
-            SEPARATOR,
-            ...siblingPanes.map((target): ContextMenuEntry => ({
-              label: `Move to ${PANE_LABELS[layout.preset][target]}`,
-              run: () => {
-                keepMoved(tabId);
-                activate(tabId, target);
-              },
-            })),
-          ]
-        : [];
+    const moveEntries = siblingPanes.map((target): ContextMenuEntry => ({
+      label: `Move to ${PANE_LABELS[layout.preset][target]}`,
+      run: () => {
+        keepMoved(tabId);
+        activate(tabId, target);
+      },
+    }));
     const closeEntries: ContextMenuEntry[] = [
       closeAction("Close", [tabId]),
       closeAction(
@@ -268,77 +281,47 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
       closeAction("Close All", ids),
     ];
     const kinded = menuTab && kindOf(menuTab);
-    const linkEntries = (entry: ContextMenuEntry | undefined): ContextMenuEntry[] => (entry ? [entry, SEPARATOR] : []);
     if (kinded?.kind !== "terminal") {
-      const tracked = kinded?.kind === "editor" ? kinded.tab.tracked : undefined;
-      return kinded?.kind === "editor"
-        ? [
-            ...linkEntries(
-              tracked === undefined
-                ? undefined
-                : trackedSessionEntry(linkedSessionsOf(tracked.kind, at.projectId)[tracked.number], agents, (agentId) =>
-                    sendTabTrackedToAgent(tabId, agentId),
-                  ),
-            ),
-            // A kept tab has nothing to keep.
-            { label: "Keep Open", run: getEditorSnapshot(tabId).preview ? () => keepEditor(tabId) : undefined },
-            SEPARATOR,
-            ...closeEntries,
-            ...moveEntries,
-          ]
-        : [...closeEntries, ...moveEntries];
+      if (kinded?.kind !== "editor") {
+        return grouped(moveEntries, closeEntries);
+      }
+      const { tracked, contact } = kinded.tab;
+      const { trackedDetail, preview } = getEditorSnapshot(tabId);
+      const entries: ContextMenuEntry[] = [];
+      if (tracked) {
+        const session = trackedSessionEntry(linkedSessionsOf(tracked.kind, at.projectId)[tracked.number], agents, (agentId) =>
+          sendTabTrackedToAgent(tabId, agentId),
+        );
+        if (trackedDetail && sameTracked(tracked, trackedRefOf(trackedDetail))) {
+          entries.push(
+            ...trackedMenu(at.projectId, trackedDetail, changeRequestOf(trackedDetail)?.kind, session, {
+              update: (change) => updateTracked(tabId, change, tracked),
+              rename: (title) => renameTracked(tabId, tracked, title),
+              deleteTracked: () => deleteTracked(tabId, tracked),
+            }),
+          );
+        } else {
+          entries.push(session);
+        }
+      } else if (contact !== undefined) {
+        const found = contactOf(currentContacts(), contact);
+        if (found) {
+          entries.push(...contactMenu(at, found, agents));
+        }
+      }
+      const keepEntry = { label: "Keep Open", run: preview ? () => keepEditor(tabId) : undefined };
+      return grouped(entries, [keepEntry], moveEntries, closeEntries);
     }
-    const terminal = kinded.tab;
-    const withSession = terminal.sessionId !== undefined ? terminal : undefined;
-    const info = agentInfo(agents, terminal.agentId);
-    const { linked, restart, clear, rename, archive, handOver: handOverTo } = terminalActions(terminal);
-    // Two entries: one native picker cannot offer both.
-    const mountEntries: ContextMenuEntry[] =
-      terminal.sandboxed === true
-        ? [
-            SEPARATOR,
-            { label: "Mount File...", run: () => void mountPath(tabId, "file") },
-            { label: "Mount Folder...", run: () => void mountPath(tabId, "folder") },
-          ]
-        : [];
-    const annotating = isTabAnnotating(at, tabId);
-    return [
-      ...(linked.length > 0 ? [...linked, SEPARATOR as ContextMenuEntry] : []),
-      restart,
-      ...(clear ? [clear] : []),
-      // Where the feedback has a prompt to go to (AgentInfo.takesPrompt); a terminal never shown has
-      // nothing to mark. Its tab comes forward, where the mode's island is.
-      ...(info?.takesPrompt === true && !annotating
-        ? [
-            {
-              label: "Annotate",
-              run: hasTerminal(at, tabId)
-                ? () => {
-                    setAnnotating(at, tabId, true);
-                    activate(tabId);
-                  }
-                : undefined,
-            },
-          ]
-        : []),
-      SEPARATOR,
-      ...closeEntries,
-      ...(rename && archive
-        ? ([
-            SEPARATOR,
-            rename,
-            archive,
-            // On this machine only: a sandbox's session resumes with TET's mounts alone, so a sandboxed
-            // tab has no entry, not a disabled one.
-            ...(terminal.sandboxed === true
-              ? []
-              : [{ label: "Open in Terminal", run: withSession ? () => void openInTerminal(withSession) : undefined }]),
-          ] satisfies ContextMenuEntry[])
-        : []),
-      ...mountEntries,
-      ...(handOverTo ? ([SEPARATOR, handOverTo] satisfies ContextMenuEntry[]) : []),
-      ...moveEntries,
-    ];
+    const { linked, clear, rename, archive, handOver: handOverTo, openInTerminal: external, mount } = terminalActions(kinded.tab);
+    return grouped(
+      rename ? [rename] : [],
+      linked,
+      handOverTo ? [handOverTo] : [],
+      [...(clear ? [clear] : []), ...(mount ?? [])],
+      [...(external ? [external] : []), ...(archive ? [archive] : [])],
+      moveEntries,
+      closeEntries,
+    );
   };
 
   const render = (): ReactNode => tabMenuOpen && tabMenu.render(tabMenuEntries);

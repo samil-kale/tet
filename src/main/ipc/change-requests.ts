@@ -20,11 +20,12 @@ export function registerChangeRequestsIpc({ changeRequests, trackedDeps }: Pick<
     async (_event, projectId: string, filter: ChangeRequestFilter, limit: number, after?: string): Promise<ChangeRequestListResult> => {
       const kind = changeRequests.kind(projectId).catch(() => undefined);
       try {
-        const { items, after: next, latest } = await changeRequests.page(projectId, filter, limit, after);
+        const { items, after: next, latest, canCreate } = await changeRequests.page(projectId, filter, limit, after);
         return {
           items,
           after: next,
           latest,
+          canCreate,
           kind: await kind,
           ...(after === undefined && { seen: readSeen(dataRoot, projectId, "change-request") }),
         };
@@ -50,6 +51,7 @@ export function registerChangeRequestsIpc({ changeRequests, trackedDeps }: Pick<
     }
   });
 
+  handle("change-requests:delete", (_event, projectId: string, number: number) => attempt(() => changeRequests.delete(projectId, number)));
   handle("change-requests:approve", (_event, projectId: string, number: number) =>
     attempt(() => changeRequests.approve(projectId, number)),
   );

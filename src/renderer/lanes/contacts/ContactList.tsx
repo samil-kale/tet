@@ -1,12 +1,12 @@
 import { memo, useMemo, useRef, useState } from "react";
 import type { Channel, Contact, NewContact, NewContactField } from "../../../shared/types/contacts";
 import type { Project, ProjectRef } from "../../../shared/types/project";
-import { askContactEdits, askMergeContact } from "../../editor/contact/ContactSide";
+import { askContactEdits, askMergeContact, assignContact } from "../../editor/contact/ContactSide";
 import { setShownBy, useContacts, useListedContacts, useShownBy } from "../../editor/contact/use-contacts";
 import { useTrackedRows } from "../../editor/tracked/use-tracked-rows";
-import { contactGone, openContactTab, sendContactToAgent, type OpenEditor } from "../../editor/editor-tab";
-import { trackedSessionEntry } from "../../editor/tracked/TrackedBar";
-import { linkedSessionsOf, useLinkedSessions } from "../../editor/tracked/use-linked-sessions";
+import { openContactTab, type OpenEditor } from "../../editor/editor-tab";
+import { contactMenu } from "../../editor/contact/ContactView";
+import { useLinkedSessions } from "../../editor/tracked/use-linked-sessions";
 import type { ResolvedRef } from "../../resolved-ref";
 import { ActionLink } from "../../ui/ActionLink";
 import { SEPARATOR, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
@@ -17,31 +17,11 @@ import { FilterField } from "../../ui/FilterField";
 import { IconButton } from "../../ui/IconButton";
 import { ChannelIcon, CompanyIcon, MergeIcon, OtherContactsIcon, PlusIcon, ProjectsIcon, UserIcon } from "../../ui/icons";
 import { useStoredChoice } from "../../ui/layout-storage";
-import { notify } from "../../ui/Notices";
 import { Section } from "../../ui/Section";
 import { useAgents } from "../../ui/use-agents";
 import { RowSpacer, TWO_LINE_ROW_HEIGHT, useWindowedRows } from "../../ui/use-windowed-rows";
 import { ContactAvatar, LargePicture, type PictureHover } from "./ContactAvatar";
-import {
-  CHANNEL_NAMES,
-  CONTACT_LIST_VIEWS,
-  contactIdOf,
-  contactRows,
-  withProject,
-  type ContactListView,
-  type ContactRow,
-} from "./contact-rows";
-
-/** Assigns the contact to the active project or takes it off; a notice when main refuses. Taken off,
- *  its tabs in the project close and its session there is no longer linked to it. */
-async function assign(contact: Contact, projectId: string, assigned: boolean): Promise<void> {
-  const result = await window.tet.contacts.update(contact.id, { projects: withProject(contact, projectId, assigned) });
-  if (!result.ok) {
-    notify("error", result.error);
-  } else if (!assigned) {
-    contactGone(contact.id, projectId);
-  }
-}
+import { CHANNEL_NAMES, CONTACT_LIST_VIEWS, contactIdOf, contactRows, type ContactListView, type ContactRow } from "./contact-rows";
 
 function ContactRowView({
   row,
@@ -232,24 +212,13 @@ export const ContactList = memo(function ContactList({
   const menuEntries = ({ contact }: ContactRow): ContextMenuEntry[] => {
     if (view === "others") {
       return [
-        { label: "Add to Project", run: () => void assign(contact, projectId, true) },
+        { label: "Add to Project", run: () => void assignContact(contact, projectId, true) },
         { label: "Merge Into...", run: () => void askMergeContact(contact, contacts) },
         SEPARATOR,
         { label: "Edit...", run: () => void askContactEdits(contact) },
       ];
     }
-    return [
-      { label: "Open", run: () => open(contact, { keep: true }) },
-      trackedSessionEntry(
-        linkedSessionsOf("contact", projectId)[contact.id],
-        agents,
-        (agentId) => void sendContactToAgent(resolved.ref, contact.id, undefined, agentId),
-      ),
-      SEPARATOR,
-      { label: "Edit...", run: () => void askContactEdits(contact) },
-      { label: "Merge Into...", run: () => void askMergeContact(contact, contacts) },
-      { label: "Remove from Project", run: () => void assign(contact, projectId, false) },
-    ];
+    return contactMenu(resolved.ref, contact, agents);
   };
 
   const other: ContactListView = view === "contacts" ? "others" : "contacts";
@@ -306,7 +275,7 @@ export const ContactList = memo(function ContactList({
                   online={whatsappOnline}
                   onOpen={(how) => open(row.contact, how)}
                   onMenu={(event) => menu.open(event, row)}
-                  onAssign={() => void assign(row.contact, projectId, true)}
+                  onAssign={() => void assignContact(row.contact, projectId, true)}
                   onMerge={() => void askMergeContact(row.contact, contacts)}
                   onPictureHover={setPictureHover}
                 />

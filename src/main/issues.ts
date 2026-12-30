@@ -145,13 +145,27 @@ export async function readIssuePage(
   if (after !== undefined) {
     return onTracker(deps.accounts, repository, (provider, tracker) => provider.issues.list(tracker, filter, limit, after));
   }
-  const { page, latest, confidentialIssues } = await onTracker(deps.accounts, repository, async (provider, tracker) => ({
-    latest: await provider.issues.readLatest(tracker, filter),
-    page: await provider.issues.list(tracker, filter, limit),
-    confidentialIssues: provider.issues.confidential,
-  }));
+  const { page, latest, confidentialIssues, canCreate } = await onTracker(deps.accounts, repository, async (provider, tracker) => {
+    const allowed = provider.issues.canCreate(tracker).catch(() => undefined);
+    return {
+      latest: await provider.issues.readLatest(tracker, filter),
+      page: await provider.issues.list(tracker, filter, limit),
+      confidentialIssues: provider.issues.confidential,
+      canCreate: await allowed,
+    };
+  });
   const { provider, host, path } = await readIssueTracker(deps.accounts, repository);
-  return { ...page, latest, tracker: provider === null ? undefined : { provider, url: `https://${host}/${path}`, confidentialIssues } };
+  return {
+    ...page,
+    latest,
+    tracker: provider === null ? undefined : { provider, url: `https://${host}/${path}`, confidentialIssues, canCreate },
+  };
+}
+
+export function canDeleteIssue(deps: TrackerDeps, projectId: string, number: number): Promise<boolean | undefined> {
+  return writeOnTracker(deps.accounts, trackerRepository(deps, projectId), async (provider, tracker) =>
+    provider.issues.canDelete?.(tracker, number),
+  );
 }
 
 export async function listIssues(deps: TrackerDeps, projectId: string, filter: IssueFilter): Promise<Issue[]> {

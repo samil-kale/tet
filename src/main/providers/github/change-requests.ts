@@ -7,10 +7,14 @@ import {
   reached,
   allNodes,
   ownTotal,
+  withAllowed,
 } from "../provider";
-import { sender, repositoryHas, repositoryOf, repositoryIds, mutate, readPullRequestNode, pullRequestName } from "./api";
+import { sender, readRepository, repositoryHas, repositoryOf, repositoryIds, mutate, readPullRequestNode, pullRequestName } from "./api";
 import { pullRequestFields, updatePullRequestWrite } from "./fields";
 import {
+  canComment,
+  canPush,
+  type GitHubAccess,
   type GitHubPullRequest,
   ownPullRequest,
   type GitHubPullRequestRow,
@@ -35,6 +39,7 @@ import {
   defaultMergeMethod,
 } from "./mapping";
 import {
+  REPOSITORY_ACCESS,
   PULL_REQUESTS_QUERY,
   pullRequestSearch,
   PULL_REQUESTS_LATEST_QUERY,
@@ -48,6 +53,9 @@ export const githubChangeRequests: GitProviderChangeRequests = {
   kind: { noun: "pull request", prefix: "#", checks: "checks", selfApproval: false, deletesSourceBranch: false },
 
   enabled: ({ host, token, path }) => repositoryHas(sender(host, token), path, "hasPullRequestsEnabled"),
+
+  // From a branch of the repository itself, so one the account can push.
+  canCreate: async ({ host, token, path }) => canPush(await readRepository<GitHubAccess>(sender(host, token), path, REPOSITORY_ACCESS)),
 
   async find({ host, token, path }, head) {
     // `headRefName` matches a fork's branch of that name too, so its repository is read alongside.
@@ -143,8 +151,11 @@ export const githubChangeRequests: GitProviderChangeRequests = {
   async read({ host, token, path }, number) {
     const send = sender(host, token);
     const variables = { ...repositoryOf(path), number };
-    const data = (await send(PULL_REQUEST_QUERY, variables)) as { repository: { pullRequest: GitHubPullRequestDetail | null } | null };
-    const found = reached(data.repository?.pullRequest, pullRequestName(path, number));
+    const data = (await send(PULL_REQUEST_QUERY, variables)) as {
+      repository: (GitHubAccess & { pullRequest: GitHubPullRequestDetail | null }) | null;
+    };
+    const access = reached(data.repository, path);
+    const found = reached(access.pullRequest, pullRequestName(path, number));
     type Answer = {
       repository: {
         pullRequest: {
@@ -200,7 +211,9 @@ export const githubChangeRequests: GitProviderChangeRequests = {
         ...threads.flatMap((thread) => thread.comments.nodes.map((comment) => comment.author)),
       ]),
       events: toPullRequestEvents(items),
-      fields: toPullRequestFields(found),
+      // GitHub ties reviewers and assignees to the role that labels.
+      fields: withAllowed(toPullRequestFields(found), found.viewerCanLabel),
+      canComment: canComment(access, found.locked),
       description: found.body,
       comments: [...comments.map(toComment), ...reviewNotes(items)],
       reviewThreads: toReviewThreads(threads),
@@ -217,6 +230,8 @@ export const githubChangeRequests: GitProviderChangeRequests = {
         autoMergeable:
           found.viewerCanEnableAutoMerge &&
           (found.mergeable !== "MERGEABLE" || found.mergeStateStatus === "BLOCKED" || found.mergeStateStatus === "BEHIND"),
+        canMerge: canPush(access),
+        canApprove: !access.isArchived && !found.viewerDidAuthor,
         reviewers: reviewersOf(found),
         head: found.headRefName,
         base: found.baseRefName,

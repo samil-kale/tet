@@ -40,6 +40,10 @@ function watch(): void {
     .then(take);
 }
 
+export function currentContacts(): readonly Contact[] {
+  return contacts.get() ?? NO_CONTACTS;
+}
+
 export function useContacts(): readonly Contact[] {
   return useListedContacts() ?? NO_CONTACTS;
 }

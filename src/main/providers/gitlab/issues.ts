@@ -9,9 +9,10 @@ import {
   fieldMethods,
   sendDelete,
   fetchOk,
+  withAllowed,
 } from "../provider";
-import { sender, projectHas, reachedIssue, projectUrl, headers, uploadOf, mutate } from "./api";
-import { fieldHandlerOf, readExtraWidgets, readTarget } from "./fields";
+import { sender, projectAllows, projectHas, reachedIssue, projectUrl, headers, uploadOf, mutate } from "./api";
+import { fieldHandlerOf, readExtraWidgets, readTarget, readWorkItem } from "./fields";
 import {
   type GitLabIssue,
   toIssue,
@@ -25,7 +26,10 @@ import {
   toComments,
   toIssueInput,
 } from "./mapping";
-import { ISSUES_QUERY, issuesVariables, LATEST_QUERY, ISSUE_QUERY, NOTES_QUERY } from "./queries";
+import { DELETE_PERMISSION, ISSUES_QUERY, issuesVariables, LATEST_QUERY, issueQuery, NOTES_QUERY } from "./queries";
+
+type IssueRights = { updateIssue: boolean; reopenIssue: boolean; adminIssue: boolean; createNote: boolean };
+type DeletePermission = { userPermissions: { deleteWorkItem: boolean } };
 
 export const gitlabIssues: GitProviderIssues = {
   enabled: ({ host, token, path }) => projectHas(sender(host, token), path, "issuesEnabled"),
@@ -42,6 +46,11 @@ export const gitlabIssues: GitProviderIssues = {
       { limit, after },
     );
     return { items: items.map(toIssue), ...rest };
+  },
+
+  async canDelete({ host, token, path }, number) {
+    const item = await readWorkItem<DeletePermission>(sender(host, token), path, number, DELETE_PERMISSION);
+    return item.userPermissions.deleteWorkItem;
   },
 
   async readLatest({ host, token, path }, filter) {
@@ -64,14 +73,18 @@ export const gitlabIssues: GitProviderIssues = {
     const url = `${projectUrl(host, path)}/issues/${number}`;
     const iid = String(number);
     const [issue, labels, states, milestones, extraWidgets] = await Promise.all([
-      send(ISSUE_QUERY, { path, iid }),
+      // A host without the permission field can still show the issue.
+      send(issueQuery(DELETE_PERMISSION), { path, iid }).catch(() => send(issueQuery(""), { path, iid })),
       getPaged(`${url}/resource_label_events?per_page=100`, headers(token)),
       getPaged(`${url}/resource_state_events?per_page=100`, headers(token)),
       getPaged(`${url}/resource_milestone_events?per_page=100`, headers(token)),
       readExtraWidgets(send, path, iid),
     ]);
     const { project } = issue as {
-      project: { issue: (GitLabIssue & { notes: GraphqlPage<GitLabNote> }) | null; workItems: { nodes: GitLabWorkItem[] } } | null;
+      project: {
+        issue: (GitLabIssue & { userPermissions: IssueRights; notes: GraphqlPage<GitLabNote> }) | null;
+        workItems: { nodes: (GitLabWorkItem & Partial<DeletePermission>)[] };
+      } | null;
     };
     const found = reachedIssue(project, path, number);
     const item = reached(project?.workItems.nodes[0], `Issue #${number}`);
@@ -84,9 +97,11 @@ export const gitlabIssues: GitProviderIssues = {
     const notes = [...found.notes.nodes, ...later];
     return {
       ...toIssue(found),
+      canDelete: item.userPermissions?.deleteWorkItem,
       provider: "gitlab",
       events: toEvents(notes, labels as GitLabLabelEvent[], states as GitLabStateEvent[], milestones as GitLabMilestoneEvent[]),
-      fields: toFields({ ...item, widgets: [...item.widgets, ...extraWidgets] }),
+      fields: withAllowed(toFields({ ...item, widgets: [...item.widgets, ...extraWidgets] }), found.userPermissions.adminIssue),
+      canComment: found.userPermissions.createNote,
       description: found.description ?? "",
       comments: toComments(notes),
     };
@@ -113,6 +128,8 @@ export const gitlabIssues: GitProviderIssues = {
   },
 
   ...fieldMethods({ graphql: sender, handlerOf: (_send, _path, fieldId) => fieldHandlerOf(fieldId), readTarget, mutate }),
+
+  canCreate: ({ host, token, path }) => projectAllows(sender(host, token), path, "createIssue"),
 
   confidential: true,
 

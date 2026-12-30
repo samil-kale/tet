@@ -19,6 +19,11 @@ import {
 } from "../../../shared/types/contacts";
 import { dayOf } from "../tracked/tracked-words";
 
+export function withProject(contact: Contact, projectId: string, assigned: boolean): string[] {
+  const rest = contact.projects.filter((id) => id !== projectId);
+  return assigned ? [...rest, projectId] : rest;
+}
+
 /** The name a contact is shown by: its company where `by` says so and it has one, else `contactName`. */
 export function shownName(contact: Pick<Contact, "name" | "company" | "addresses">, by: ContactShownBy): string {
   return by === "company" && contact.company ? contact.company : contactName(contact);

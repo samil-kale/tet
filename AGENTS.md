@@ -26,7 +26,7 @@ References:
 - VS Code's **GitHub Pull Requests and Issues** for the rest of the Issues and change requests lanes
   and their tabs. An issue's tab writes its title, text, comments, state and fields, uploads what
   the tracker takes from a token (`uploads`), makes and deletes issues; a change request's writes
-  the same, approves and merges. Nothing else until asked. A field is whatever the tracker lists
+  the same, approves, merges and, on GitLab, deletes. Nothing else until asked. A field is whatever the tracker lists
   (`TrackedField`, `GitProviderIssues`): a new one is an entry of a provider, never a view.
 
 ## Do not restart the app yourself

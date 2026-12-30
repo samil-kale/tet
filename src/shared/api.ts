@@ -232,6 +232,8 @@ export interface TETApi {
     latest: (projectId: string, filter: IssueFilter) => Promise<IssueLatestResult>;
     filterOptions: (projectId: string) => Promise<TrackedFilterOptions>;
     create: (projectId: string, title: string, description: string, confidential: boolean) => Promise<IssueCreateResult>;
+    /** Where the list cannot tell (`TrackedRow.canDelete`); undefined where the host does not say either. */
+    canDelete: (projectId: string, number: number) => Promise<boolean | undefined>;
     /** For good, with its comments. */
     delete: (projectId: string, number: number) => Promise<ActionResult>;
     upload: (projectId: string, name: string, dataBase64: string) => Promise<IssueUploadResult>;
@@ -249,6 +251,7 @@ export interface TETApi {
     /** As `issues.latest`, with each one's checks. */
     latest: (projectId: string, filter: ChangeRequestFilter) => Promise<ChangeRequestLatestResult>;
     filterOptions: (projectId: string) => Promise<TrackedFilterOptions>;
+    delete: (projectId: string, number: number) => Promise<ActionResult>;
     approve: (projectId: string, number: number) => Promise<ActionResult>;
     /** By the repository's own method; `whenChecksPass` has the host merge it once they passed. The
      *  caller confirms first. */

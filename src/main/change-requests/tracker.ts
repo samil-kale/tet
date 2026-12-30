@@ -8,6 +8,7 @@ import {
   type ChangeRequestDetail,
   type ChangeRequestFilter,
   type ChangeRequestKind,
+  type ChangeRequestListResult,
   type ChangeRequestRow,
   type ChangeRequestsLatest,
   type TrackedChange,
@@ -22,7 +23,8 @@ import { trackerRepository, type TrackedDeps } from "../issues";
 import { hostProvider, onHost, trackedMarkdown, trackerRemote, WRITE_HANDS_OVER, type TrackerCall } from "../providers/tracker";
 import type { ListPage } from "../providers/provider";
 import { readIssueSource } from "../store/tet-json";
-import { markAllSeen, readSeen, setSeen } from "../store/tracked-seen";
+import { forgetLinkedSession } from "../store/session-links";
+import { forgetSeen, markAllSeen, readSeen, setSeen } from "../store/tracked-seen";
 import { imageDataUrl } from "../util/image-response";
 
 /**
@@ -60,10 +62,14 @@ export function readChangeRequestPage(
   filter: ChangeRequestFilter,
   limit: number,
   after?: string,
-): Promise<ListPage<ChangeRequestRow> & { latest?: ChangeRequestsLatest }> {
+): Promise<ListPage<ChangeRequestRow> & Pick<ChangeRequestListResult, "latest" | "canCreate">> {
   return onRemote(deps, projectId, async (provider, tracker) => {
-    const latest = after === undefined ? await provider.changeRequests.readLatest(tracker, filter) : undefined;
-    return { ...(await provider.changeRequests.list(tracker, filter, limit, after)), latest };
+    if (after !== undefined) {
+      return provider.changeRequests.list(tracker, filter, limit, after);
+    }
+    const allowed = provider.changeRequests.canCreate(tracker).catch(() => undefined);
+    const latest = await provider.changeRequests.readLatest(tracker, filter);
+    return { ...(await provider.changeRequests.list(tracker, filter, limit)), latest, canCreate: await allowed };
   });
 }
 
@@ -191,6 +197,21 @@ export function changeRequestOps(deps: Pick<TrackedDeps, "accounts" | "dataRoot"
     latest: (projectId, filter) => latestChangeRequests(deps, projectId, filter),
     filterOptions: (projectId) => changeRequestFilterOptions(deps, projectId),
     unread: (projectId) => unreadChangeRequests(deps, projectId),
+    async delete(projectId, number) {
+      await onRemote(
+        deps,
+        projectId,
+        ({ changeRequests }, tracker) => {
+          if (!changeRequests.delete) {
+            throw new Error(`${tracker.host} does not support deleting a ${changeRequests.kind.noun}`);
+          }
+          return changeRequests.delete(tracker, number);
+        },
+        true,
+      );
+      forgetSeen(deps.dataRoot, projectId, "change-request", number);
+      forgetLinkedSession(deps.dataRoot, projectId, "change-request", number);
+    },
     approve: (projectId, number) => approveChangeRequest(deps, projectId, number),
     merge: (projectId, number, whenChecksPass) => mergeChangeRequest(deps, projectId, number, whenChecksPass),
   };

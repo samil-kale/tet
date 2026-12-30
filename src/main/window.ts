@@ -14,6 +14,11 @@ import { isOpenableUrl } from "./util/shell-open";
 
 /** Output arrives in small chunks: batched rather than one IPC message each. */
 const OUTPUT_FLUSH_MS = 8;
+/** A short reply soon after input can carry the typed character in a TUI redraw. */
+const INPUT_REPLY_MS = 100;
+/** Cursor and redraw sequences can arrive separately before the character itself. */
+const MAX_REPLY_CHUNKS = 12;
+const MAX_REPLY_CHARS = 1024;
 /** The same while the window is out of the user's sight. */
 const BACKGROUND_OUTPUT_FLUSH_MS = 64;
 /** The most one tab hands the window per timed flush; the rest follows on the next. */
@@ -79,6 +84,7 @@ export class AppWindow {
   private readonly heldNotices: Notice[] = [];
   private windowQuestions = 0;
   private readonly pendingOutput = new Map<string, TerminalOutput>();
+  private recentInput?: { key: string; until: number; remaining: number };
   private flushTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly foregroundListeners: (() => void)[] = [];
   /** Per tab, what was sent and not yet acked; an entry lives while it is nonzero or paused. */
@@ -94,6 +100,9 @@ export class AppWindow {
         this.showOnce(this.liveWindow());
         resolve();
       });
+    });
+    on("tabs:input", (_event, ref, tabId) => {
+      this.recentInput = { key: flowKey(ref, tabId), until: performance.now() + INPUT_REPLY_MS, remaining: MAX_REPLY_CHUNKS };
     });
     on("tabs:output-ack", (_event, ref, tabId, length) => this.ackOutput(ref, tabId, length));
     on("app:notice-listening", () => {
@@ -197,8 +206,23 @@ export class AppWindow {
   }
 
   queueOutput(ref: ProjectRef, tabId: string, data: string): void {
-    const key = `${refKeyOf(ref)}\u0000${tabId}`;
+    const key = flowKey(ref, tabId);
     const pending = this.pendingOutput.get(key);
+    // Skip the batch timer only while the terminal keeps up, so a reply never overtakes queued output.
+    if (
+      !pending &&
+      this.recentInput?.key === key &&
+      performance.now() < this.recentInput.until &&
+      this.recentInput.remaining > 0 &&
+      (this.inFlight.get(key)?.chars ?? 0) + data.length <= MAX_REPLY_CHARS &&
+      !this.inBackground() &&
+      this.deps.hasTab(ref, tabId)
+    ) {
+      this.recentInput.remaining--;
+      this.sent(ref, tabId, data.length);
+      this.send("tabs:output", [{ ref, tabId, data }]);
+      return;
+    }
     if (pending) {
       pending.data += data;
     } else {

@@ -10,8 +10,9 @@ import {
   startChannel,
   startReply,
   withDays,
+  withProject,
 } from "../../src/renderer/editor/contact/contact-words";
-import { contactRows, withProject } from "../../src/renderer/lanes/contacts/contact-rows";
+import { contactRows } from "../../src/renderer/lanes/contacts/contact-rows";
 import type { Contact, ContactAddress, ContactMessage, MailStatus, WhatsAppStatus } from "../../src/shared/types/contacts";
 
 /** How a contact's tab and the Contacts lane word a contact and its messages

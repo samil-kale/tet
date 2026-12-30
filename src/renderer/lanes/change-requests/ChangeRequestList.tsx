@@ -11,17 +11,17 @@ import {
   type TrackedRef,
 } from "../../../shared/types/providers";
 import { linkTrackedSession, openTrackedTab, sendTrackedToAgent, type OpenEditor } from "../../editor/editor-tab";
-import { reloadTrackedTabs } from "../../editor/tracked/tracked-views";
-import { trackedSessionEntry } from "../../editor/tracked/TrackedBar";
+import { listedTrackedActions, reloadTrackedTabs } from "../../editor/tracked/tracked-views";
+import { trackedMenu, trackedSessionEntry } from "../../editor/tracked/TrackedBar";
 import { Person } from "../../editor/tracked/Person";
-import { dayOf, noneWords } from "../../editor/tracked/tracked-words";
-import { keepAllSeen, keepSeen, keepUnread, useSeen } from "../../editor/tracked/tracked-seen";
+import { dayOf, noneWords, rightRefusal } from "../../editor/tracked/tracked-words";
+import { keepAllSeen, useSeen } from "../../editor/tracked/tracked-seen";
 import { linkedSessionsOf, useWatchedSessions } from "../../editor/tracked/use-linked-sessions";
 import { useChangeRequestButton } from "../../git/ChangeRequest";
 import type { BranchActions } from "../../git/run-action";
 import type { ResolvedRef } from "../../resolved-ref";
 import { SESSION_TAB_DRAG_TYPE, TRACKED_DRAG_TYPE } from "../../tabs/pane-layout";
-import { SEPARATOR, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
+import { useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { FilterField } from "../../ui/FilterField";
 import { IconButton } from "../../ui/IconButton";
 import { ListCheckIcon, PlusIcon, SyncIcon, UserPlusIcon } from "../../ui/icons";
@@ -111,8 +111,7 @@ function ChangeRequestRow({
  * The pull or merge requests of the project's repository, on its own remote: a click opens one in the
  * preview tab, a double click keeps it, a drag onto a pane opens it there, and a tab with a session
  * dropped on a row is linked to it. A row marks failed checks in the error colour beside the unread
- * dot. One is opened here as from Branches (`useChangeRequestButton`), and then shown in its tab;
- * changed in its tab, and deleted nowhere.
+ * dot. One is opened here as from Branches (`useChangeRequestButton`), and then shown in its tab.
  */
 export const ChangeRequestList = memo(function ChangeRequestList({
   resolved,
@@ -138,7 +137,7 @@ export const ChangeRequestList = memo(function ChangeRequestList({
   const { projectId } = resolved.ref;
   const [filter, setFilter] = useStoredJson(`change-requests-filter.${projectId}`, DEFAULT_CHANGE_REQUEST_FILTER);
   const [title, setTitle] = useState("");
-  const { items, result, total, empty, rowsKey, more, options, busy, reload } = useChangeRequests(projectId, filter, title, shown);
+  const { items, result, total, empty, rowsKey, more, options, busy, reload, write } = useChangeRequests(projectId, filter, title, shown);
   const kind = result?.kind;
   const seen = useSeen("change-request", projectId);
   const unread = (row: Row): boolean => isChangeRequestUnread(row, seen);
@@ -171,26 +170,17 @@ export const ChangeRequestList = memo(function ChangeRequestList({
   // Off for Branches' reasons but the local changes', which take no part here.
   const newOne = useChangeRequestButton(resolved.ref, state, branch, branch.locked, onCreated);
   const newKind = newOne.kind ?? kind;
+  const newRefusal =
+    newOne.refusal ?? (result?.items && rightRefusal(result.canCreate, `open a ${newKind?.noun ?? "change request"} here`));
 
   const menuEntries = (row: Row): ContextMenuEntry[] => {
-    const readEntries: ContextMenuEntry[] = row.open
-      ? [
-          SEPARATOR,
-          unread(row)
-            ? { label: "Mark as Read", run: () => keepSeen(projectId, trackedOf(row.number), row.updatedAt, row.checks === "failed") }
-            : { label: "Mark as Unread", run: () => keepUnread(projectId, trackedOf(row.number), row.updatedAt) },
-        ]
-      : [];
-    return [
-      { label: "Open in Browser", run: () => void window.tet.shell.openUrl(row.url) },
-      SEPARATOR,
-      trackedSessionEntry(
-        linkedSessionsOf("change-request", projectId)[row.number],
-        agents,
-        (agentId) => void sendTrackedToAgent(resolved.ref, trackedOf(row.number), agentId),
-      ),
-      ...readEntries,
-    ];
+    const tracked = trackedOf(row.number);
+    const session = trackedSessionEntry(
+      linkedSessionsOf("change-request", projectId)[row.number],
+      agents,
+      (agentId) => void sendTrackedToAgent(resolved.ref, tracked, agentId),
+    );
+    return trackedMenu(projectId, row, kind, session, listedTrackedActions(projectId, tracked, write));
   };
 
   return (
@@ -217,8 +207,8 @@ export const ChangeRequestList = memo(function ChangeRequestList({
               </IconButton>
             )}
             <IconButton
-              title={newOne.refusal ?? `New ${newKind ? titleCased(newKind.noun) : "Change Request"}...`}
-              disabled={newOne.open === undefined}
+              title={newRefusal ?? `New ${newKind ? titleCased(newKind.noun) : "Change Request"}...`}
+              disabled={newOne.open === undefined || newRefusal !== undefined}
               onClick={() => newOne.open?.()}
             >
               <PlusIcon />

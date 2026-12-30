@@ -1,29 +1,26 @@
-import { memo, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import type { ProjectRef } from "../../../shared/types/project";
 import { DEFAULT_ISSUE_FILTER, isUnread, type Issue, type TrackedRef } from "../../../shared/types/providers";
-import { issueGone, linkTrackedSession, openTrackedTab, sendTrackedToAgent, type OpenEditor } from "../../editor/editor-tab";
-import { reloadTrackedTabs } from "../../editor/tracked/tracked-views";
+import { linkTrackedSession, openTrackedTab, sendTrackedToAgent, type OpenEditor } from "../../editor/editor-tab";
+import { listedTrackedActions, reloadTrackedTabs } from "../../editor/tracked/tracked-views";
 import { openProjectIssueLink } from "../../editor/tracked/tracked-views";
 import { loadProjectTrackedImage } from "../../editor/tracked/tracked-views";
-import { keepAllSeen, keepSeen, keepUnread, useSeen } from "../../editor/tracked/tracked-seen";
+import { keepAllSeen, useSeen } from "../../editor/tracked/tracked-seen";
 import { newIssueUrl } from "../../editor/tracked/tracked-text";
 import { linkedSessionsOf, useLinkedSessions } from "../../editor/tracked/use-linked-sessions";
-import { trackedSessionEntry } from "../../editor/tracked/TrackedBar";
-import { confirmDeleteIssue } from "../../editor/tracked/TrackedBar";
-import { askTrackedTitle } from "../../editor/tracked/TrackedBar";
+import { trackedMenu, trackedSessionEntry } from "../../editor/tracked/TrackedBar";
 import { TextBox } from "../../editor/tracked/TextBox";
 import type { TextRendering } from "../../editor/tracked/tracked-actions";
 import { Person } from "../../editor/tracked/Person";
-import { dayOf, noneWords } from "../../editor/tracked/tracked-words";
+import { dayOf, noneWords, rightRefusal } from "../../editor/tracked/tracked-words";
 import type { ResolvedRef } from "../../resolved-ref";
-import { SEPARATOR, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
+import { useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { filled, prompt, refusal, singleField, type PromptFields } from "../../ui/dialog/Dialog";
 import { Checkbox, FieldGroup, TextField } from "../../ui/dialog/Field";
 import { FilterField } from "../../ui/FilterField";
 import { IconButton } from "../../ui/IconButton";
 import { LinkIcon, ListCheckIcon, PlusIcon, SyncIcon, UserPlusIcon } from "../../ui/icons";
 import { useStoredJson } from "../../ui/layout-storage";
-import { notify } from "../../ui/Notices";
 import { SESSION_TAB_DRAG_TYPE, TRACKED_DRAG_TYPE } from "../../tabs/pane-layout";
 import { Section } from "../../ui/Section";
 import { useAgents } from "../../ui/use-agents";
@@ -175,6 +172,7 @@ export const IssueList = memo(function IssueList({
   const [title, setTitle] = useState("");
   const { items: issues, result, total, empty, rowsKey, more, options, busy, reload, write } = useIssues(projectId, filter, title, shown);
   const { source, tracker } = result ?? {};
+  const newRefusal = tracker && rightRefusal(tracker.canCreate, "create issues here");
   const seen = useSeen("issue", projectId);
   const unread = (issue: Issue): boolean => isUnread(issue, seen);
   // Keyed by the page count too: the rows a page more brings come as they are, the tracker added none.
@@ -190,6 +188,24 @@ export const IssueList = memo(function IssueList({
     !shownRows.some((row) => row.entering || row.leaving),
   );
   const menu = useContextMenu<Issue>();
+  // Asked as the menu opens: GitLab's list cannot tell.
+  const [checked, setChecked] = useState<{ issue: Issue; canDelete: boolean | undefined }>();
+  useEffect(() => {
+    const issue = menu.target;
+    setChecked(undefined);
+    if (!issue || issue.canDelete !== undefined) {
+      return;
+    }
+    let active = true;
+    void window.tet.issues.canDelete(projectId, issue.number).then((canDelete) => {
+      if (active) {
+        setChecked({ issue, canDelete });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [menu.target, projectId]);
   const agents = useAgents();
   const sessions = useLinkedSessions("issue", projectId);
   const issueDrop = useDropTarget(SESSION_TAB_DRAG_TYPE, (tabId, number: number) => {
@@ -240,56 +256,22 @@ export const IssueList = memo(function IssueList({
     }
   };
 
-  const askRename = (issue: Issue): Promise<void> =>
-    askTrackedTitle(issue.title, async (typed) => {
-      const result = await window.tet.tracked.update(projectId, trackedOf(issue.number), { title: typed });
-      if (result.ok) {
-        reload();
-      }
-      return refusal(result);
-    });
-
   /** The list and every open tab read afresh, for an issue the list no longer shows too. */
   const refresh = (): void => {
     reload();
     reloadTrackedTabs("issue", projectId);
   };
 
-  const askDelete = async (issue: Issue): Promise<void> => {
-    if (!(await confirmDeleteIssue(issue.number))) {
-      return;
-    }
-    const result = await write(() => window.tet.issues.delete(projectId, issue.number));
-    if (!result.ok) {
-      notify("error", result.error);
-      return;
-    }
-    issueGone(projectId, issue.number);
-  };
-
   const menuEntries = (issue: Issue): ContextMenuEntry[] => {
-    // A closed issue is never unread (`isUnread`).
-    const readEntries: ContextMenuEntry[] = issue.open
-      ? [
-          SEPARATOR,
-          unread(issue)
-            ? { label: "Mark as Read", run: () => keepSeen(projectId, trackedOf(issue.number), issue.updatedAt) }
-            : { label: "Mark as Unread", run: () => keepUnread(projectId, trackedOf(issue.number), issue.updatedAt) },
-        ]
-      : [];
-    return [
-      { label: "Open in Browser", run: () => void window.tet.shell.openUrl(issue.url) },
-      SEPARATOR,
-      trackedSessionEntry(
-        linkedSessionsOf("issue", projectId)[issue.number],
-        agents,
-        (agentId) => void sendTrackedToAgent(resolved.ref, trackedOf(issue.number), agentId),
-      ),
-      ...readEntries,
-      SEPARATOR,
-      { label: "Rename...", run: () => void askRename(issue) },
-      { label: "Delete...", run: () => void askDelete(issue) },
-    ];
+    const tracked = trackedOf(issue.number);
+    const session = trackedSessionEntry(
+      linkedSessionsOf("issue", projectId)[issue.number],
+      agents,
+      (agentId) => void sendTrackedToAgent(resolved.ref, tracked, agentId),
+    );
+    const row = checked?.issue === issue ? { ...issue, canDelete: checked.canDelete } : issue;
+    const checking = issue.canDelete === undefined && checked?.issue !== issue;
+    return trackedMenu(projectId, row, undefined, session, listedTrackedActions(projectId, tracked, write), checking);
   };
 
   return (
@@ -320,7 +302,11 @@ export const IssueList = memo(function IssueList({
                 <UserPlusIcon />
               </IconButton>
             )}
-            <IconButton title="New Issue..." disabled={tracker === undefined} onClick={() => void askNewIssue()}>
+            <IconButton
+              title={newRefusal ?? "New Issue..."}
+              disabled={tracker === undefined || newRefusal !== undefined}
+              onClick={() => void askNewIssue()}
+            >
               <PlusIcon />
             </IconButton>
           </>

@@ -53,6 +53,15 @@ export function trackedNoun(detail: TrackedDetail): string {
   return request ? titleCased(request.kind.noun) : "Issue";
 }
 
+/** Why the account cannot do `action` on the host, for the tooltip of what is then off; undefined where it may. */
+export function rightRefusal(allowed: boolean | undefined, action: string): string | undefined {
+  return allowed === true
+    ? undefined
+    : allowed === false
+      ? `This account cannot ${action}.`
+      : `Could not verify this account's permission to ${action}.`;
+}
+
 export function trackedRefOf(detail: TrackedDetail): TrackedRef {
   return { kind: isChangeRequest(detail) ? "change-request" : "issue", number: detail.number };
 }

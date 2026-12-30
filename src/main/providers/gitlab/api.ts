@@ -43,6 +43,17 @@ export async function projectHas(send: GraphqlSend, path: string, field: "issues
   return reached(project, path)[field] !== false;
 }
 
+/** Whether the account has a right in the project. */
+export async function projectAllows(
+  send: GraphqlSend,
+  path: string,
+  permission: "createIssue" | "createMergeRequestFrom",
+): Promise<boolean> {
+  const query = `query($path: ID!) { project(fullPath: $path) { userPermissions { ${permission} } } }`;
+  const { project } = (await send(query, { path })) as { project: { userPermissions: Record<string, boolean> } | null };
+  return reached(project, path).userPermissions[permission];
+}
+
 /** Every node of one of a project's connections, up to the cap; `args` are those beyond the paging. */
 export function projectNodes<T>(send: GraphqlSend, path: string, connection: string, selection: string, args: string): Promise<T[]> {
   const query = `query($path: ID!, $cursor: String) {

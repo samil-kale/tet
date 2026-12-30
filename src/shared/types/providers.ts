@@ -48,6 +48,12 @@ export interface TrackedRow {
   labels: string[];
   /** By login, where the host has a picture. */
   avatars: Record<string, string>;
+  /** The reading account's permission, absent when the host could not tell. */
+  canDelete?: boolean;
+  /** Its title and text. */
+  canUpdate?: boolean;
+  canClose?: boolean;
+  canReopen?: boolean;
 }
 
 /** As `ChangeRequestRow` is the other kind's. */
@@ -159,6 +165,9 @@ export interface ChangeRequestStatus {
   autoMerge: boolean;
   /** The host would set it to auto-merge now: something is outstanding, and the account may. */
   autoMergeable: boolean;
+  /** As `TrackedRow.canUpdate`: the account's right alone, whatever else keeps it from merging. */
+  canMerge?: boolean;
+  canApprove?: boolean;
   /** Who approved, asked for changes or is asked for a review; each login once. */
   reviewers: ChangeRequestReviewer[];
   head: string;
@@ -310,6 +319,8 @@ export interface IssueListResult extends TrackedListResult<Issue, TrackedLatest>
     url: string;
     /** `GitProviderIssues.confidential`. */
     confidentialIssues: boolean;
+    /** As `TrackedRow.canUpdate`. */
+    canCreate?: boolean;
   };
 }
 
@@ -345,6 +356,9 @@ export interface TrackedComment {
   internal?: boolean;
   /** The text of a review, which the tab neither edits nor deletes. */
   fixed?: true;
+  /** As `TrackedRow.canUpdate`. */
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 /** What happened to an issue or change request, shown between its comments. */
@@ -373,8 +387,10 @@ export type TrackedField = {
   /** What the provider addresses it by in `listOptions` and `setField`. */
   id: string;
   name: string;
-  /** Whether the tracker takes a change of it; its rights can still refuse one. */
+  /** Whether the tracker takes a change of it. */
   editable: boolean;
+  /** Whether the reading account may change it, as `TrackedRow.canUpdate`. */
+  allowed?: boolean;
   /** Fields of one group are one section, titled by it, at the place of the first; only typed ones
    *  (text, number, date, duration, timelog), as the section's one button asks for them. */
   group?: string;
@@ -451,6 +467,8 @@ export interface TrackedDetail extends TrackedRow {
   uploads?: IssueUploads;
   /** `GitProviderIssues.internalNotes`. */
   internalNotes?: boolean;
+  /** As `TrackedRow.canUpdate`. */
+  canComment?: boolean;
 }
 
 /** As `ChangeRequestDetail` is the other kind's. */
@@ -480,6 +498,8 @@ export interface ChangeRequestKind {
   checks: string;
   /** Whether its author may approve one: GitHub refuses that, GitLab lets the project decide. */
   selfApproval: boolean;
+  /** Whether the host supports permanent deletion. */
+  deletable?: boolean;
   /** Whether it can delete its source branch once merged: GitHub has that only as a repository
    *  setting, GitLab per merge request. */
   deletesSourceBranch: boolean;
@@ -625,6 +645,8 @@ export interface ChangeRequestsLatest extends TrackedLatest {
 export interface ChangeRequestListResult extends TrackedListResult<ChangeRequestRow, ChangeRequestsLatest> {
   /** What the host calls a change request, for the section's title. */
   kind?: ChangeRequestKind;
+  /** As `TrackedRow.canUpdate`; read from the start alone. */
+  canCreate?: boolean;
 }
 
 export interface ChangeRequestLatestResult {

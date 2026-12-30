@@ -147,6 +147,7 @@ export const TabArea = memo(function TabArea({
     open: openTabMenu,
     close: closeTabMenu,
     render: renderTabMenu,
+    closeTabs,
     terminalActions,
   } = useTabMenu({ resolved, tabs, listed: tabs, layout, agents, onActivateTab, onCloseEditors, onOpenEditor });
   // The area stays mounted off screen, where its menu must not stay up.
@@ -311,6 +312,7 @@ export const TabArea = memo(function TabArea({
       onNewTab={onNewTab}
       onTabMenu={openTabMenu}
       terminalActions={terminalActions}
+      onCloseTabs={closeTabs}
       dragOver={dragOverPane === paneId}
       onDragOverChange={onDragOverChange}
       onDropTab={onDropTab}

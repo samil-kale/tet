@@ -1,6 +1,7 @@
 import * as assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { fakeLocalStorage, keepGlobals } from "../helpers";
+import { grouped, SEPARATOR } from "../../src/renderer/ui/ContextMenu";
 import { reorder } from "../../src/renderer/ui/drag-reorder";
 import { layoutFlag, layoutKey } from "../../src/renderer/ui/layout-storage";
 import { holdEscape } from "../../src/renderer/ui/use-escape";
@@ -14,6 +15,14 @@ import {
   sortTree,
   type TreeNode,
 } from "../../src/renderer/ui/tree";
+
+describe("a context menu's groups", () => {
+  it("are parted by one separator each, an empty one by none", () => {
+    const [a, b, c] = ["a", "b", "c"].map((label) => ({ label }));
+    assert.deepEqual(grouped([], [a, b], [], [c], []), [a, b, SEPARATOR, c]);
+    assert.deepEqual(grouped([], []), []);
+  });
+});
 
 describe("Escape over the window's dialogs", () => {
   it("closes only the last one opened, then the one below it", () => {

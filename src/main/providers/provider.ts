@@ -76,6 +76,8 @@ export interface GitProviderIssues {
    *  however long the list. */
   readLatest(tracker: Tracker, filter: IssueFilter): Promise<TrackedLatest>;
   read(tracker: Tracker, number: number): Promise<IssueDetail>;
+  /** For the row's menu where the list cannot tell. */
+  canDelete?(tracker: Tracker, number: number): Promise<boolean>;
   /** When an issue last changed, for counting it as seen. */
   readUpdate(tracker: Tracker, number: number): Promise<{ updatedAt: string }>;
   /** What a pick field of the issue can be set to, by the names `TrackedField.value` uses. */
@@ -83,6 +85,8 @@ export interface GitProviderIssues {
   /** Sets one field, a pick's values as a whole; refuses a field the issue does not have or a value
    *  it does not take. */
   setField(tracker: Tracker, number: number, fieldId: string, value: TrackedFieldValue): Promise<void>;
+  /** Whether the account may open a new issue; undefined where the host cannot tell. */
+  canCreate(tracker: Tracker): Promise<boolean | undefined>;
   /** Whether a new issue can be made confidential, visible to the project's members alone. */
   readonly confidential: boolean;
   create(tracker: Tracker, title: string, description: string, confidential: boolean): Promise<number>;
@@ -110,8 +114,11 @@ export interface GitProviderChangeRequests {
   /** The open one from `head`, a branch of the repository itself, not of a fork; undefined without
    *  one. */
   find(tracker: Tracker, head: string): Promise<ChangeRequest | undefined>;
+  /** As `GitProviderIssues.canCreate`. */
+  canCreate(tracker: Tracker): Promise<boolean | undefined>;
   /** Opens one from `head` into `base`, both branches of the repository. */
   create(tracker: Tracker, request: ChangeRequestDraft): Promise<ChangeRequest>;
+  delete?(tracker: Tracker, number: number): Promise<void>;
   /** As the account's user; refused for its author where `kind.selfApproval` is not set. */
   approve(tracker: Tracker, number: number): Promise<void>;
   /** Has the host merge one once nothing is outstanding. Never merges at once: with nothing left to
@@ -339,6 +346,11 @@ export function pickField(
   }: { several?: boolean; shown?: Extract<TrackedField, { kind: "pick" }>["shown"]; editable?: boolean } = {},
 ): TrackedField {
   return { id, name, editable, kind: "pick", value, several, shown };
+}
+
+/** The fields with whether the account may change those that can be changed; one told apart keeps its own. */
+export function withAllowed(fields: TrackedField[], allowed: boolean | undefined): TrackedField[] {
+  return fields.map((field) => (field.editable && allowed !== undefined ? { allowed, ...field } : field));
 }
 
 /** A change request's fields, as its tab lists them on either host. */

@@ -10,7 +10,14 @@ const REF: ProjectRef = { projectId: "p" };
 
 function windowOf() {
   const tabs = { open: true };
-  Object.assign(ipcMain, { on: () => undefined });
+  let input!: (event: unknown, ref: ProjectRef, tabId: string, data: string) => void;
+  Object.assign(ipcMain, {
+    on(channel: string, listener: typeof input) {
+      if (channel === "tabs:input") {
+        input = listener;
+      }
+    },
+  });
   const paused: boolean[] = [];
   const window = new AppWindow({
     hidden: true,
@@ -18,10 +25,39 @@ function windowOf() {
     setOutputPaused: (_ref, _tabId, value) => paused.push(value),
     onPageLoad: () => undefined,
   });
-  return { window, paused, tabs };
+  return { window, paused, tabs, type: () => input({}, REF, "t", "a") };
 }
 
 describe("a tab's output flow control", () => {
+  it("delivers a prompt reply immediately without flushing other tabs or passing earlier output", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const { window, type } = windowOf();
+    const sent: string[] = [];
+    window.send = ((channel: string, batch: { data: string }[]) => {
+      if (channel === "tabs:output") {
+        sent.push(...batch.map(({ data }) => data));
+      }
+    }) as typeof window.send;
+    type();
+    window.queueOutput(REF, "other", "background");
+    window.queueOutput(REF, "t", "\x1b[?2026h");
+    window.queueOutput(REF, "t", "\x1b[?2026l");
+    window.queueOutput(REF, "t", "a");
+    assert.deepEqual(sent.splice(0), ["\x1b[?2026h", "\x1b[?2026l", "a"]);
+    const bulk = "b".repeat(2048);
+    window.queueOutput(REF, "t", bulk);
+    window.ackOutput(REF, "t", 17);
+    type();
+    window.queueOutput(REF, "t", "c");
+    assert.deepEqual(sent, []);
+    context.mock.timers.tick(10);
+    assert.deepEqual(sent.splice(0), ["background", bulk + "c"]);
+    window.ackOutput(REF, "t", bulk.length + 1);
+    type();
+    window.queueOutput(REF, "t", "d");
+    assert.deepEqual(sent, ["d"]);
+  });
+
   it("pauses the process above the high-water mark and resumes it once the terminal caught up", () => {
     const { window, paused } = windowOf();
     window.queueOutput(REF, "t", "x".repeat(300 * 1024));

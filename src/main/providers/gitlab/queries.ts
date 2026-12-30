@@ -1,11 +1,13 @@
 import type { ChangeRequestFilter, IssueFilter } from "../../../shared/types/providers";
 
-export const ISSUE_ROW = `iid title webUrl state createdAt updatedAt
+const TRACKED_ROW = `iid title webUrl state createdAt updatedAt
   author { username }
   assignees(first: 100) { nodes { username } }
   labels(first: 100) { nodes { title } }`;
 
-export const NOTE_FIELDS = "id system internal body createdAt author { username }";
+export const ISSUE_ROW = `${TRACKED_ROW} userPermissions { updateIssue reopenIssue }`;
+
+export const NOTE_FIELDS = "id system internal body createdAt author { username } userPermissions { adminNote }";
 
 export const NOTE_PAGE = `pageInfo { hasNextPage endCursor }
   nodes { ${NOTE_FIELDS} }`;
@@ -64,14 +66,17 @@ export const EXTRA_WIDGETS = `widgets {
     ... on WorkItemWidgetHealthStatus { healthStatus }
   }`;
 
-export const ISSUE_QUERY = `query($path: ID!, $iid: String!) {
+export const DELETE_PERMISSION = "userPermissions { deleteWorkItem }";
+
+export const issueQuery = (permission: string) => `query($path: ID!, $iid: String!) {
   project(fullPath: $path) {
     issue(iid: $iid) {
       ${ISSUE_ROW}
+      userPermissions { adminIssue createNote }
       description
       notes(first: 100) { ${NOTE_PAGE} }
     }
-    workItems(iids: [$iid]) { nodes { ${WIDGETS} } }
+    workItems(iids: [$iid]) { nodes { ${permission} ${WIDGETS} } }
   }
 }`;
 
@@ -101,7 +106,8 @@ export function titleSearch(text: string | undefined): Record<string, unknown> {
   return text ? { search: text, in: ["TITLE"] } : {};
 }
 
-export const MERGE_REQUEST_ROW = `${ISSUE_ROW} draft sourceProject { fullPath } diffHeadSha headPipeline { status }`;
+export const MERGE_REQUEST_ROW = `${TRACKED_ROW} userPermissions { updateMergeRequest }
+  draft sourceProject { fullPath } diffHeadSha headPipeline { status }`;
 
 /** What a filter asks for (`mergeRequestsVariables`), for the queries of a list and of its latest
  *  change. */
@@ -111,8 +117,11 @@ export const MERGE_REQUEST_FILTER_VARIABLES =
 export const MERGE_REQUEST_FILTER_ARGUMENTS =
   "state: $state, authorUsername: $authorUsername, assigneeUsername: $assigneeUsername, reviewerUsername: $reviewerUsername, labels: $labels, search: $search, in: $in";
 
+const MERGE_REQUEST_ACCESS = "maxAccessLevel { stringValue } userPermissions { adminAllResources }";
+
 export const MERGE_REQUESTS_QUERY = `query($path: ID!, $first: Int!, $cursor: String, ${MERGE_REQUEST_FILTER_VARIABLES}) {
   project(fullPath: $path) {
+    ${MERGE_REQUEST_ACCESS}
     mergeRequests(first: $first, after: $cursor, sort: CREATED_DESC, ${MERGE_REQUEST_FILTER_ARGUMENTS}) {
       pageInfo { hasNextPage endCursor }
       nodes { ${MERGE_REQUEST_ROW} }
@@ -133,8 +142,10 @@ export const MERGE_REQUESTS_LATEST_QUERY = `query($path: ID!, $cursor: String, $
 
 export const MERGE_REQUEST_QUERY = `query($path: ID!, $iid: String!) {
   project(fullPath: $path) {
+    ${MERGE_REQUEST_ACCESS}
     mergeRequest(iid: $iid) {
       ${MERGE_REQUEST_ROW}
+      userPermissions { createNote canApprove canMerge }
       description sourceBranch targetBranch conflicts mergedAt autoMergeEnabled availableAutoMergeStrategies commitCount
       detailedMergeStatus approvalsLeft
       mergeUser { username }

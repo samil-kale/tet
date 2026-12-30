@@ -144,7 +144,16 @@ export async function findChangeRequest(
 ): Promise<ChangeRequestFindResult> {
   try {
     const { target } = requireTarget(deps, ref, from);
-    const open = await onHost(deps.accounts, target, (provider, tracker) => provider.changeRequests.find(tracker, target.head));
+    const { open, canCreate, noun } = await onHost(deps.accounts, target, async ({ changeRequests }, tracker) => {
+      const [found, allowed] = await Promise.all([
+        changeRequests.find(tracker, target.head),
+        changeRequests.canCreate(tracker).catch(() => undefined),
+      ]);
+      return { open: found, canCreate: allowed, noun: changeRequests.kind.noun };
+    });
+    if (open === undefined && canCreate === false) {
+      throw new Error(`This account cannot open a ${noun} in ${target.path}`);
+    }
     return { ok: true, open };
   } catch (error) {
     return failure(error);

@@ -611,6 +611,9 @@ function deps(): ControlDeps {
       latest: async () => ({ total: 0, checks: "" }),
       filterOptions: async () => ({ labels: [], people: [] }),
       unread: async () => [],
+      delete: async (projectId, number) => {
+        calls.issueCalls.push(`change-request-delete:${projectId}:${number}`);
+      },
       approve: async () => undefined,
       merge: async () => undefined,
     },
@@ -2907,6 +2910,14 @@ describe("tet-ctl against the control server", () => {
     assertUsage(await tetCtl(["env-copy", "GITLAB_TOKEN", "--from", "Work", "--confirm"]), /no environment variable named GITLAB_TOKEN/);
     assertUsage(await tetCtl(["env-copy", "STRIPE_KEY", "--confirm"]), /pass --from <profile>/);
     assert.deepEqual(calls.envChanges, []);
+  });
+
+  it("deletes a change request only after confirmation", async () => {
+    const command = ["change-requests-delete", "7"];
+    assertUsage(await tetCtl(command), /Ask the user, then pass --confirm/);
+    assert.deepEqual(calls.issueCalls, []);
+    assert.deepEqual((await tetCtl([...command, "--confirm"])).result, { deleted: 7 });
+    assert.deepEqual(calls.issueCalls, [`change-request-delete:${PROJECT.id}:7`]);
   });
 
   it("comments on a change request, and never for everyone what was asked to be internal", async () => {

@@ -18,6 +18,7 @@ interface PickMenuProps {
   /** The button's; `open` is added while the list is up. */
   className: string;
   title?: string;
+  disabled?: boolean;
   /** Caps the list's width in px: longer options fade out. */
   maxWidth?: number;
   /** A press on the button, which may fetch the options. */
@@ -28,7 +29,19 @@ interface PickMenuProps {
 }
 
 /** A button of the caller's own look and the list it opens, `Dropdown`'s, marking what is picked. */
-export function PickMenu({ options, isPicked, onPick, several, className, title, maxWidth, onOpen, alignTo, children }: PickMenuProps) {
+export function PickMenu({
+  options,
+  isPicked,
+  onPick,
+  several,
+  className,
+  title,
+  disabled,
+  maxWidth,
+  onOpen,
+  alignTo,
+  children,
+}: PickMenuProps) {
   const menu = useRef<MenuButtonHandle>(null);
   const filter = useOptionFilter(
     options ?? [],
@@ -66,6 +79,7 @@ export function PickMenu({ options, isPicked, onPick, several, className, title,
       ref={menu}
       className={className}
       title={title}
+      disabled={disabled}
       entries={entries}
       menuClassName="pick-menu"
       maxWidth={maxWidth}

@@ -3,7 +3,7 @@ import type { ProjectRef } from "../../shared/types/project";
 import type { TabDescriptor } from "../../shared/types/terminals";
 import { barMenuPlace, useAnchoredMenu } from "../ui/ContextMenu";
 import { IconButton } from "../ui/IconButton";
-import { AnnotateIcon, ArchiveIcon, CloseIcon, EraserIcon, HandOverIcon, PencilIcon, RestartIcon } from "../ui/icons";
+import { AnnotateIcon, ArchiveIcon, CloseIcon, EraserIcon, HandOverIcon, PencilIcon, RestartIcon, SquareTerminalIcon } from "../ui/icons";
 import { agentInfo } from "../ui/use-agents";
 import { useAnnotate } from "./annotate-views";
 import { terminalLabel } from "./pane-tab";
@@ -24,7 +24,7 @@ export function TerminalBar({ at, terminal, agents, actions }: TerminalBarProps)
   const { tabId } = terminal;
   const face = tabFace(terminal, agents);
   const { active: annotating } = useAnnotate(viewKey(at, tabId));
-  const { linked, restart, clear, rename, archive, handOver, close } = actions;
+  const { linked, restart, clear, rename, archive, handOver, openInTerminal, close } = actions;
   const handOverMenu = useAnchoredMenu(barMenuPlace, true);
   return (
     <>
@@ -32,6 +32,11 @@ export function TerminalBar({ at, terminal, agents, actions }: TerminalBarProps)
         <TabIcon face={face} />
         <span className="editor-bar-title">{terminalLabel(terminal, agents)}</span>
         <div className="toolbar editor-bar-actions">
+          {rename && (
+            <IconButton title={rename.label} disabled={!rename.run} onClick={() => rename.run?.()}>
+              <PencilIcon />
+            </IconButton>
+          )}
           {linked.map(({ kind, label, run }) => {
             const { Icon } = LINK_FACES[kind];
             return (
@@ -40,12 +45,6 @@ export function TerminalBar({ at, terminal, agents, actions }: TerminalBarProps)
               </IconButton>
             );
           })}
-          {/* Where the feedback has a prompt to go to, as in the menu; here it also ends the mode. */}
-          {agentInfo(agents, terminal.agentId)?.takesPrompt === true && (
-            <IconButton title="Annotate" active={annotating} onClick={() => setAnnotating(at, tabId, !annotating)}>
-              <AnnotateIcon />
-            </IconButton>
-          )}
           {handOver && (
             <button
               type="button"
@@ -57,19 +56,29 @@ export function TerminalBar({ at, terminal, agents, actions }: TerminalBarProps)
               <HandOverIcon />
             </button>
           )}
-          {rename && (
-            <IconButton title={rename.label} disabled={!rename.run} onClick={() => rename.run?.()}>
-              <PencilIcon />
-            </IconButton>
-          )}
-          {clear && (
-            <IconButton title={clear.label} disabled={!clear.run} onClick={() => clear.run?.()}>
-              <EraserIcon />
+          {/* Where the feedback has a prompt to go to. */}
+          {agentInfo(agents, terminal.agentId)?.takesPrompt === true && (
+            <IconButton
+              title={annotating ? "Stop Annotating" : "Annotate"}
+              active={annotating}
+              onClick={() => setAnnotating(at, tabId, !annotating)}
+            >
+              <AnnotateIcon />
             </IconButton>
           )}
           <IconButton title={restart.label} disabled={!restart.run} onClick={() => restart.run?.()}>
             <RestartIcon />
           </IconButton>
+          {clear && (
+            <IconButton title={clear.label} disabled={!clear.run} onClick={() => clear.run?.()}>
+              <EraserIcon />
+            </IconButton>
+          )}
+          {openInTerminal && (
+            <IconButton title={openInTerminal.label} disabled={!openInTerminal.run} onClick={() => openInTerminal.run?.()}>
+              <SquareTerminalIcon />
+            </IconButton>
+          )}
           {archive && (
             <IconButton title={archive.label} disabled={!archive.run} onClick={() => archive.run?.()}>
               <ArchiveIcon />

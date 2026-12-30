@@ -11,6 +11,7 @@ import { confirmed } from "../../ui/dialog/Dialog";
 import { CheckIcon, ChevronIcon, CloseIcon } from "../../ui/icons";
 import { named } from "../../ui/named";
 import type { TrackedActions } from "./tracked-actions";
+import { rightRefusal } from "./tracked-words";
 
 /** Asked because a merge is not taken back. */
 export function confirmMerge(request: ChangeRequestDetail, whenChecksPass: boolean): Promise<boolean> {
@@ -25,9 +26,38 @@ export function confirmMerge(request: ChangeRequestDetail, whenChecksPass: boole
   });
 }
 
-/** Whether the host lets the viewer approve it: GitHub never its author. */
-export function approvable(request: ChangeRequestDetail, viewer: string | undefined): boolean {
-  return request.state === "open" && (request.kind.selfApproval || request.author !== viewer);
+function approvedBy({ status }: ChangeRequestDetail, viewer: string | undefined): boolean {
+  return status.reviewers.some((reviewer) => reviewer.login === viewer && reviewer.state === "approved");
+}
+
+/** Why Approve is off for the viewer: GitHub never lets the author. */
+export function approveRefusal(request: ChangeRequestDetail, viewer: string | undefined): string | undefined {
+  const { kind, status } = request;
+  if (approvedBy(request, viewer)) {
+    return "This account already approved it.";
+  }
+  if (!kind.selfApproval && request.author === viewer) {
+    return `The author cannot approve their own ${kind.noun}.`;
+  }
+  return rightRefusal(status.canApprove, `approve this ${kind.noun}`);
+}
+
+/** Why Merge is off, the account's right first. */
+export function mergeRefusal({ kind, status, draft, checks }: ChangeRequestDetail): string | undefined {
+  const refused = rightRefusal(status.canMerge, `merge this ${kind.noun}`);
+  if (refused !== undefined) {
+    return refused;
+  }
+  if (status.autoMerge) {
+    return "Set to auto-merge already.";
+  }
+  if (draft) {
+    return "A draft cannot be merged.";
+  }
+  if (status.conflicts) {
+    return `Conflicts with ${status.base}.`;
+  }
+  return checks === "failed" ? `${capitalized(kind.checks)} failed.` : undefined;
 }
 
 /** What a reviewer's row says, and the colour of its dot (`.change-request-meter-*`): done, failed, outstanding. */
@@ -122,7 +152,7 @@ export function ChangeRequestCard({
   const [shown, setShown] = useState<"checks" | "approvals" | "comments" | undefined>(undefined);
   const toggle = (list: "checks" | "approvals" | "comments") => () => setShown(shown === list ? undefined : list);
   const checksWord = capitalized(kind.checks);
-  const { state, draft, checks } = request;
+  const { state, draft } = request;
   const count = (wanted: ChangeRequestCheck["state"]): number => status.checks.filter((check) => check.state === wanted).length;
   const [passed, running, failed] = [count("passed"), count("running"), count("failed")];
   const unresolvedThreads = request.reviewThreads.filter((thread) => !thread.resolved);
@@ -144,8 +174,9 @@ export function ChangeRequestCard({
     ...status.blockers,
     ...(running > 0 ? [`${checksWord} still running`] : []),
   ];
-  const mergeable = state === "open" && !draft && !status.conflicts && checks !== "failed";
-  const approved = status.reviewers.some((reviewer) => reviewer.login === viewer && reviewer.state === "approved");
+  const unapprovable = approveRefusal(request, viewer);
+  const unmergeable = mergeRefusal(request);
+  const approved = approvedBy(request, viewer);
   const approve = async (): Promise<void> => {
     setBusy(true);
     await actions.approve();
@@ -166,14 +197,26 @@ export function ChangeRequestCard({
           {checksWord}
         </button>
       )}
-      {approvable(request, viewer) && (
-        <button type="button" className="button secondary" disabled={busy || approved} onClick={() => void approve()}>
+      {state === "open" && (
+        <button
+          type="button"
+          className="button secondary"
+          title={unapprovable}
+          disabled={busy || unapprovable !== undefined}
+          onClick={() => void approve()}
+        >
           {approved && <CheckIcon />}
           <span>Approve</span>
         </button>
       )}
       {state === "open" && (
-        <button type="button" className="button" disabled={busy || !mergeable || status.autoMerge} onClick={() => void merge()}>
+        <button
+          type="button"
+          className="button"
+          title={unmergeable}
+          disabled={busy || unmergeable !== undefined}
+          onClick={() => void merge()}
+        >
           {status.autoMerge && <CheckIcon />}
           <span>{status.autoMerge || status.autoMergeable ? "Auto-Merge" : "Merge"}</span>
         </button>

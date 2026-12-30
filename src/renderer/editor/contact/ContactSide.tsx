@@ -18,8 +18,19 @@ import { ChannelIcon, CloseIcon, GearIcon, PencilIcon, PlusIcon } from "../../ui
 import { notify } from "../../ui/Notices";
 import { contactGone } from "../editor-tab";
 import { SessionSection, SideSection } from "../tracked/SideColumn";
-import { addressEdits, shownName } from "./contact-words";
+import { addressEdits, shownName, withProject } from "./contact-words";
 import { currentShownBy, useShownBy } from "./use-contacts";
+
+/** Assigns the contact to the active project or takes it off; a notice when main refuses. Taken off,
+ *  its tabs in the project close and its session there is no longer linked to it. */
+export async function assignContact(contact: Contact, projectId: string, assigned: boolean): Promise<void> {
+  const result = await window.tet.contacts.update(contact.id, { projects: withProject(contact, projectId, assigned) });
+  if (!result.ok) {
+    notify("error", result.error);
+  } else if (!assigned) {
+    contactGone(contact.id, projectId);
+  }
+}
 
 /** Answers what refused the change. */
 async function changeContact(contactId: number, change: ContactChange): Promise<string | undefined> {

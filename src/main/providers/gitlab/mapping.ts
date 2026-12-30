@@ -13,6 +13,7 @@ import {
   type TrackedEvent,
   type TrackedField,
   type TrackedComment,
+  type TrackedRow,
 } from "../../../shared/types/providers";
 import { changeRequestFields, pickField, type GraphqlPage, type NamedId } from "../provider";
 
@@ -20,8 +21,8 @@ export interface GitLabUser {
   username: string;
 }
 
-/** Only an issue read alone has its description. */
-export interface GitLabIssue {
+/** What an issue and a merge request have alike; only one read alone has its description. */
+interface GitLabTracked {
   iid: string;
   title: string;
   webUrl: string;
@@ -32,6 +33,10 @@ export interface GitLabIssue {
   assignees: { nodes: GitLabUser[] };
   labels: { nodes: { title: string }[] };
   description?: string | null;
+}
+
+export interface GitLabIssue extends GitLabTracked {
+  userPermissions?: { updateIssue: boolean; reopenIssue: boolean };
 }
 
 /** `title` is null for one named by its dates alone. */
@@ -95,6 +100,7 @@ export interface GitLabNote {
   body: string;
   createdAt: string;
   author: GitLabUser | null;
+  userPermissions?: { adminNote: boolean };
   /** A merge request's alone (`MERGE_REQUEST_NOTE_PAGE`): where on its changes it was written, null
    *  for one that was not, and its discussion. */
   position?: { filePath: string; newLine: number | null; oldLine: number | null } | null;
@@ -270,7 +276,7 @@ export function toFields(item: GitLabWorkItem): TrackedField[] {
 
 /** `avatars` stays empty: a private instance serves an uploaded picture only to a signed-in browser
  *  session, never to a token. */
-export function toIssue(entry: GitLabIssue): Issue {
+function toTrackedRow(entry: GitLabTracked): TrackedRow {
   return {
     number: Number(entry.iid),
     title: entry.title,
@@ -285,6 +291,11 @@ export function toIssue(entry: GitLabIssue): Issue {
   };
 }
 
+export function toIssue(entry: GitLabIssue): Issue {
+  const rights = entry.userPermissions;
+  return { ...toTrackedRow(entry), canUpdate: rights?.updateIssue, canClose: rights?.updateIssue, canReopen: rights?.reopenIssue };
+}
+
 /** A deleted account is ghost. */
 export function authorOf(note: GitLabNote): string {
   return note.author?.username ?? "ghost";
@@ -293,7 +304,14 @@ export function authorOf(note: GitLabNote): string {
 export function toComments(entries: GitLabNote[]): TrackedComment[] {
   return entries
     .filter((entry) => !entry.system)
-    .map((entry) => ({ id: entry.id, author: authorOf(entry), createdAt: entry.createdAt, body: entry.body, internal: entry.internal }));
+    .map((entry) => ({
+      id: entry.id,
+      author: authorOf(entry),
+      createdAt: entry.createdAt,
+      body: entry.body,
+      internal: entry.internal,
+      ...(entry.userPermissions && { canEdit: entry.userPermissions.adminNote, canDelete: entry.userPermissions.adminNote }),
+    }));
 }
 
 /** A merge request's discussions on its changes: every comment of a discussion with a note written on
@@ -388,7 +406,8 @@ export function ownMergeRequest(found: GitLabMergeRequest[], path: string): Chan
 
 /** A merge request as a row reads it (`MERGE_REQUEST_ROW`); `sourceProject` null for one the token
  *  cannot read. */
-export interface GitLabMergeRequestRow extends GitLabIssue {
+export interface GitLabMergeRequestRow extends GitLabTracked {
+  userPermissions?: { updateMergeRequest: boolean };
   draft: boolean;
   sourceProject: { fullPath: string } | null;
   diffHeadSha: string | null;
@@ -403,6 +422,7 @@ export interface GitLabJob {
 }
 
 export interface GitLabMergeRequestDetail extends GitLabMergeRequestRow {
+  userPermissions: { updateMergeRequest: boolean; createNote: boolean; canApprove: boolean; canMerge: boolean };
   description: string | null;
   sourceBranch: string;
   targetBranch: string;
@@ -502,8 +522,12 @@ export function fromOwnProject(entry: { sourceProject: { fullPath: string } | nu
 export const MERGE_REQUEST_STATES: Record<string, ChangeRequestState | undefined> = { opened: "open", merged: "merged", closed: "closed" };
 
 export function toChangeRequestRow(entry: GitLabMergeRequestRow): ChangeRequestRow {
+  const canUpdate = entry.userPermissions?.updateMergeRequest;
   return {
-    ...toIssue(entry),
+    ...toTrackedRow(entry),
+    canUpdate,
+    canClose: canUpdate,
+    canReopen: canUpdate,
     state: MERGE_REQUEST_STATES[entry.state] ?? "closed",
     draft: entry.draft,
     checks: pipelineChecks(entry.headPipeline),

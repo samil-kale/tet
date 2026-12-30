@@ -35,7 +35,7 @@ import { renameTracked } from "./tracked/tracked-views";
 import { updateTracked } from "./tracked/tracked-views";
 import { uploadIssueFile } from "./tracked/tracked-views";
 import { trackedFieldOptions } from "./tracked/tracked-views";
-import { deleteIssue } from "./tracked/tracked-views";
+import { deleteTracked } from "./tracked/tracked-views";
 import { mergeChangeRequest } from "./tracked/tracked-views";
 import { approveChangeRequest } from "./tracked/tracked-views";
 import { deleteTrackedComment } from "./tracked/tracked-views";
@@ -111,6 +111,8 @@ interface EditorHostProps {
   visible: boolean;
   /** In the repository's or worktree's focused pane, which gets keyboard focus. */
   focused: boolean;
+  /** Closes tabs as their menu does (`useTabMenu`). */
+  onCloseTabs: (tabIds: string[]) => Promise<void>;
 }
 
 /**
@@ -119,7 +121,8 @@ interface EditorHostProps {
  * editor's snapshot. The editor and the preview live outside React in `editor-views.ts`, each attached to a childless frame; on a pane
  * move React removes a frame with it inside, and the next host's attach takes it out again.
  */
-export const EditorHost = memo(function EditorHost({ at, tabId, active, visible, focused }: EditorHostProps) {
+export const EditorHost = memo(function EditorHost({ at, tabId, active, visible, focused, onCloseTabs }: EditorHostProps) {
+  const onClose = (): void => void onCloseTabs([tabId]);
   const snapshot = useEditorStore(tabId, whole);
   const { path, tracked, trackedDetail, contact, file, building, saving, dirty, diff, markdownPreview, sideBySide, unchangedCollapsed } =
     snapshot;
@@ -198,7 +201,7 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
       comment: (body, internal) => commentOnTracked(tabId, body, internal),
       editComment: (id, body) => editTrackedComment(tabId, id, body),
       deleteComment: (id) => deleteTrackedComment(tabId, id),
-      deleteIssue: () => deleteIssue(tabId, tracked),
+      deleteTracked: () => deleteTracked(tabId, tracked),
       update: (change) => updateTracked(tabId, change),
       describe: (description) => describeTracked(tabId, description),
       rename: (title) => renameTracked(tabId, tracked, title),
@@ -220,7 +223,7 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
   if (contact !== undefined) {
     return (
       <div className={`editor-tab${active ? "" : " hidden"}`}>
-        <ContactView key={contact} at={at} tabId={tabId} contactId={contact} onScreen={visible && active} />
+        <ContactView key={contact} at={at} tabId={tabId} contactId={contact} onScreen={visible && active} onClose={onClose} />
       </div>
     );
   }
@@ -229,7 +232,7 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
     return (
       <div className={`editor-tab${active ? "" : " hidden"}`}>
         {kind === "error" && <div className="placeholder">Could not read the {tracked.kind === "issue" ? "issue" : "change request"}.</div>}
-        {trackedDetail && <TrackedView detail={trackedDetail} session={trackedSession} actions={trackedActions} />}
+        {trackedDetail && <TrackedView detail={trackedDetail} session={trackedSession} actions={trackedActions} onClose={onClose} />}
       </div>
     );
   }

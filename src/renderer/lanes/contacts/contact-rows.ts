@@ -91,8 +91,3 @@ export function contactRows(
 export function contactIdOf(row: ContactRow): number {
   return row.contact.id;
 }
-
-export function withProject(contact: Contact, projectId: string, assigned: boolean): string[] {
-  const rest = contact.projects.filter((id) => id !== projectId);
-  return assigned ? [...rest, projectId] : rest;
-}

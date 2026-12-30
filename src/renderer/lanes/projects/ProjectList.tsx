@@ -244,6 +244,13 @@ export const ProjectList = memo(function ProjectList({
     const branch = worktree?.branch;
     const own: ContextMenuEntry[] = worktree
       ? [
+          // Run in the repository, whose state lists the worktrees.
+          worktreeEntry(
+            "Rename Worktree",
+            undefined,
+            branch ? () => void askRenameWorktree(projectId, branch, runIn(refKeyOf(projectRef(projectId)))) : undefined,
+          ),
+          SEPARATOR,
           {
             label: base ? named`Merge into ${base}` : "Merge into Its Base",
             run:
@@ -254,13 +261,6 @@ export const ProjectList = memo(function ProjectList({
                     )
                 : undefined,
           },
-          SEPARATOR,
-          // Run in the repository, whose state lists the worktrees.
-          worktreeEntry(
-            "Rename Worktree",
-            undefined,
-            branch ? () => void askRenameWorktree(projectId, branch, runIn(refKeyOf(projectRef(projectId)))) : undefined,
-          ),
         ]
       : [];
     const repository: ContextMenuEntry[] = worktree

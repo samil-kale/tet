@@ -1145,6 +1145,15 @@ const VERBS = [
     sandbox: "ownProject",
   },
   {
+    verb: "change-requests-delete",
+    group: "change-requests",
+    usage: "change-requests-delete <number> --confirm [--project <id>]",
+    summary: "Permanently delete a GitLab merge request. Ask the user, then pass --confirm.",
+    positionals: ["number"],
+    flags: ["confirm", "project"],
+    sandbox: "ownProject",
+  },
+  {
     verb: "change-requests-approve",
     group: "change-requests",
     usage: "change-requests-approve <number> [--project <id>]",
@@ -1634,6 +1643,7 @@ export type ControlResults = EveryVerb<{
   "change-requests-unread": (Pick<ChangeRequestRow, "number" | "title" | "url" | "updatedAt"> & { checks: ChecksState | undefined })[];
   "change-requests-create": { created: number; url: string } & Omit<ChangeRequestInput, "title" | "description"> & ChangeRequestFollowUps;
   "change-requests-comment": { commented: number; internal: boolean };
+  "change-requests-delete": { deleted: number };
   "change-requests-approve": { approved: number };
   "change-requests-merge": { autoMerge: number } | { merged: number };
   "contacts-status": { whatsapp: WhatsAppStatus; mail: MailStatus };

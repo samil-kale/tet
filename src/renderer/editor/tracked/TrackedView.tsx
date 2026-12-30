@@ -2,7 +2,7 @@ import type { TrackedDetail } from "../../../shared/types/providers";
 import type { LinkedSession } from "../../../shared/types/terminals";
 import { sectionsOf } from "./tracked-fields";
 import { trackedThread } from "./tracked-thread";
-import { changeRequestOf, trackedNoun, trackedRefOf } from "./tracked-words";
+import { changeRequestOf, rightRefusal, trackedNoun, trackedRefOf } from "./tracked-words";
 import { FieldSection, GroupSection, SessionSection } from "./SideColumn";
 import type { TextWriting, TrackedActions } from "./tracked-actions";
 import { CommentBox, ReviewThreadCard, TrackedCard, TrackedEventLine } from "./ThreadCards";
@@ -13,18 +13,19 @@ import { useSelectionContextMenu } from "../../ui/use-selection-context-menu";
 /**
  * An issue's tab: a bar as a file's, then, as VS Code's GitHub Pull Requests and Issues draws them,
  * the description and comments with a box for one more, and beside them the linked session and the
- * tracker's fields. Only the viewer's own comments offer to change: what is read of the tracker says
- * nothing of who else may, and a description it refuses says so in a notice, a title in the dialog
- * that asked.
+ * tracker's fields. What the account may not change stands disabled, its tooltip saying why
+ * (`rightRefusal`).
  */
 export function TrackedView({
   detail,
   session,
   actions,
+  onClose,
 }: {
   detail: TrackedDetail;
   session: LinkedSession | undefined;
   actions: TrackedActions;
+  onClose: () => void;
 }) {
   const writing: TextWriting = {
     rendering: {
@@ -43,7 +44,7 @@ export function TrackedView({
   const selectionMenu = useSelectionContextMenu();
   return (
     <>
-      <TrackedBar detail={detail} session={session} actions={actions} />
+      <TrackedBar detail={detail} session={session} actions={actions} onClose={onClose} />
       <div className="tracked-view" onContextMenu={selectionMenu.onContextMenu}>
         <div className="tracked-columns">
           <div className="tracked-main">
@@ -57,6 +58,7 @@ export function TrackedView({
               writing={writing}
               onDraft={actions.draft}
               onEdit={actions.describe}
+              editRefusal={rightRefusal(detail.canUpdate, `edit this ${noun}`)}
             />
             {trackedThread(detail.comments, detail.events, request?.reviewThreads).map((entry, index) => {
               if ("event" in entry) {
@@ -78,12 +80,14 @@ export function TrackedView({
                   writing={writing}
                   internal={comment.internal}
                   onDraft={actions.draft}
-                  onEdit={comment.author === viewer && !comment.fixed ? (body) => actions.editComment(comment.id, body) : undefined}
+                  onEdit={comment.fixed ? undefined : (body) => actions.editComment(comment.id, body)}
+                  editRefusal={rightRefusal(comment.canEdit, "edit this comment")}
+                  deleteRefusal={rightRefusal(comment.canDelete, "delete this comment")}
                   onDelete={
-                    comment.author === viewer && !comment.fixed
-                      ? () =>
+                    comment.fixed
+                      ? undefined
+                      : () =>
                           void confirmDeleteOnTracker("comment").then((answer) => (answer ? actions.deleteComment(comment.id) : undefined))
-                      : undefined
                   }
                 />
               );

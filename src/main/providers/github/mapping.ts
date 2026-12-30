@@ -35,6 +35,27 @@ export interface GitHubIssue {
   body?: string | null;
   milestone?: { title: string } | null;
   participants?: { nodes: (GitHubUser | null)[] };
+  locked?: boolean;
+  viewerCanLabel?: boolean;
+  viewerCanDelete?: boolean;
+  viewerCanUpdate?: boolean;
+  viewerCanClose?: boolean;
+  viewerCanReopen?: boolean;
+}
+
+/** What the account may do in a repository (`REPOSITORY_ACCESS`); `viewerPermission` null without a role. */
+export interface GitHubAccess {
+  isArchived: boolean;
+  viewerPermission: string | null;
+}
+
+export function canPush({ isArchived, viewerPermission }: GitHubAccess): boolean {
+  return !isArchived && ["ADMIN", "MAINTAIN", "WRITE"].includes(viewerPermission ?? "");
+}
+
+/** A locked conversation takes comments of those with write access alone. */
+export function canComment(access: GitHubAccess, locked: boolean | undefined): boolean {
+  return locked === true ? canPush(access) : !access.isArchived;
 }
 
 export interface GitHubParent {
@@ -64,12 +85,12 @@ export interface GitHubFieldValue {
  *  (`readExtras`). */
 export interface GitHubExtras {
   /** The issue's type, those the repository offers, and whether the viewer may change it. */
-  issueType?: { current: string | null; available: string[]; editable: boolean };
+  issueType?: { current: string | null; available: string[]; allowed: boolean };
   /** Null for an issue with no parent. */
   parent?: GitHubParent | null;
   /** `pinned` are the names of the fields shown for the issue whatever they hold, in the order they
    *  are shown: those pinned to its type or, if it has none, to issues without one. */
-  issueFields?: { definitions: GitHubFieldDefinition[]; values: GitHubFieldValue[]; pinned: string[]; editable: boolean };
+  issueFields?: { definitions: GitHubFieldDefinition[]; values: GitHubFieldValue[]; pinned: string[]; allowed: boolean };
 }
 
 export interface GitHubComment {
@@ -77,6 +98,8 @@ export interface GitHubComment {
   body: string;
   createdAt: string;
   author: GitHubUser | null;
+  viewerCanUpdate?: boolean;
+  viewerCanDelete?: boolean;
 }
 
 /** A timeline item; which of the rest it has goes by its `__typename`. */
@@ -139,6 +162,7 @@ export interface GitHubPullRequestDetail extends GitHubPullRequestRow {
   mergedBy: { login: string } | null;
   autoMergeRequest: { enabledAt: string | null } | null;
   viewerCanEnableAutoMerge: boolean;
+  viewerDidAuthor: boolean;
   commitCount: { totalCount: number };
   reviewRequests: { nodes: { requestedReviewer: GitHubUser | null }[] };
   latestReviews: { nodes: { author: GitHubUser | null }[] };
@@ -448,10 +472,10 @@ export function parentName(parent: GitHubParent): string {
 /** What an issue field of the organization holds of an issue, as the tab lists it. */
 export function toIssueField(
   definition: GitHubFieldDefinition,
-  { values, editable }: { values: GitHubFieldValue[]; editable: boolean },
+  { values, allowed }: { values: GitHubFieldValue[]; allowed: boolean },
 ): TrackedField[] {
   const held = values.find((candidate) => candidate.field.name === definition.name);
-  const base = { id: definition.id, name: definition.name, editable };
+  const base = { id: definition.id, name: definition.name, editable: true, allowed };
   switch (definition.__typename) {
     case "IssueFieldText":
       return [{ ...base, kind: "text", value: typeof held?.value === "string" ? held.value : undefined }];
@@ -460,14 +484,16 @@ export function toIssueField(
     case "IssueFieldDate":
       return [{ ...base, kind: "date", value: typeof held?.value === "string" ? held.value.slice(0, 10) : undefined }];
     case "IssueFieldSingleSelect":
-      return [pickField(definition.id, definition.name, typeof held?.value === "string" ? [held.value] : [], { editable })];
+      return [{ ...pickField(definition.id, definition.name, typeof held?.value === "string" ? [held.value] : []), allowed }];
     case "IssueFieldMultiSelect":
       return [
-        pickField(definition.id, definition.name, held?.options?.map((option) => option.name) ?? [], {
-          several: true,
-          shown: "labels",
-          editable,
-        }),
+        {
+          ...pickField(definition.id, definition.name, held?.options?.map((option) => option.name) ?? [], {
+            several: true,
+            shown: "labels",
+          }),
+          allowed,
+        },
       ];
     default:
       return [];
@@ -500,7 +526,7 @@ export function toFields(issue: GitHubIssue, extras: GitHubExtras): TrackedField
       { several: true, shown: "labels" },
     ),
     ...(issueType && (issueType.current !== null || issueType.available.length > 0)
-      ? [pickField("type", "Type", issueType.current === null ? [] : [issueType.current], { editable: issueType.editable })]
+      ? [{ ...pickField("type", "Type", issueType.current === null ? [] : [issueType.current]), allowed: issueType.allowed }]
       : []),
     pickField("milestone", "Milestone", issue.milestone ? [issue.milestone.title] : []),
     ...(parent === undefined ? [] : [pickField("parent", "Parent", parent === null ? [] : [parentName(parent)])]),
@@ -537,6 +563,10 @@ export function assigneesOf(entry: GitHubIssue): GitHubUser[] {
 export function toIssue(entry: GitHubIssue): Issue {
   const assignees = assigneesOf(entry);
   return {
+    ...(entry.viewerCanDelete !== undefined && { canDelete: entry.viewerCanDelete }),
+    canUpdate: entry.viewerCanUpdate,
+    canClose: entry.viewerCanClose,
+    canReopen: entry.viewerCanReopen,
     number: entry.number,
     title: entry.title,
     url: entry.url,
@@ -556,6 +586,8 @@ export function toComment(entry: GitHubComment): TrackedComment {
     author: entry.author?.login ?? "ghost",
     createdAt: entry.createdAt,
     body: entry.body,
+    ...(entry.viewerCanUpdate !== undefined && { canEdit: entry.viewerCanUpdate }),
+    ...(entry.viewerCanDelete !== undefined && { canDelete: entry.viewerCanDelete }),
   };
 }
 

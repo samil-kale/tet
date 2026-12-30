@@ -1,15 +1,17 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import type { AgentInfo } from "../../../shared/types/agents";
+import type { Contact } from "../../../shared/types/contacts";
 import type { ProjectRef } from "../../../shared/types/project";
-import { useContextMenu } from "../../ui/ContextMenu";
+import { grouped, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { IconButton } from "../../ui/IconButton";
-import { ContactsIcon, PencilIcon } from "../../ui/icons";
+import { CloseIcon, ContactsIcon, PencilIcon } from "../../ui/icons";
 import { useAgents } from "../../ui/use-agents";
 import { useSelectionContextMenu } from "../../ui/use-selection-context-menu";
 import { sendContactToAgent } from "../editor-tab";
-import { useSessionButton } from "../tracked/TrackedBar";
-import { useLinkedSessions } from "../tracked/use-linked-sessions";
+import { trackedSessionEntry, useSessionButton } from "../tracked/TrackedBar";
+import { linkedSessionsOf, useLinkedSessions } from "../tracked/use-linked-sessions";
 import { channelRefusals, shownName, withDays } from "./contact-words";
-import { askContactEdits, ContactSide } from "./ContactSide";
+import { askContactEdits, askMergeContact, assignContact, ContactSide } from "./ContactSide";
 import { MailCard } from "./MailCard";
 import { MessageBox } from "./MessageBox";
 import { NoteCard } from "./NoteCard";
@@ -17,7 +19,22 @@ import { openMedia, saveMedia, type MediaRef } from "./MessageCard";
 import { WhatsAppCard } from "./WhatsAppCard";
 import { useMailStatus, useWhatsAppStatus } from "./use-channel-status";
 import { useContactMessages } from "./use-contact-messages";
-import { contactOf, useContacts, useShownBy } from "./use-contacts";
+import { contactOf, currentContacts, useContacts, useShownBy } from "./use-contacts";
+
+/** What a contact's row and tab offer, in the order of its tab's bar, which shows the most used alone. */
+export function contactMenu(at: ProjectRef, contact: Contact, agents: readonly AgentInfo[]): ContextMenuEntry[] {
+  const session = trackedSessionEntry(
+    linkedSessionsOf("contact", at.projectId)[contact.id],
+    agents,
+    (agentId) => void sendContactToAgent(at, contact.id, undefined, agentId),
+  );
+  return grouped(
+    [{ label: "Edit...", run: () => void askContactEdits(contact) }],
+    [session],
+    [{ label: "Merge Into...", run: () => void askMergeContact(contact, currentContacts()) }],
+    [{ label: "Remove from Project", run: () => void assignContact(contact, at.projectId, false) }],
+  );
+}
 
 /** How close to the top, in px, a scroll reads older messages. */
 const OLDER_AT = 80;
@@ -33,7 +50,19 @@ const FOLLOW_WITHIN = 40;
  * from its row, or into the contact's session once it has one in the project. A message's media and a mail's attachment
  * open in the system's own app or are saved where the user picks, from their menu.
  */
-export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef; tabId: string; contactId: number; onScreen: boolean }) {
+export function ContactView({
+  at,
+  tabId,
+  contactId,
+  onScreen,
+  onClose,
+}: {
+  at: ProjectRef;
+  tabId: string;
+  contactId: number;
+  onScreen: boolean;
+  onClose: () => void;
+}) {
   const contact = contactOf(useContacts(), contactId);
   const shownBy = useShownBy();
   const { messages, more, loadOlder } = useContactMessages(contactId);
@@ -100,6 +129,9 @@ export function ContactView({ at, tabId, contactId, onScreen }: { at: ProjectRef
             <PencilIcon />
           </IconButton>
           {sessionButton.button}
+          <IconButton title="Close" onClick={onClose}>
+            <CloseIcon />
+          </IconButton>
         </div>
       </div>
       {sessionButton.menu}

@@ -11,6 +11,7 @@ interface MenuButtonProps {
   /** The button's; `open` is added while the list is up. */
   className: string;
   title?: string;
+  disabled?: boolean;
   entries: ContextMenuEntry[];
   /** Appended to "context-menu" for the list's own look. */
   menuClassName: string;
@@ -32,6 +33,7 @@ interface MenuButtonProps {
 export function MenuButton({
   className,
   title,
+  disabled,
   entries,
   menuClassName,
   maxWidth,
@@ -60,6 +62,7 @@ export function MenuButton({
         type="button"
         className={menu.isOpen ? `${className} open` : className}
         title={title}
+        disabled={disabled}
         onMouseDown={(event) => {
           menu.open(event);
           onOpen?.();

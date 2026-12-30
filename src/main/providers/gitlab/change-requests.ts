@@ -8,8 +8,10 @@ import {
   type GraphqlPage,
   ownTotal,
   reached,
+  sendDelete,
+  withAllowed,
 } from "../provider";
-import { sender, mutate, projectHas, projectUrl, headers, readMergeRequest } from "./api";
+import { sender, mutate, projectAllows, projectHas, projectUrl, headers, readMergeRequest } from "./api";
 import { mergeRequestFields } from "./fields";
 import {
   type GitLabMergeRequest,
@@ -39,9 +41,22 @@ import {
   MERGE_REQUEST_NOTES_QUERY,
 } from "./queries";
 
-/** A merge request by its number, as far as `selection` reads it (`readWorkItem`'s for one). */
+interface ProjectAccess {
+  maxAccessLevel: { stringValue: string | null };
+  userPermissions: { adminAllResources: boolean };
+}
+
+/** GitLab restricts merge request deletion to project owners and instance administrators. */
+function canDeleteMergeRequest(project: ProjectAccess): boolean | undefined {
+  if (project.userPermissions.adminAllResources) {
+    return true;
+  }
+  const level = project.maxAccessLevel.stringValue;
+  return level === null ? undefined : level === "OWNER";
+}
+
 export const gitlabChangeRequests: GitProviderChangeRequests = {
-  kind: { noun: "merge request", prefix: "!", checks: "pipeline", selfApproval: true, deletesSourceBranch: true },
+  kind: { noun: "merge request", prefix: "!", checks: "pipeline", selfApproval: true, deletable: true, deletesSourceBranch: true },
 
   enabled: ({ host, token, path }) => projectHas(sender(host, token), path, "mergeRequestsEnabled"),
 
@@ -63,6 +78,8 @@ export const gitlabChangeRequests: GitProviderChangeRequests = {
     return ownMergeRequest(found, path);
   },
 
+  canCreate: ({ host, token, path }) => projectAllows(sender(host, token), path, "createMergeRequestFrom"),
+
   async create({ host, token, path }, { head, base, title, description, draft, deleteSourceBranch }) {
     const { mergeRequest } = await mutate<{ mergeRequest: { iid: string; webUrl: string } | null }>(
       sender(host, token),
@@ -82,6 +99,10 @@ export const gitlabChangeRequests: GitProviderChangeRequests = {
     );
     const created = reached(mergeRequest, `The new merge request of ${path}`);
     return { number: Number(created.iid), url: created.webUrl };
+  },
+
+  delete({ host, token, path }, number) {
+    return sendDelete(`${projectUrl(host, path)}/merge_requests/${number}`, headers(token));
   },
 
   async approve({ host, token, path }, number) {
@@ -112,17 +133,20 @@ export const gitlabChangeRequests: GitProviderChangeRequests = {
   },
 
   async list({ host, token, path }, filter, limit, after) {
+    let canDelete: boolean | undefined;
     const { items, ...rest } = await firstNodes<GitLabMergeRequestRow>(
       sender(host, token),
       MERGE_REQUESTS_QUERY,
       mergeRequestsVariables(path, filter),
       (data) => {
-        const { project } = data as { project: { mergeRequests: GraphqlPage<GitLabMergeRequestRow> } | null };
-        return reached(project, path).mergeRequests;
+        const { project } = data as { project: (ProjectAccess & { mergeRequests: GraphqlPage<GitLabMergeRequestRow> }) | null };
+        const found = reached(project, path);
+        canDelete = canDeleteMergeRequest(found);
+        return found.mergeRequests;
       },
       { limit, after, keep: (entry) => fromOwnProject(entry, path) },
     );
-    return { items: items.map(toChangeRequestRow), ...rest };
+    return { items: items.map((item) => ({ ...toChangeRequestRow(item), canDelete })), ...rest };
   },
 
   async readLatest({ host, token, path }, filter) {
@@ -153,8 +177,9 @@ export const gitlabChangeRequests: GitProviderChangeRequests = {
       getPaged(`${url}/resource_milestone_events?per_page=100`, headers(token)),
       getPaged(`${url}/closes_issues?per_page=100`, headers(token)),
     ]);
-    const { project } = answer as { project: { mergeRequest: GitLabMergeRequestDetail | null } | null };
-    const found = reached(reached(project, path).mergeRequest, `Merge request !${number}`);
+    const { project } = answer as { project: (ProjectAccess & { mergeRequest: GitLabMergeRequestDetail | null }) | null };
+    const source = reached(project, path);
+    const found = reached(source.mergeRequest, `Merge request !${number}`);
     const later = found.notes.pageInfo.hasNextPage
       ? await allNodes<GitLabNote>(send, MERGE_REQUEST_NOTES_QUERY, { path, iid, cursor: found.notes.pageInfo.endCursor }, (data) => {
           const { project: again } = data as { project: { mergeRequest: { notes: GraphqlPage<GitLabNote> } | null } | null };
@@ -167,10 +192,15 @@ export const gitlabChangeRequests: GitProviderChangeRequests = {
     const onChanges = new Set(reviewThreads.flatMap((thread) => thread.comments.map((comment) => comment.id)));
     return {
       ...row,
+      canDelete: canDeleteMergeRequest(source),
       provider: "gitlab",
       kind: gitlabChangeRequests.kind,
       events: toEvents(notes, labels as GitLabLabelEvent[], states as GitLabStateEvent[], milestones as GitLabMilestoneEvent[]),
-      fields: toMergeRequestFields(found, closes as { iid: number; title: string }[]),
+      fields: withAllowed(
+        toMergeRequestFields(found, closes as { iid: number; title: string }[]),
+        found.userPermissions.updateMergeRequest,
+      ),
+      canComment: found.userPermissions.createNote,
       description: found.description ?? "",
       comments: toComments(notes).filter((comment) => !onChanges.has(comment.id)),
       reviewThreads,
@@ -183,6 +213,8 @@ export const gitlabChangeRequests: GitProviderChangeRequests = {
         autoMerge: found.autoMergeEnabled,
         // The strategy `changeRequests.merge` sets: GitLab offers it only while the merge request cannot merge at once.
         autoMergeable: found.availableAutoMergeStrategies?.includes("merge_when_checks_pass") ?? false,
+        canMerge: found.userPermissions.canMerge,
+        canApprove: found.userPermissions.canApprove,
         reviewers: reviewersOf(found),
         head: found.sourceBranch,
         base: found.targetBranch,

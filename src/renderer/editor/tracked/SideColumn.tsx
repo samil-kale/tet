@@ -12,7 +12,7 @@ import { IconButton } from "../../ui/IconButton";
 import { CloseIcon, GearIcon, PlusIcon, TrashIcon } from "../../ui/icons";
 import { PickMenu } from "../../ui/PickMenu";
 import { openLinkedSession, unlinkSession } from "../editor-tab";
-import { changeRequestOf, listed } from "./tracked-words";
+import { changeRequestOf, listed, rightRefusal } from "./tracked-words";
 import type { AskedField } from "./tracked-fields";
 import { filled, prompt, singleField } from "../../ui/dialog/Dialog";
 import { FieldRow, TextField, TextAreaField, Checkbox } from "../../ui/dialog/Field";
@@ -25,6 +25,11 @@ import { MenuButton } from "../../ui/MenuButton";
 
 /** The widest a list opened from the side column's icons gets, in px: longer names fade out. */
 export const SIDE_MENU_MAX_WIDTH = 300;
+
+/** Why the account cannot change the field; undefined where it may. */
+export function fieldRefusal({ name, allowed }: Pick<TrackedField, "name" | "allowed">): string | undefined {
+  return rightRefusal(allowed, `change ${name.toLowerCase()}`);
+}
 
 export function SideSection({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -73,6 +78,7 @@ export function PickSection({
   picked,
   several,
   editable,
+  refusal,
   load,
   onChange,
   children,
@@ -81,6 +87,8 @@ export function PickSection({
   picked: string[];
   several: boolean;
   editable: boolean;
+  /** Why the account may not change it: the button is then off. */
+  refusal?: string;
   load: () => Promise<TrackedOption[] | undefined>;
   onChange: (picked: string[]) => void;
   children: React.ReactNode;
@@ -95,7 +103,8 @@ export function PickSection({
         editable && (
           <PickMenu
             className="icon-button"
-            title={`Change ${title}`}
+            title={refusal ?? `Change ${title}`}
+            disabled={refusal !== undefined}
             maxWidth={SIDE_MENU_MAX_WIDTH}
             options={
               options && [...options, ...picked.filter((name) => !options.some((option) => option.name === name)).map((name) => ({ name }))]
@@ -210,7 +219,7 @@ export function changeLabel(field: AskedField): string {
   return field.kind === "timelog" ? "Add Time Entry" : `Set ${field.name.toLowerCase()}`;
 }
 
-/** An issue's bookings of time; one the viewer's rights allow is deleted after a question. */
+/** An issue's bookings of time, each deleted after a question where the viewer's rights allow it. */
 export function TimeLogs({
   field,
   avatars,
@@ -225,9 +234,10 @@ export function TimeLogs({
       <div className="tracked-time-log-line">
         <span>{entry.timeSpent}</span>
         {entry.spentAt && <span className="tracked-side-name">{entry.spentAt}</span>}
-        {entry.removable && (
+        {field.editable && (
           <IconButton
-            title="Delete..."
+            title={rightRefusal(entry.removable, "delete this time entry") ?? "Delete..."}
+            disabled={!entry.removable}
             onClick={() =>
               void confirmDeleteOnTracker("time entry").then((answer) =>
                 answer ? actions.setField(field.id, { remove: entry.id }) : undefined,
@@ -264,7 +274,10 @@ export function GroupSection({
   avatars: TrackedDetail["avatars"];
   actions: TrackedActions;
 }) {
-  const editable = fields.filter((field) => field.editable);
+  const changeable = fields.filter((field) => field.editable);
+  const editable = changeable.filter((field) => fieldRefusal(field) === undefined);
+  const refusal =
+    editable.length === 0 && changeable.length > 0 ? fieldRefusal({ name: title, allowed: changeable[0].allowed }) : undefined;
   const entries: ContextMenuEntry[] = editable.map((field) => ({
     label: changeLabel(field),
     run: () => void askField(field, actions),
@@ -273,10 +286,11 @@ export function GroupSection({
     <SideSection
       title={title}
       action={
-        editable.length > 0 && (
+        changeable.length > 0 && (
           <MenuButton
             className="icon-button"
-            title={`Change ${title}`}
+            title={refusal ?? `Change ${title}`}
+            disabled={refusal !== undefined}
             entries={entries}
             menuClassName="field-menu"
             maxWidth={SIDE_MENU_MAX_WIDTH}
@@ -330,6 +344,7 @@ export function PickValue({
   const { viewer } = detail;
   // A linked issue opens in its tab where the project's issues are read from this same repository.
   const opensIssues = changeRequestOf(detail)?.ownIssues === true;
+  const refusal = fieldRefusal(field);
   return (
     <>
       {field.value.length === 0 && <span className="tracked-none">None</span>}
@@ -353,7 +368,11 @@ export function PickValue({
       )}
       {field.shown === "text" && field.value.length > 0 && <span>{field.value.join(", ")}</span>}
       {field.shown === "people" && field.editable && viewer !== undefined && !field.value.includes(viewer) && (
-        <ActionLink onClick={() => actions.setField(field.id, field.several ? [...field.value, viewer] : [viewer])}>
+        <ActionLink
+          title={refusal}
+          disabled={refusal !== undefined}
+          onClick={() => actions.setField(field.id, field.several ? [...field.value, viewer] : [viewer])}
+        >
           Assign Yourself
         </ActionLink>
       )}
@@ -363,6 +382,7 @@ export function PickValue({
 
 /** One field of the issue in the side column; where it can be changed, its section offers how. */
 export function FieldSection({ field, detail, actions }: { field: TrackedField; detail: TrackedDetail; actions: TrackedActions }) {
+  const refusal = fieldRefusal(field);
   switch (field.kind) {
     case "pick":
       return (
@@ -371,6 +391,7 @@ export function FieldSection({ field, detail, actions }: { field: TrackedField; 
           picked={field.value}
           several={field.several}
           editable={field.editable}
+          refusal={refusal}
           load={() => actions.fieldOptions(field.id)}
           onChange={(value) => actions.setField(field.id, value)}
         >
@@ -383,7 +404,8 @@ export function FieldSection({ field, detail, actions }: { field: TrackedField; 
           <Checkbox
             label={field.name}
             checked={field.value}
-            disabled={!field.editable}
+            disabled={!field.editable || refusal !== undefined}
+            title={field.editable ? refusal : undefined}
             onChange={(checked) => actions.setField(field.id, checked)}
           />
         </div>
@@ -394,7 +416,11 @@ export function FieldSection({ field, detail, actions }: { field: TrackedField; 
           title={field.name}
           action={
             field.editable && (
-              <IconButton title="Add Time Entry" onClick={() => void askField(field, actions)}>
+              <IconButton
+                title={refusal ?? "Add Time Entry"}
+                disabled={refusal !== undefined}
+                onClick={() => void askField(field, actions)}
+              >
                 <PlusIcon />
               </IconButton>
             )
@@ -413,7 +439,11 @@ export function FieldSection({ field, detail, actions }: { field: TrackedField; 
           title={field.name}
           action={
             field.editable && (
-              <IconButton title={`Change ${field.name}`} onClick={() => void askField(field, actions)}>
+              <IconButton
+                title={refusal ?? `Change ${field.name}`}
+                disabled={refusal !== undefined}
+                onClick={() => void askField(field, actions)}
+              >
                 <GearIcon />
               </IconButton>
             )

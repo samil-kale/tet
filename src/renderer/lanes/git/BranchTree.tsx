@@ -341,17 +341,12 @@ export const BranchTree = memo(function BranchTree({
     return [
       ...abortEntries(),
       { label: "Check Out", run: current || inWorktree ? undefined : () => checkout(branchTarget) },
+      ...(from ? [] : [{ label: "Rename...", run: () => void askRenameBranch(name) }]),
       // It checks the new branch out, which a worktree's own branch never gives way to.
       {
         label: named`Create Branch from ${ref}...`,
         run: inWorktree ? undefined : () => void askCreateBranch(branchTarget),
       },
-      ...(from
-        ? [{ label: "Delete...", run: () => void askDeleteRemoteBranch(from, name) }]
-        : [
-            { label: "Rename...", run: () => void askRenameBranch(name) },
-            { label: "Delete...", run: deletable ? () => void askDeleteBranch(name) : undefined },
-          ]),
       SEPARATOR,
       ...(onHead
         ? [updateFromDefault()]
@@ -368,6 +363,10 @@ export const BranchTree = memo(function BranchTree({
       ...(current ? changeRequestEntries() : []),
       SEPARATOR,
       { label: "Create Tag...", run: () => void askCreateTag(branchTarget) },
+      SEPARATOR,
+      from
+        ? { label: "Delete...", run: () => void askDeleteRemoteBranch(from, name) }
+        : { label: "Delete...", run: deletable ? () => void askDeleteBranch(name) : undefined },
     ];
   };
 
@@ -411,6 +410,12 @@ export const BranchTree = memo(function BranchTree({
       worktree.key === undefined
         ? { label: `Open (${MADE_ELSEWHERE})` }
         : { label: "Open", run: worktree.current ? undefined : () => openWorktree(worktree) },
+      worktreeEntry(
+        "Rename Worktree",
+        own ? undefined : MADE_ELSEWHERE,
+        own && merged ? () => void askRenameWorktree(projectId, merged, branch) : undefined,
+      ),
+      SEPARATOR,
       worktree.current
         ? updateFromDefault()
         : {
@@ -419,11 +424,6 @@ export const BranchTree = memo(function BranchTree({
           },
       ...(worktree.current && !state.detached ? changeRequestEntries() : []),
       SEPARATOR,
-      worktreeEntry(
-        "Rename Worktree",
-        own ? undefined : MADE_ELSEWHERE,
-        own && merged ? () => void askRenameWorktree(projectId, merged, branch) : undefined,
-      ),
       worktreeEntry(
         "Delete Worktree",
         own ? undefined : MADE_ELSEWHERE,

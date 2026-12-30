@@ -233,14 +233,14 @@ export async function readExtras(send: GraphqlSend, variables: object): Promise<
     issueType: types && {
       current: types.issue.issueType?.name ?? null,
       available: (types.issueTypes?.nodes ?? []).filter((type) => type.isEnabled).map((type) => type.name),
-      editable: types.issue.viewerCanType,
+      allowed: types.issue.viewerCanType,
     },
     parent: parent?.issue.parent,
     issueFields: fields && {
       definitions: fields.issueFields?.nodes ?? [],
       values: fields.issue.issueFieldValues?.nodes ?? [],
       pinned: (fields.issue.issueType?.pinnedFields ?? fields.owner.pinnedIssueFields?.nodes ?? []).map((field) => field.name),
-      editable: fields.issue.viewerCanSetFields,
+      allowed: fields.issue.viewerCanSetFields,
     },
   };
 }

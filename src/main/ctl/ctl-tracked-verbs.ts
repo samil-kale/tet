@@ -43,6 +43,9 @@ function fieldValue(detail: TrackedDetail, fieldId: string, args: Record<string,
   if (!field.editable) {
     throw new ControlError("bad_args", `the field ${field.name} cannot be changed`);
   }
+  if (field.allowed === false) {
+    throw new ControlError("bad_args", `the account may not change the field ${field.name}`);
+  }
   const values = list(args, "value");
   const single = (): string | null => {
     if (values.length > 1) {
