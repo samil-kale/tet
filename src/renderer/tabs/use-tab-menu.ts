@@ -27,7 +27,7 @@ import { clearTerminalOutput, resetMouseModes } from "./terminal-views";
 type TerminalAction = ContextMenuAction & { label: string };
 
 /** Actions for a terminal's menu and its bar (`TerminalBar`), offered by both in one order: rename,
- *  what it is linked to, hand over, the terminal's own, open in a terminal, archive, close. Annotate and
+ *  what it is linked to, the terminal's own, hand over, open in a terminal, archive, close. Annotate and
  *  Restart are the bar's alone, the mounts the menu's. One without `run` or `entries` is disabled for
  *  now, one left out is nothing its agent can do. */
 export interface TerminalActions {
@@ -316,9 +316,8 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
     return grouped(
       rename ? [rename] : [],
       linked,
-      handOverTo ? [handOverTo] : [],
       [...(clear ? [clear] : []), ...(mount ?? [])],
-      [...(external ? [external] : []), ...(archive ? [archive] : [])],
+      [...(handOverTo ? [handOverTo] : []), ...(external ? [external] : []), ...(archive ? [archive] : [])],
       moveEntries,
       closeEntries,
     );

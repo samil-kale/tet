@@ -27,7 +27,6 @@ import {
   FilePlus,
   FolderGit2,
   FolderPlus,
-  Forward,
   GitBranch,
   GitGraph,
   GitCommitHorizontal,
@@ -73,6 +72,7 @@ import {
   Settings,
   Shield,
   SquareArrowOutUpRight,
+  SquareArrowRight,
   SquareCheck,
   SquareCode,
   StickyNote,
@@ -609,10 +609,9 @@ export function AnnotateIcon(props: IconProps) {
   return <Lucide {...props} icon={Highlighter} extent={17} cx={12.5} />;
 }
 
-/** A terminal's bar's "Hand Over To", drawn larger than Lucide's own, which fills little of its grid:
- *  as wide as the cap on a long icon lets it. */
+/** A terminal's bar's "Hand Over To". */
 export function HandOverIcon(props: IconProps) {
-  return <Lucide {...props} icon={Forward} extent={16.6} />;
+  return <Lucide {...props} icon={SquareArrowRight} />;
 }
 
 /** A terminal's bar's "Restart". */

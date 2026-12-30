@@ -54,17 +54,6 @@ export function TerminalBar({ at, terminal, agents, actions }: TerminalBarProps)
               </IconButton>
             );
           })}
-          {handOver && (
-            <button
-              type="button"
-              className="icon-button"
-              title={handOver.label}
-              disabled={!handOver.entries}
-              onMouseDown={handOverMenu.open}
-            >
-              <HandOverIcon />
-            </button>
-          )}
           {/* Where the feedback has a prompt to go to. */}
           {agentInfo(agents, terminal.agentId)?.takesPrompt === true && (
             <IconButton
@@ -82,6 +71,17 @@ export function TerminalBar({ at, terminal, agents, actions }: TerminalBarProps)
             <IconButton title={clear.label} disabled={!clear.run} onClick={() => clear.run?.()}>
               <EraserIcon />
             </IconButton>
+          )}
+          {handOver && (
+            <button
+              type="button"
+              className="icon-button"
+              title={handOver.label}
+              disabled={!handOver.entries}
+              onMouseDown={handOverMenu.open}
+            >
+              <HandOverIcon />
+            </button>
           )}
           {openInTerminal && (
             <IconButton title={openInTerminal.label} disabled={!openInTerminal.run} onClick={() => openInTerminal.run?.()}>
