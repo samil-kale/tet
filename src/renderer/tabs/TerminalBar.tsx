@@ -3,7 +3,16 @@ import type { ProjectRef } from "../../shared/types/project";
 import type { TabDescriptor } from "../../shared/types/terminals";
 import { barMenuPlace, useAnchoredMenu } from "../ui/ContextMenu";
 import { IconButton } from "../ui/IconButton";
-import { AnnotateIcon, ArchiveIcon, CloseIcon, EraserIcon, HandOverIcon, PencilIcon, RestartIcon, SquareTerminalIcon } from "../ui/icons";
+import {
+  AnnotateIcon,
+  ArchiveIcon,
+  BarCloseIcon,
+  EraserIcon,
+  HandOverIcon,
+  PencilIcon,
+  RestartIcon,
+  SquareTerminalIcon,
+} from "../ui/icons";
 import { agentInfo } from "../ui/use-agents";
 import { useAnnotate } from "./annotate-views";
 import { terminalLabel } from "./pane-tab";
@@ -85,7 +94,7 @@ export function TerminalBar({ at, terminal, agents, actions }: TerminalBarProps)
             </IconButton>
           )}
           <IconButton title={close.label} disabled={!close.run} onClick={() => close.run?.()}>
-            <CloseIcon />
+            <BarCloseIcon />
           </IconButton>
         </div>
       </div>

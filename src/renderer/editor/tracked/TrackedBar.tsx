@@ -6,7 +6,7 @@ import { barMenuPlace, grouped, useAnchoredMenu, type ContextMenuAction, type Co
 import { CopyLinkButton } from "../../ui/CopyLinkButton";
 import { askName, confirmed } from "../../ui/dialog/Dialog";
 import { IconButton } from "../../ui/IconButton";
-import { ChangeRequestIcon, CloseIcon, IssuesIcon, PencilIcon, RemoteIcon, SendIcon } from "../../ui/icons";
+import { BarCloseIcon, ChangeRequestIcon, IssuesIcon, PencilIcon, RemoteIcon, SendIcon } from "../../ui/icons";
 import { useAgents } from "../../ui/use-agents";
 import { openLinkedSession } from "../editor-tab";
 import { isRequestRow, trackedReadAction } from "./tracked-seen";
@@ -174,7 +174,7 @@ export function TrackedBar({
           <CopyLinkButton url={detail.url} />
           {sessionButton.button}
           <IconButton title="Close" onClick={onClose}>
-            <CloseIcon />
+            <BarCloseIcon />
           </IconButton>
         </div>
       </div>

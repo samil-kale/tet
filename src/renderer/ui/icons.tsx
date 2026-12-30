@@ -232,6 +232,11 @@ export function CloseIcon(props: IconProps) {
   return <Lucide {...props} icon={X} extent={15.4} cy={11.31} />;
 }
 
+/** A tab's bar's "Close", as large as the bar's other buttons and centred as they are. */
+export function BarCloseIcon(props: IconProps) {
+  return <Lucide {...props} icon={X} extent={13} />;
+}
+
 /** Shows a row can be dragged to another place. */
 export function GripIcon(props: IconProps) {
   return <Lucide {...props} icon={GripVertical} />;
@@ -598,10 +603,10 @@ export function SendIcon(props: IconProps) {
   return <Lucide {...props} icon={Send} />;
 }
 
-/** A terminal's bar's "Annotate", one notch above the shared size, as the eraser: its flat, open
- *  drawing reads small beside the bar's other buttons. */
+/** A terminal's bar's "Annotate", cropped until its flat, open drawing reads as large as the pencil
+ *  and the eraser beside it: as wide as the box lets it. */
 export function AnnotateIcon(props: IconProps) {
-  return <Lucide {...props} icon={Highlighter} extent={18} cx={12.5} />;
+  return <Lucide {...props} icon={Highlighter} extent={17} cx={12.5} />;
 }
 
 /** A terminal's bar's "Hand Over To", drawn larger than Lucide's own, which fills little of its grid:

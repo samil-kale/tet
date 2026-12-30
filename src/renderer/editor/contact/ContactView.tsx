@@ -4,7 +4,7 @@ import type { Contact } from "../../../shared/types/contacts";
 import type { ProjectRef } from "../../../shared/types/project";
 import { grouped, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { IconButton } from "../../ui/IconButton";
-import { CloseIcon, ContactsIcon, PencilIcon } from "../../ui/icons";
+import { BarCloseIcon, ContactsIcon, PencilIcon } from "../../ui/icons";
 import { useAgents } from "../../ui/use-agents";
 import { useSelectionContextMenu } from "../../ui/use-selection-context-menu";
 import { sendContactToAgent } from "../editor-tab";
@@ -130,7 +130,7 @@ export function ContactView({
           </IconButton>
           {sessionButton.button}
           <IconButton title="Close" onClick={onClose}>
-            <CloseIcon />
+            <BarCloseIcon />
           </IconButton>
         </div>
       </div>
