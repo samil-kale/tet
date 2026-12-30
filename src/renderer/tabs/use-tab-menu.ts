@@ -28,8 +28,8 @@ type TerminalAction = ContextMenuAction & { label: string };
 
 /** Actions for a terminal's menu and its bar (`TerminalBar`), offered by both in one order: rename,
  *  what it is linked to, the terminal's own, hand over, open in a terminal, archive, close. Annotate and
- *  Restart are the bar's alone, the mounts the menu's. One without `run` or `entries` is disabled for
- *  now, one left out is nothing its agent can do. */
+ *  Restart are the bar's alone. One without `run` or `entries` is disabled for now, one left out is
+ *  nothing its agent can do. */
 export interface TerminalActions {
   /** Opens what the session is linked to. */
   linked: (TerminalAction & { kind: LinkKind })[];
@@ -38,18 +38,15 @@ export interface TerminalActions {
   rename?: TerminalAction;
   archive?: TerminalAction;
   openInTerminal?: TerminalAction;
-  mount?: TerminalAction[];
+  mount?: (TerminalAction & { kind: "file" | "folder" })[];
   handOver?: TerminalAction;
   close: TerminalAction;
 }
 
-interface TabMenuOptions {
+interface TabActionsOptions {
   resolved: ResolvedRef;
   /** All of its tabs. */
   tabs: PaneTab[];
-  /** Those "Close Others" and "Close All" act on. */
-  listed: PaneTab[];
-  layout: ProjectLayout;
   agents: AgentInfo[];
   /** By `refKey`, as `onCloseEditors`. */
   onActivateTab: (refKey: string, tabId: string, paneId?: PaneId) => void;
@@ -57,16 +54,16 @@ interface TabMenuOptions {
   onOpenEditor: (ref: ProjectRef, path: string, how?: OpenEditor) => string;
 }
 
-/**
- * A tab's context menu, the same on its row and on its bar: `open` from `onContextMenu` with the tab's
- * id, `render` where the menu goes, `closeTabs` as its close entries close, `terminalActions` stable
- * for the memoized panes. A view opening it on an issue's or change request's tab watches their
- * sessions (`useWatchedSessions`).
- */
-export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateTab, onCloseEditors, onOpenEditor }: TabMenuOptions) {
+interface TabMenuOptions extends TabActionsOptions {
+  /** Those "Close Others" and "Close All" act on. */
+  listed: PaneTab[];
+  layout: ProjectLayout;
+}
+
+/** What a tab's row menu (`useTabMenu`) and its bar do alike: `closeTabs` and `terminalActions`, stable
+ *  for the memoized panes. */
+export function useTabActions({ resolved, tabs, agents, onActivateTab, onCloseEditors, onOpenEditor }: TabActionsOptions) {
   const { ref: at, refKey, path: folder } = resolved;
-  const tabMenu = useContextMenu<string>();
-  const closeTabMenu = tabMenu.close;
   const activate = useCallback((tabId: string, paneId?: PaneId) => onActivateTab(refKey, tabId, paneId), [onActivateTab, refKey]);
 
   /** Opens what a tab's session is linked to, in the preview tab. */
@@ -181,15 +178,6 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
     [at, activate],
   );
 
-  // The menu's tab closed under it (`tet-ctl`): its close entries, counted without that tab, would close
-  // the whole group.
-  const tabMenuOpen = tabMenu.target !== undefined && tabs.some((tab) => tab.tabId === tabMenu.target);
-  useEffect(() => {
-    if (tabMenu.target !== undefined && !tabMenuOpen) {
-      closeTabMenu();
-    }
-  }, [tabMenu.target, tabMenuOpen, closeTabMenu]);
-
   const askRename = useCallback(
     async (tab: TabDescriptor) => {
       await askName({
@@ -225,8 +213,8 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
         // Each kind of path has its own native picker.
         ...(terminal.sandboxed === true && {
           mount: [
-            { label: "Mount File...", run: () => void mountPath(tabId, "file") },
-            { label: "Mount Folder...", run: () => void mountPath(tabId, "folder") },
+            { kind: "file", label: "Mount File...", run: () => void mountPath(tabId, "file") },
+            { kind: "folder", label: "Mount Folder...", run: () => void mountPath(tabId, "folder") },
           ],
         }),
         // These act on a session: an agent that keeps none never offers them.
@@ -251,6 +239,30 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
     },
     [at, agents, openLinked, restartTab, archiveTab, askRename, handOver, closeTabs, mountPath, openInTerminal],
   );
+
+  return { activate, closeTabs, terminalActions };
+}
+
+/**
+ * The context menu of a tab's row: `open` from `onContextMenu` with the tab's id, `render` where the menu
+ * goes, `closeTabs` as its close entries close. A view opening it on an issue's or change request's tab
+ * watches their sessions (`useWatchedSessions`).
+ */
+export function useTabMenu({ listed, layout, ...options }: TabMenuOptions) {
+  const { resolved, tabs, agents } = options;
+  const { ref: at } = resolved;
+  const { activate, closeTabs, terminalActions } = useTabActions(options);
+  const tabMenu = useContextMenu<string>();
+  const closeTabMenu = tabMenu.close;
+
+  // The menu's tab closed under it (`tet-ctl`): its close entries, counted without that tab, would close
+  // the whole group.
+  const tabMenuOpen = tabMenu.target !== undefined && tabs.some((tab) => tab.tabId === tabMenu.target);
+  useEffect(() => {
+    if (tabMenu.target !== undefined && !tabMenuOpen) {
+      closeTabMenu();
+    }
+  }, [tabMenu.target, tabMenuOpen, closeTabMenu]);
 
   /**
    * A close acts on the `listed` tabs of the tab's own kind, so closing the editors deletes no session;
@@ -324,5 +336,5 @@ export function useTabMenu({ resolved, tabs, listed, layout, agents, onActivateT
   };
 
   const render = (): ReactNode => tabMenuOpen && tabMenu.render(tabMenuEntries);
-  return { open: tabMenu.open, close: closeTabMenu, render, closeTabs, terminalActions };
+  return { open: tabMenu.open, render, closeTabs };
 }

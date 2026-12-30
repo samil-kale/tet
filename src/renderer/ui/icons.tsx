@@ -14,6 +14,7 @@ import {
   ChevronsUpDown,
   CircleAlert,
   CircleDot,
+  CircleSlash,
   CircleX,
   Code,
   Coffee,
@@ -24,8 +25,10 @@ import {
   FaceSlightlySmilingPlus,
   File,
   FileCode,
+  FileInput,
   FilePlus,
   FolderGit2,
+  FolderInput,
   FolderPlus,
   GitBranch,
   GitGraph,
@@ -84,6 +87,7 @@ import {
   Trash2,
   Undo2,
   User,
+  UserMinus,
   UserPlus,
   Users,
   WholeWord,
@@ -532,6 +536,16 @@ export function LinkIcon(props: IconProps) {
   return <Lucide {...props} icon={Link} extent={22} />;
 }
 
+/** An issue or change request to close. */
+export function CloseStateIcon(props: IconProps) {
+  return <Lucide {...props} icon={CircleSlash} />;
+}
+
+/** An issue or change request to reopen. */
+export function ReopenStateIcon(props: IconProps) {
+  return <Lucide {...props} icon={CircleDot} />;
+}
+
 /** The Contacts lane, and a contact's tab. */
 export function ContactsIcon(props: IconProps) {
   return <Lucide {...props} icon={Users} />;
@@ -562,6 +576,11 @@ export function ChannelIcon({ channel, ...props }: IconProps & { channel: Timeli
 /** A contact merged into another. */
 export function MergeIcon(props: IconProps) {
   return <Lucide {...props} icon={Merge} />;
+}
+
+/** A contact's bar's "Remove from Project". */
+export function UserMinusIcon(props: IconProps) {
+  return <Lucide {...props} icon={UserMinus} />;
 }
 
 /** A message's media, fetched to show. */
@@ -612,6 +631,16 @@ export function AnnotateIcon(props: IconProps) {
 /** A terminal's bar's "Hand Over To". */
 export function HandOverIcon(props: IconProps) {
   return <Lucide {...props} icon={SquareArrowRight} />;
+}
+
+/** A sandboxed terminal's bar's "Mount File...". */
+export function MountFileIcon(props: IconProps) {
+  return <Lucide {...props} icon={FileInput} />;
+}
+
+/** A sandboxed terminal's bar's "Mount Folder...". */
+export function MountFolderIcon(props: IconProps) {
+  return <Lucide {...props} icon={FolderInput} />;
 }
 
 /** A terminal's bar's "Restart". */

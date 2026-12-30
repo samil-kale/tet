@@ -16,7 +16,7 @@ import { notify } from "../ui/Notices";
 import { Pane, type DragPosition } from "./Pane";
 import { keepMoved, paneTabKind, type PaneTab } from "./pane-tab";
 import { NO_TABS } from "./layout-state";
-import { useTabMenu } from "./use-tab-menu";
+import { useTabActions } from "./use-tab-menu";
 
 /**
  * A sash's position as a *share* of its room (`usePersistedShare`): `pixelsFor` multiplies it by
@@ -143,19 +143,7 @@ export const TabArea = memo(function TabArea({
   );
   const onFocus = useCallback((paneId: PaneId) => onFocusPane(resolved.refKey, paneId), [onFocusPane, resolved.refKey]);
 
-  const {
-    open: openTabMenu,
-    close: closeTabMenu,
-    render: renderTabMenu,
-    closeTabs,
-    terminalActions,
-  } = useTabMenu({ resolved, tabs, listed: tabs, layout, agents, onActivateTab, onCloseEditors, onOpenEditor });
-  // The area stays mounted off screen, where its menu must not stay up.
-  useEffect(() => {
-    if (!visible) {
-      closeTabMenu();
-    }
-  }, [visible, closeTabMenu]);
+  const { closeTabs, terminalActions } = useTabActions({ resolved, tabs, agents, onActivateTab, onCloseEditors, onOpenEditor });
 
   const setDragTarget = useCallback((next: DragTarget | null) => {
     dragTargetRef.current = next;
@@ -310,7 +298,6 @@ export const TabArea = memo(function TabArea({
       height={size.height}
       onFocus={onFocus}
       onNewTab={onNewTab}
-      onTabMenu={openTabMenu}
       terminalActions={terminalActions}
       onCloseTabs={closeTabs}
       dragOver={dragOverPane === paneId}
@@ -416,7 +403,6 @@ export const TabArea = memo(function TabArea({
             (`fitTerminal`). */}
         {snapPreview && <div className="snap-preview" style={percentStyle(snapPreview)} />}
       </div>
-      {renderTabMenu()}
     </div>
   );
 });

@@ -30,11 +30,9 @@ interface PaneProps {
   onFocus: (paneId: PaneId) => void;
   /** The plus of a pane without tabs. */
   onNewTab: (agentId: AgentId) => void;
-  /** A right click on the shown tab's bar: the tab's menu (`TabArea`). */
-  onTabMenu: (event: MouseEvent, tabId: string) => void;
-  /** What a terminal's bar offers (`useTabMenu`). */
+  /** What a terminal's bar offers (`useTabActions`). */
   terminalActions: (terminal: TabDescriptor) => TerminalActions;
-  /** The close of an editor tab's bar (`useTabMenu`). */
+  /** The close of an editor tab's bar (`useTabActions`). */
   onCloseTabs: (tabIds: string[]) => Promise<void>;
   /**
    * Pixels: one of the two for a sash-sized pane, neither for the filling one. Numbers, not a
@@ -74,7 +72,6 @@ export const Pane = memo(function Pane({
   height,
   onFocus,
   onNewTab,
-  onTabMenu,
   terminalActions,
   onCloseTabs,
   dragOver,
@@ -104,11 +101,6 @@ export const Pane = memo(function Pane({
       onMouseDown={(event) => {
         if (event.button === 2 && isBarPress(event)) {
           event.preventDefault();
-        }
-      }}
-      onContextMenu={(event) => {
-        if (shownTab && isBarPress(event)) {
-          onTabMenu(event, shownTab.tabId);
         }
       }}
       onDragStart={(event) => {

@@ -4,7 +4,7 @@ import type { Contact } from "../../../shared/types/contacts";
 import type { ProjectRef } from "../../../shared/types/project";
 import { grouped, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { IconButton } from "../../ui/IconButton";
-import { BarCloseIcon, ContactsIcon, PencilIcon } from "../../ui/icons";
+import { BarCloseIcon, ContactsIcon, MergeIcon, PencilIcon, UserMinusIcon } from "../../ui/icons";
 import { useAgents } from "../../ui/use-agents";
 import { useSelectionContextMenu } from "../../ui/use-selection-context-menu";
 import { sendContactToAgent } from "../editor-tab";
@@ -21,7 +21,7 @@ import { useMailStatus, useWhatsAppStatus } from "./use-channel-status";
 import { useContactMessages } from "./use-contact-messages";
 import { contactOf, currentContacts, useContacts, useShownBy } from "./use-contacts";
 
-/** What a contact's row and tab offer, in the order of its tab's bar, which shows the most used alone. */
+/** What the menu of a contact's row and of its tab's row offers, in the order of its tab's bar. */
 export function contactMenu(at: ProjectRef, contact: Contact, agents: readonly AgentInfo[]): ContextMenuEntry[] {
   const session = trackedSessionEntry(
     linkedSessionsOf("contact", at.projectId)[contact.id],
@@ -129,6 +129,12 @@ export function ContactView({
             <PencilIcon />
           </IconButton>
           {sessionButton.button}
+          <IconButton title="Merge Into..." onClick={() => void askMergeContact(contact, currentContacts())}>
+            <MergeIcon />
+          </IconButton>
+          <IconButton title="Remove from Project" onClick={() => void assignContact(contact, at.projectId, false)}>
+            <UserMinusIcon />
+          </IconButton>
           <IconButton title="Close" onClick={onClose}>
             <BarCloseIcon />
           </IconButton>

@@ -6,7 +6,17 @@ import { barMenuPlace, grouped, useAnchoredMenu, type ContextMenuAction, type Co
 import { CopyLinkButton } from "../../ui/CopyLinkButton";
 import { askName, confirmed } from "../../ui/dialog/Dialog";
 import { IconButton } from "../../ui/IconButton";
-import { BarCloseIcon, ChangeRequestIcon, IssuesIcon, PencilIcon, RemoteIcon, SendIcon } from "../../ui/icons";
+import {
+  BarCloseIcon,
+  ChangeRequestIcon,
+  CloseStateIcon,
+  IssuesIcon,
+  PencilIcon,
+  RemoteIcon,
+  ReopenStateIcon,
+  SendIcon,
+  TrashIcon,
+} from "../../ui/icons";
 import { useAgents } from "../../ui/use-agents";
 import { openLinkedSession } from "../editor-tab";
 import { isRequestRow, trackedReadAction } from "./tracked-seen";
@@ -54,7 +64,7 @@ export function confirmDeleteOnTracker(what: string): Promise<boolean> {
   });
 }
 
-/** Closing or reopening it, for its menu and its comment box; without `run`, `title` says why. */
+/** Closing or reopening it, for its menu, its bar and its comment box; without `run`, `title` says why. */
 export function stateAction(row: TrackedRow, noun: string, update: TrackedActions["update"]): ContextMenuAction & { label: string } {
   const verb = row.open ? "Close" : "Reopen";
   const title =
@@ -64,8 +74,8 @@ export function stateAction(row: TrackedRow, noun: string, update: TrackedAction
   return { label: `${verb} ${noun}`, title, run: title === undefined ? () => update({ state: row.open ? "closed" : "open" }) : undefined };
 }
 
-/** What an issue's or change request's row and tab offer, in the order of its tab's bar (`TrackedBar`),
- *  which shows the most used alone. `checking`: whether it may be deleted is still being asked. */
+/** What the menu of an issue's or change request's row and of its tab's row offers, in the order of its
+ *  tab's bar (`TrackedBar`), which leaves out marking it as read. `checking`: whether it may be deleted is still being asked. */
 export function trackedMenu(
   projectId: string,
   row: TrackedRow,
@@ -150,7 +160,9 @@ export function TrackedBar({
   const request = changeRequestOf(detail);
   const noun = trackedNoun(detail);
   const unnamable = renameReason(detail, noun);
+  const undeletable = deleteReason(detail, request?.kind);
   const sessionButton = useSessionButton(session, agents, actions.sendToAgent);
+  const state = stateAction(detail, noun, actions.update);
   return (
     <>
       <div className="editor-bar tracked-bar" draggable>
@@ -173,6 +185,16 @@ export function TrackedBar({
           </IconButton>
           <CopyLinkButton url={detail.url} />
           {sessionButton.button}
+          <IconButton title={state.title ?? state.label} disabled={!state.run} onClick={() => state.run?.()}>
+            {detail.open ? <CloseStateIcon /> : <ReopenStateIcon />}
+          </IconButton>
+          <IconButton
+            title={undeletable ?? `Delete ${noun}...`}
+            disabled={undeletable !== undefined}
+            onClick={() => void askDelete(detail, actions.deleteTracked, request?.kind)}
+          >
+            <TrashIcon />
+          </IconButton>
           <IconButton title="Close" onClick={onClose}>
             <BarCloseIcon />
           </IconButton>

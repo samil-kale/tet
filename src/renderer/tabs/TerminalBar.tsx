@@ -9,6 +9,8 @@ import {
   BarCloseIcon,
   EraserIcon,
   HandOverIcon,
+  MountFileIcon,
+  MountFolderIcon,
   PencilIcon,
   RestartIcon,
   SquareTerminalIcon,
@@ -27,13 +29,13 @@ interface TerminalBarProps {
   actions: TerminalActions;
 }
 
-/** A terminal's bar: its icon and title, then what its menu offers most often. A click anywhere on it,
+/** A terminal's bar: its icon and title, then what can be done to it. A click anywhere on it,
  *  its buttons included, gives the terminal the keyboard. */
 export function TerminalBar({ at, terminal, agents, actions }: TerminalBarProps) {
   const { tabId } = terminal;
   const face = tabFace(terminal, agents);
   const { active: annotating } = useAnnotate(viewKey(at, tabId));
-  const { linked, restart, clear, rename, archive, handOver, openInTerminal, close } = actions;
+  const { linked, restart, clear, mount, rename, archive, handOver, openInTerminal, close } = actions;
   const handOverMenu = useAnchoredMenu(barMenuPlace, true);
   return (
     <>
@@ -72,6 +74,11 @@ export function TerminalBar({ at, terminal, agents, actions }: TerminalBarProps)
               <EraserIcon />
             </IconButton>
           )}
+          {mount?.map(({ kind, label, run }) => (
+            <IconButton key={kind} title={label} disabled={!run} onClick={() => run?.()}>
+              {kind === "file" ? <MountFileIcon /> : <MountFolderIcon />}
+            </IconButton>
+          ))}
           {handOver && (
             <button
               type="button"

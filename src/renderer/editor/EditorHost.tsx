@@ -111,7 +111,7 @@ interface EditorHostProps {
   visible: boolean;
   /** In the repository's or worktree's focused pane, which gets keyboard focus. */
   focused: boolean;
-  /** Closes tabs as their menu does (`useTabMenu`). */
+  /** Closes tabs as their row's menu does (`useTabActions`). */
   onCloseTabs: (tabIds: string[]) => Promise<void>;
 }
 
