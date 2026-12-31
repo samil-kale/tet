@@ -127,19 +127,17 @@ function geometry(extent: number, cx: number, cy: number, grid = GRID, stroke = 
   };
 }
 
-/** `Svg`'s box for a fill-only icon on its own grid (git's mark, agent-icons.tsx). */
+/** `Svg`'s box for a fill-only icon on its own grid (git's mark). */
 export function FillSvg({
   className,
   extent,
   cx,
   cy,
-  shapeRendering,
   children,
 }: IconProps & {
   extent: number;
   cx: number;
   cy: number;
-  shapeRendering?: "crispEdges";
   children: React.ReactNode;
 }) {
   return (
@@ -149,7 +147,6 @@ export function FillSvg({
       width="14"
       height="14"
       viewBox={geometry(extent, cx, cy).viewBox}
-      shapeRendering={shapeRendering}
       aria-hidden="true"
     >
       {children}
@@ -159,7 +156,7 @@ export function FillSvg({
 
 /**
  * `extent` and the centre `cx`/`cy` are the drawing's, on its `grid` (the 16 grid unless it says
- * otherwise). Also the stroked agent icons' box (agent-icons.tsx).
+ * otherwise). Also the agent icons' box (agent-icons.tsx).
  */
 export function Svg({
   children,
@@ -186,6 +183,8 @@ export function Svg({
       width="14"
       height="14"
       viewBox={viewBox}
+      // A drawing wider than the box reaches past it uncut.
+      overflow="visible"
       fill="none"
       stroke="currentColor"
       strokeWidth={strokeWidth}

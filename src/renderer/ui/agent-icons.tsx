@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import type { AgentIcon as AgentIconData, AgentId, AgentInfo } from "../../shared/types/agents";
 import type { ContextMenuEntry } from "./ContextMenu";
-import { FillSvg, Svg } from "./icons";
+import { Svg } from "./icons";
 import { agentInfo, useAgents } from "./use-agents";
 
 interface AgentIconProps {
@@ -35,13 +35,6 @@ export function agentMenuEntries(agents: readonly AgentInfo[], open: (agentId: A
 
 function DrawnIcon({ icon, className }: { icon: AgentIconData; className?: string }) {
   const shapes = icon.shapes.map((shape, index) => createElement(shape.element, { key: index, ...shape.attributes }));
-  if (icon.kind === "fill") {
-    return (
-      <FillSvg className={className} extent={icon.extent} cx={icon.cx} cy={icon.cy} shapeRendering={icon.crisp ? "crispEdges" : undefined}>
-        {shapes}
-      </FillSvg>
-    );
-  }
   return (
     <Svg className={className} extent={icon.extent} cx={icon.cx} cy={icon.cy} stroke={icon.stroke}>
       {shapes}

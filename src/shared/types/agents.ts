@@ -9,12 +9,16 @@ export interface IconShape {
 }
 
 /**
- * An agent's icon as data, drawn by the window (agent-icons.tsx) and fitted into the shared box as
- * icons.tsx's hand drawings are: `fill` on its own grid (FillSvg), `stroke` on the 16 grid (Svg).
+ * An agent's icon as data, an outline drawn by the window (agent-icons.tsx) and fitted into the
+ * shared box as icons.tsx's hand drawings are, on the 16 grid (Svg).
  */
-export type AgentIcon =
-  | { kind: "fill"; extent: number; cx: number; cy: number; crisp?: boolean; shapes: IconShape[] }
-  | { kind: "stroke"; extent: number; cx?: number; cy?: number; stroke?: number; shapes: IconShape[] };
+export interface AgentIcon {
+  extent: number;
+  cx?: number;
+  cy?: number;
+  stroke?: number;
+  shapes: IconShape[];
+}
 
 export interface AgentInfo {
   id: AgentId;

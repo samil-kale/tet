@@ -1,20 +1,22 @@
 import type { AgentIcon } from "../../../shared/types/agents";
 
-/** Claude Code's own extension icon, drawn two pixels over the shared size to grow the glyph in the shared box. */
+/**
+ * Claude Code's own extension icon as one outline, in the shell icon's stroke. Each
+ * pair of legs is one foot: four single ones run together at the shared box's size. The arms reach
+ * past the box, since the figure is wider than high.
+ */
 export const claudeIcon: AgentIcon = {
-  kind: "fill",
-  extent: 19.01,
+  extent: 19,
   cx: 12,
-  cy: 11.67,
+  cy: 12,
+  stroke: 4 / 3,
   shapes: [
     {
       element: "path",
       attributes: {
-        fill: "currentColor",
-        fillRule: "evenodd",
-        clipRule: "evenodd",
-        d: "M 20.998,9.8869806 H 24 V 13.0718 h -3 v 4.563866 h -1.487001 v 3.506747 h -1.513 v -3.506747 h -1.486998 v 3.506747 H 15 V 17.635666 H 9.0000006 v 3.506747 H 7.488 V 17.635666 H 6 v 3.506747 H 4.487 V 17.635666 H 2.9999999 V 13.070599 H 0 V 9.8881806 H 2.9999999 V 3.1344694 H 20.998 Z m -14.998,0 H 7.488 V 6.4690722 H 6 Z m 10.51,0 h 1.489999 V 6.4690722 H 16.51 Z",
+        d: "M5 2.75h14a2 2 0 0 1 2 2v4h2a1 1 0 0 1 1 1v2.5a1 1 0 0 1-1 1h-2v6.5a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-3H8v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6.5H1a1 1 0 0 1-1-1v-2.5a1 1 0 0 1 1-1h2v-4a2 2 0 0 1 2-2z",
       },
     },
+    { element: "path", attributes: { d: "M8 7.5v2M16 7.5v2" } },
   ],
 };

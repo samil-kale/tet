@@ -5,7 +5,6 @@ import type { AgentIcon } from "../../../shared/types/agents";
  * 24 grid: the extent puts the whole grid in the box, the stroke comes out as Lucide's 2.
  */
 export const shellIcon: AgentIcon = {
-  kind: "stroke",
   extent: 19.2,
   cx: 12,
   cy: 12,

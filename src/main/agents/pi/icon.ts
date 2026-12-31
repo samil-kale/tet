@@ -1,28 +1,22 @@
 import type { AgentIcon } from "../../../shared/types/agents";
 
 /**
- * pi's mark is a 4×4 grid, which blurs at the shared box's extent. Crisp edges snap it to pixels,
- * and at 10px of the box the cells come out even.
+ * pi's own mark as an outline, drawn as Lucide draws: in the shell icon's stroke, with rounded
+ * corners. The extent keeps it level with the marks beside it.
  */
-const PIXEL_CELLS = 10 / 10.4;
-
-/** pi's own mark on its native 800 grid, fill only. */
 export const piIcon: AgentIcon = {
-  kind: "fill",
-  extent: 469.43 / PIXEL_CELLS,
-  cx: 400,
-  cy: 400,
-  crisp: true,
+  extent: 21.2,
+  cx: 12,
+  cy: 12,
+  stroke: 4 / 3,
   shapes: [
     {
       element: "path",
       attributes: {
-        fill: "currentColor",
-        fillRule: "evenodd",
-        clipRule: "evenodd",
-        d: "M165.29 165.29H517.36V400H400V517.36H282.65V634.72H165.29ZM282.65 282.65V400H400V282.65Z",
+        d: "M3 2h13a1 1 0 0 1 1 1v9h-5v4a1 1 0 0 1-1 1H7v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z",
       },
     },
-    { element: "path", attributes: { fill: "currentColor", d: "M517.36 400H634.72V634.72H517.36Z" } },
+    { element: "path", attributes: { d: "M12 12H8a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1z" } },
+    { element: "path", attributes: { d: "M17 12h4a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1z" } },
   ],
 };
