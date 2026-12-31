@@ -4,6 +4,7 @@ import { ImageView } from "./ImageView";
 import { isChangeRequest, trackedTitle } from "../../shared/types/providers";
 import { TrackedView } from "./tracked/TrackedView";
 import { ContactView } from "./contact/ContactView";
+import { PlainBar } from "./PlainBar";
 import { trackedRefOf } from "./tracked/tracked-words";
 import type { TrackedActions } from "./tracked/tracked-actions";
 import { AnnotateMarks, annotationEntries, SendAnnotationsButton } from "./AnnotateEditor";
@@ -26,6 +27,7 @@ import {
   showMarkdownPreview,
   subscribeEditor,
   subscribeRefEditors,
+  trackedTopic,
   type EditorSnapshot,
 } from "./editor-views";
 import { setTrackedField } from "./tracked/tracked-views";
@@ -53,11 +55,14 @@ import { useLinkedSessions } from "./tracked/use-linked-sessions";
 import { barMenuPlace, useAnchoredMenu } from "../ui/ContextMenu";
 import { IconButton } from "../ui/IconButton";
 import {
+  BarCloseIcon,
   BookOpenIcon,
+  ChangeRequestIcon,
   CollapseAllIcon,
   CompareIcon,
   ExpandAllIcon,
   FilesIcon,
+  IssuesIcon,
   SaveIcon,
   SideBySideIcon,
   SquareSplitHorizontalIcon,
@@ -231,6 +236,13 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
   if (tracked !== undefined) {
     return (
       <div className={`editor-tab${active ? "" : " hidden"}`}>
+        {!trackedDetail && (
+          <PlainBar
+            icon={tracked.kind === "issue" ? <IssuesIcon className="line-icon" /> : <ChangeRequestIcon className="line-icon" />}
+            title={trackedTitle(tracked, trackedTopic(tabId) ?? "")}
+            onClose={onClose}
+          />
+        )}
         {kind === "error" && <div className="placeholder">Could not read the {tracked.kind === "issue" ? "issue" : "change request"}.</div>}
         {trackedDetail && <TrackedView detail={trackedDetail} session={trackedSession} actions={trackedActions} onClose={onClose} />}
       </div>
@@ -303,6 +315,9 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
             </>
           )}
           <SendAnnotationsButton at={at} onOpen={sendMenu.open} />
+          <IconButton title="Close" onClick={onClose}>
+            <BarCloseIcon />
+          </IconButton>
         </div>
       </div>
       <div className="editor-body">

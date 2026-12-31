@@ -8,6 +8,7 @@ import { BarCloseIcon, ContactsIcon, MergeIcon, PencilIcon, UserMinusIcon, UserP
 import { useAgents } from "../../ui/use-agents";
 import { useSelectionContextMenu } from "../../ui/use-selection-context-menu";
 import { sendContactToAgent } from "../editor-tab";
+import { PlainBar } from "../PlainBar";
 import { trackedSessionEntry, useSessionButton } from "../tracked/TrackedBar";
 import { linkedSessionsOf, useLinkedSessions } from "../tracked/use-linked-sessions";
 import { agentRefusal, channelRefusals, shownName, withDays } from "./contact-words";
@@ -19,7 +20,7 @@ import { openMedia, saveMedia, type MediaRef } from "./MessageCard";
 import { WhatsAppCard } from "./WhatsAppCard";
 import { useMailStatus, useWhatsAppStatus } from "./use-channel-status";
 import { useContactMessages } from "./use-contact-messages";
-import { contactOf, currentContacts, useContacts, useShownBy } from "./use-contacts";
+import { contactLabel, contactOf, currentContacts, useContacts, useShownBy } from "./use-contacts";
 
 /** Putting the contact into the project or taking it off, for its menu and its bar. */
 function assignAction(contact: Contact, projectId: string): { label: string; assigned: boolean; run: () => void } {
@@ -129,7 +130,12 @@ export function ContactView({
   }, [onScreen, unread, newest, contactId]);
 
   if (!contact) {
-    return <div className="placeholder">The contact is not known.</div>;
+    return (
+      <>
+        <PlainBar icon={<ContactsIcon className="line-icon" />} title={contactLabel(contactId)} onClose={onClose} />
+        <div className="placeholder">The contact is not known.</div>
+      </>
+    );
   }
   const name = shownName(contact, shownBy);
   const refusals = channelRefusals(contact, whatsapp, mail);
