@@ -1,18 +1,17 @@
 import type { AgentIcon } from "../../../shared/types/agents";
 
 /**
- * Codex's own icon (not OpenAI's mark): a prompt in a circle, redrawn in the shell icon's stroke
- * style since no first-party SVG exists. Two pixels over the shared size, since a circle reads
- * smaller than the marks beside it, and half a pixel higher (`cy`), since it sits low
- * beside them.
+ * Codex's own icon (not OpenAI's mark): a prompt in a circle, redrawn on the shell icon's grid and
+ * in its stroke, since no first-party SVG exists.
  */
 export const codexIcon: AgentIcon = {
-  extent: 11.33,
-  cy: 8.5,
-  stroke: 1.6,
+  extent: 19.2,
+  cx: 12,
+  cy: 12,
+  stroke: 4 / 3,
   shapes: [
-    { element: "circle", attributes: { cx: 8, cy: 8, r: 6 } },
-    { element: "path", attributes: { d: "M5.8 5.7L8.3 8l-2.5 2.3" } },
-    { element: "path", attributes: { d: "M9 10.5h2.3" } },
+    { element: "circle", attributes: { cx: 12, cy: 12, r: 10 } },
+    { element: "path", attributes: { d: "m8 9 3 3-3 3" } },
+    { element: "path", attributes: { d: "M13 15h3" } },
   ],
 };
