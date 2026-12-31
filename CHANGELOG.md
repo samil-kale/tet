@@ -3,6 +3,12 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.35.6 (2026-12-31)
+
+- **Mark contacts as unread.** A contact can be marked as unread or read from its menu, in its section and on its tab. One marked as unread while its tab is on screen stays so until you come back to it or its messages change.
+- **Fewer WhatsApp messages kept.** TET now keeps the newest 100 messages of each WhatsApp chat instead of 5000. Older ones, with the media fetched for them, are deleted from TET for good once the chat's next message arrives; your phone is not touched.
+- **Closing asks about active sessions.** Closing a tab whose session is still active now asks first, as it did for one open in a terminal, since closing deletes the session.
+
 ## 0.35.5 (2026-12-31)
 
 - **Agent icons as outlines.** The icons of Claude Code, Codex, Antigravity and pi are redrawn as outlines in the same stroke as the shell's, so they look alike side by side.
