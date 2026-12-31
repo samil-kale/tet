@@ -305,8 +305,29 @@
   /* For `.drag-over`'s overlay. */
   position: relative;
   min-width: var(--area-min-width);
-  /* Replays on every view switch: leaving `display: none` restarts an animation. */
-  animation: lane-fade-in 0.1s ease-out;
+}
+
+/* A section's content fades in as a tab's does: under a cover in the island's own background, since
+   fading the section would let the ground through. Replays on every view switch: leaving
+   `display: none` restarts an animation. */
+.lane-content .section {
+  position: relative;
+}
+
+.lane-content .section::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--tet-editor-background);
+  opacity: 0;
+  pointer-events: none;
+  animation: section-uncover 0.1s ease-out;
+}
+
+@keyframes section-uncover {
+  from {
+    opacity: 1;
+  }
 }
 
 /* The other view, kept mounted for its state; `display` is safe, nothing in it measures itself. */
