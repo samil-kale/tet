@@ -3,6 +3,12 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.35.4 (2026-12-31)
+
+- **Actions in the tab's bar.** The bar above a tab now has what its menu offered: closing, reopening and deleting an issue, pull or merge request, merging a contact into another, and mounting a file or folder in a sandboxed terminal. The menu itself opens from the tab's row in the Tabs section only.
+- **A close button on every tab.** Files have one in their bar too, and so does an issue, pull or merge request or contact that is still loading or no longer there.
+- **Contacts outside the project.** Those under Other Contacts now open with a click, and any contact can be added to the project or removed from it in its tab's bar. Removing one keeps its tab open, and only a contact in the project can be sent to an agent.
+
 ## 0.35.3 (2026-12-30)
 
 - **Delete merge requests.** A GitLab merge request can be deleted, from its menu or with `tet-ctl change-requests-delete`. GitHub does not support this for pull requests.
