@@ -540,6 +540,8 @@ export interface TETApi {
     saveEdit: (contactId: number, edit: ContactEdit) => Promise<ContactEdited>;
     /** The user saw the contact's messages up to `at`. */
     markSeen: (contactId: number, at: number) => void;
+    /** The contact's newest message counts as unread again; nothing where the user wrote it. */
+    markUnread: (contactId: number) => void;
     /** Refused for a message no longer kept. */
     setDone: (contactId: number, messageId: string, done: boolean) => Promise<ActionResult>;
     /** Refused where the channel did not take it. */

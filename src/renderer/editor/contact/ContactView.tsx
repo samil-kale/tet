@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { AgentInfo } from "../../../shared/types/agents";
 import type { Contact } from "../../../shared/types/contacts";
 import type { ProjectRef } from "../../../shared/types/project";
-import { grouped, useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
+import { grouped, useContextMenu, type ContextMenuAction, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { IconButton } from "../../ui/IconButton";
 import { BarCloseIcon, ContactsIcon, MergeIcon, PencilIcon, UserMinusIcon, UserPlusIcon } from "../../ui/icons";
 import { useAgents } from "../../ui/use-agents";
@@ -32,7 +32,18 @@ function assignAction(contact: Contact, projectId: string): { label: string; ass
   };
 }
 
-/** What the menu of a contact's row and of its tab's row offers, in the order of its tab's bar. */
+/** Turning what `Contact.unread` says; off where the newest message is the user's own, or there is none. */
+function readAction({ id, last, unread }: Contact): ContextMenuAction {
+  if (unread && last) {
+    return { label: "Mark as Read", run: () => window.tet.contacts.markSeen(id, last.at) };
+  }
+  return last && !last.fromMe
+    ? { label: "Mark as Unread", run: () => window.tet.contacts.markUnread(id) }
+    : { label: "Mark as Unread", title: last ? "The last message is your own" : "No messages yet" };
+}
+
+/** What the menu of a contact's row and of its tab's row offers, in the order of its tab's bar, which
+ *  has no `readAction`. */
 export function contactMenu(at: ProjectRef, contact: Contact, agents: readonly AgentInfo[]): ContextMenuEntry[] {
   const session = trackedSessionEntry(
     linkedSessionsOf("contact", at.projectId)[contact.id],
@@ -45,7 +56,7 @@ export function contactMenu(at: ProjectRef, contact: Contact, agents: readonly A
     [{ label: "Edit...", run: () => void askContactEdits(contact) }],
     [session],
     [{ label: "Merge Into...", run: () => void askMergeContact(contact, currentContacts()) }],
-    [{ label, run }],
+    [readAction(contact), { label, run }],
   );
 }
 
@@ -59,8 +70,8 @@ const FOLLOW_WITHIN = 40;
  * an issue's does (`useSessionButton`); the messages of every channel oldest first, the user's notes
  * among them (`NoteCard`), each day named; beside them what TET keeps of the contact (`ContactSide`);
  * at the end the box the user writes in (`MessageBox`). It opens at the newest message and reads older
- * ones as it is scrolled up. While on screen, the contact counts as read. A message goes to an agent
- * from its row, or into the contact's session once it has one in the project; a contact not in the
+ * ones as it is scrolled up. Shown, or its messages changing on screen, the contact counts as read. A
+ * message goes to an agent from its row, or into the contact's session once it has one in the project; a contact not in the
  * project is sent to no agent until it is added (`agentRefusal`). A message's media and a mail's attachment
  * open in the system's own app or are saved where the user picks, from their menu.
  */
@@ -120,14 +131,14 @@ export function ContactView({
     }
   };
 
-  // Never a note's: a message sent before it may still arrive after.
-  const newest = messages.filter((message) => message.channel !== "note").at(-1)?.at;
-  const unread = contact?.unread === true;
+  // Not on `Contact.unread` changing: a contact marked unread while on screen stays so.
   useEffect(() => {
-    if (onScreen && unread && newest !== undefined) {
+    // Never a note's: a message sent before it may still arrive after.
+    const newest = messages.filter((message) => message.channel !== "note").at(-1)?.at;
+    if (onScreen && newest !== undefined) {
       window.tet.contacts.markSeen(contactId, newest);
     }
-  }, [onScreen, unread, newest, contactId]);
+  }, [onScreen, messages, contactId]);
 
   if (!contact) {
     return (

@@ -412,6 +412,23 @@ describe("ContactStore", () => {
     assert.equal(store.contact(store.ownerOf(phone)).unread, false);
   });
 
+  it("counts a contact unread again once marked so, but not where the user wrote last", () => {
+    const store = storeIn(tempDir("contacts-store"));
+    const phone = store.ensureWhatsApp(PN, undefined, PHONE);
+    const id = store.ownerOf(phone);
+    store.markUnread(id);
+    assert.equal(store.contact(id).unread, false, "no message to be unread");
+    store.addMessages(phone, [chat("a", 1)]);
+    store.markSeen(id, chat("a", 1).at);
+    store.markUnread(id);
+    assert.equal(store.contact(id).unread, true);
+    store.markSeen(id, chat("a", 1).at);
+    assert.equal(store.contact(id).unread, false);
+    store.addMessages(phone, [chat("b", 2, { fromMe: true })]);
+    store.markUnread(id);
+    assert.equal(store.contact(id).unread, false);
+  });
+
   it("lists the unread first, then those with a note not done, each newest message first", () => {
     const store = storeIn(tempDir("contacts-store"));
     const added = (name: string, minutes: number, read: boolean): number => {

@@ -230,6 +230,11 @@ export function contactsModule(
       storeOf().flush();
     },
 
+    markUnread(contactId: number): void {
+      storeOf().markUnread(contactId);
+      storeOf().flush();
+    },
+
     setDone(contactId: number, messageId: string, done: boolean): void {
       storeOf().setDone(contactId, messageId, done);
       storeOf().flush();

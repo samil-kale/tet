@@ -26,7 +26,7 @@ import type { PictureLookup, StoredMailMessage, StoredMessage, StoredWhatsAppMes
 import { isDirectChat } from "./whatsapp-normalize";
 
 /** The most messages kept of one WhatsApp address: the newest. */
-export const MAX_MESSAGES = 5000;
+export const MAX_MESSAGES = 100;
 
 /** The most mails kept of one mail address: the newest. */
 export const MAX_MAILS = 10;
@@ -876,6 +876,21 @@ export class ContactStore {
 
   markSeen(contactId: number, at: number): void {
     this.record(contactId).addresses.forEach((address) => this.markAddressSeen(address, at));
+  }
+
+  /** Counts the contact's newest message as unread again; one the user wrote is never unread. */
+  markUnread(contactId: number): void {
+    const { last } = this.contact(contactId);
+    if (!last || last.fromMe) {
+      return;
+    }
+    for (const addressId of this.record(contactId).addresses) {
+      const record = this.address(addressId);
+      if (record.last?.at === last.at && record.readAt >= last.at) {
+        record.readAt = last.at - 1;
+        this.touchContacts();
+      }
+    }
   }
 
   /**

@@ -209,6 +209,7 @@ export interface SendChannels {
   "editor:active": TETApi["repository"]["reportActiveEditor"];
   "whatsapp:cancel-link": TETApi["whatsapp"]["cancelLink"];
   "contacts:mark-seen": TETApi["contacts"]["markSeen"];
+  "contacts:mark-unread": TETApi["contacts"]["markUnread"];
   "tabs:seen": TETApi["tabs"]["seen"];
   "tabs:restore": TETApi["tabs"]["restore"];
   "tabs:on-screen": TETApi["tabs"]["reportOnScreen"];

@@ -73,6 +73,9 @@ export function registerContactsIpc({
   on("contacts:mark-seen", (_event, contactId: number, at: number) => {
     contacts.markSeen(contactId, at).catch((error: unknown) => logError("could not mark a contact read", error));
   });
+  on("contacts:mark-unread", (_event, contactId: number) => {
+    contacts.markUnread(contactId).catch((error: unknown) => logError("could not mark a contact unread", error));
+  });
   handle("contacts:set-done", (_event, contactId: number, messageId: string, done: boolean) =>
     attempt(() => contacts.setDone(contactId, messageId, done)),
   );

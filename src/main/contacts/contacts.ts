@@ -179,6 +179,10 @@ export class Contacts implements ContactsProcess {
     await (await this.api()).markSeen(contactId, at);
   }
 
+  async markUnread(contactId: number): Promise<void> {
+    await (await this.api()).markUnread(contactId);
+  }
+
   async setDone(contactId: number, messageId: string, done: boolean): Promise<void> {
     await (await this.api()).setDone(contactId, messageId, done);
   }
