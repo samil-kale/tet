@@ -84,27 +84,34 @@ export function useTabActions({ resolved, tabs, agents, onActivateTab, onCloseEd
   /**
    * Editor tabs close in the renderer, terminals in main. Their unsaved-edit question may keep
    * them open while the same "Close All"'s terminals go, deleting their sessions for good; a
-   * session still running in a terminal (`openedInTerminal`) is asked about first.
+   * session still active in its tab (`turnMarked`) or running in a terminal (`openedInTerminal`)
+   * is asked about first.
    */
   const closeTabs = useCallback(
     async (tabIds: string[]) => {
-      const opened = tabsRef.current.filter((tab) => {
+      const terminals = tabsRef.current.flatMap((tab) => {
         const kinded = kindOf(tab);
-        return tabIds.includes(tab.tabId) && kinded.kind === "terminal" && kinded.tab.openedInTerminal === true;
-      }).length;
-      if (
-        opened > 0 &&
-        !(await confirmed({
-          title: "Close Tab",
-          message:
-            opened === 1
-              ? "This session is open in a terminal. Close its tab?"
-              : `${opened} sessions are open in a terminal. Close their tabs?`,
-          detail: "Closing the tab deletes the session.",
-          confirmLabel: opened === 1 ? "Delete Session" : "Delete Sessions",
-        }))
-      ) {
-        return;
+        return tabIds.includes(tab.tabId) && kinded.kind === "terminal" ? [kinded.tab] : [];
+      });
+      const opened = terminals.filter((tab) => tab.openedInTerminal === true);
+      const active = terminals.filter((tab) => tab.openedInTerminal !== true && turnMarked(tab));
+      const asked = [...opened, ...active];
+      if (asked.length > 0) {
+        const one = asked.length === 1;
+        const state = [...(active.length > 0 ? ["still active"] : []), ...(opened.length > 0 ? ["open in a terminal"] : [])].join(" or ");
+        // An agent run by hand in a shell tab reports its turn too, but its session is not TET's to delete.
+        const deletes = asked.some((tab) => agentInfo(agents, tab.agentId)?.hasSessions === true);
+        const answer = await confirmed({
+          title: one ? "Close Tab" : "Close Tabs",
+          message: one ? `This session is ${state}. Close its tab?` : `${asked.length} sessions are ${state}. Close their tabs?`,
+          detail: deletes
+            ? `Closing the ${one ? "tab deletes the session" : "tabs deletes the sessions"}.`
+            : `Closing the ${one ? "tab" : "tabs"} ends what runs in ${one ? "it" : "them"}.`,
+          confirmLabel: deletes ? (one ? "Delete Session" : "Delete Sessions") : one ? "Close Tab" : "Close Tabs",
+        });
+        if (!answer) {
+          return;
+        }
       }
       const byKind: Record<PaneTabKind, string[]> = { terminal: [], editor: [] };
       for (const tabId of tabIds) {
@@ -117,7 +124,7 @@ export function useTabActions({ resolved, tabs, agents, onActivateTab, onCloseEd
         void window.tet.tabs.close(at, byKind.terminal);
       }
     },
-    [at, refKey, onCloseEditors, tabsRef],
+    [at, refKey, agents, onCloseEditors, tabsRef],
   );
 
   const restartTab = useCallback(
