@@ -6,7 +6,7 @@ import type { AgentIcon } from "../../../shared/types/agents";
  * circle reads smaller than the marks beside it.
  */
 export const codexIcon: AgentIcon = {
-  extent: 18.2,
+  extent: 18.6,
   cx: 12,
   cy: 12,
   stroke: 4 / 3,
