@@ -3,6 +3,10 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.35.5 (2026-12-31)
+
+- **Agent icons as outlines.** The icons of Claude Code, Codex, Antigravity and pi are redrawn as outlines in the same stroke as the shell's, so they look alike side by side.
+
 ## 0.35.4 (2026-12-31)
 
 - **Actions in the tab's bar.** The bar above a tab now has what its menu offered: closing, reopening and deleting an issue, pull or merge request, merging a contact into another, and mounting a file or folder in a sandboxed terminal. The menu itself opens from the tab's row in the Tabs section only.
