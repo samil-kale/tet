@@ -15,7 +15,6 @@ import { useEditorBusy } from "../editor/EditorHost";
 import type { OpenEditor } from "../editor/editor-tab";
 import { useWatchedSessions } from "../editor/tracked/use-linked-sessions";
 import { IconButton } from "../ui/IconButton";
-import { CloseIcon } from "../ui/icons";
 import { reorder, useDragReorder } from "../ui/drag-reorder";
 import type { ProjectRef } from "../../shared/types/project";
 import type { ResolvedRef } from "../resolved-ref";
@@ -176,8 +175,8 @@ export const TabList = memo(function TabList({
             <TabMark kind={mark} />
           </span>
         )}
-        <IconButton title={face.closeTitle} isolated onClick={() => void closeTabs([tab.tabId])}>
-          <CloseIcon />
+        <IconButton title={face.close.title} isolated onClick={() => void closeTabs([tab.tabId])}>
+          <face.close.Icon />
         </IconButton>
       </div>
     );

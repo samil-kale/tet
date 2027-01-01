@@ -6,7 +6,7 @@ import { askName, confirmed, refusal } from "../../ui/dialog/Dialog";
 import { FilterField } from "../../ui/FilterField";
 import { notify } from "../../ui/Notices";
 import { IconButton } from "../../ui/IconButton";
-import { CloseIcon, ReopenIcon } from "../../ui/icons";
+import { ReopenIcon, TrashIcon } from "../../ui/icons";
 import { Section } from "../../ui/Section";
 import { agentName, useAgents } from "../../ui/use-agents";
 import { reorder, useDragReorder } from "../../ui/drag-reorder";
@@ -137,7 +137,7 @@ export const ArchiveList = memo(function ArchiveList({ resolved, shown, onOpenTa
                   <ReopenIcon />
                 </IconButton>
                 <IconButton title="Delete Session..." isolated onClick={() => void askDelete(tab)}>
-                  <CloseIcon />
+                  <TrashIcon />
                 </IconButton>
               </div>
             ))}

@@ -524,7 +524,7 @@ export function PencilIcon(props: IconProps) {
   return <Lucide {...props} icon={Pencil} />;
 }
 
-/** An issue, a comment or a time entry to delete. */
+/** An issue, a comment, a time entry or a session to delete. */
 export function TrashIcon(props: IconProps) {
   return <Lucide {...props} icon={Trash2} />;
 }

@@ -6,7 +6,7 @@ import { AgentIcon } from "../ui/agent-icons";
 import { agentInfo, agentName } from "../ui/use-agents";
 import { editorLabel, kindOf, terminalLabel, type PaneTab } from "./pane-tab";
 import { useEditorPreview, useTrackedLabel } from "../editor/EditorHost";
-import { ChangeRequestIcon, ContactsIcon, FilesIcon, IssuesIcon, ShieldIcon, type IconProps } from "../ui/icons";
+import { ChangeRequestIcon, CloseIcon, ContactsIcon, FilesIcon, IssuesIcon, ShieldIcon, TrashIcon, type IconProps } from "../ui/icons";
 import { contactLabel, useContacts, useShownBy } from "../editor/contact/use-contacts";
 
 /** Local ISO 8601 date/time to the second, space instead of "T". */
@@ -35,7 +35,8 @@ interface TabFace {
   /** Runs in an sbx sandbox: the shield badge. */
   sandboxed: boolean;
   inactive: boolean;
-  closeTitle: string;
+  /** The row's close button: the trash where closing deletes the session too. */
+  close: { title: string; Icon: (props: IconProps) => React.ReactNode };
 }
 
 /** In italics while it is the preview. */
@@ -75,7 +76,7 @@ export function tabFace(tab: PaneTab, agents: AgentInfo[]): TabFace {
         icon: LinkIcon ? <LinkIcon className="line-icon" /> : <FilesIcon className="line-icon" />,
         sandboxed: false,
         inactive: false,
-        closeTitle: "Close File",
+        close: { title: "Close File", Icon: CloseIcon },
       };
     }
     case "terminal": {
@@ -97,7 +98,10 @@ export function tabFace(tab: PaneTab, agents: AgentInfo[]): TabFace {
         icon: <AgentIcon agentId={terminal.agentId} className="line-icon" />,
         sandboxed: terminal.sandboxed === true,
         inactive: terminal.status === "stopped",
-        closeTitle: agentInfo(agents, terminal.agentId)?.hasSessions === true ? "Close and Delete" : "Close Tab",
+        close:
+          agentInfo(agents, terminal.agentId)?.hasSessions === true
+            ? { title: "Delete", Icon: TrashIcon }
+            : { title: "Close Tab", Icon: CloseIcon },
       };
     }
   }

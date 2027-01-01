@@ -241,7 +241,7 @@ export function useTabActions({ resolved, tabs, agents, onActivateTab, onCloseEd
             },
           }),
         }),
-        close: { label: info?.hasSessions === true ? "Close and Delete" : "Close", run: () => void closeTabs([tabId]) },
+        close: { label: info?.hasSessions === true ? "Delete" : "Close", run: () => void closeTabs([tabId]) },
       };
     },
     [at, agents, openLinked, restartTab, archiveTab, askRename, handOver, closeTabs, mountPath, openInTerminal],
