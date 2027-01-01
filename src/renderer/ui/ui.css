@@ -893,7 +893,7 @@
 .notices {
   position: absolute;
   right: calc(var(--navigation-bar-width) + 5px);
-  bottom: calc(var(--island-gap) + 4px);
+  bottom: calc(var(--island-gap) + 5px);
   /* Above the views and the context menus. Over a dialog they are drawn inside it (Notices). */
   z-index: 28;
   display: flex;
