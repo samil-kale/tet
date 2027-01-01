@@ -507,6 +507,64 @@ describe("the program status in a tab's output", () => {
     assert.deepEqual([tab.inTurn, tab.waitingAt], [false, undefined], "the program's own clear takes its parts along");
   });
 
+  it("works on while a part does, and ends as the program did with the last of them", () => {
+    const { tab, report } = reported();
+    const marks = (): unknown[] => [tab.inTurn, tab.finishedAt !== undefined];
+    // Claude Code's background command, a second prompt answered while it runs.
+    report("working");
+    report("working", undefined, "shell");
+    report("working");
+    assert.equal(report("done"), undefined, "the command still runs");
+    assert.deepEqual(marks(), [true, false]);
+    // Its end starts a turn of its own.
+    report("working");
+    report("clear", undefined, "shell");
+    assert.deepEqual(marks(), [true, false]);
+    assert.equal(report("done"), "finished");
+    assert.deepEqual(marks(), [false, true]);
+
+    tab.finishedAt = undefined;
+    report("working");
+    report("working", undefined, "a");
+    report("working", undefined, "b");
+    report("error");
+    report("blocked", "question", "a");
+    report("clear", undefined, "b");
+    report("working", undefined, "a");
+    assert.deepEqual(marks(), [true, false], "one that asked works on");
+    assert.equal(report("done", undefined, "a"), "failed", "no turn follows it");
+    assert.deepEqual(marks(), [false, true]);
+  });
+
+  it("works on past a turn cut short while a part does, and ends without a mark", () => {
+    const { tab, report } = reported();
+    report("working");
+    report("working", undefined, "shell");
+    report("idle");
+    assert.equal(tab.inTurn, true);
+    assert.equal(report("clear", undefined, "shell"), undefined);
+    assert.deepEqual([tab.inTurn, tab.finishedAt], [false, undefined]);
+
+    // Started by the user outside a turn.
+    report("working", undefined, "shell");
+    assert.equal(tab.inTurn, true);
+    assert.equal(report("clear", undefined, "shell"), undefined);
+    assert.deepEqual([tab.inTurn, tab.finishedAt], [false, undefined]);
+  });
+
+  it("clears the parts beneath one with it, and all with the program", () => {
+    const { tab, report } = reported();
+    report("working");
+    report("working", undefined, "agent/shell");
+    report("blocked", "question", "agent/ask");
+    report("working", undefined, "agents");
+    report("done");
+    report("clear", undefined, "agent");
+    assert.deepEqual([tab.inTurn, tab.waitingAt, tab.workingParts], [true, undefined, ["agents"]]);
+    assert.equal(report("clear"), undefined);
+    assert.deepEqual([tab.inTurn, tab.finishedAt, tab.workingParts], [false, undefined, undefined]);
+  });
+
   it("leaves a question a hook told standing, until the next prompt or a turn cut short", () => {
     const { tab, report } = reported();
     report("working");

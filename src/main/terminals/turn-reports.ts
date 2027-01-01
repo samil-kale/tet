@@ -4,7 +4,7 @@ import type { AgentId } from "../../shared/types/agents";
 import type { NoticeMark } from "../../shared/types/app";
 import type { NotificationSettings } from "../../shared/types/settings";
 import type { ProgramStatus } from "./program-status";
-import { answer, ask, endTurnQuietly, HOOK_ASKER, PROGRAM_ASKER, type TabState } from "./tab-state";
+import { answer, ask, endTurnQuietly, HOOK_ASKER, PROGRAM_ASKER, type TabState, type TurnEnd } from "./tab-state";
 import { reportApplies } from "./turn-order";
 
 /** What a hook shows the user (ctl-verb.ts's ControlTerminals.hookEvent). */
@@ -51,7 +51,8 @@ export function applyHookReport(tab: TabState, event: HookEvent, at: number): Tu
  * changed in place. The same state is reported again when only its text changed, and `done` also of no
  * turn that is open: neither may mark or notify twice. A question can stand outside a turn (a dialog
  * of a command, the trust question at the start), so any state but `blocked` answers its asker's, and
- * no other's.
+ * no other's. A part at work keeps the turn open past the program's own end of it: Claude Code calls
+ * its turn done while a background command of an earlier one still runs.
  */
 export function applyProgramStatus(tab: TabState, { state, kind, part }: ProgramStatus, at: number): TurnReportOutcome {
   const reporter = part ?? PROGRAM_ASKER;
@@ -59,43 +60,53 @@ export function applyProgramStatus(tab: TabState, { state, kind, part }: Program
   if (state === "blocked" && (kind === "permission" || kind === "question")) {
     return ask(tab, reporter, at) ? { changed: true, notify: kind } : UNCHANGED;
   }
-  // The program's own clear takes its parts along.
-  const clearsParts = part === undefined && state === "clear";
-  const sameTurn = { changed: answer(tab, (asker) => (clearsParts ? asker !== HOOK_ASKER : asker === reporter)) };
-  if (part !== undefined) {
-    // Only its question counts: the turn is the program's own.
+  // A clear takes the parts beneath along, the program's own all of them.
+  const beneath = (id: string): boolean => id !== HOOK_ASKER && (part === undefined || id.startsWith(`${part}/`));
+  const settled = (id: string): boolean => id === reporter || (state === "clear" && beneath(id));
+  const sameTurn = { changed: answer(tab, settled) };
+  if (state === "blocked") {
     return sameTurn;
   }
-  switch (state) {
-    case "blocked":
+  if (state === "working") {
+    if (part === undefined) {
+      tab.heldEnd = undefined;
+    } else if (!tab.workingParts?.includes(part)) {
+      tab.workingParts = [...(tab.workingParts ?? []), part];
+    }
+    if (tab.inTurn) {
       return sameTurn;
-    case "working":
-      if (tab.inTurn) {
-        return sameTurn;
-      }
-      tab.inTurn = true;
-      return { changed: true };
-    case "done":
-    case "error":
-      if (!tab.inTurn) {
-        return sameTurn;
-      }
-      tab.inTurn = false;
-      if (tab.waitingAt !== undefined) {
-        // A question still stands and already notified: more urgent than a bubble beside it.
-        return { changed: true };
-      }
-      tab.finishedAt = at;
-      return { changed: true, notify: state === "done" ? "finished" : "failed" };
-    case "idle":
-    case "clear":
-      // In a turn, one the user cut short: a finished one is `done` first.
-      if (!tab.inTurn) {
-        return sameTurn;
-      }
-      endTurnQuietly(tab);
-      return { changed: true };
+    }
+    tab.inTurn = true;
+    // A part's work outside a turn: none of the program's own finishes with it.
+    tab.heldEnd = part === undefined ? undefined : "idle";
+    return { changed: true };
   }
+  if (!tab.inTurn) {
+    return sameTurn;
+  }
+  tab.workingParts = tab.workingParts?.filter((id) => !settled(id));
+  if (part === undefined) {
+    tab.heldEnd = state === "clear" ? "idle" : state;
+  }
+  if (tab.heldEnd === undefined || tab.workingParts?.length) {
+    return sameTurn;
+  }
+  return endTurn(tab, tab.heldEnd, at);
+}
+
+function endTurn(tab: TabState, end: TurnEnd, at: number): TurnReportOutcome {
+  if (end === "idle") {
+    endTurnQuietly(tab);
+    return { changed: true };
+  }
+  tab.inTurn = false;
+  tab.heldEnd = undefined;
+  if (tab.waitingAt !== undefined) {
+    // A question still stands and already notified: more urgent than a bubble beside it.
+    return { changed: true };
+  }
+  tab.finishedAt = at;
+  return { changed: true, notify: end === "done" ? "finished" : "failed" };
 }
 
 /**

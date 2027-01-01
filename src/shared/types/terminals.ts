@@ -59,8 +59,8 @@ export interface TabDescriptor {
   /** Last turn finished unseen, ms since epoch; cleared once on screen (`tabs.seen`). A time, not a
    *  flag: the project row's mark opens the oldest first. */
   finishedAt?: number;
-  /** Working a turn: reported by the agent at both ends, never read off the TUI. False once the
-   *  process has ended. */
+  /** Working a turn, or on what runs on in the background after it: reported by the agent at both
+   *  ends, never read off the TUI. False once the process has ended. */
   inTurn?: boolean;
   /** The Tabs section shows the progress bar for it: runtime being prepared, or CLI before its first
    *  frame. */

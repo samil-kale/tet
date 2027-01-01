@@ -1,4 +1,5 @@
 import type { AgentDefinition, AgentSessionInfo } from "../agents/agent";
+import type { ProgramState } from "../../shared/ctl";
 import type { TabDescriptor } from "../../shared/types/terminals";
 import type { HandoverFiles, TabPlace } from "./tab-place";
 
@@ -20,6 +21,9 @@ export interface FetchedContent {
   text: string;
   attachments: string[];
 }
+
+/** How a program's turn ends; `idle`: cut short by the user, as a finished one is `done` first. */
+export type TurnEnd = Extract<ProgramState, "done" | "error" | "idle">;
 
 export interface TabState extends TabDescriptor {
   /** The session this tab's CLI named (AgentTurns), claimed as `sessionId`
@@ -43,6 +47,11 @@ export interface TabState extends TabDescriptor {
   /** Who waits for the user: PROGRAM_ASKER, a part of it (ProgramStatus.part) or HOOK_ASKER.
    *  `waitingAt` stands while there is one; both are set by `ask`, `answer` and `endTurnQuietly` alone. */
   askers?: string[];
+  /** The parts of the program at work (ProgramStatus.part), a background command say: `inTurn` while
+   *  there is one, whatever the program says of its own turn (applyProgramStatus). */
+  workingParts?: string[];
+  /** How the program ended the turn its `workingParts` keep open: it ends so with the last of them. */
+  heldEnd?: TurnEnd;
   /** A saved command's arguments to the shell running its line. */
   runArgs?: string[];
   /** The process's folder, when not the repository or worktree root. */
@@ -124,6 +133,8 @@ export function endTurnQuietly(tab: TabState): void {
   tab.inTurn = false;
   tab.waitingAt = undefined;
   tab.askers = undefined;
+  tab.workingParts = undefined;
+  tab.heldEnd = undefined;
 }
 
 /**

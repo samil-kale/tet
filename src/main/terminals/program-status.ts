@@ -6,8 +6,8 @@ export interface ProgramStatus {
   state: ProgramState;
   /** What a `blocked` one waits for, where it says. */
   kind?: string;
-  /** The part of the program it is about, beside the program's own: a dialog at its start, say, or a
-   *  subagent. Omitted: the program itself. */
+  /** The part of the program it is about, beside the program's own: a dialog at its start, say, a
+   *  subagent or a background command. Omitted: the program itself. */
   part?: string;
 }
 
