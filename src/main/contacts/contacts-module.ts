@@ -110,12 +110,10 @@ export function contactsModule(
       : `${contactName(storeOf().contact(storeOf().ownerOf(known)))} has this ${typed.channel === "mail" ? "address" : "number"} already.`;
   };
 
-  /** Writes a change the user made at once; a contact they touched has its older mails read, and
-   *  one now in a project its recent media fetched. */
+  /** Writes a change the user made at once; a contact they touched has its older mails read. */
   const changed = (): void => {
     storeOf().flush();
     mail.syncSoon();
-    whatsapp.fetchMediaSoon();
   };
 
   return {

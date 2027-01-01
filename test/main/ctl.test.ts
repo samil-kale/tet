@@ -19,7 +19,7 @@ import type { Contact, ContactMessage } from "../../src/shared/types/contacts";
 import type { EnvProfile, EnvProfileEdit } from "../../src/shared/types/environment";
 import { START_PROFILE } from "../../src/main/store/environment";
 import { tabControlToken } from "../../src/main/terminals/ctl-token";
-import { CONTROL_ENV, CONTROL_GROUPS, CONTROL_VERBS, EXIT_CODES } from "../../src/shared/ctl";
+import { CONTROL_ENV, CONTROL_GROUPS, CONTROL_VERBS, EXIT_CODES, type ReadMessage } from "../../src/shared/ctl";
 import { EMPTY_REPOSITORY_STATE, refName, type FileChange, type GitActionResult, type WorktreeInfo } from "../../src/shared/types/git";
 import type { ChangeRequestInput, ChangeRequestTargetResult, IssueDetail } from "../../src/shared/types/providers";
 import { type Project, type ProjectCommand, type ProjectRef, refKeyOf } from "../../src/shared/types/project";
@@ -268,6 +268,27 @@ const MIRA_MESSAGES: ContactMessage[] = [
     attachments: [],
   },
   { channel: "whatsapp", id: "11:c", addressId: 11, at: 2000, fromMe: false, text: "Is it ready?" },
+];
+
+/** Messages with files: one of each kind, a video, one too large and one no longer to be had. */
+const JAN_MESSAGES: ContactMessage[] = [
+  { channel: "whatsapp", id: "21:a", addressId: 21, at: 1000, fromMe: false, text: "", media: { kind: "image", size: 10 } },
+  { channel: "whatsapp", id: "21:video", addressId: 21, at: 1100, fromMe: false, text: "", media: { kind: "video", size: 10 } },
+  { channel: "whatsapp", id: "21:gone", addressId: 21, at: 1200, fromMe: false, text: "", media: { kind: "image" } },
+  { channel: "note", id: "note:n1", at: 1300, fromMe: true, text: "", attachments: [{ part: "1", size: 21 * 1024 * 1024 }] },
+  {
+    channel: "mail",
+    id: "22:m",
+    addressId: 22,
+    at: 1400,
+    fromMe: false,
+    text: "",
+    subject: "Invoice",
+    from: { name: "", email: "jan@example.com" },
+    to: [],
+    cc: [],
+    attachments: [{ part: "2" }, { part: "3", size: 21 * 1024 * 1024 }],
+  },
 ];
 
 /** The names in the store's start profile, the default, and in another. */
@@ -737,10 +758,17 @@ function deps(): ControlDeps {
       // As the store: oldest first, those before the cursor, of `channel` alone where given.
       messages: async (contactId, before, limit, channel) => {
         calls.contactCalls.push(`messages:${contactId}:${before ? `${before.at}:${before.id}` : "-"}:${limit}:${channel ?? "all"}`);
-        const kept = (contactId === 1 ? MIRA_MESSAGES : []).filter(
+        const kept = (contactId === 1 ? MIRA_MESSAGES : contactId === 2 ? JAN_MESSAGES : []).filter(
           (message) => (before === undefined || message.at < before.at) && (channel === undefined || message.channel === channel),
         );
         return { messages: kept.slice(-limit), more: kept.length > limit };
+      },
+      // As the store, which has the media of one message no more.
+      fetchMedia: async (contactId, messageId, part) => {
+        if (messageId === "21:gone") {
+          throw new Error("WhatsApp's copy has expired");
+        }
+        return { path: `/media/${contactId}/${messageId}${part === undefined ? "" : `/${part}`}`, size: 7, mimetype: "image/jpeg" };
       },
       update: async (contactId, change) => {
         calls.contactCalls.push(`update:${contactId}:${JSON.stringify(change)}`);
@@ -1741,10 +1769,30 @@ describe("tet-ctl against the control server", () => {
     const before = (await tetCtl(["contacts-read", "1", "--limit", "2", "--before", "1500:12:b"])).result;
     assert.deepEqual(before, { contact: newest.contact, messages: [MIRA_MESSAGES[0]] });
     await tetCtl(["contacts-read", "1", "--channel", "mail"]);
-    assert.deepEqual(calls.contactCalls, ["messages:1:-:2:all", "messages:1:1500:12:b:2:all", "messages:1:-:50:mail"]);
+    assert.deepEqual(calls.contactCalls, ["messages:1:-:2:all", "messages:1:1500:12:b:2:all", "messages:1:-:20:mail"]);
     assertUsage(await tetCtl(["contacts-read", "1", "--before", "12b"]), /not a cursor/);
     assertUsage(await tetCtl(["contacts-read", "four"]), /not a contact id: four/);
     assertUsage(await tetCtl(["contacts-read", "9"]), /unknown contact: 9/);
+  });
+
+  it("answers a contact's messages with their files fetched, or why one was not", async () => {
+    const files = async (args: string[], options?: typeof FROM_SANDBOX): Promise<unknown[]> =>
+      ((await tetCtl(args, options)).result as { messages: ReadMessage[] }).messages.flatMap((message) =>
+        (message.channel === "whatsapp" ? [message.media] : message.attachments).map((file) =>
+          file && "path" in file ? file.path : file?.notFetched,
+        ),
+      );
+    assert.deepEqual(await files(["contacts-read", "2"]), [
+      "/media/2/21:a",
+      "a video is not fetched",
+      "WhatsApp's copy has expired",
+      "/media/2/note:n1/1",
+      "/media/2/22:m/2",
+      "over 20 MB",
+    ]);
+    // A sandboxed tab is answered the path it sees.
+    contactList[1].projects.push(PROJECT.id);
+    assert.equal((await files(["contacts-read", "2"], FROM_SANDBOX))[0], "/sbx/media/2/21:a");
   });
 
   it("marks a contact read until its newest message", async () => {

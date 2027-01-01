@@ -1776,26 +1776,13 @@ describe("whatsappConnection", () => {
     await refused.connection.disconnect();
   });
 
-  it("fetches the recent media of a project's contact unasked, but no video, nothing large, old or of anyone else", async () => {
+  it("fetches a message's media only once asked for, and once", async () => {
     const store = storeIn(tempDir("contacts-store"));
     const address = store.ensureWhatsApp(PN, undefined, PHONE);
-    const other = store.ensureWhatsApp("491700000001@s.whatsapp.net", undefined, "491700000001");
     const contact = store.ownerOf(address);
-    const image = (id: string, fields: Partial<StoredWhatsAppMessage> = {}): StoredWhatsAppMessage =>
-      chat(id, 0, {
-        at: Date.now() - MINUTE_MS,
-        media: { kind: "image", mimetype: "image/jpeg", size: 10 },
-        source: JSON.stringify({ key: { id } }),
-        ...fields,
-      });
-    store.addMessages(address, [
-      image("new"),
-      image("expired"),
-      image("video", { media: { kind: "video", mimetype: "video/mp4", size: 10 } }),
-      image("large", { media: { kind: "image", mimetype: "image/jpeg", size: 21 * 1024 * 1024 } }),
-      image("old", { at: Date.now() - 31 * DAY_MS }),
-    ]);
-    store.addMessages(other, [image("private")]);
+    store.update(contact, { projects: ["p"] });
+    const source = JSON.stringify({ key: { id: "new" } });
+    store.addMessages(address, [chat("new", 0, { at: Date.now() - MINUTE_MS, media: { kind: "image", mimetype: "image/jpeg" }, source })]);
     const asked: string[] = [];
     let handle: ((events: Partial<BaileysEventMap>) => Promise<void>) | undefined;
     const socket = {
@@ -1816,43 +1803,21 @@ describe("whatsappConnection", () => {
       (() => socket) as unknown as Parameters<typeof whatsappConnection>[4],
       (async ({ key }: WAMessage) => {
         asked.push(key.id ?? "");
-        if (key.id === "expired") {
-          throw Object.assign(new Error("Forbidden"), { output: { statusCode: 403 } });
-        }
-        if (key.id === "deleted") {
-          store.changeMessage(address, "deleted", { deleted: true });
-        }
         return Buffer.from("picture");
       }) as unknown as Parameters<typeof whatsappConnection>[5],
     );
-    const files = (): string[] => (fs.existsSync(store.mediaDir(address)) ? fs.readdirSync(store.mediaDir(address)) : []);
-    const eventually = async (done: () => boolean): Promise<void> => {
-      for (let tries = 0; tries < 200 && !done(); tries++) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      await settle();
-    };
     await connection.connect();
     await handle?.({ "connection.update": { connection: "open" } });
     await settle();
-    assert.equal(asked.length, 0);
-
-    store.update(contact, { projects: ["p"] });
-    connection.fetchMediaSoon();
-    await eventually(() => asked.length === 2 && files().includes("new.jpg"));
-    assert.deepEqual([...asked].sort(), ["expired", "new"]);
-    assert.deepEqual(files(), ["new.jpg"]);
-
-    store.addMessages(address, [image("deleted")]);
-    connection.fetchMediaSoon();
-    await eventually(() => asked.includes("deleted"));
-    assert.deepEqual([...asked].sort(), ["deleted", "expired", "new"]);
-    assert.deepEqual(files(), ["new.jpg"]);
+    assert.deepEqual(asked, []);
 
     const kept = store.message(contact, `${address}:new`)?.message;
     assert.equal(kept?.channel, "whatsapp");
-    assert.equal((await connection.fetchMedia(address, kept)).size, 7);
-    assert.equal(asked.length, 3);
+    const fetched = await connection.fetchMedia(address, kept);
+    assert.equal(fetched.size, 7);
+    assert.equal(fs.readFileSync(fetched.path, "utf8"), "picture");
+    await connection.fetchMedia(address, kept);
+    assert.deepEqual(asked, ["new"]);
     await connection.disconnect();
   });
 

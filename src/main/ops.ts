@@ -25,6 +25,7 @@ import type {
   TrackedLatest,
   TrackedOption,
 } from "../shared/types/providers";
+import type { FetchedMedia } from "./contacts/protocol";
 import type { ListPage } from "./providers/provider";
 
 /** What the services of issues, change requests and contacts do for both transports, ipc/ and ctl/:
@@ -121,6 +122,8 @@ export interface ContactOps {
   get(contactId: number): Promise<Contact | undefined>;
   /** A page of the messages before `before`, oldest first; of the channel alone where one is given. */
   messages(contactId: number, before: MessageCursor | undefined, limit: number, channel?: Channel): Promise<ContactMessages>;
+  /** A WhatsApp message's media, or a mail's attachment or a note's file by its `part`, fetched to a file. */
+  fetchMedia(contactId: number, messageId: string, part?: string): Promise<FetchedMedia>;
   /** Taken off a project, its session there is no longer linked to it. */
   update(contactId: number, change: ContactChange): Promise<void>;
   /** `fromId` merged into `intoId`, its sessions moving along. */

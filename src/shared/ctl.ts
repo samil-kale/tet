@@ -1,7 +1,17 @@
 import { SBX_SKILLS_KINDS } from "./sbx-rules";
 import type { ThemeKind } from "./themes";
 import type { AgentId } from "./types/agents";
-import { CHANNELS, type Contact, type ContactMessage, type MailStatus, type WhatsAppStatus } from "./types/contacts";
+import {
+  CHANNELS,
+  type Contact,
+  type MailAttachment,
+  type MailMessage,
+  type MailStatus,
+  type MessageMedia,
+  type NoteMessage,
+  type WhatsAppMessage,
+  type WhatsAppStatus,
+} from "./types/contacts";
 import { NOTICE_SEVERITIES, type EditorListing, type EditorReport, type NoticeReport } from "./types/app";
 import type { EnvVarInfo } from "./types/environment";
 import { EXPLORER_SORT_ORDERS, type ExplorerListing } from "./types/files";
@@ -1205,7 +1215,7 @@ const VERBS = [
     group: "contacts",
     usage: `contacts-read <id> [--limit <count>] [--before <cursor>] [--channel <${CHANNELS.join("|")}>]`,
     summary:
-      "A contact and its newest messages of every channel, the user's internal notes among them (channel note, never sent to the contact), oldest first (default 50); --channel reads that one's alone, without notes; `older`, where there are more, is the --before that reads the ones before them. Reading marks nothing read (contacts-mark-seen).",
+      "A contact and its newest messages of every channel, the user's internal notes among them (channel note, never sent to the contact), oldest first (default 20), with their files fetched: a WhatsApp message's media, a mail's attachments and a note's files each carry `path`, where your tab reads the file, or `notFetched`, why there is none (a video, one over 20 MB, one no longer to be had); --channel reads that one's alone, without notes; `older`, where there are more, is the --before that reads the ones before them. Reading marks nothing read (contacts-mark-seen).",
     positionals: ["contact"],
     flags: ["limit", "before", "channel"],
     sandbox: "ownProject",
@@ -1522,6 +1532,15 @@ interface SbxSaved extends SettingSaved {
 /** A session linked to an issue or change request, its repository or worktree by name. */
 type ControlLinkedSession = Omit<LinkedSession, "ref"> | null;
 
+/** What `contacts-read` adds to a message's file: where the caller's tab reads it, or why it cannot. */
+export type ReadFile = { path: string } | { notFetched: string };
+
+/** A contact's message as `contacts-read` answers it, its files fetched. */
+export type ReadMessage =
+  | (Omit<WhatsAppMessage, "media"> & { media?: MessageMedia & ReadFile })
+  | (Omit<MailMessage, "attachments"> & { attachments: (MailAttachment & ReadFile)[] })
+  | (Omit<NoteMessage, "attachments"> & { attachments: (MailAttachment & ReadFile)[] });
+
 /**
  * What each verb answers, as `ControlResponse.result`: the JSON an agent reads off `tet-ctl`, held
  * by the server's handlers (ctl-verb.ts's `Handlers`), so an answer that changes its shape does
@@ -1649,7 +1668,7 @@ export type ControlResults = EveryVerb<{
   "contacts-status": { whatsapp: WhatsAppStatus; mail: MailStatus };
   "contacts-list": Contact[];
   "contacts-unread": ({ id: number; name: string } & Pick<Contact, "last">)[];
-  "contacts-read": { contact: Contact; messages: ContactMessage[]; older?: string };
+  "contacts-read": { contact: Contact; messages: ReadMessage[]; older?: string };
   "contacts-mark-seen": { seen: number };
   "contacts-set-done": { messageId: string; done: boolean };
   "contacts-add-note": { messageId: string };

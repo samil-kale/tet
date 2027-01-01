@@ -16,8 +16,8 @@ import {
   type WAMessage,
 } from "baileys";
 import type { OutgoingFile, PictureSize, WhatsAppAccount } from "../../shared/types/contacts";
-import { coalesced, inTurn, settledWithin } from "../util/async";
-import { DAY_MS, messageIdOf, type ContactStore } from "./contact-store";
+import { inTurn, settledWithin } from "../util/async";
+import type { ContactStore } from "./contact-store";
 import { UNKNOWN_TYPE, writeMedia } from "./media-file";
 import type { CloseReason, FetchedMedia, PictureAsked, StoredWhatsAppMessage, WhatsAppEvent } from "./protocol";
 import {
@@ -74,12 +74,6 @@ const MEDIA_NOT_ON_PHONE = 404;
 /** Why a message's media can be fetched no more, as the user is told. */
 const MEDIA_GONE = "WhatsApp's copy has expired and your phone no longer has it";
 
-/** How far back media is fetched unasked: WhatsApp's copy of older media has mostly expired. */
-const FETCHED_DAYS = 30;
-
-/** The largest media fetched unasked; a larger one, or a video, waits until asked for. */
-const MAX_FETCHED_BYTES = 20 * 1024 * 1024;
-
 /** The answer WhatsApp gives every message sent, as Baileys' socket emits it: refused where it carries an
  *  `error`. `sendMessage` is done before it arrives, and tells of no refusal. */
 const MESSAGE_ACK = "CB:ack,class:message";
@@ -100,8 +94,8 @@ function closeReasonOf(error: unknown): CloseReason {
 /**
  * The linked WhatsApp account's connection, in the contacts process (contacts-module.ts): through
  * Baileys, its keys in `authDir`, what it hands over taken into the store. It sends the messages the
- * user writes (`send`) and their reactions (`react`), never a read receipt or a presence. It fetches
- * the recent media of a project's contacts unasked, before WhatsApp's copy expires (`fetchMediaSoon`).
+ * user writes (`send`) and their reactions (`react`), never a read receipt or a presence. A
+ * message's media is fetched only once asked for (`fetchMedia`).
  * `makeSocket` and `download` stand in for Baileys' in the tests.
  */
 export function whatsappConnection(
@@ -120,11 +114,8 @@ export function whatsappConnection(
   let own = new Set<string>();
   /** The socket is open: only then does WhatsApp answer a query. */
   let open = false;
-  /** Each media file being fetched: one asked for may be under way unasked already. */
+  /** Each media file being fetched: one asked for may be under way already. */
   const fetches = new Map<string, Promise<unknown>>();
-  /** The messages whose media could not be fetched unasked, by TET's id: left until asked for, or
-   *  connected again. */
-  const unfetched = new Set<string>();
   /** Counts each connect and close: a connect overtaken by a later one opens no socket. */
   let attempt = 0;
 
@@ -211,41 +202,6 @@ export function whatsappConnection(
     }
   };
 
-  /** Fetches the recent media of the contacts in a project, one after the other. The phone is not asked
-   *  for what expired: that waits until the user asks. */
-  const fetchRecentMedia = async (): Promise<void> => {
-    const connected = socket;
-    for (const { addressId, message } of store().recentMedia(Date.now() - FETCHED_DAYS * DAY_MS)) {
-      const id = messageIdOf(addressId, message.id);
-      const { source, media } = message;
-      if (!source || media?.kind === "video" || (media?.size ?? Infinity) > MAX_FETCHED_BYTES || unfetched.has(id)) {
-        continue;
-      }
-      const file = store().mediaFile(addressId, message);
-      await inTurn(fetches, file, async () => {
-        if (socket !== connected || fs.existsSync(file)) {
-          return;
-        }
-        const content = await download(sourceMessage(source), "buffer", {});
-        // Deleted, or given its copy in a higher quality, meanwhile: this is its media no more.
-        const kept = store().message(store().ownerOf(addressId), id)?.message;
-        if (kept?.channel === "whatsapp" && kept.source === source) {
-          await writeMedia(file, content);
-        }
-      }).catch(() => unfetched.add(id));
-      if (socket !== connected) {
-        return;
-      }
-    }
-  };
-
-  /** Fetches the recent media not yet fetched (`fetchRecentMedia`), again once done where asked meanwhile. */
-  const fetchMediaSoon = coalesced(async () => {
-    if (open) {
-      await fetchRecentMedia().catch((error: unknown) => fail("could not fetch WhatsApp's recent media", error));
-    }
-  }).start;
-
   const handle = async (events: Partial<BaileysEventMap>, saveCreds: () => Promise<void>): Promise<void> => {
     const update = events["connection.update"];
     if (update) {
@@ -264,8 +220,6 @@ export function whatsappConnection(
           emit({ type: "open", account, newLogin });
         }
         newLogin = false;
-        unfetched.clear();
-        fetchMediaSoon();
       } else if (update.connection === "close") {
         release();
         emit({ type: "close", reason: closeReasonOf(update.lastDisconnect?.error) });
@@ -289,7 +243,6 @@ export function whatsappConnection(
         }
       }
       takeMessages(history.messages);
-      fetchMediaSoon();
       if (history.isLatest) {
         emit({ type: "synced" });
       }
@@ -317,7 +270,6 @@ export function whatsappConnection(
     const upsert = events["messages.upsert"];
     if (upsert) {
       takeMessages(upsert.messages);
-      fetchMediaSoon();
     }
     for (const change of (events["messages.update"] ?? []).map(messageChange)) {
       const id = change && store().whatsappAddressOf(change.jid, change.altJid);
@@ -505,8 +457,6 @@ export function whatsappConnection(
       store().setReaction(addressId, message.id, "own", emoji);
     },
 
-    fetchMediaSoon,
-
     /** A message's media, fetched to its own file once; asked of the phone again where WhatsApp's copy
      *  or its link has expired, which takes the phone online. One the phone no longer has either is
      *  kept as gone (`mediaGone`), and not asked for again. */
@@ -517,7 +467,7 @@ export function whatsappConnection(
       const { mimetype = UNKNOWN_TYPE, fileName } = message.media;
       const source = sourceMessage(message.source);
       const file = store().mediaFile(addressId, message);
-      // One being fetched unasked is waited for, then found.
+      // One being fetched for another call is waited for, then found.
       await fetches.get(file)?.catch(() => undefined);
       if (fs.existsSync(file)) {
         return { path: file, size: fs.statSync(file).size, mimetype, ...(fileName && { fileName }) };

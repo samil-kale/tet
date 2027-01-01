@@ -248,6 +248,7 @@ describe("sendContactToAgent", () => {
       text: `Tab title: Mira: <topic>\n\n${contactMessageMarkdown(CHAT, true)}`,
       attachments: CHAT_FILES,
     });
+    assert.match(made[0].file.prompt, /with `tet-ctl contacts-read 7`\./);
     assert.match(made[0].file.prompt, /ask the user whether to mark the message done/);
     assert.match(made[0].file.prompt, /`tet-ctl contacts-set-done 7 <message-id> on`, its id quoted for your shell: 1:c\n\nThe file:$/);
     assert.deepEqual(links, [{ kind: "contact", number: 7 }]);

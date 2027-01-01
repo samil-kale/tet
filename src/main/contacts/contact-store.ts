@@ -105,12 +105,6 @@ export interface KeptMail {
   uidValidity: string;
 }
 
-/** A kept WhatsApp message with media, as the WhatsApp connection fetches it unasked. */
-export interface KeptMedia {
-  addressId: number;
-  message: StoredWhatsAppMessage;
-}
-
 /** A mail address as the mail connection asks after it: whether its contact is one the user touched,
  *  whose history is then searched for. */
 export interface MailAddressState {
@@ -765,23 +759,6 @@ export class ContactStore {
             : [],
         );
     });
-  }
-
-  /** The WhatsApp messages with media still to be had, sent since `since`, of the contacts in a project,
-   *  newest first. */
-  recentMedia(since: number): KeptMedia[] {
-    return Object.values(this.file.contacts)
-      .filter((record) => record.projects.length > 0)
-      .flatMap((record) => record.addresses)
-      .filter((addressId) => this.address(addressId).channel === "whatsapp" && (this.address(addressId).last?.at ?? 0) >= since)
-      .flatMap((addressId) =>
-        this.files
-          .messagesSince(addressId, since)
-          .flatMap((message) =>
-            message.channel === "whatsapp" && message.media && message.source && !message.mediaGone ? [{ addressId, message }] : [],
-          ),
-      )
-      .sort((a, b) => compare(b.message, a.message));
   }
 
   /** Removes a kept mail gone from the server, with its fetched attachments; its address's preview

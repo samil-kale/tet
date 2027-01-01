@@ -1,3 +1,5 @@
+import type { ReadFile, ReadMessage } from "../../shared/ctl";
+import { errorMessage } from "../../shared/errors";
 import {
   CHANNELS,
   contactName,
@@ -5,12 +7,17 @@ import {
   type Channel,
   type Contact,
   type ContactChange,
+  type ContactMessage,
+  type MailAttachment,
   type MessageCursor,
+  type MessageMedia,
 } from "../../shared/types/contacts";
 import type { Project, ProjectRef } from "../../shared/types/project";
+import { settledWithin } from "../util/async";
 import { linkVerbs } from "./ctl-tracked-verbs";
 import {
   bringToFront,
+  callerTab,
   ControlError,
   count,
   oneOf,
@@ -27,8 +34,15 @@ import {
   type RefFrom,
 } from "./ctl-verb";
 
-/** `contacts-read`'s page without `--limit`. */
-const READ_LIMIT = 50;
+/** `contacts-read`'s page without `--limit`: small, as the files of all its messages are fetched. */
+const READ_LIMIT = 20;
+
+/** The largest file `contacts-read` fetches. */
+const MAX_FETCHED_BYTES = 20 * 1024 * 1024;
+
+/** How long `contacts-read` waits for its files: the phone, asked for one WhatsApp no longer has, may
+ *  never answer. */
+const FETCH_WAIT_MS = 20_000;
 
 function channelArg(args: Record<string, unknown>): Channel | undefined {
   return args.channel === undefined ? undefined : oneOf(args, "channel", "channel", CHANNELS);
@@ -94,6 +108,47 @@ export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: Owne
     return { contact, project, ref };
   };
 
+  /** A message's file, fetched to where the caller's tab reads it, or why it was not. */
+  const readFile = async (
+    caller: Caller,
+    contactId: number,
+    message: ContactMessage,
+    file: MessageMedia | MailAttachment,
+  ): Promise<ReadFile> => {
+    // A note's files are kept here from the start.
+    if (message.channel !== "note") {
+      if ("kind" in file ? file.kind === "video" : file.mimetype?.startsWith("video/")) {
+        return { notFetched: "a video is not fetched" };
+      }
+      if ((file.size ?? 0) > MAX_FETCHED_BYTES) {
+        return { notFetched: "over 20 MB" };
+      }
+    }
+    try {
+      const fetching = deps.contacts.fetchMedia(contactId, message.id, "part" in file ? file.part : undefined);
+      if (!(await settledWithin(fetching, FETCH_WAIT_MS))) {
+        return { notFetched: "not fetched in time; reading again may find it" };
+      }
+      const { path } = await fetching;
+      const own = callerTab(deps, caller);
+      const [seen] = own ? await own.terminals.seenPaths(own.tabId, [path]) : [path];
+      return seen === undefined ? { notFetched: "not mounted into the sandbox" } : { path: seen };
+    } catch (error) {
+      return { notFetched: errorMessage(error) };
+    }
+  };
+
+  const readMessage = async (caller: Caller, contactId: number, message: ContactMessage): Promise<ReadMessage> => {
+    if (message.channel === "whatsapp") {
+      const { media, ...rest } = message;
+      return media ? { ...rest, media: { ...media, ...(await readFile(caller, contactId, message, media)) } } : rest;
+    }
+    const attachments = await Promise.all(
+      message.attachments.map(async (file) => ({ ...file, ...(await readFile(caller, contactId, message, file)) })),
+    );
+    return { ...message, attachments };
+  };
+
   const changeContact = (contact: Contact, change: ContactChange): Promise<void> =>
     refusable(() => deps.contacts.update(contact.id, change));
 
@@ -142,7 +197,8 @@ export function contactVerbs(deps: ControlDeps, refFrom: RefFrom, ownedTab: Owne
       const before = cursorArg(args);
       const { messages, more } = await deps.contacts.messages(contact.id, before, limit, channelArg(args));
       const oldest = messages[0];
-      return { result: { contact, messages, ...(more && oldest && { older: cursorOf(oldest) }) } };
+      const read = await Promise.all(messages.map((message) => readMessage(caller, contact.id, message)));
+      return { result: { contact, messages: read, ...(more && oldest && { older: cursorOf(oldest) }) } };
     },
 
     "contacts-mark-seen": async (args, caller) => {

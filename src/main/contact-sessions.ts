@@ -51,6 +51,7 @@ export interface ContactDeps {
     | "contact"
     | "contacts"
     | "messages"
+    | "fetchMedia"
     | "updateContact"
     | "merge"
     | "detach"
@@ -179,10 +180,11 @@ export function contactMessageMarkdown(agent: AgentMessage, attached: boolean): 
   ].join("\n\n");
 }
 
-/** The first prompt of a tab opened on a contact's message: the setting's text, how the message is
- *  marked done, then the file. Its id stays unquoted: quoting is the agent's own shell's. */
+/** The first prompt of a tab opened on a contact's message: the setting's text, how their messages are
+ *  read and the message is marked done, then the file. Its id stays unquoted: quoting is the agent's
+ *  own shell's. */
 export function contactPrompt(text: string, contactId: number, messageId: string): string {
-  return `${text}\n\nThe message is marked done with \`tet-ctl contacts-set-done ${contactId} <message-id> on\`, its id quoted for your shell: ${messageId}\n\nThe file:`;
+  return `${text}\n\nTheir messages are read, their files fetched, with \`tet-ctl contacts-read ${contactId}\`.\n\nThe message is marked done with \`tet-ctl contacts-set-done ${contactId} <message-id> on\`, its id quoted for your shell: ${messageId}\n\nThe file:`;
 }
 
 /** Added to the setting's text where the message has no subject: the agent, reading it, names the topic.
@@ -401,6 +403,7 @@ export function contactOps(deps: ContactDeps): ContactOps {
     list: () => contacts.contacts(),
     get: (contactId) => contacts.contact(contactId),
     messages: (contactId, before, limit, channel) => contacts.messages(contactId, before, limit, channel),
+    fetchMedia: (contactId, messageId, part) => contacts.fetchMedia(contactId, messageId, part),
     update: (contactId, change) => updateContact(deps, contactId, change),
     merge: (fromId, intoId) => mergeContacts(deps, fromId, intoId),
     detach: (contactId, addressId) => contacts.detach(contactId, addressId),

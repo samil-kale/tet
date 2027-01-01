@@ -10,8 +10,8 @@ export type TimelineKind = Channel | "note";
 /** A voice message is a recorded audio, apart from a sent file. */
 export type MediaKind = "image" | "video" | "audio" | "voice" | "document" | "sticker";
 
-/** A WhatsApp message's media: fetched once asked for (`contacts.media`), a project's contact's
- *  recent one by TET itself (`whatsappConnection`'s `fetchMediaSoon`). */
+/** A WhatsApp message's media, fetched only once asked for: shown in the contact's tab
+ *  (`contacts.media`), sent to an agent or read by one (`contacts-read`). */
 export interface MessageMedia {
   kind: MediaKind;
   mimetype?: string;
@@ -22,7 +22,7 @@ export interface MessageMedia {
   size?: number;
 }
 
-/** A mail's attachment, fetched only once opened (`contacts.openMedia`), or a note's file, which TET
+/** A mail's attachment, fetched only once asked for as a message's media is, or a note's file, which TET
  *  keeps from the start. */
 export interface MailAttachment {
   /** Its part of the mail, as IMAP numbers them ("2", "1.2"); a note's file by its place, from "1". */
