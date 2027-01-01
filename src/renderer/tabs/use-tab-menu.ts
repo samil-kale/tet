@@ -85,7 +85,7 @@ export function useTabActions({ resolved, tabs, agents, onActivateTab, onCloseEd
    * Editor tabs close in the renderer, terminals in main. Their unsaved-edit question may keep
    * them open while the same "Close All"'s terminals go, deleting their sessions for good; a
    * session still active in its tab (`turnMarked`) or running in a terminal (`openedInTerminal`)
-   * is asked about first.
+   * is asked about first. A tab without a session of TET's closes unasked, whatever runs in it.
    */
   const closeTabs = useCallback(
     async (tabIds: string[]) => {
@@ -93,21 +93,18 @@ export function useTabActions({ resolved, tabs, agents, onActivateTab, onCloseEd
         const kinded = kindOf(tab);
         return tabIds.includes(tab.tabId) && kinded.kind === "terminal" ? [kinded.tab] : [];
       });
-      const opened = terminals.filter((tab) => tab.openedInTerminal === true);
-      const active = terminals.filter((tab) => tab.openedInTerminal !== true && turnMarked(tab));
+      const sessions = terminals.filter((tab) => agentInfo(agents, tab.agentId)?.hasSessions !== false);
+      const opened = sessions.filter((tab) => tab.openedInTerminal === true);
+      const active = sessions.filter((tab) => tab.openedInTerminal !== true && turnMarked(tab));
       const asked = [...opened, ...active];
       if (asked.length > 0) {
         const one = asked.length === 1;
         const state = [...(active.length > 0 ? ["still active"] : []), ...(opened.length > 0 ? ["open in a terminal"] : [])].join(" or ");
-        // An agent run by hand in a shell tab reports its turn too, but its session is not TET's to delete.
-        const deletes = asked.some((tab) => agentInfo(agents, tab.agentId)?.hasSessions === true);
         const answer = await confirmed({
-          title: one ? "Close Tab" : "Close Tabs",
-          message: one ? `This session is ${state}. Close its tab?` : `${asked.length} sessions are ${state}. Close their tabs?`,
-          detail: deletes
-            ? `Closing the ${one ? "tab deletes the session" : "tabs deletes the sessions"}.`
-            : `Closing the ${one ? "tab" : "tabs"} ends what runs in ${one ? "it" : "them"}.`,
-          confirmLabel: deletes ? (one ? "Delete Session" : "Delete Sessions") : one ? "Close Tab" : "Close Tabs",
+          title: one ? "Delete Session" : "Delete Sessions",
+          message: one ? `This session is ${state}. Delete it?` : `${asked.length} sessions are ${state}. Delete them?`,
+          detail: `${one ? "Its tab closes" : "Their tabs close"} with ${one ? "it" : "them"}.`,
+          confirmLabel: one ? "Delete Session" : "Delete Sessions",
         });
         if (!answer) {
           return;
