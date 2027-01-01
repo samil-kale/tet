@@ -76,7 +76,7 @@ export function tabFace(tab: PaneTab, agents: AgentInfo[]): TabFace {
         icon: LinkIcon ? <LinkIcon className="line-icon" /> : <FilesIcon className="line-icon" />,
         sandboxed: false,
         inactive: false,
-        close: { title: "Close File", Icon: CloseIcon },
+        close: { title: "Close", Icon: CloseIcon },
       };
     }
     case "terminal": {
@@ -101,7 +101,7 @@ export function tabFace(tab: PaneTab, agents: AgentInfo[]): TabFace {
         close:
           agentInfo(agents, terminal.agentId)?.hasSessions === true
             ? { title: "Delete", Icon: TrashIcon }
-            : { title: "Close Tab", Icon: CloseIcon },
+            : { title: "Close", Icon: CloseIcon },
       };
     }
   }
