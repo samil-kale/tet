@@ -3,6 +3,11 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.35.9 (2027-01-01)
+
+- **Background commands count as work.** A tab stays marked as working while a command its agent left running in the background still runs, and is marked and notified as finished only once that is done too.
+- **Fixes.** A tab that cannot be opened or a saved command that cannot be run now says why in a notification, instead of nothing happening.
+
 ## 0.35.8 (2027-01-01)
 
 - **Close keeps the session.** The close button in the bar of an agent's tab now only takes the tab out of its pane, in a split view or not: it stays in the Tabs section with its session running, and a click there shows it again. This replaces the button that moved a tab back to the first pane.
