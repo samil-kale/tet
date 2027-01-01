@@ -3,6 +3,13 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.35.8 (2027-01-01)
+
+- **Close keeps the session.** The close button in the bar of an agent's tab now only takes the tab out of its pane, in a split view or not: it stays in the Tabs section with its session running, and a click there shows it again. This replaces the button that moved a tab back to the first pane.
+- **Delete with a trash icon.** Where closing an agent's tab deletes its session, in the Tabs section and its menu, the action is now called Delete, and its button there and in the Archive is a trash can. TET asks first only if the session is still active or open in a terminal; a shell's tab closes without asking.
+- **Agents read a contact's files.** `tet-ctl contacts-read` now hands over the images, documents and attachments of the messages it reads, except videos and files over 20 MB. An agent sent a contact's message is told to look through the latest messages for context before it answers.
+- **WhatsApp media fetched on demand.** TET no longer downloads recent media of a project's contacts by itself, only once it is shown in the contact's tab, sent to an agent or read by one. Media left unopened for long may have expired on WhatsApp by then.
+
 ## 0.35.7 (2027-01-01)
 
 - **Remove from Split View.** In a split view, the button at the end of a tab's bar now moves the tab back to the first pane instead of closing it. In the first pane it still closes the tab.
