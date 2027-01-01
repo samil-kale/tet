@@ -3,8 +3,9 @@ import type { AgentInfo } from "../../../shared/types/agents";
 import type { Contact } from "../../../shared/types/contacts";
 import type { ProjectRef } from "../../../shared/types/project";
 import { grouped, useContextMenu, type ContextMenuAction, type ContextMenuEntry } from "../../ui/ContextMenu";
+import { BarCloseButton } from "../../ui/BarCloseButton";
 import { IconButton } from "../../ui/IconButton";
-import { BarCloseIcon, ContactsIcon, MergeIcon, PencilIcon, UserMinusIcon, UserPlusIcon } from "../../ui/icons";
+import { ContactsIcon, MergeIcon, PencilIcon, UserMinusIcon, UserPlusIcon } from "../../ui/icons";
 import { useAgents } from "../../ui/use-agents";
 import { useSelectionContextMenu } from "../../ui/use-selection-context-menu";
 import { sendContactToAgent } from "../editor-tab";
@@ -81,12 +82,14 @@ export function ContactView({
   contactId,
   onScreen,
   onClose,
+  onLeaveSplit,
 }: {
   at: ProjectRef;
   tabId: string;
   contactId: number;
   onScreen: boolean;
   onClose: () => void;
+  onLeaveSplit: (() => void) | undefined;
 }) {
   const contact = contactOf(useContacts(), contactId);
   const shownBy = useShownBy();
@@ -143,7 +146,12 @@ export function ContactView({
   if (!contact) {
     return (
       <>
-        <PlainBar icon={<ContactsIcon className="line-icon" />} title={contactLabel(contactId)} onClose={onClose} />
+        <PlainBar
+          icon={<ContactsIcon className="line-icon" />}
+          title={contactLabel(contactId)}
+          onClose={onClose}
+          onLeaveSplit={onLeaveSplit}
+        />
         <div className="placeholder">The contact is not known.</div>
       </>
     );
@@ -172,9 +180,7 @@ export function ContactView({
           <IconButton title={assign.label} onClick={assign.run}>
             {assign.assigned ? <UserMinusIcon /> : <UserPlusIcon />}
           </IconButton>
-          <IconButton title="Close" onClick={onClose}>
-            <BarCloseIcon />
-          </IconButton>
+          <BarCloseButton onClose={onClose} onLeaveSplit={onLeaveSplit} />
         </div>
       </div>
       {sessionButton.menu}

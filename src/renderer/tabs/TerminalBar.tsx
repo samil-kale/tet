@@ -2,11 +2,11 @@ import type { AgentInfo } from "../../shared/types/agents";
 import type { ProjectRef } from "../../shared/types/project";
 import type { TabDescriptor } from "../../shared/types/terminals";
 import { barMenuPlace, useAnchoredMenu } from "../ui/ContextMenu";
+import { BarCloseButton } from "../ui/BarCloseButton";
 import { IconButton } from "../ui/IconButton";
 import {
   AnnotateIcon,
   ArchiveIcon,
-  BarCloseIcon,
   EraserIcon,
   HandOverIcon,
   MountFileIcon,
@@ -27,11 +27,13 @@ interface TerminalBarProps {
   terminal: TabDescriptor;
   agents: AgentInfo[];
   actions: TerminalActions;
+  /** Moves the tab out of the split view, in place of closing it; none where it cannot. */
+  onLeaveSplit: (() => void) | undefined;
 }
 
 /** A terminal's bar: its icon and title, then what can be done to it. A click anywhere on it,
  *  its buttons included, gives the terminal the keyboard. */
-export function TerminalBar({ at, terminal, agents, actions }: TerminalBarProps) {
+export function TerminalBar({ at, terminal, agents, actions, onLeaveSplit }: TerminalBarProps) {
   const { tabId } = terminal;
   const face = tabFace(terminal, agents);
   const { active: annotating } = useAnnotate(viewKey(at, tabId));
@@ -100,9 +102,7 @@ export function TerminalBar({ at, terminal, agents, actions }: TerminalBarProps)
               <ArchiveIcon />
             </IconButton>
           )}
-          <IconButton title={close.label} disabled={!close.run} onClick={() => close.run?.()}>
-            <BarCloseIcon />
-          </IconButton>
+          <BarCloseButton title={close.label} onClose={() => close.run?.()} onLeaveSplit={onLeaveSplit} />
         </div>
       </div>
       {handOverMenu.render(() => handOver?.entries ?? [], "new-tab-menu")}

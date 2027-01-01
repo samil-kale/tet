@@ -7,7 +7,7 @@ import { openTrackedTab, type OpenEditor } from "../editor/editor-tab";
 import type { ResolvedRef } from "../resolved-ref";
 import { sameList } from "../identity";
 import { disposeTerminal } from "./terminal-views";
-import { PANE_IDS, inOrder, layoutStorageKey, paneBox, paneOf, snapZoneAt } from "./pane-layout";
+import { PANE_IDS, PRESET_PANES, inOrder, layoutStorageKey, paneBox, paneOf, snapZoneAt } from "./pane-layout";
 import type { FractionBox, PaneId, ProjectLayout, SnapTransition, SnapZone } from "./pane-layout";
 import { usePersistedShare } from "../ui/layout-storage";
 import { useElementSize } from "../ui/use-element-size";
@@ -224,6 +224,15 @@ export const TabArea = memo(function TabArea({
     [onDragEnd, layoutRef, showIn],
   );
 
+  /** As a drop on the first pane. */
+  const onLeaveSplit = useCallback(
+    (tabId: string) => {
+      keepMoved(tabId);
+      onActivate(tabId, PRESET_PANES[presetRef.current][0]);
+    },
+    [presetRef, onActivate],
+  );
+
   /**
    * An archived tab dropped on a pane: reopened, then shown as a dragged tab is. The zone is read
    * first: the drag's end clears it before the reopen answers.
@@ -284,6 +293,7 @@ export const TabArea = memo(function TabArea({
           ? dragTarget.transition.target
           : null;
 
+  const mainPane = PRESET_PANES[layout.preset][0];
   const renderPane = (paneId: PaneId, size: { width?: number; height?: number }) => (
     <Pane
       key={paneId}
@@ -300,6 +310,7 @@ export const TabArea = memo(function TabArea({
       onNewTab={onNewTab}
       terminalActions={terminalActions}
       onCloseTabs={closeTabs}
+      onLeaveSplit={paneId === mainPane ? undefined : onLeaveSplit}
       dragOver={dragOverPane === paneId}
       onDragOverChange={onDragOverChange}
       onDropTab={onDropTab}

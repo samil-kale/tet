@@ -34,6 +34,8 @@ interface PaneProps {
   terminalActions: (terminal: TabDescriptor) => TerminalActions;
   /** The close of an editor tab's bar (`useTabActions`). */
   onCloseTabs: (tabIds: string[]) => Promise<void>;
+  /** Moves a tab to the first pane, by its bar's close button; none in the first pane itself. */
+  onLeaveSplit: ((tabId: string) => void) | undefined;
   /**
    * Pixels: one of the two for a sash-sized pane, neither for the filling one. Numbers, not a
    * style object, for the memo.
@@ -74,6 +76,7 @@ export const Pane = memo(function Pane({
   onNewTab,
   terminalActions,
   onCloseTabs,
+  onLeaveSplit,
   dragOver,
   onDragOverChange,
   onDropTab,
@@ -170,7 +173,16 @@ export const Pane = memo(function Pane({
       }}
     >
       {/* Keyed, or a menu left open would pass to the next tab. */}
-      {terminal && <TerminalBar key={terminal.tabId} at={at} terminal={terminal} agents={agents} actions={terminalActions(terminal)} />}
+      {terminal && (
+        <TerminalBar
+          key={terminal.tabId}
+          at={at}
+          terminal={terminal}
+          agents={agents}
+          actions={terminalActions(terminal)}
+          onLeaveSplit={onLeaveSplit && (() => onLeaveSplit(terminal.tabId))}
+        />
+      )}
       <div className="pane-body">
         {tabs.map((tab) => {
           const kinded = kindOf(tab);
@@ -186,6 +198,7 @@ export const Pane = memo(function Pane({
                   visible={visible}
                   focused={focused}
                   onCloseTabs={onCloseTabs}
+                  onLeaveSplit={onLeaveSplit}
                 />
               );
             case "terminal":
@@ -206,7 +219,7 @@ export const Pane = memo(function Pane({
         })}
         {tabs.length === 0 && (
           <div className="placeholder pane-empty">
-            <span>No tabs open.</span>
+            <span>No tab open.</span>
             <NewTabButton agents={agents} onNewTab={onNewTab} />
           </div>
         )}

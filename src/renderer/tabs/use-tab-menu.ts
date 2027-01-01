@@ -241,7 +241,7 @@ export function useTabActions({ resolved, tabs, agents, onActivateTab, onCloseEd
             },
           }),
         }),
-        close: { label: "Close", run: () => void closeTabs([tabId]) },
+        close: { label: info?.hasSessions === true ? "Close and Delete" : "Close", run: () => void closeTabs([tabId]) },
       };
     },
     [at, agents, openLinked, restartTab, archiveTab, askRename, handOver, closeTabs, mountPath, openInTerminal],
@@ -291,15 +291,15 @@ export function useTabMenu({ listed, layout, ...options }: TabMenuOptions) {
         activate(tabId, target);
       },
     }));
+    const kinded = menuTab && kindOf(menuTab);
     const closeEntries: ContextMenuEntry[] = [
-      closeAction("Close", [tabId]),
+      closeAction(kinded?.kind === "terminal" ? terminalActions(kinded.tab).close.label : "Close", [tabId]),
       closeAction(
         "Close Others",
         ids.filter((id) => id !== tabId),
       ),
       closeAction("Close All", ids),
     ];
-    const kinded = menuTab && kindOf(menuTab);
     if (kinded?.kind !== "terminal") {
       if (kinded?.kind !== "editor") {
         return grouped(moveEntries, closeEntries);

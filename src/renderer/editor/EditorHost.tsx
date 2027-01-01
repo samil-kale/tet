@@ -53,9 +53,9 @@ import { loadTrackedImage } from "./tracked/tracked-views";
 import { isEditorTabId } from "./editor-tab";
 import { useLinkedSessions } from "./tracked/use-linked-sessions";
 import { barMenuPlace, useAnchoredMenu } from "../ui/ContextMenu";
+import { BarCloseButton } from "../ui/BarCloseButton";
 import { IconButton } from "../ui/IconButton";
 import {
-  BarCloseIcon,
   BookOpenIcon,
   ChangeRequestIcon,
   CollapseAllIcon,
@@ -118,6 +118,8 @@ interface EditorHostProps {
   focused: boolean;
   /** Closes tabs as their row's menu does (`useTabActions`). */
   onCloseTabs: (tabIds: string[]) => Promise<void>;
+  /** Moves the tab out of the split view, in place of closing it; none where it cannot. */
+  onLeaveSplit: ((tabId: string) => void) | undefined;
 }
 
 /**
@@ -126,8 +128,17 @@ interface EditorHostProps {
  * editor's snapshot. The editor and the preview live outside React in `editor-views.ts`, each attached to a childless frame; on a pane
  * move React removes a frame with it inside, and the next host's attach takes it out again.
  */
-export const EditorHost = memo(function EditorHost({ at, tabId, active, visible, focused, onCloseTabs }: EditorHostProps) {
+export const EditorHost = memo(function EditorHost({
+  at,
+  tabId,
+  active,
+  visible,
+  focused,
+  onCloseTabs,
+  onLeaveSplit: leaveSplit,
+}: EditorHostProps) {
   const onClose = (): void => void onCloseTabs([tabId]);
+  const onLeaveSplit = leaveSplit && ((): void => leaveSplit(tabId));
   const snapshot = useEditorStore(tabId, whole);
   const { path, tracked, trackedDetail, contact, file, building, saving, dirty, diff, markdownPreview, sideBySide, unchangedCollapsed } =
     snapshot;
@@ -228,7 +239,15 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
   if (contact !== undefined) {
     return (
       <div className={`editor-tab${active ? "" : " hidden"}`}>
-        <ContactView key={contact} at={at} tabId={tabId} contactId={contact} onScreen={visible && active} onClose={onClose} />
+        <ContactView
+          key={contact}
+          at={at}
+          tabId={tabId}
+          contactId={contact}
+          onScreen={visible && active}
+          onClose={onClose}
+          onLeaveSplit={onLeaveSplit}
+        />
       </div>
     );
   }
@@ -241,10 +260,19 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
             icon={tracked.kind === "issue" ? <IssuesIcon className="line-icon" /> : <ChangeRequestIcon className="line-icon" />}
             title={trackedTitle(tracked, trackedTopic(tabId) ?? "")}
             onClose={onClose}
+            onLeaveSplit={onLeaveSplit}
           />
         )}
         {kind === "error" && <div className="placeholder">Could not read the {tracked.kind === "issue" ? "issue" : "change request"}.</div>}
-        {trackedDetail && <TrackedView detail={trackedDetail} session={trackedSession} actions={trackedActions} onClose={onClose} />}
+        {trackedDetail && (
+          <TrackedView
+            detail={trackedDetail}
+            session={trackedSession}
+            actions={trackedActions}
+            onClose={onClose}
+            onLeaveSplit={onLeaveSplit}
+          />
+        )}
       </div>
     );
   }
@@ -315,9 +343,7 @@ export const EditorHost = memo(function EditorHost({ at, tabId, active, visible,
             </>
           )}
           <SendAnnotationsButton at={at} onOpen={sendMenu.open} />
-          <IconButton title="Close" onClick={onClose}>
-            <BarCloseIcon />
-          </IconButton>
+          <BarCloseButton onClose={onClose} onLeaveSplit={onLeaveSplit} />
         </div>
       </div>
       <div className="editor-body">

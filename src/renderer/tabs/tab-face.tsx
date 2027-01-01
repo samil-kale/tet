@@ -3,7 +3,7 @@ import type { AgentInfo } from "../../shared/types/agents";
 import type { LinkKind } from "../../shared/types/terminals";
 import { SESSION_TAB_DRAG_TYPE, TAB_DRAG_TYPE } from "./pane-layout";
 import { AgentIcon } from "../ui/agent-icons";
-import { agentName } from "../ui/use-agents";
+import { agentInfo, agentName } from "../ui/use-agents";
 import { editorLabel, kindOf, terminalLabel, type PaneTab } from "./pane-tab";
 import { useEditorPreview, useTrackedLabel } from "../editor/EditorHost";
 import { ChangeRequestIcon, ContactsIcon, FilesIcon, IssuesIcon, ShieldIcon, type IconProps } from "../ui/icons";
@@ -97,7 +97,7 @@ export function tabFace(tab: PaneTab, agents: AgentInfo[]): TabFace {
         icon: <AgentIcon agentId={terminal.agentId} className="line-icon" />,
         sandboxed: terminal.sandboxed === true,
         inactive: terminal.status === "stopped",
-        closeTitle: "Close Tab",
+        closeTitle: agentInfo(agents, terminal.agentId)?.hasSessions === true ? "Close and Delete" : "Close Tab",
       };
     }
   }

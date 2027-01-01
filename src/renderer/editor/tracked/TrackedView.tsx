@@ -21,11 +21,13 @@ export function TrackedView({
   session,
   actions,
   onClose,
+  onLeaveSplit,
 }: {
   detail: TrackedDetail;
   session: LinkedSession | undefined;
   actions: TrackedActions;
   onClose: () => void;
+  onLeaveSplit: (() => void) | undefined;
 }) {
   const writing: TextWriting = {
     rendering: {
@@ -44,7 +46,7 @@ export function TrackedView({
   const selectionMenu = useSelectionContextMenu();
   return (
     <>
-      <TrackedBar detail={detail} session={session} actions={actions} onClose={onClose} />
+      <TrackedBar detail={detail} session={session} actions={actions} onClose={onClose} onLeaveSplit={onLeaveSplit} />
       <div className="tracked-view" onContextMenu={selectionMenu.onContextMenu}>
         <div className="tracked-columns">
           <div className="tracked-main">
