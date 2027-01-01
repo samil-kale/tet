@@ -45,7 +45,7 @@ import { focusTerminal, hasTerminal, isTabAnnotating, setAnnotating } from "./ta
 import { forget, sameList } from "./identity";
 import { onRefClosed, refClosed } from "./ref-lifetime";
 import { PLATFORM } from "./platform";
-import { DEFAULT_LAYOUT, inOrder, paneOf, tabsOnScreen } from "./tabs/pane-layout";
+import { DEFAULT_LAYOUT, inOrder, paneHolding, tabsOnScreen } from "./tabs/pane-layout";
 import { NO_TABS } from "./tabs/layout-state";
 import { useProjectLayouts } from "./tabs/use-project-layouts";
 import { contactOfTab, openTrackedTab, trackedNumberOf, workingTreePathOf, type EditorTab } from "./editor/editor-tab";
@@ -108,7 +108,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
    * across every pane — one tab per pane (`visibleTabIds`). A pane asks for a selection change
    * through `onActivateTab`. See "Split view" in AGENTS.md.
    */
-  const { layouts, activateTab, snapTab, reorderTabs, focusPane, placeTab } = useProjectLayouts(paneTabs, starting);
+  const { layouts, activateTab, snapTab, hideTab, reorderTabs, focusPane, placeTab } = useProjectLayouts(paneTabs, starting);
   /** Keeps the editors in step with the tabs, the layout and the states. */
   useEditorSync(editorTabs, layouts, states);
   /** The branch commands' gate, and the git lane's and project list's ways in. */
@@ -296,7 +296,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
       const layout = layouts[activeRefKey] ?? DEFAULT_LAYOUT;
       const list = groupTabs(inOrder(layout.order, paneTabs[activeRefKey] ?? []))
         .flat()
-        .filter((tab) => paneOf(layout, tab.tabId) === layout.focusedPane);
+        .filter((tab) => paneHolding(layout, tab.tabId) === layout.focusedPane);
       if (list.length === 0) {
         return;
       }
@@ -627,6 +627,7 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
               layout={layouts[resolved.refKey] ?? DEFAULT_LAYOUT}
               onActivateTab={activateTab}
               onSnapTab={snapTab}
+              onHideTab={hideTab}
               onFocusPane={focusPane}
               onNewTab={newTab}
               onCloseEditors={closeEditors}

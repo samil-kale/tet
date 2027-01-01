@@ -240,17 +240,6 @@ export function BarCloseIcon(props: IconProps) {
   return <Lucide {...props} icon={X} extent={13} />;
 }
 
-/** In place of `BarCloseIcon` where a tab's bar takes it out of the split view: Lucide's circle-x with a
- *  larger cross, one notch above the shared size: it reads too small beside the bar's other icons. */
-export function LeaveSplitIcon(props: IconProps) {
-  return (
-    <Svg {...props} extent={18} cx={12} cy={12} grid={24} stroke={2}>
-      <circle cx="12" cy="12" r="10" />
-      <path d="m16.5 7.5-9 9M7.5 7.5l9 9" />
-    </Svg>
-  );
-}
-
 /** Shows a row can be dragged to another place. */
 export function GripIcon(props: IconProps) {
   return <Lucide {...props} icon={GripVertical} />;

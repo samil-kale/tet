@@ -7,7 +7,7 @@ import { openTrackedTab, type OpenEditor } from "../editor/editor-tab";
 import type { ResolvedRef } from "../resolved-ref";
 import { sameList } from "../identity";
 import { disposeTerminal } from "./terminal-views";
-import { PANE_IDS, PRESET_PANES, inOrder, layoutStorageKey, paneBox, paneOf, snapZoneAt } from "./pane-layout";
+import { PANE_IDS, inOrder, layoutStorageKey, paneBox, paneHolding, paneOf, snapZoneAt } from "./pane-layout";
 import type { FractionBox, PaneId, ProjectLayout, SnapTransition, SnapZone } from "./pane-layout";
 import { usePersistedShare } from "../ui/layout-storage";
 import { useElementSize } from "../ui/use-element-size";
@@ -68,6 +68,7 @@ interface TabAreaProps {
   /** By `refKey`, as the layout callbacks below. */
   onActivateTab: (refKey: string, tabId: string, paneId?: PaneId) => void;
   onSnapTab: (refKey: string, tabId: string, transition: SnapTransition) => void;
+  onHideTab: (refKey: string, tabId: string) => void;
   onFocusPane: (refKey: string, paneId: PaneId) => void;
   onNewTab: (agentId: AgentId) => void;
   /** Editor tabs are renderer-only, unknown to `tabs.close`. */
@@ -84,6 +85,7 @@ export const TabArea = memo(function TabArea({
   layout,
   onActivateTab,
   onSnapTab,
+  onHideTab,
   onFocusPane,
   onNewTab,
   onCloseEditors,
@@ -224,14 +226,7 @@ export const TabArea = memo(function TabArea({
     [onDragEnd, layoutRef, showIn],
   );
 
-  /** As a drop on the first pane. */
-  const onLeaveSplit = useCallback(
-    (tabId: string) => {
-      keepMoved(tabId);
-      onActivate(tabId, PRESET_PANES[presetRef.current][0]);
-    },
-    [presetRef, onActivate],
-  );
+  const hideTab = useCallback((tabId: string) => onHideTab(resolved.refKey, tabId), [onHideTab, resolved.refKey]);
 
   /**
    * An archived tab dropped on a pane: reopened, then shown as a dragged tab is. The zone is read
@@ -264,8 +259,9 @@ export const TabArea = memo(function TabArea({
   );
 
   // Each pane's tabs in the layout's order, identity kept when unchanged. Keyed on the fields
-  // `paneOf` and `inOrder` read, not the layout: a selection change must not hand every pane a
-  // fresh list.
+  // `paneHolding` and `inOrder` read, not the layout: a selection change must not hand every pane a
+  // fresh list. One in no pane is mounted in the first, never active there: its xterm needs a layout to
+  // take output into (`TerminalHost`).
   const { tabPane, focusedPane, order } = layout;
   const paneTabsRef = useRef<Partial<Record<PaneId, PaneTab[]>>>({});
   const paneTabs = useMemo(() => {
@@ -274,7 +270,7 @@ export const TabArea = memo(function TabArea({
     for (const paneId of PANE_IDS) {
       next[paneId] = sameList(
         paneTabsRef.current[paneId],
-        ordered.filter((tab) => (tabPane[tab.tabId] ?? focusedPane) === paneId),
+        ordered.filter((tab) => (paneHolding({ tabPane, focusedPane }, tab.tabId) ?? PANE_IDS[0]) === paneId),
         NO_TABS,
       );
     }
@@ -293,7 +289,6 @@ export const TabArea = memo(function TabArea({
           ? dragTarget.transition.target
           : null;
 
-  const mainPane = PRESET_PANES[layout.preset][0];
   const renderPane = (paneId: PaneId, size: { width?: number; height?: number }) => (
     <Pane
       key={paneId}
@@ -310,7 +305,7 @@ export const TabArea = memo(function TabArea({
       onNewTab={onNewTab}
       terminalActions={terminalActions}
       onCloseTabs={closeTabs}
-      onLeaveSplit={paneId === mainPane ? undefined : onLeaveSplit}
+      onHideTab={hideTab}
       dragOver={dragOverPane === paneId}
       onDragOverChange={onDragOverChange}
       onDropTab={onDropTab}

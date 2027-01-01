@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLatest } from "../ui/use-latest";
-import { dropStoredLayout, placeCommandTab, reorderTabs as reorderTabsLayout, snapTab as snapTabLayout } from "./pane-layout";
+import {
+  dropStoredLayout,
+  hideTab as hideTabLayout,
+  placeCommandTab,
+  reorderTabs as reorderTabsLayout,
+  snapTab as snapTabLayout,
+} from "./pane-layout";
 import type { LayoutTab, PaneId, ProjectLayout, SnapTransition } from "./pane-layout";
 import {
   activateIn,
@@ -21,6 +27,7 @@ interface ProjectLayouts {
   layouts: Record<string, ProjectLayout>;
   activateTab: (refKey: string, tabId: string, paneId?: PaneId) => void;
   snapTab: (refKey: string, tabId: string, transition: SnapTransition) => void;
+  hideTab: (refKey: string, tabId: string) => void;
   reorderTabs: (refKey: string, tabIds: string[]) => void;
   focusPane: (refKey: string, paneId: PaneId) => void;
   placeTab: (refKey: string, tabId: string, command?: string) => void;
@@ -100,6 +107,16 @@ export function useProjectLayouts(tabs: Record<string, LayoutTab[]>, starting: R
     [tabsRef],
   );
 
+  const hideTab = useCallback(
+    (refKey: string, tabId: string) => {
+      setLayouts((current) => ({
+        ...current,
+        [refKey]: hideTabLayout(layoutOf(current, refKey), tabId, tabsRef.current[refKey] ?? []),
+      }));
+    },
+    [tabsRef],
+  );
+
   const reorderTabs = useCallback((refKey: string, tabIds: string[]) => {
     setLayouts((current) => ({ ...current, [refKey]: reorderTabsLayout(layoutOf(current, refKey), tabIds) }));
   }, []);
@@ -145,5 +162,5 @@ export function useProjectLayouts(tabs: Record<string, LayoutTab[]>, starting: R
     [],
   );
 
-  return { layouts, activateTab, snapTab, reorderTabs, focusPane, placeTab };
+  return { layouts, activateTab, snapTab, hideTab, reorderTabs, focusPane, placeTab };
 }

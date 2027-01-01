@@ -2,11 +2,11 @@ import type { AgentInfo } from "../../shared/types/agents";
 import type { ProjectRef } from "../../shared/types/project";
 import type { TabDescriptor } from "../../shared/types/terminals";
 import { barMenuPlace, useAnchoredMenu } from "../ui/ContextMenu";
-import { BarCloseButton } from "../ui/BarCloseButton";
 import { IconButton } from "../ui/IconButton";
 import {
   AnnotateIcon,
   ArchiveIcon,
+  BarCloseIcon,
   EraserIcon,
   HandOverIcon,
   MountFileIcon,
@@ -27,17 +27,18 @@ interface TerminalBarProps {
   terminal: TabDescriptor;
   agents: AgentInfo[];
   actions: TerminalActions;
-  /** Moves the tab out of the split view, in place of closing it; none where it cannot. */
-  onLeaveSplit: (() => void) | undefined;
+  /** Takes the tab out of its pane, its session and process kept. */
+  onHide: () => void;
 }
 
 /** A terminal's bar: its icon and title, then what can be done to it. A click anywhere on it,
  *  its buttons included, gives the terminal the keyboard. */
-export function TerminalBar({ at, terminal, agents, actions, onLeaveSplit }: TerminalBarProps) {
+export function TerminalBar({ at, terminal, agents, actions, onHide }: TerminalBarProps) {
   const { tabId } = terminal;
   const face = tabFace(terminal, agents);
   const { active: annotating } = useAnnotate(viewKey(at, tabId));
   const { linked, restart, clear, mount, rename, archive, handOver, openInTerminal, close } = actions;
+  const keepsSession = agentInfo(agents, terminal.agentId)?.hasSessions === true;
   const handOverMenu = useAnchoredMenu(barMenuPlace, true);
   return (
     <>
@@ -102,7 +103,10 @@ export function TerminalBar({ at, terminal, agents, actions, onLeaveSplit }: Ter
               <ArchiveIcon />
             </IconButton>
           )}
-          <BarCloseButton title={close.label} onClose={() => close.run?.()} onLeaveSplit={onLeaveSplit} />
+          {/* A session's tab only leaves its pane; its row's close is what deletes the session. */}
+          <IconButton title="Close" disabled={!keepsSession && !close.run} onClick={() => (keepsSession ? onHide() : close.run?.())}>
+            <BarCloseIcon />
+          </IconButton>
         </div>
       </div>
       {handOverMenu.render(() => handOver?.entries ?? [], "new-tab-menu")}

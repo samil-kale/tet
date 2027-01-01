@@ -5,9 +5,9 @@ import { AgentIcon, agentMenuEntries, promptAgentEntries } from "../../ui/agent-
 import { barMenuPlace, grouped, useAnchoredMenu, type ContextMenuAction, type ContextMenuEntry } from "../../ui/ContextMenu";
 import { CopyLinkButton } from "../../ui/CopyLinkButton";
 import { askName, confirmed } from "../../ui/dialog/Dialog";
-import { BarCloseButton } from "../../ui/BarCloseButton";
 import { IconButton } from "../../ui/IconButton";
 import {
+  BarCloseIcon,
   ChangeRequestIcon,
   CloseStateIcon,
   IssuesIcon,
@@ -158,13 +158,11 @@ export function TrackedBar({
   session,
   actions,
   onClose,
-  onLeaveSplit,
 }: {
   detail: TrackedDetail;
   session: LinkedSession | undefined;
   actions: TrackedActions;
   onClose: () => void;
-  onLeaveSplit: (() => void) | undefined;
 }) {
   const agents = useAgents();
   const request = changeRequestOf(detail);
@@ -205,7 +203,9 @@ export function TrackedBar({
           >
             <TrashIcon />
           </IconButton>
-          <BarCloseButton onClose={onClose} onLeaveSplit={onLeaveSplit} />
+          <IconButton title="Close" onClick={onClose}>
+            <BarCloseIcon />
+          </IconButton>
         </div>
       </div>
       {sessionButton.menu}

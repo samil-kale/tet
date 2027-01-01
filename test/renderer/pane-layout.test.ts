@@ -8,11 +8,13 @@ import {
   collapseEmptied,
   collapseEmpty,
   defaultLayout,
+  hideTab,
   inOrder,
   loadLayout,
   loadPersisted,
   moveTab,
   normalizeLayout,
+  paneOf,
   placeCommandTab,
   serializeLayout,
   snapTab,
@@ -422,6 +424,42 @@ describe("collapseClosed", () => {
   });
 });
 
+describe("hideTab", () => {
+  const tabs = [tab("t1", 1, "s1"), tab("t2", 2, "s2"), tab("t3", 3, "s3")];
+  const cols2 = layoutOf("cols2", "a", { t1: "a", t2: "a", t3: "b" }, tabs, { a: "t1", b: "t3" });
+
+  it("leaves the pane to its other tab and the tab in none, across further pushes", () => {
+    const next = hideTab(cols2, "t1", tabs);
+    assert.deepEqual(next.tabPane, { t1: null, t2: "a", t3: "b" });
+    assert.deepEqual(next.activeTab, { a: "t2", b: "t3" });
+    assert.deepEqual(next.order, cols2.order, "its row stays where it was");
+    assert.equal(normalizeLayout(next, tabs, tabs, false), next);
+    assert.equal(hideTab(next, "t1", tabs), next, "already in none");
+  });
+
+  it("collapses the pane it emptied, a hidden tab holding none", () => {
+    const next = hideTab(hideTab(cols2, "t1", tabs), "t2", tabs);
+    assert.equal(next.preset, "single");
+    assert.deepEqual(next.tabPane, { t1: null, t2: null, t3: "a" });
+    const none = hideTab(next, "t3", tabs);
+    assert.deepEqual(none.activeTab, { a: null });
+    assert.equal(normalizeLayout(none, tabs, tabs, false).activeTab.a, null, "no hidden tab takes the empty pane");
+  });
+
+  it("is never what a pane falls back to", () => {
+    const hidden = hideTab(layoutOf("single", "a", {}, tabs, { a: "t1" }), "t1", tabs);
+    const next = collapseClosed(hidden, [tabs[0]], tabs, false);
+    assert.equal(next.activeTab.a, null);
+  });
+
+  it("comes back to the focused pane", () => {
+    const hidden = hideTab(cols2, "t1", tabs);
+    const next = activateTab({ ...hidden, focusedPane: "b" }, "t1", paneOf({ ...hidden, focusedPane: "b" }, "t1"), tabs);
+    assert.equal(next.tabPane.t1, "b");
+    assert.deepEqual(next.activeTab, { a: "t2", b: "t1" });
+  });
+});
+
 describe("snapTab", () => {
   const tabs = [tab("t1", 1), tab("t2", 2), tab("t3", 3), tab("t4", 4)];
   const single = normalizeLayout({ ...defaultLayout(), activeTab: { a: "t2" } }, tabs, NONE, false);
@@ -667,6 +705,15 @@ describe("what is persisted", () => {
     assert.deepEqual(loadLayout("q").tabPane, { t: "b" }, "an unknown pane or kind, or an editor without its file, is dropped");
     storage.set("tet.layout.terminals.q.layout", JSON.stringify({ preset: "single", focusedPane: "c", tabs: [] }));
     assert.equal(loadLayout("q").focusedPane, "a", "a focused pane the preset does not have");
+  });
+
+  it("keeps a tab that was in no pane in none", () => {
+    const tabs = [tab("t1", 1, "s1"), tab("t2", 2, "s2")];
+    const hidden = hideTab(layoutOf("single", "a", {}, tabs, { a: "t1" }), "t1", tabs);
+    storage.set("tet.layout.terminals.h.layout", serializeLayout(hidden, tabs, NO_EDITOR));
+    const loaded = loadLayout("h");
+    assert.deepEqual(loaded.tabPane, { s1: null, s2: "a" });
+    assert.deepEqual(loaded.activeTab, { a: "s2" });
   });
 
   it("brings back an editor tab's file and editor, and a plain shell, beside the sessions", () => {

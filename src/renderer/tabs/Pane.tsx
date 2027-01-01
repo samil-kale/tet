@@ -19,7 +19,7 @@ import { focusEditor } from "../editor/editor-views";
 interface PaneProps {
   at: ProjectRef;
   paneId: PaneId;
-  /** All mounted, the active one shown. */
+  /** All mounted, the active one shown; in the first pane those in none too (`TabArea`). */
   tabs: PaneTab[];
   activeTabId: string | null;
   agents: AgentInfo[];
@@ -34,8 +34,8 @@ interface PaneProps {
   terminalActions: (terminal: TabDescriptor) => TerminalActions;
   /** The close of an editor tab's bar (`useTabActions`). */
   onCloseTabs: (tabIds: string[]) => Promise<void>;
-  /** Moves a tab to the first pane, by its bar's close button; none in the first pane itself. */
-  onLeaveSplit: ((tabId: string) => void) | undefined;
+  /** Takes a tab out of the pane, by its bar's close button; the tab stays open. */
+  onHideTab: (tabId: string) => void;
   /**
    * Pixels: one of the two for a sash-sized pane, neither for the filling one. Numbers, not a
    * style object, for the memo.
@@ -76,7 +76,7 @@ export const Pane = memo(function Pane({
   onNewTab,
   terminalActions,
   onCloseTabs,
-  onLeaveSplit,
+  onHideTab,
   dragOver,
   onDragOverChange,
   onDropTab,
@@ -180,7 +180,7 @@ export const Pane = memo(function Pane({
           terminal={terminal}
           agents={agents}
           actions={terminalActions(terminal)}
-          onLeaveSplit={onLeaveSplit && (() => onLeaveSplit(terminal.tabId))}
+          onHide={() => onHideTab(terminal.tabId)}
         />
       )}
       <div className="pane-body">
@@ -198,7 +198,6 @@ export const Pane = memo(function Pane({
                   visible={visible}
                   focused={focused}
                   onCloseTabs={onCloseTabs}
-                  onLeaveSplit={onLeaveSplit}
                 />
               );
             case "terminal":
@@ -217,7 +216,7 @@ export const Pane = memo(function Pane({
               );
           }
         })}
-        {tabs.length === 0 && (
+        {(tabs.length === 0 || activeTabId === null) && (
           <div className="placeholder pane-empty">
             <span>No tab open.</span>
             <NewTabButton agents={agents} onNewTab={onNewTab} />

@@ -79,10 +79,10 @@ export interface ProjectLayout {
   /** Where a new tab lands and what the tab shortcuts act on; keyboard focus follows it. */
   focusedPane: PaneId;
   /**
-   * Which pane an open tab belongs to, by tab id: exactly one, since a tab has one xterm. Assigned
-   * lazily (`normalizeLayout`).
+   * Which pane an open tab belongs to, by tab id: one at most, since a tab has one xterm; null for one
+   * in none (`hideTab`), until it is shown again. Assigned lazily (`normalizeLayout`).
    */
-  tabPane: Record<string, PaneId>;
+  tabPane: Record<string, PaneId | null>;
   activeTab: Partial<Record<PaneId, string | null>>;
   /**
    * Every tab's place in the Tabs section, by tab id, all panes in one list (`inOrder`): a new tab
@@ -142,9 +142,16 @@ function sameIds(previous: string[], next: string[]): string[] {
 /** Shared instance, read where a repository or worktree has no layout yet: stable for memoized views. */
 export const DEFAULT_LAYOUT = defaultLayout();
 
-/** Which pane a tab lives in; the focused pane for one never assigned yet. */
+/** Which pane a tab is shown in when activated: the one it lives in; the focused pane for one in none
+ *  (`hideTab`) or never assigned yet. */
 export function paneOf(layout: ProjectLayout, tabId: string): PaneId {
   return layout.tabPane[tabId] ?? layout.focusedPane;
+}
+
+/** As `paneOf`, but null for a tab in no pane: what a pane's own tabs are told by. */
+export function paneHolding({ tabPane, focusedPane }: Pick<ProjectLayout, "tabPane" | "focusedPane">, tabId: string): PaneId | null {
+  const paneId = tabPane[tabId];
+  return paneId === undefined ? focusedPane : paneId;
 }
 
 /** Every tab currently shown, one per pane. */
@@ -215,10 +222,10 @@ export function normalizeLayout(layout: ProjectLayout, tabs: LayoutTab[], previo
   const panes = PRESET_PANES[layout.preset];
   const previousIds = new Set(previousTabs.map((tab) => tab.tabId));
   const currentIds = new Set(tabs.map((tab) => tab.tabId));
-  const tabPane: Record<string, PaneId> = {};
+  const tabPane: Record<string, PaneId | null> = {};
   for (const [tabId, paneId] of Object.entries(layout.tabPane)) {
     // Still open, or not confirmed closed.
-    if (panes.includes(paneId) && (currentIds.has(tabId) || !previousIds.has(tabId))) {
+    if ((paneId === null || panes.includes(paneId)) && (currentIds.has(tabId) || !previousIds.has(tabId))) {
       tabPane[tabId] = paneId;
     }
   }
@@ -226,7 +233,9 @@ export function normalizeLayout(layout: ProjectLayout, tabs: LayoutTab[], previo
   const focusedPane = panes.includes(layout.focusedPane) ? layout.focusedPane : panes[0];
   // Written now, so a new tab does not follow the focus later.
   for (const tab of tabs) {
-    tabPane[tab.tabId] ??= focusedPane;
+    if (tabPane[tab.tabId] === undefined) {
+      tabPane[tab.tabId] = focusedPane;
+    }
   }
   // As `tabPane`'s.
   const kept = (tabId: string): boolean => currentIds.has(tabId) || !previousIds.has(tabId);
@@ -247,10 +256,10 @@ export function normalizeLayout(layout: ProjectLayout, tabs: LayoutTab[], previo
   }
   // In `inOrder`'s order, the previous list by the previous order and assignment: a closed tab's is
   // dropped above.
-  const listOf = (source: LayoutTab[], assignment: Record<string, PaneId>, sequence: string[], paneId: PaneId): LayoutTab[] =>
+  const listOf = (source: LayoutTab[], assignment: ProjectLayout["tabPane"], sequence: string[], paneId: PaneId): LayoutTab[] =>
     inOrder(
       sequence,
-      source.filter((tab) => (assignment[tab.tabId] ?? layout.focusedPane) === paneId),
+      source.filter((tab) => paneHolding({ tabPane: assignment, focusedPane: layout.focusedPane }, tab.tabId) === paneId),
     );
   const activeTab: Partial<Record<PaneId, string | null>> = {};
   for (const paneId of panes) {
@@ -315,7 +324,7 @@ type PaneRemap = Partial<Record<PaneId, PaneId>>;
 function retarget(layout: ProjectLayout, preset: SplitPreset, remap: PaneRemap, tabs: LayoutTab[]): ProjectLayout {
   const panes = PRESET_PANES[preset];
   const paneFor = (paneId: PaneId): PaneId => remap[paneId] ?? (panes.includes(paneId) ? paneId : "a");
-  const tabPane = Object.fromEntries(Object.entries(layout.tabPane).map(([tabId, paneId]) => [tabId, paneFor(paneId)]));
+  const tabPane = Object.fromEntries(Object.entries(layout.tabPane).map(([tabId, paneId]) => [tabId, paneId && paneFor(paneId)]));
   const activeTab: Partial<Record<PaneId, string | null>> = {};
   for (const [paneId, tabId] of Object.entries(layout.activeTab) as [PaneId, string | null][]) {
     // A remapped pane's selection outranks that of the (emptied) pane whose letter it takes. A pane
@@ -343,6 +352,20 @@ function retarget(layout: ProjectLayout, preset: SplitPreset, remap: PaneRemap, 
   );
 }
 
+/** What `source` shows once its active tab leaves it, as on a close (`pickActive`). */
+function activeWithout(layout: ProjectLayout, tabId: string, source: PaneId, tabs: LayoutTab[]): string | null {
+  const sourceTabs = inOrder(
+    layout.order,
+    tabs.filter((tab) => paneHolding(layout, tab.tabId) === source),
+  );
+  return pickActive(
+    sourceTabs.filter((tab) => tab.tabId !== tabId),
+    sourceTabs,
+    tabId,
+    layout.recent,
+  );
+}
+
 /**
  * A tab becomes `target`'s active one, written whether or not it has arrived in `tabs`
  * (`normalizeLayout` leaves a pending one alone), and its most recent. Focus follows. The source
@@ -354,16 +377,7 @@ export function moveTab(layout: ProjectLayout, tabId: string, target: PaneId, ta
   let activeTab = layout.activeTab;
   const shown = [tabId];
   if (target !== source && layout.activeTab[source] === tabId) {
-    const sourceTabs = inOrder(
-      layout.order,
-      tabs.filter((tab) => paneOf(layout, tab.tabId) === source),
-    );
-    const next = pickActive(
-      sourceTabs.filter((tab) => tab.tabId !== tabId),
-      sourceTabs,
-      tabId,
-      layout.recent,
-    );
+    const next = activeWithout(layout, tabId, source, tabs);
     activeTab = { ...activeTab, [source]: next };
     if (next !== null) {
       shown.push(next);
@@ -388,7 +402,7 @@ export function reorderTabs(layout: ProjectLayout, tabIds: readonly string[]): P
 
 /** The panes holding at least one of `tabs`, in reading order. */
 function occupiedPanes(layout: ProjectLayout, tabs: LayoutTab[]): PaneId[] {
-  const held = new Set(tabs.map((tab) => paneOf(layout, tab.tabId)));
+  const held = new Set(tabs.map((tab) => paneHolding(layout, tab.tabId)));
   return PRESET_PANES[layout.preset].filter((paneId) => held.has(paneId));
 }
 
@@ -445,6 +459,26 @@ export function activateTab(layout: ProjectLayout, tabId: string, target: PaneId
   const moved = moveTab(layout, tabId, target, tabs);
   const emptied = occupiedPanes(layout, tabs).includes(source) && !occupiedPanes(moved, tabs).includes(source);
   return emptied ? collapseEmptied(moved, source, tabs) : moved;
+}
+
+/**
+ * A tab taken out of its pane while it stays open: it keeps its row in the Tabs section and its process,
+ * and comes back to the focused pane (`paneOf`). Its pane falls back and collapses as on a close.
+ */
+export function hideTab(layout: ProjectLayout, tabId: string, tabs: LayoutTab[]): ProjectLayout {
+  const source = paneHolding(layout, tabId);
+  if (source === null) {
+    return layout;
+  }
+  const tabPane = { ...layout.tabPane, [tabId]: null };
+  let { activeTab, recent } = layout;
+  if (activeTab[source] === tabId) {
+    const next = activeWithout(layout, tabId, source, tabs);
+    activeTab = { ...activeTab, [source]: next };
+    recent = next === null ? recent : sameIds(recent, madeRecent(recent, [next]));
+  }
+  const hidden = { ...layout, tabPane, activeTab, recent };
+  return occupiedPanes(hidden, tabs).includes(source) ? hidden : collapseEmptied(hidden, source, tabs);
 }
 
 /**
@@ -707,7 +741,8 @@ interface PersistedLayout {
 /** A tab that comes back, by what brings it back: its agent's session, or the window. */
 export interface PersistedTab {
   id: string;
-  pane: PaneId;
+  /** As `tabPane`'s. */
+  pane: PaneId | null;
   kind: "session" | "editor" | "shell";
   /** An editor tab's file and editor (`editorEntry`). */
   editor?: EditorEntry;
@@ -769,7 +804,7 @@ export function loadPersisted(refKey: string): { layout: ProjectLayout; tabs: Pe
     }
     const kept = tabs.flatMap((entry: unknown): PersistedTab[] => {
       const { id, pane, kind, editor } = (entry ?? {}) as Record<string, unknown>;
-      if (typeof id !== "string" || !isPaneId(pane)) {
+      if (typeof id !== "string" || (pane !== null && !isPaneId(pane))) {
         return [];
       }
       if (kind === "editor") {
@@ -854,7 +889,7 @@ export function serializeLayout(layout: ProjectLayout, tabs: LayoutTab[], editor
     if (persisted !== undefined && pane !== undefined) {
       persistedTabs.push({ ...persisted, pane });
       persistedIds.set(tab.tabId, persisted.id);
-      if (kept.activeTab[pane] === tab.tabId) {
+      if (pane !== null && kept.activeTab[pane] === tab.tabId) {
         activeTab[pane] = persisted.id;
       }
     }

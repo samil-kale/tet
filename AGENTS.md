@@ -284,7 +284,8 @@ per-line decision is for an agent.
   never sent.
 - **Split view**: up to four panes in fixed presets, reached only by dragging a tab's row or its
   bar onto a snap zone. Every rule is in `src/renderer/tabs/pane-layout.ts`, the state in
-  `use-project-layouts.ts`, called from `App`.
+  `use-project-layouts.ts`, called from `App`. The close button of an agent tab's bar only takes it
+  out of its pane (`hideTab`): its row and process stay, and only the row's close deletes the session.
 - **Everything the user is told is a notice** — `notify()` (`src/renderer/ui/Notices.tsx`; main
   sends `app:notice`) — **unless a dialog on screen says it** (below). No other view keeps a message
   of its own but the Search section, whose failure stands in its header as VS Code's does. A status

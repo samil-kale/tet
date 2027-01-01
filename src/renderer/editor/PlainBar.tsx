@@ -1,18 +1,9 @@
-import { BarCloseButton } from "../ui/BarCloseButton";
+import { IconButton } from "../ui/IconButton";
+import { BarCloseIcon } from "../ui/icons";
 
 /** The bar of a tab with nothing to act on, what it shows being unread or gone: its icon, its name as
  *  its row has it, and closing it. */
-export function PlainBar({
-  icon,
-  title,
-  onClose,
-  onLeaveSplit,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  onClose: () => void;
-  onLeaveSplit: (() => void) | undefined;
-}) {
+export function PlainBar({ icon, title, onClose }: { icon: React.ReactNode; title: string; onClose: () => void }) {
   return (
     <div className="editor-bar" draggable>
       <span className="tab-icon-box">{icon}</span>
@@ -20,7 +11,9 @@ export function PlainBar({
         {title}
       </span>
       <div className="toolbar editor-bar-actions">
-        <BarCloseButton onClose={onClose} onLeaveSplit={onLeaveSplit} />
+        <IconButton title="Close" onClick={onClose}>
+          <BarCloseIcon />
+        </IconButton>
       </div>
     </div>
   );
