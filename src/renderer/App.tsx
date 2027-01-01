@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLatest } from "./ui/use-latest";
+import { errorMessage } from "../shared/errors";
 import type { AgentId } from "../shared/types/agents";
 import { EMPTY_REPOSITORY_STATE } from "../shared/types/git";
 import { refKeyOf, projectRefsOf, worktreeName } from "../shared/types/project";
@@ -274,7 +275,10 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
       if (activeResolvedRef.current) {
         const { ref, refKey } = activeResolvedRef.current;
         const paneId = focusedPaneRef.current;
-        void window.tet.tabs.create(ref, agentId).then((tab) => activateTab(refKey, tab.tabId, paneId));
+        window.tet.tabs
+          .create(ref, agentId)
+          .then((tab) => activateTab(refKey, tab.tabId, paneId))
+          .catch((error: unknown) => notify("error", `Could not open the tab: ${errorMessage(error)}`));
       }
     },
     [activeResolvedRef, focusedPaneRef, activateTab],
@@ -282,7 +286,10 @@ export function App({ worktreesSupported }: { worktreesSupported: boolean }) {
 
   const openShellTab = useCallback(
     (ref: ProjectRef) => {
-      void window.tet.tabs.create(ref, "shell").then((tab) => showTab(refKeyOf(ref), tab.tabId));
+      window.tet.tabs
+        .create(ref, "shell")
+        .then((tab) => showTab(refKeyOf(ref), tab.tabId))
+        .catch((error: unknown) => notify("error", `Could not open the tab: ${errorMessage(error)}`));
     },
     [showTab],
   );

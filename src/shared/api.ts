@@ -440,8 +440,8 @@ export interface TETApi {
     list: (projectId: string) => Promise<ProjectCommand[]>;
     /** The whole list; add, remove and reorder all go through here. */
     save: (projectId: string, commands: ProjectCommand[]) => Promise<ActionResult>;
-    /** A tab whose process is the command; null when nothing can run it. */
-    run: (ref: ProjectRef, command: ProjectCommand) => Promise<TabDescriptor | null>;
+    /** A tab whose process is the command. */
+    run: (ref: ProjectRef, command: ProjectCommand) => Promise<TabDescriptor>;
     /** tet.json changed on disk, whoever wrote it: its commands as they now read. */
     onChanged: (listener: (payload: { projectId: string; commands: ProjectCommand[] }) => void) => Unsubscribe;
   };

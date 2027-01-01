@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { formatEnv, isSameCommand, parseEnv } from "./command";
 import { reservedRefusal } from "../../../shared/env-rules";
+import { errorMessage } from "../../../shared/errors";
 import type { LabelColor, ProjectCommand } from "../../../shared/types/project";
 import { labelColorVariable } from "../../themes/theme-colors";
 import { useContextMenu, type ContextMenuEntry } from "../../ui/ContextMenu";
@@ -8,7 +9,7 @@ import { confirmed, filled, prompt, refusal, type PromptOptions } from "../../ui
 import { ColorField, TextField } from "../../ui/dialog/Field";
 import { reorder, useDragReorder } from "../../ui/drag-reorder";
 import { FilterField } from "../../ui/FilterField";
-import { notifying } from "../../ui/Notices";
+import { notify, notifying } from "../../ui/Notices";
 import { setDragName } from "../../ui/row-drag";
 import { IconButton } from "../../ui/IconButton";
 import { PlayIcon, PlusIcon } from "../../ui/icons";
@@ -282,11 +283,10 @@ export const CommandList = memo(function CommandList({ resolved, onOpenTab }: Co
       return;
     }
     const { refKey, ref } = resolved;
-    void window.tet.commands.run(ref, command).then((tab) => {
-      if (tab) {
-        onOpenTab(refKey, tab.tabId, tab.command);
-      }
-    });
+    window.tet.commands
+      .run(ref, command)
+      .then((tab) => onOpenTab(refKey, tab.tabId, tab.command))
+      .catch((error: unknown) => notify("error", `Could not run the command: ${errorMessage(error)}`));
   };
 
   const menuEntries = (command: ProjectCommand): ContextMenuEntry[] => [
