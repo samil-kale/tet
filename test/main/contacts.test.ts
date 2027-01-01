@@ -2048,19 +2048,13 @@ function contactsWith(
       host.emit = emit;
       const call =
         (name: string) =>
-        (...args: unknown[]) => {
+        (...args: (Uint8Array | { password: string } | number | string)[]) => {
           // The folder `open` names differs per test; a sign-in by its password alone, a picture by its
           // size, the rest are numbers and words.
           const shown =
             name === "open"
               ? []
-              : args.map((arg) =>
-                  arg instanceof Uint8Array
-                    ? `${arg.length}B`
-                    : typeof arg === "object"
-                      ? (arg as { password: string }).password
-                      : String(arg as number),
-                );
+              : args.map((arg) => (arg instanceof Uint8Array ? `${arg.length}B` : typeof arg === "object" ? arg.password : String(arg)));
           host.calls.push([name, ...shown].join(" "));
           return answers[name]?.();
         };
