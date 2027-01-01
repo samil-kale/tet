@@ -210,9 +210,12 @@
   contain: size layout style;
 }
 
-/* visibility, not display: xterm needs a laid-out element to measure itself. */
+/* visibility, not display: xterm needs a laid-out element to measure itself. content-visibility stops
+   it drawing, which visibility alone does not: xterm pauses only what an IntersectionObserver finds
+   off screen. */
 .terminal-host.hidden {
   visibility: hidden;
+  content-visibility: hidden;
 }
 
 /* A tab coming on screen fades in as a lane's content does. On what is shown alone: hidden by
