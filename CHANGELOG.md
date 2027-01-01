@@ -3,6 +3,12 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.35.7 (2027-01-01)
+
+- **Remove from Split View.** In a split view, the button at the end of a tab's bar now moves the tab back to the first pane instead of closing it. In the first pane it still closes the tab.
+- **Close and Delete.** Closing an agent's tab is now called what it does, in its bar and its menu, since it deletes the session too.
+- **Fixes.** The icons of Codex, Antigravity and pi are as large as the shell's, and a section no longer lets the window's background through as it fades in.
+
 ## 0.35.6 (2026-12-31)
 
 - **Mark contacts as unread.** A contact can be marked as unread or read from its menu, in its section and on its tab. One marked as unread while its tab is on screen stays so until you come back to it or its messages change.
