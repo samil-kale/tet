@@ -3,6 +3,10 @@
 Newest release first. Each release's section is what its GitHub Release shows as notes: what
 changed for the user, not the commit list.
 
+## 0.36.0 (2027-01-02)
+
+- **Hidden terminals no longer draw.** A terminal whose tab is not on screen is left out of rendering until you come back to it, so agents writing output in the background take less work to display. They run on as before.
+
 ## 0.35.9 (2027-01-01)
 
 - **Background commands count as work.** A tab stays marked as working while a command its agent left running in the background still runs, and is marked and notified as finished only once that is done too.
