@@ -105,27 +105,46 @@ export function ContactView({
   const whatsapp = useWhatsAppStatus();
   const mail = useMailStatus();
   const scroller = useRef<HTMLDivElement>(null);
-  /** Where the timeline was scrolled before the last change: at its end, or this far from it. */
-  const fromEnd = useRef<number | null>(null);
+  /** Where the timeline was last scrolled to: how far from its end, and the first message in view with
+   *  its top there. */
+  const scrolledTo = useRef<{ fromEnd: number; card: Element | undefined; top: number } | null>(null);
+  /** The messages the timeline was last scrolled for. */
+  const scrolledFor = useRef<typeof messages | null>(null);
+  const known = contact !== undefined;
 
-  // At the end when it was there (a new message, the first read), else where it was from the end, so
-  // older messages read in front leave the shown ones in place.
+  // At the end when it was there (a new message, the first read), else the first message in view stays
+  // in place, whatever comes before or after it; where that one is gone, the distance from the end.
+  // Once for each change, and only with a layout to scroll: messages read before the contact is known,
+  // or while its project is not shown (`.pane-hidden`), wait for `known` or `onScreen`.
   useLayoutEffect(() => {
     const element = scroller.current;
-    if (!element) {
+    if (!element || element.clientHeight === 0 || scrolledFor.current === messages) {
       return;
     }
-    const offset = fromEnd.current;
-    element.scrollTop =
-      offset === null || offset <= FOLLOW_WITHIN ? element.scrollHeight : element.scrollHeight - element.clientHeight - offset;
-  }, [messages]);
+    scrolledFor.current = messages;
+    const last = scrolledTo.current;
+    if (last === null || last.fromEnd <= FOLLOW_WITHIN) {
+      element.scrollTop = element.scrollHeight;
+    } else if (last.card?.isConnected) {
+      element.scrollTop += last.card.getBoundingClientRect().top - last.top;
+    } else {
+      element.scrollTop = element.scrollHeight - element.clientHeight - last.fromEnd;
+    }
+  }, [messages, known, onScreen]);
 
   const onScroll = (): void => {
     const element = scroller.current;
-    if (!element) {
+    // A scroll still tells of itself once its project is hidden, where there is nothing to measure.
+    if (!element || element.clientHeight === 0) {
       return;
     }
-    fromEnd.current = element.scrollHeight - element.clientHeight - element.scrollTop;
+    const { top } = element.getBoundingClientRect();
+    const card = [...element.querySelectorAll(".message-card")].find((each) => each.getBoundingClientRect().bottom > top);
+    scrolledTo.current = {
+      fromEnd: element.scrollHeight - element.clientHeight - element.scrollTop,
+      card,
+      top: card?.getBoundingClientRect().top ?? 0,
+    };
     if (more && element.scrollTop < OLDER_AT) {
       loadOlder();
     }
