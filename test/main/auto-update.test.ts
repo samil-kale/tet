@@ -40,7 +40,7 @@ describe("the install root inside an unpacked archive", () => {
   });
 });
 
-describe("the update a start installs", () => {
+describe("the update an earlier session left ready", () => {
   /** `1.3.0` unpacked and copied beside the install, as `pending.json` names it. */
   function staged(): { file: string; root: string; installed: string } {
     const dir = tempDir("tet-pending-");
@@ -53,7 +53,7 @@ describe("the update a start installs", () => {
     return { file, root, installed };
   }
 
-  it("is the one left complete by an earlier session", () => {
+  it("is found while both its folders are there", () => {
     const { file, root, installed } = staged();
     assert.deepEqual(readPending(file, installed, "1.2.9"), { version: "1.3.0", root });
   });

@@ -7,6 +7,7 @@ import * as semver from "semver";
 import writeFileAtomic from "write-file-atomic";
 import {
   assetName,
+  deferStart,
   installRoot,
   preparedRoot,
   resourcesDir,
@@ -23,7 +24,7 @@ import { resumableDownload } from "./resumable-download";
 import { runProcess } from "../util/process";
 import { logError } from "../util/error-log";
 
-/** Not urgent: an update installs only as TET starts. */
+/** Not urgent: an update installs only once TET quits or restarts. */
 const CHECK_INTERVAL_MS = 4 * 60 * 60_000;
 
 const CHECK_TIMEOUT_MS = 15_000;
@@ -40,7 +41,7 @@ interface PendingUpdate {
   root: string;
 }
 
-/** Set by installPendingUpdate and startAutoUpdate, before any path below is asked for. */
+/** Set by startAutoUpdate, before any path below is asked for. */
 let dataRoot = "";
 
 function updateDir(): string {
@@ -51,9 +52,27 @@ function resultPath(): string {
   return path.join(updateDir(), "result.json");
 }
 
-/** The `PendingUpdate` for `installPendingUpdate`: there only while its copy is whole. */
+/**
+ * The `PendingUpdate` for `installPendingUpdate`, there only while both its folders are whole. On
+ * disk, as a session can end without a quit: Windows shutting down, a crash. The next one then has the
+ * update ready at once.
+ */
 function pendingPath(): string {
   return path.join(updateDir(), "pending.json");
+}
+
+function isPending(entry: unknown): entry is PendingUpdate {
+  return hasStrings(entry, "version", "root");
+}
+
+/** The update `file` names for the install at `installed`; undefined where there is none, one of its
+ *  folders is gone, or `running` is as new: it is installed, or the install script was first. */
+export function readPending(file: string, installed: string, running: string): PendingUpdate | undefined {
+  const kept = readJson(file);
+  if (!isPending(kept) || !semver.valid(kept.version) || !semver.gt(kept.version, running)) {
+    return undefined;
+  }
+  return [kept.root, preparedRoot(installed)].every((root) => fs.existsSync(rootExecutable(root, PLATFORM))) ? kept : undefined;
 }
 
 /** Kept until unpacked: a download cut short continues from it (`resumableDownload`). */
@@ -91,14 +110,19 @@ function reportLastUpdate(notice: Notice): void {
 }
 
 /**
- * Removes earlier sessions' unpacked updates and a copy beside the install left unfinished, or that
- * this start did not install. Best effort: on win32 the updater may briefly hold its executable after
- * writing its result. Awaited before the first check, whose `stage` may write into the swept
- * folders. With original-fs: electron's fs opens `app.asar` as an archive and fails its rm with
- * EBUSY. A download cut short stays for `stage` to continue.
+ * Removes earlier sessions' unpacked updates and a copy beside the install left unfinished, all but
+ * the `pending` one. Best effort: on win32 the updater may briefly hold its executable after writing
+ * its result. Awaited before the first check, whose `stage` may write into the swept folders. With
+ * original-fs: electron's fs opens `app.asar` as an archive and fails its rm with EBUSY. A
+ * download cut short stays for `stage` to continue.
  */
-async function sweepUpdateDir(asset: string, root: string): Promise<void> {
-  await originalFs.promises.rm(preparedRoot(root), { recursive: true, force: true }).catch(() => undefined);
+async function sweepUpdateDir(asset: string, root: string, pending: PendingUpdate | undefined): Promise<void> {
+  const kept = [path.basename(resultPath())];
+  if (pending) {
+    kept.push(path.basename(pendingPath()), pending.version);
+  } else {
+    await originalFs.promises.rm(preparedRoot(root), { recursive: true, force: true }).catch(() => undefined);
+  }
   let entries: string[];
   try {
     entries = await fs.promises.readdir(updateDir());
@@ -107,7 +131,7 @@ async function sweepUpdateDir(asset: string, root: string): Promise<void> {
   }
   await Promise.all(
     entries
-      .filter((entry) => entry !== path.basename(resultPath()) && !entry.endsWith(`-${asset}`))
+      .filter((entry) => !kept.includes(entry) && !entry.endsWith(`-${asset}`))
       .map((entry) => originalFs.promises.rm(path.join(updateDir(), entry), { recursive: true, force: true }).catch(() => undefined)),
   );
 }
@@ -169,13 +193,29 @@ export function findRoot(dir: string): string | undefined {
   return undefined;
 }
 
+/** Waits until every file under `dir` is on the disk itself: a power cut would else leave files of the
+ *  right size without their contents. Opened for writing, as win32 flushes no other handle. Best
+ *  effort: one that cannot be opened so is whole all the same unless the power goes. */
+async function flush(dir: string): Promise<void> {
+  for (const entry of await originalFs.promises.readdir(dir, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) {
+      try {
+        const file = await originalFs.promises.open(path.join(entry.parentPath, entry.name), "r+");
+        await file.sync().finally(() => file.close());
+      } catch {
+        // Read-only, or held by a virus scanner.
+      }
+    }
+  }
+}
+
 /**
  * Fetches and unpacks a version, then copies it beside the install root (`preparedRoot`), so the
- * start installing it only waits for the two to be swapped. The unpacked folder stays: the updater
- * runs from it, and on win32 a folder a process runs from cannot be renamed into place. Plain
- * fetch, never electron's download manager: on macOS it quarantines the file, and Gatekeeper would
- * refuse the ad-hoc signed bundle. A failed download keeps its part for the next try; once unpacked,
- * or refused by tar, the archive goes; a failed copy goes whole.
+ * quit only swaps the two and a TET started right after it rarely finds the old one. The unpacked
+ * folder stays: the updater runs from it, and on win32 a folder a process runs from cannot be
+ * renamed into place. Plain fetch, never electron's download manager: on macOS it quarantines the
+ * file, and Gatekeeper would refuse the ad-hoc signed bundle. A failed download keeps its part for
+ * the next try; once unpacked, or refused by tar, the archive goes; a failed copy goes whole.
  */
 async function stage(
   releasesUrl: string,
@@ -207,13 +247,15 @@ async function stage(
     throw new Error(`no ${path.basename(rootExecutable(".", PLATFORM))} in ${asset}`);
   }
   const prepared = preparedRoot(installed);
-  // The copy beside the install is about to change: no start installs it until it is whole again.
+  // The copy beside the install is about to change: no quit installs it until it is whole again.
   // Not before: a download failing leaves the version staged earlier to install.
   await fs.promises.rm(pendingPath(), { force: true });
   try {
     await originalFs.promises.rm(prepared, { recursive: true, force: true });
     // original-fs, as in the sweep: electron's fs reads app.asar as a folder.
     await originalFs.promises.cp(root, prepared, { recursive: true, verbatimSymlinks: true });
+    await flush(root);
+    await flush(prepared);
   } catch (error) {
     await originalFs.promises.rm(prepared, { recursive: true, force: true }).catch(() => undefined);
     throw error;
@@ -225,9 +267,9 @@ async function stage(
  * Installs only (`app.isPackaged`). Checks at startup and every CHECK_INTERVAL_MS; a newer version is
  * fetched, unpacked and copied beside the install at once — one notice from the download's share
  * to the announcement it ends on, which goes silently if any step fails — announced once, and
- * installed by the next start or a restart (`installPendingUpdate`), never mid-session; a click on
- * the announcement restarts. If TET cannot replace its own folder, the notice carries the install
- * command instead.
+ * installed on quit or restart (`installPendingUpdate`), never mid-session; a click on the
+ * announcement restarts. One an earlier session left is announced as it stands. If TET cannot
+ * replace its own folder, the notice carries the install command instead.
  *
  * `releasesUrl` is `RELEASES_URL` except for test/e2e/install.test.ts.
  */
@@ -247,6 +289,17 @@ export function startAutoUpdate(
   const writable = isWritable(root) && isWritable(path.dirname(root));
   let announced: string | undefined;
   let checking = false;
+
+  const announce = (version: string): void => {
+    announced = version;
+    showProgress({
+      key: "update",
+      message: `TET ${version} is ready. Click to restart and update.`,
+      fraction: undefined,
+      done: true,
+      installsUpdate: true,
+    });
+  };
 
   const check = async () => {
     if (checking) {
@@ -288,24 +341,21 @@ export function startAutoUpdate(
         showProgress({ key: "update", message, fraction: undefined });
         return;
       }
-      announced = latest;
-      showProgress({
-        key: "update",
-        message: `TET ${latest} is ready. Click to restart and update.`,
-        fraction: undefined,
-        done: true,
-        installsUpdate: true,
-      });
+      announce(latest);
     } finally {
       checking = false;
     }
   };
 
   void updaterDone().then(async () => {
+    const pending = readPending(pendingPath(), root, app.getVersion());
     // A failed report or sweep must not end the checks for the session.
     try {
       reportLastUpdate(notice);
-      await sweepUpdateDir(asset, root);
+      if (pending) {
+        announce(pending.version);
+      }
+      await sweepUpdateDir(asset, root, pending);
     } catch (error) {
       logError("could not prepare the update folder", error);
     }
@@ -314,31 +364,33 @@ export function startAutoUpdate(
   });
 }
 
-function isPending(entry: unknown): entry is PendingUpdate {
-  return hasStrings(entry, "version", "root");
-}
-
-/** The update `file` names for the install at `installed`; undefined where there is none, its folders
- *  are not both there, or `running` is as new, as after the install script. */
-export function readPending(file: string, installed: string, running: string): PendingUpdate | undefined {
-  const kept = readJson(file);
-  if (!isPending(kept) || !semver.valid(kept.version) || !semver.gt(kept.version, running)) {
-    return undefined;
+/**
+ * True when an updater is running, which starts TET once done: this process must quit, as it runs
+ * from the folder being replaced and the updater would end it.
+ */
+export function deferStartToUpdater(tetDataRoot: string): boolean {
+  // A development run shares the data folder, but not the install.
+  if (!app.isPackaged) {
+    return false;
   }
-  return [kept.root, preparedRoot(installed)].every((root) => fs.existsSync(rootExecutable(root, PLATFORM))) ? kept : undefined;
+  try {
+    return deferStart(path.join(tetDataRoot, "update"), process.argv.slice(1));
+  } catch (error) {
+    logError("could not leave the start to the updater", error);
+    return false;
+  }
 }
 
 /**
- * Starts the pending update to run after this process exits, and TET again once it is in place: as
- * TET starts, before anything opens, and at the end of a restart. False when there is none or it did
- * not start. One relaunched here instead would hold the folder being replaced. Run by the *new*
- * binary as node from its unpack folder, as the machine may have no node and the installed binary
- * gets replaced.
+ * Starts the pending update to run after this process exits, at the end of a quit or a restart;
+ * false when there is none or it did not start. With `relaunch` the updater starts TET again once
+ * done: one relaunched here would hold the folder being replaced. Run by the *new* binary as node
+ * from its unpack folder, as the machine may have no node and the installed binary gets replaced.
  */
-export function installPendingUpdate(tetDataRoot: string): boolean {
-  dataRoot = tetDataRoot;
-  // A development run shares the data folder, but its install root is electron's own.
-  if (!app.isPackaged || runningUpdater(updateLockPath(updateDir())) !== undefined) {
+export function installPendingUpdate(relaunch: boolean): boolean {
+  // A development run shares the data folder, but its install root is electron's own. An updater
+  // already running is installing this very update. Without a data folder TET had not started yet.
+  if (!app.isPackaged || dataRoot === "" || runningUpdater(updateLockPath(updateDir())) !== undefined) {
     return false;
   }
   const installed = installRoot(process.execPath, PLATFORM);
@@ -348,8 +400,6 @@ export function installPendingUpdate(tetDataRoot: string): boolean {
   }
   let started = false;
   try {
-    // Before it is tried: one that fails is fetched again, never tried by every start.
-    fs.rmSync(pendingPath(), { force: true });
     const resources = resourcesDir(pending.root, PLATFORM);
     const script = path.join(resources, "app.asar.unpacked", "dist", "tet-update.js");
     const args = [
@@ -360,7 +410,7 @@ export function installPendingUpdate(tetDataRoot: string): boolean {
       installed,
       resultPath(),
       preparedRoot(installed),
-      JSON.stringify(process.argv.slice(1)),
+      ...(relaunch ? [JSON.stringify(process.argv.slice(1))] : []),
     ];
     const child = spawn(rootExecutable(pending.root, PLATFORM), args, {
       cwd: updateDir(),
@@ -371,7 +421,7 @@ export function installPendingUpdate(tetDataRoot: string): boolean {
     });
     child.on("error", (error) => logError("could not start the update", error));
     child.unref();
-    // Written here, not by the updater: a TET started meanwhile must already see it.
+    // Written here, not by the updater: a TET started right after this quit must already see it.
     if (child.pid !== undefined) {
       started = true;
       writeFileAtomic.sync(updateLockPath(updateDir()), String(child.pid));

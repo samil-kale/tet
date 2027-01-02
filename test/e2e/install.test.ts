@@ -11,13 +11,14 @@ import { findControlPort } from "../../src/main/ctl/ctl-port";
 import { PLATFORM } from "../../src/main/util/host-platform";
 import { CONTROL_ENV } from "../../src/shared/ctl";
 import { assetName, preparedRoot, rootExecutable } from "../../src/shared/release";
+import type { UpdateResult } from "../../src/shared/release";
 import type { NoticeReport } from "../../src/shared/types/app";
 import { eventually, killApp, processAlive, ROOT, runEnv, tempDir, tetCtl } from "../helpers";
 
 /**
- * Install with the script, start, find a newer version, quit, start into the update. Releases are
- * served from here in place of GitHub's (TET_RELEASES_URL): the archive `npm run dist` built, and
- * the same build packaged again one patch version up.
+ * Install with the script, start, find a newer version, end without a quit, quit, start the update.
+ * Releases are served from here in place of GitHub's (TET_RELEASES_URL): the archive `npm run dist`
+ * built, and the same build packaged again one patch version up.
  *
  * Only with TET_INSTALL_TEST=1, after `npm run dist`. Installs into a throwaway HOME (or
  * LOCALAPPDATA), but on Windows the Start menu entry, desktop icon and PATH entry are the
@@ -40,6 +41,8 @@ let next: string;
 /** What `/latest` answers, raised once the first version is installed. */
 let served: string;
 const archives = new Map<string, string>();
+/** How often the newer version was fetched. */
+let fetched = 0;
 /**
  * Found once before TET starts: while TET listens, `findControlPort` names the next free port.
  * Both starts share the profile, so TET takes the same port again.
@@ -115,12 +118,12 @@ async function version(): Promise<{ version: string; pid: number } | undefined> 
 }
 
 /**
- * Whether the running TET says so. Its update is armed for the next start once its notice is there:
- * the files are on disk a moment earlier, and a start in between installs nothing.
+ * The update armed for the quit: its notice is sent only once the update is unpacked and pending.
+ * Its files are on disk a moment earlier, and a quit in between installs nothing.
  */
-async function noticed(message: string): Promise<boolean> {
+async function updateArmed(): Promise<boolean> {
   const notices = (await ask(["notices-list"])) as NoticeReport[] | undefined;
-  return notices?.some((notice) => notice.message === message) ?? false;
+  return notices?.some((notice) => notice.message === `TET ${next} is ready. Click to restart and update.`) ?? false;
 }
 
 /** A user's quit per platform: closing the window, SIGTERM, Cmd+Q's Apple Event. */
@@ -189,6 +192,7 @@ describe("TET installed by its script, and updated", { skip: !ENABLED, timeout: 
       if (request.method === "HEAD") {
         response.end();
       } else {
+        fetched += download?.[1] === next ? 1 : 0;
         fs.createReadStream(file).pipe(response);
       }
     });
@@ -259,19 +263,35 @@ describe("TET installed by its script, and updated", { skip: !ENABLED, timeout: 
     await eventually(withLog("TET answering"), async () => (await version())?.version === current, STARTUP_MS);
   });
 
-  it("fetches the newer version, and leaves it beside the install when TET quits", async () => {
+  it("fetches the newer version, and has it ready again after an end without a quit", async () => {
     const running = await version();
     assert.ok(running, "TET running");
-    await eventually(withLog("the update armed"), () => noticed(`TET ${next} is ready. Click to restart and update.`), 5 * 60_000);
-    quit(running.pid);
+    await eventually(withLog("the update armed"), updateArmed, 5 * 60_000);
+    killApp(running.pid, "SIGKILL");
     await eventually(withLog("TET gone"), () => !processAlive(running.pid), 60_000);
-    assert.ok(fs.existsSync(rootExecutable(preparedRoot(installedRoot()), PLATFORM)), "the new version beside the install");
+    startTet();
+    await eventually(withLog("the old version answering"), async () => (await version())?.version === current, STARTUP_MS);
+    await eventually(withLog("the update armed again"), updateArmed, 60_000);
+    assert.equal(fetched, 1, "fetched once");
   });
 
-  it("installs it at the next start, which comes up as the new version and reports the update", async () => {
+  it("installs it once TET has quit", async () => {
+    const running = await version();
+    assert.ok(running, "TET running");
+    assert.ok(fs.existsSync(rootExecutable(preparedRoot(installedRoot()), PLATFORM)), "the new version beside the install");
+    quit(running.pid);
+    await eventually(withLog("TET gone"), () => !processAlive(running.pid), 60_000);
+    const resultFile = path.join(userData, "update", "result.json");
+    await eventually(withLog("the update's result"), () => fs.existsSync(resultFile), 5 * 60_000);
+    const result = JSON.parse(fs.readFileSync(resultFile, "utf8")) as UpdateResult;
+    assert.equal(result.ok, true, result.output);
+    assert.equal(result.version, next);
+    assert.equal(fs.existsSync(preparedRoot(installedRoot())), false, "the new version swapped in");
+  });
+
+  it("starts the updated version, which reports the update", async () => {
     startTet();
     await eventually(withLog("the new version answering"), async () => (await version())?.version === next, STARTUP_MS);
-    assert.equal(fs.existsSync(preparedRoot(installedRoot())), false, "the new version swapped in");
-    await eventually(withLog("the update reported"), () => noticed(`Updated to ${next}`), 30_000);
+    await eventually("the result reported", () => !fs.existsSync(path.join(userData, "update", "result.json")), 30_000);
   });
 });

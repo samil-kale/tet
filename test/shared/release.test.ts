@@ -3,7 +3,16 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, it } from "node:test";
 import { LINUX, MAC, WINDOWS } from "../../src/shared/platform";
-import { assetName, preparedRoot, resourcesDir, rootIn, runningUpdater, updateLockPath } from "../../src/shared/release";
+import {
+  assetName,
+  deferStart,
+  preparedRoot,
+  resourcesDir,
+  rootIn,
+  runningUpdater,
+  takeDeferredStart,
+  updateLockPath,
+} from "../../src/shared/release";
 import { processAlive, tempDir } from "../helpers";
 
 /** shared/release.ts: where a release's archive, install root and updater's lock lie. */
@@ -61,5 +70,26 @@ describe("the updater's lock", () => {
     assert.equal(processAlive(gone), false);
     fs.writeFileSync(lock, String(gone));
     assert.equal(runningUpdater(lock), undefined);
+  });
+});
+
+describe("a start made while an updater runs", () => {
+  it("is taken by the updater once, with its arguments", () => {
+    const dir = tempDir("tet-start-");
+    fs.writeFileSync(updateLockPath(dir), String(process.pid));
+    assert.equal(deferStart(dir, ["--a", "b c"]), true);
+    assert.equal(deferStart(dir, ["--a", "d"]), true, "the last one counts");
+    fs.rmSync(updateLockPath(dir));
+    assert.deepEqual(takeDeferredStart(dir), ["--a", "d"]);
+    assert.equal(takeDeferredStart(dir), undefined);
+    assert.deepEqual(fs.readdirSync(dir), []);
+  });
+
+  it("goes on by itself where none runs, leaving nothing behind", () => {
+    const dir = tempDir("tet-start-");
+    assert.equal(deferStart(dir, []), false);
+    fs.writeFileSync(updateLockPath(dir), "not a pid");
+    assert.equal(deferStart(dir, []), false);
+    assert.equal(takeDeferredStart(dir), undefined);
   });
 });
