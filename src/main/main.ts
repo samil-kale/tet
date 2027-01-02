@@ -464,6 +464,9 @@ if (!app.requestSingleInstanceLock()) {
   // Logged: even a refused start runs from its install folder until it quits.
   logError(`start: ${app.getVersion()}, pid ${process.pid} from ${process.execPath}, another instance runs, quitting`);
   app.quit();
+} else if (installPendingUpdate(dataRoot)) {
+  // The updater waits for this process to go, then starts TET again.
+  app.quit();
 } else {
   app.on("second-instance", appWindow.reveal);
 
@@ -588,7 +591,7 @@ function shutdown(relaunch: boolean): void {
       stopGitProcess();
       stopExplorerProcess();
       await controlServer?.close();
-      if (!installPendingUpdate(relaunch) && relaunch) {
+      if (relaunch && !installPendingUpdate(dataRoot)) {
         app.relaunch();
       }
       app.quit();

@@ -8,13 +8,14 @@ import { processAlive, rootExecutable, runningUpdater, updateLockPath } from "..
 import type { UpdateResult } from "../shared/release";
 
 /**
- * Run after TET quits: `tet-update.js <pid> <version> <unpack root> <install root> <result file>
- * <prepared root> [<relaunch arguments>]`. Started detached by auto-update.ts under the *new* binary
- * as node from its unpack folder. It waits first: win32 locks the installed binary (and node-pty's
- * native files) until TET's process is gone. The prepared root is the version already copied whole
- * beside the install, leaving only the two renames. The relaunch arguments, a JSON array, are there
- * for a restart alone: TET is started with them in the end. The TET starting this is the older
- * version, so these arguments keep their places, though nothing here reads the unpack root.
+ * Run as TET starts or restarts with an update waiting: `tet-update.js <pid> <version> <unpack root>
+ * <install root> <result file> <prepared root> [<relaunch arguments>]`. Started detached by
+ * auto-update.ts under the *new* binary as node from its unpack folder. It waits first: win32 locks
+ * the installed binary (and node-pty's native files) until TET's process is gone. The prepared root
+ * is the version already copied whole beside the install, leaving only the two renames. TET is
+ * started with the relaunch arguments, a JSON array, in the end. The TET starting this is the older
+ * version, so these arguments keep their places, though nothing here reads the unpack root, and one
+ * that still installs as it quits gives no relaunch arguments. They are optional until 2027-07-01.
  */
 
 const EXIT_WAIT_MS = 60_000;
@@ -105,8 +106,8 @@ function install(pid: number, version: string, root: string, resultFile: string,
   while (processAlive(pid) && Date.now() < deadline) {
     sleep(POLL_MS);
   }
-  // Never under a running TET: on macOS a quit can leave a windowless process. The next quit
-  // installs it.
+  // Never under a running TET: on macOS a quit can leave a windowless process. The next start
+  // fetches it again.
   if (processAlive(pid)) {
     writeResult(resultFile, { version, ok: false, output: `tet (pid ${pid}) was still running after ${EXIT_WAIT_MS / 1000}s` });
     return;

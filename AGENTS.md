@@ -456,4 +456,4 @@ When asked for a release, run it:
 
 The tag push runs `.github/workflows/build.yml`, which publishes the GitHub Release only when every
 platform passed. TET ships as archives installed by `scripts/install.sh`/`install.ps1`: no installer,
-no npm package. An update is put in place only after TET quits, never mid-session.
+no npm package. An update is put in place as TET starts, before anything opens, never mid-session.

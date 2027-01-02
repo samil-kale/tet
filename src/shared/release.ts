@@ -22,7 +22,7 @@ export function installRoot(executable: string, platform: Platform): string {
   return platform.appBundle ? path.resolve(executable, "..", "..", "..") : path.dirname(executable);
 }
 
-/** An update complete beside the install root, prepared while TET runs: the quit only swaps them. */
+/** An update complete beside the install root, prepared while TET runs: the updater only swaps them. */
 export function preparedRoot(root: string): string {
   return `${root}.new`;
 }
