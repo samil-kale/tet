@@ -4,18 +4,17 @@ import * as path from "node:path";
 import writeFileAtomic from "write-file-atomic";
 import { PLATFORM } from "../main/util/host-platform";
 import { errorMessage } from "../shared/errors";
-import { processAlive, rootExecutable, runningUpdater, takeDeferredStart, updateLockPath } from "../shared/release";
+import { endUpdate, processAlive, rootExecutable } from "../shared/release";
 import type { UpdateResult } from "../shared/release";
 
 /**
  * Run after TET quits: `tet-update.js <pid> <version> <unpack root> <install root> <result file>
- * <prepared root> [<relaunch arguments>]`. Started detached by auto-update.ts under the *new* binary
+ * <prepared root>`. Started detached by auto-update.ts under the *new* binary
  * as node from its unpack folder. It waits first: win32 locks the installed binary (and node-pty's
  * native files) until TET's process is gone. The prepared root is the version already copied whole
- * beside the install, leaving only the two renames. The relaunch arguments, a JSON array, are there
- * for a restart alone: TET is started with them in the end, as it is with those of a start made
- * meanwhile (`deferStart`). The TET starting this is the older version, so these arguments keep
- * their places, though nothing here reads the unpack root.
+ * beside the install, leaving only the two renames. TET is started in the end where a start was
+ * deferred to this (`deferStart`): a restart's, or one made meanwhile. The TET starting this is the
+ * older version, so these arguments keep their places, though nothing here reads the unpack root.
  */
 
 const EXIT_WAIT_MS = 60_000;
@@ -171,17 +170,11 @@ function relaunch(root: string, args: string[]): void {
 }
 
 function main(): void {
-  const [pidArg, version, , root, resultFile, prepared, relaunchArgs] = process.argv.slice(2);
-  const updateDir = path.dirname(resultFile);
-  const lockFile = updateLockPath(updateDir);
+  const [pidArg, version, , root, resultFile, prepared] = process.argv.slice(2);
   try {
     install(Number(pidArg), version, root, resultFile, prepared);
   } finally {
-    if (runningUpdater(lockFile) === process.pid) {
-      fs.rmSync(lockFile, { force: true });
-    }
-    // Only after the lock is gone: a start that finds none goes on by itself.
-    const args = takeDeferredStart(updateDir) ?? (relaunchArgs === undefined ? undefined : (JSON.parse(relaunchArgs) as string[]));
+    const args = endUpdate(path.dirname(resultFile));
     if (args) {
       relaunch(root, args);
     }

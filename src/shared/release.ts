@@ -54,9 +54,9 @@ export interface UpdateResult {
 
 /**
  * Holds the pid of the running src/cli/tet-update.ts: written by auto-update.ts as it starts the
- * updater, removed by the updater when done. While that process lives, a TET started meanwhile
- * defers its start (`deferStart`), or else leaves the update folder alone — the updater runs from
- * it — and reports its result only once written.
+ * updater, removed by the updater when done (`endUpdate`). While that process lives, a TET started
+ * meanwhile defers its start (`deferStart`), or else leaves the update folder alone — the updater runs
+ * from it — and reports its result only once written.
  */
 export function updateLockPath(updateDir: string): string {
   return path.join(updateDir, "update.lock");
@@ -78,7 +78,8 @@ export function processAlive(pid: number): boolean {
 const UPDATER_MAX_LIFE_MS = 10 * 60_000;
 
 /** The lock's pid while that process lives; a crashed updater's lock counts as none. */
-export function runningUpdater(lockFile: string): number | undefined {
+export function runningUpdater(updateDir: string): number | undefined {
+  const lockFile = updateLockPath(updateDir);
   let pid: number;
   try {
     if (Date.now() - fs.statSync(lockFile).mtimeMs > UPDATER_MAX_LIFE_MS) {
@@ -98,24 +99,28 @@ function deferredStartPath(updateDir: string): string {
 
 /**
  * Leaves starting TET with `args` to the running updater; false when there is none. Looked for a
- * second time once written: the updater removes its lock before it takes the start, so a lock still
- * there means the start will be taken.
+ * second time once written: `endUpdate` removes the lock before it takes the start, so a lock still
+ * there means the start will be taken. The updater is the newer version's: the file and this order
+ * stay as they are.
  */
 export function deferStart(updateDir: string, args: string[]): boolean {
-  const lock = updateLockPath(updateDir);
-  if (runningUpdater(lock) === undefined) {
+  if (runningUpdater(updateDir) === undefined) {
     return false;
   }
   writeFileAtomic.sync(deferredStartPath(updateDir), JSON.stringify(args));
-  if (runningUpdater(lock) !== undefined) {
+  if (runningUpdater(updateDir) !== undefined) {
     return true;
   }
   fs.rmSync(deferredStartPath(updateDir), { force: true });
   return false;
 }
 
-/** The arguments of a start deferred to this updater, which makes it; undefined when there is none. */
-export function takeDeferredStart(updateDir: string): string[] | undefined {
+/** Removes this updater's lock and takes the start deferred to it: its arguments, undefined when there
+ *  is none. */
+export function endUpdate(updateDir: string): string[] | undefined {
+  if (runningUpdater(updateDir) === process.pid) {
+    fs.rmSync(updateLockPath(updateDir), { force: true });
+  }
   const file = deferredStartPath(updateDir);
   try {
     const args = JSON.parse(fs.readFileSync(file, "utf8")) as string[];

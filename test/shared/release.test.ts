@@ -6,11 +6,11 @@ import { LINUX, MAC, WINDOWS } from "../../src/shared/platform";
 import {
   assetName,
   deferStart,
+  endUpdate,
   preparedRoot,
   resourcesDir,
   rootIn,
   runningUpdater,
-  takeDeferredStart,
   updateLockPath,
 } from "../../src/shared/release";
 import { processAlive, tempDir } from "../helpers";
@@ -46,20 +46,20 @@ describe("the updater's lock", () => {
   it("names the running updater by its pid, and nobody for no lock, a dead pid, a stale or a broken lock", () => {
     const dir = tempDir("tet-lock-");
     const lock = updateLockPath(dir);
-    assert.equal(runningUpdater(lock), undefined, "no lock");
+    assert.equal(runningUpdater(dir), undefined, "no lock");
 
     fs.writeFileSync(lock, String(process.pid));
-    assert.equal(runningUpdater(lock), process.pid);
+    assert.equal(runningUpdater(dir), process.pid);
 
     fs.writeFileSync(lock, "not a pid");
-    assert.equal(runningUpdater(lock), undefined);
+    assert.equal(runningUpdater(dir), undefined);
     fs.writeFileSync(lock, "-4");
-    assert.equal(runningUpdater(lock), undefined);
+    assert.equal(runningUpdater(dir), undefined);
 
     fs.writeFileSync(lock, String(process.pid));
     const longAgo = new Date(Date.now() - 11 * 60_000);
     fs.utimesSync(lock, longAgo, longAgo);
-    assert.equal(runningUpdater(lock), undefined, "a lock older than any updater lives belongs to one that died");
+    assert.equal(runningUpdater(dir), undefined, "a lock older than any updater lives belongs to one that died");
   });
 
   it("is no lock when its process is gone", () => {
@@ -69,7 +69,7 @@ describe("the updater's lock", () => {
     const gone = 2 ** 22 - 1;
     assert.equal(processAlive(gone), false);
     fs.writeFileSync(lock, String(gone));
-    assert.equal(runningUpdater(lock), undefined);
+    assert.equal(runningUpdater(dir), undefined);
   });
 });
 
@@ -79,17 +79,12 @@ describe("a start made while an updater runs", () => {
     fs.writeFileSync(updateLockPath(dir), String(process.pid));
     assert.equal(deferStart(dir, ["--a", "b c"]), true);
     assert.equal(deferStart(dir, ["--a", "d"]), true, "the last one counts");
-    fs.rmSync(updateLockPath(dir));
-    assert.deepEqual(takeDeferredStart(dir), ["--a", "d"]);
-    assert.equal(takeDeferredStart(dir), undefined);
-    assert.deepEqual(fs.readdirSync(dir), []);
+    assert.deepEqual(endUpdate(dir), ["--a", "d"]);
+    assert.deepEqual(fs.readdirSync(dir), [], "lock and start gone");
+    assert.equal(endUpdate(dir), undefined);
   });
 
-  it("goes on by itself where none runs, leaving nothing behind", () => {
-    const dir = tempDir("tet-start-");
-    assert.equal(deferStart(dir, []), false);
-    fs.writeFileSync(updateLockPath(dir), "not a pid");
-    assert.equal(deferStart(dir, []), false);
-    assert.equal(takeDeferredStart(dir), undefined);
+  it("goes on by itself where none runs", () => {
+    assert.equal(deferStart(tempDir("tet-start-"), []), false);
   });
 });

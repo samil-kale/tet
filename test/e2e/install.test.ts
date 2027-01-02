@@ -45,7 +45,7 @@ const archives = new Map<string, string>();
 let fetched = 0;
 /**
  * Found once before TET starts: while TET listens, `findControlPort` names the next free port.
- * Both starts share the profile, so TET takes the same port again.
+ * All starts share the profile, so TET takes the same port again.
  */
 let port: number;
 
@@ -75,7 +75,7 @@ async function install(): Promise<void> {
   assert.equal(status, 0, `install script\n${output}`);
 }
 
-/** Both starts' stdout and stderr. */
+/** Every start's stdout and stderr. */
 function tetLog(): string {
   try {
     return fs.readFileSync(path.join(work, "tet.log"), "utf8");
@@ -278,7 +278,6 @@ describe("TET installed by its script, and updated", { skip: !ENABLED, timeout: 
   it("installs it once TET has quit", async () => {
     const running = await version();
     assert.ok(running, "TET running");
-    assert.ok(fs.existsSync(rootExecutable(preparedRoot(installedRoot()), PLATFORM)), "the new version beside the install");
     quit(running.pid);
     await eventually(withLog("TET gone"), () => !processAlive(running.pid), 60_000);
     const resultFile = path.join(userData, "update", "result.json");

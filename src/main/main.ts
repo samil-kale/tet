@@ -458,9 +458,10 @@ function createWindow(): void {
 /**
  * One instance: projects and accounts are rewritten whole from memory (a second instance would
  * drop the first's additions), agent sessions share directories, and `Repository.runAction`
- * serializes git only within a process. Asked before anything opens.
+ * serializes git only within a process. Asked before anything opens, but after a running updater: a
+ * TET still quitting for it holds the lock, and would refuse a start the updater can make.
  */
-if (deferStartToUpdater(dataRoot)) {
+if (deferStartToUpdater(installed, dataRoot)) {
   logError(`start: ${app.getVersion()}, pid ${process.pid}, an update is being installed, quitting`);
   app.quit();
 } else if (!app.requestSingleInstanceLock()) {
@@ -591,7 +592,8 @@ function shutdown(relaunch: boolean): void {
       stopGitProcess();
       stopExplorerProcess();
       await controlServer?.close();
-      if (!installPendingUpdate(relaunch) && relaunch) {
+      installPendingUpdate();
+      if (relaunch && !deferStartToUpdater(installed, dataRoot)) {
         app.relaunch();
       }
       app.quit();
