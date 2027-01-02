@@ -36,7 +36,8 @@ export function registerAppIpc({
 
   on("startup:quit", () => app.quit());
 
-  // The settings dialog's answer to a light/dark switch; it asked the user first.
+  // The settings dialog's answer to a light/dark switch, which it asked the user about first, and a
+  // click on the notice of TET's update, which says so itself.
   on("app:restart", () => shutdown(true));
 
   // The settings Info tab, fixed for the process's life.

@@ -569,7 +569,8 @@ let quitting = false;
 
 /**
  * The one way out, for quit and the control channel's restart: tabs first, then the rest.
- * `relaunch` starts the new instance after this one exits, so the single-instance lock is free.
+ * `relaunch` starts the new instance after this one exits, so the single-instance lock is free; with
+ * an update pending the updater does, once it is installed.
  */
 function shutdown(relaunch: boolean): void {
   if (quitting) {
@@ -587,10 +588,8 @@ function shutdown(relaunch: boolean): void {
       stopGitProcess();
       stopExplorerProcess();
       await controlServer?.close();
-      if (relaunch) {
+      if (!installPendingUpdate(relaunch) && relaunch) {
         app.relaunch();
-      } else {
-        installPendingUpdate();
       }
       app.quit();
       setTimeout(() => {

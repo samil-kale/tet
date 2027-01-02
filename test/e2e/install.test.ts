@@ -121,7 +121,7 @@ async function version(): Promise<{ version: string; pid: number } | undefined> 
  */
 async function updateArmed(): Promise<boolean> {
   const notices = (await ask(["notices-list"])) as NoticeReport[] | undefined;
-  return notices?.some((notice) => notice.message === `Update ${next} ready, installs when you quit TET`) ?? false;
+  return notices?.some((notice) => notice.message === `TET ${next} is ready. Click to restart and update.`) ?? false;
 }
 
 /** A user's quit per platform: closing the window, SIGTERM, Cmd+Q's Apple Event. */

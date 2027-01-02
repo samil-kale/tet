@@ -103,7 +103,7 @@ export function setCenterShown(next: boolean): void {
   );
 }
 
-type NoticeOptions = Pick<Notice, "title" | "toast" | "target" | "mark" | "agentId" | "link" | "opens" | "conflicts">;
+type NoticeOptions = Pick<Notice, "title" | "toast" | "target" | "mark" | "agentId" | "link" | "opens" | "installsUpdate" | "conflicts">;
 
 export function notify(severity: NoticeSeverity, message: string, options: NoticeOptions = {}): void {
   const wait = options.toast === false ? 0 : takeSlot("enter");
@@ -115,7 +115,7 @@ export function notify(severity: NoticeSeverity, message: string, options: Notic
 }
 
 function add(severity: NoticeSeverity, message: string, options: NoticeOptions): void {
-  const { title, toast, target, mark, agentId, link, opens, conflicts } = options;
+  const { title, toast, target, mark, agentId, link, opens, installsUpdate, conflicts } = options;
   const same = shown
     .get()
     .find(
@@ -143,6 +143,7 @@ function add(severity: NoticeSeverity, message: string, options: NoticeOptions):
     agentId,
     link,
     opens,
+    installsUpdate,
     conflicts,
   };
   shown.set([...shown.get().filter((notice) => notice !== same), entry].slice(-CENTER_MAX));
@@ -182,15 +183,22 @@ function report(severity: NoticeSeverity, message: string, title?: string): void
  * center opens. Ended on `done`, it stays as a plain info with its toast anew; ended otherwise, it
  * goes.
  */
-export function showProgress({ key, message, fraction, done }: NoticeProgress): void {
+export function showProgress({ key, message, fraction, done, installsUpdate }: NoticeProgress): void {
   const standing = shown.get().find((notice) => notice.progress?.key === key);
   if (fraction === undefined) {
     if (!standing) {
       if (done) {
-        notify("info", message);
+        notify("info", message, { installsUpdate });
       }
     } else if (done) {
-      const ended: ShownNotice = { id: standing.id, severity: "info", message, toast: !centerShown, read: centerShown };
+      const ended: ShownNotice = {
+        id: standing.id,
+        severity: "info",
+        message,
+        toast: !centerShown,
+        read: centerShown,
+        installsUpdate,
+      };
       shown.set(shown.get().map((notice) => (notice === standing ? ended : notice)));
       scheduleDismiss(standing.id, "info");
       report("info", message);
@@ -327,14 +335,20 @@ export interface NoticeOpeners {
   onSendConflicts: (ref: ProjectRef, agentId: AgentId) => void;
 }
 
-/** A click on `notice`: its tab shown, else its issue or change request opened; undefined for a
- *  notice about neither. */
+/** A click on `notice`: its tab shown, else its issue or change request opened, else TET
+ *  restarted for its update; undefined for a notice about none of them. */
 export function noticeOpen(
   notice: ShownNotice,
   { onShowTab, onOpenTracked }: Pick<NoticeOpeners, "onShowTab" | "onOpenTracked">,
 ): (() => void) | undefined {
-  const { target, opens } = notice;
-  return target ? () => onShowTab(target.ref, target.tabId) : opens ? () => onOpenTracked(opens.projectId, opens.tracked) : undefined;
+  const { target, opens, installsUpdate } = notice;
+  if (target) {
+    return () => onShowTab(target.ref, target.tabId);
+  }
+  if (opens) {
+    return () => onOpenTracked(opens.projectId, opens.tracked);
+  }
+  return installsUpdate ? () => window.tet.app.restart() : undefined;
 }
 
 /** The classes of a notice's box: its severity and, for a turn's notice (`agentId`), `session`. */

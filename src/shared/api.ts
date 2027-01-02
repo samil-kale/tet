@@ -108,7 +108,8 @@ export interface TETApi {
     info: () => Promise<AppInfo>;
     /** For `tet-ctl notices-list`. */
     reportNotice: (report: NoticeReport) => void;
-    /** Ends every session and starts TET again, as `tet-ctl app-restart` does. */
+    /** Ends every session and starts TET again, a pending update installed in between, as
+     *  `tet-ctl app-restart` does. */
     restart: () => void;
     /** The page has drawn what the user waits for (the workspace, or the requirements dialog):
      *  main shows the window. */

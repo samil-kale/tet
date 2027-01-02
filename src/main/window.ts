@@ -134,7 +134,7 @@ export class AppWindow {
     if (channel === "app:notice-progress" && !this.noticesHeard) {
       const progress = payload as NoticeProgress;
       if (progress.fraction === undefined && progress.done) {
-        this.heldNotices.push({ severity: "info", message: progress.message });
+        this.heldNotices.push({ severity: "info", message: progress.message, installsUpdate: progress.installsUpdate });
       }
       return;
     }

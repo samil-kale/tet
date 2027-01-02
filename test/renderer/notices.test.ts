@@ -5,11 +5,13 @@ import {
   centerOrder,
   clearNotices,
   listNotices,
+  noticeOpen,
   notify,
   notifying,
   removable,
   removeStaleNotices,
   setCenterShown,
+  showProgress,
 } from "../../src/renderer/ui/Notices";
 import { projectRef, refKeyOf } from "../../src/shared/types/project";
 import type { NoticeMark } from "../../src/shared/types/app";
@@ -148,6 +150,22 @@ describe("a toast and the notification center", () => {
     later();
     assert.deepEqual(toasts(), ["after closing"]);
     assert.equal(listNotices()[0].read, false);
+  });
+});
+
+describe("the notice of TET's update", () => {
+  const openers = { onShowTab: () => undefined, onOpenTracked: () => undefined };
+
+  it("restarts TET on a click once its download is done, not before", () => {
+    let restarts = 0;
+    fakeWindow({ tet: { app: { reportNotice: () => undefined, restart: () => restarts++ } } });
+    showProgress({ key: "update", message: "Downloading", fraction: 0.5 });
+    assert.equal(noticeOpen(listNotices()[0], openers), undefined);
+
+    showProgress({ key: "update", message: "Ready", fraction: undefined, done: true, installsUpdate: true });
+    assert.deepEqual(messages(), ["Ready"]);
+    noticeOpen(listNotices()[0], openers)?.();
+    assert.equal(restarts, 1);
   });
 });
 

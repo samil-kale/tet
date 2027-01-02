@@ -60,6 +60,8 @@ export interface Notice {
   target?: TabRef;
   /** The issue or change request a click on its entry opens in its tab. */
   opens?: { projectId: string; tracked: TrackedRef };
+  /** TET's update is ready: a click on its entry restarts TET, which installs it. */
+  installsUpdate?: true;
   mark?: NoticeMark;
   /** A turn's notice: the notification center shows this agent's icon and `message` alone, without `title`. */
   agentId?: AgentId;
@@ -77,4 +79,6 @@ export interface NoticeProgress {
   fraction: number | null | undefined;
   /** With `fraction: undefined`: the notice stays in its place as the info `message`, its bar gone. */
   done?: boolean;
+  /** With `done`: the notice it ends on is `Notice.installsUpdate`. */
+  installsUpdate?: true;
 }

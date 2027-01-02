@@ -23,7 +23,7 @@ import { resumableDownload } from "./resumable-download";
 import { runProcess } from "../util/process";
 import { logError } from "../util/error-log";
 
-/** Not urgent: an update installs only once TET quits. */
+/** Not urgent: an update installs only once TET quits or restarts. */
 const CHECK_INTERVAL_MS = 4 * 60 * 60_000;
 
 const CHECK_TIMEOUT_MS = 15_000;
@@ -220,8 +220,9 @@ async function stage(
  * Installs only (`app.isPackaged`). Checks at startup and every CHECK_INTERVAL_MS; a newer version is
  * fetched, unpacked and copied beside the install at once — one notice from the download's share
  * to the announcement it ends on, which goes silently if any step fails — announced once, and
- * installed on quit (`installPendingUpdate`), never mid-session. If TET cannot replace its own
- * folder, the notice carries the install command instead.
+ * installed on quit or restart (`installPendingUpdate`), never mid-session; a click on the
+ * announcement restarts. If TET cannot replace its own folder, the notice carries the install
+ * command instead.
  *
  * `releasesUrl` is `RELEASES_URL` except for test/e2e/install.test.ts.
  */
@@ -285,7 +286,13 @@ export function startAutoUpdate(
       }
       pending = { version: latest, ...staged };
       announced = latest;
-      showProgress({ key: "update", message: `Update ${latest} ready, installs when you quit TET`, fraction: undefined, done: true });
+      showProgress({
+        key: "update",
+        message: `TET ${latest} is ready. Click to restart and update.`,
+        fraction: undefined,
+        done: true,
+        installsUpdate: true,
+      });
     } finally {
       checking = false;
     }
@@ -305,14 +312,16 @@ export function startAutoUpdate(
 }
 
 /**
- * Starts the pending update to run after this process exits: at the end of a quit, not a restart
- * (a relaunched TET would hold the folder being replaced). Run by the *new* binary as node from
- * its unpack folder, as the machine may have no node and the installed binary gets replaced.
+ * Starts the pending update to run after this process exits, at the end of a quit or a restart;
+ * false when there is none or it did not start. With `relaunch` the updater starts TET again once
+ * done: one relaunched here would hold the folder being replaced. Run by the *new* binary as node
+ * from its unpack folder, as the machine may have no node and the installed binary gets replaced.
  */
-export function installPendingUpdate(): void {
+export function installPendingUpdate(relaunch: boolean): boolean {
   if (!pending) {
-    return;
+    return false;
   }
+  let started = false;
   try {
     const resources = resourcesDir(pending.root, PLATFORM);
     const script = path.join(resources, "app.asar.unpacked", "dist", "tet-update.js");
@@ -324,6 +333,7 @@ export function installPendingUpdate(): void {
       installRoot(process.execPath, PLATFORM),
       resultPath(),
       pending.prepared,
+      ...(relaunch ? [JSON.stringify(process.argv.slice(1))] : []),
     ];
     const child = spawn(rootExecutable(pending.root, PLATFORM), args, {
       cwd: updateDir(),
@@ -336,9 +346,11 @@ export function installPendingUpdate(): void {
     child.unref();
     // Written here, not by the updater: a TET started right after this quit must already see it.
     if (child.pid !== undefined) {
+      started = true;
       writeFileAtomic.sync(updateLockPath(updateDir()), String(child.pid));
     }
   } catch (error) {
     logError("could not start the update", error);
   }
+  return started;
 }
