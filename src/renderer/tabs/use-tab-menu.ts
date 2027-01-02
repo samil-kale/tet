@@ -142,10 +142,10 @@ export function useTabActions({ resolved, tabs, agents, onActivateTab, onCloseEd
       const answer =
         !turnMarked(tab) ||
         (await confirmed({
-          title: "Open in Terminal",
-          message: "Open this session in a terminal?",
+          title: "Open in External Terminal",
+          message: "Open this session in an external terminal?",
           detail: "Its turn is still running. The tab stops and the turn is cut short.",
-          confirmLabel: "Open in Terminal",
+          confirmLabel: "Open in External Terminal",
         }));
       if (answer) {
         await window.tet.tabs.openInTerminal(at, tab.tabId);
@@ -229,7 +229,7 @@ export function useTabActions({ resolved, tabs, agents, onActivateTab, onCloseEd
           archive: { label: "Archive", run: withSession && (() => archiveTab(tabId)) },
           // A sandbox's session resumes with TET's mounts alone.
           ...(terminal.sandboxed !== true && {
-            openInTerminal: { label: "Open in Terminal", run: withSession && (() => void openInTerminal(withSession)) },
+            openInTerminal: { label: "Open in External Terminal", run: withSession && (() => void openInTerminal(withSession)) },
           }),
           ...(handOverAgents.length > 0 && {
             handOver: {

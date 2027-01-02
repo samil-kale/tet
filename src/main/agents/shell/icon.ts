@@ -1,17 +1,10 @@
 import type { AgentIcon } from "../../../shared/types/agents";
 
 /**
- * Lucide's square-terminal, as the Commands lane's toggle draws it (SquareTerminalIcon), on its own
- * 24 grid: the extent puts the whole grid in the box, the stroke comes out as Lucide's 2.
+ * Lucide's square-terminal (SquareTerminalIcon, the Commands lane's toggle). The extent, narrower
+ * than the whole grid's, makes it as high as the agents' marks beside it.
  */
 export const shellIcon: AgentIcon = {
-  extent: 19.2,
-  cx: 12,
-  cy: 12,
-  stroke: 4 / 3,
-  shapes: [
-    { element: "path", attributes: { d: "m7 11 2-2-2-2" } },
-    { element: "path", attributes: { d: "M11 13h4" } },
-    { element: "rect", attributes: { x: 3, y: 3, width: 18, height: 18, rx: 2 } },
-  ],
+  extent: 18,
+  paths: ["m7 11 2-2-2-2", "M11 13h4", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"],
 };

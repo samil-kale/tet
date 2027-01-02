@@ -1,5 +1,4 @@
-import { createElement } from "react";
-import type { AgentIcon as AgentIconData, AgentId, AgentInfo } from "../../shared/types/agents";
+import type { AgentId, AgentInfo } from "../../shared/types/agents";
 import type { ContextMenuEntry } from "./ContextMenu";
 import { Svg } from "./icons";
 import { agentInfo, useAgents } from "./use-agents";
@@ -15,7 +14,13 @@ interface AgentIconProps {
  */
 export function AgentIcon({ agentId, className }: AgentIconProps) {
   const icon = agentInfo(useAgents(), agentId)?.icon;
-  return icon ? <DrawnIcon icon={icon} className={className} /> : null;
+  return icon ? (
+    <Svg className={className} extent={icon.extent}>
+      {icon.paths.map((path) => (
+        <path key={path} d={path} />
+      ))}
+    </Svg>
+  ) : null;
 }
 
 export function agentEntry(agent: AgentInfo, run: () => void): ContextMenuEntry {
@@ -31,13 +36,4 @@ export function promptAgentEntries(agents: readonly AgentInfo[], open: (agentId:
 export function agentMenuEntries(agents: readonly AgentInfo[], open: (agentId: AgentId) => void): ContextMenuEntry[] {
   const offered = promptAgentEntries(agents, open);
   return offered.length > 0 ? offered : [{ label: "No agent installed" }];
-}
-
-function DrawnIcon({ icon, className }: { icon: AgentIconData; className?: string }) {
-  const shapes = icon.shapes.map((shape, index) => createElement(shape.element, { key: index, ...shape.attributes }));
-  return (
-    <Svg className={className} extent={icon.extent} cx={icon.cx} cy={icon.cy} stroke={icon.stroke}>
-      {shapes}
-    </Svg>
-  );
 }

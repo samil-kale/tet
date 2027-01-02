@@ -171,7 +171,7 @@ export function MessageCard({
           <>
             {session ? (
               <IconButton title="Send to Session" onClick={() => void sendContactToSession(session, contactId, message.id)}>
-                <AgentIcon agentId={session.agentId} className="line-icon" />
+                <AgentIcon agentId={session.agentId} />
               </IconButton>
             ) : (
               <MenuButton

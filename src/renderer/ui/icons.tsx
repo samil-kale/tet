@@ -155,27 +155,11 @@ export function FillSvg({
 }
 
 /**
- * `extent` and the centre `cx`/`cy` are the drawing's, on its `grid` (the 16 grid unless it says
- * otherwise). Also the agent icons' box (agent-icons.tsx).
+ * A hand drawing as Lucide draws: centred on its 24-unit grid and in its stroke of 2. Also the agent
+ * icons' box (agent-icons.tsx).
  */
-export function Svg({
-  children,
-  className,
-  extent,
-  cx = 8,
-  cy = 8,
-  grid = GRID,
-  stroke = 1.5,
-}: IconProps & {
-  children: React.ReactNode;
-  extent: number;
-  cx?: number;
-  cy?: number;
-  grid?: number;
-  /** The drawing's own stroke on its grid, scaled by the crop. */
-  stroke?: number;
-}) {
-  const { viewBox, strokeWidth } = geometry(extent, cx, cy, grid, stroke);
+export function Svg({ children, className, extent }: IconProps & { children: React.ReactNode; extent: number }) {
+  const { viewBox, strokeWidth } = geometry(extent, 12, 12, 24, 2);
   return (
     <svg
       className={className}
@@ -498,7 +482,7 @@ export function KeepAwakeIcon(props: IconProps) {
  *  the cup stays in place as it is switched. */
 export function KeepAwakeOffIcon(props: IconProps) {
   return (
-    <Svg {...props} extent={19.2} cx={12} cy={12} grid={24} stroke={2}>
+    <Svg {...props} extent={19.2}>
       <path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1" />
     </Svg>
   );

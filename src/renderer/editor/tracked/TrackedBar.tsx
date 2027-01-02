@@ -134,7 +134,7 @@ export function useSessionButton(
   return {
     button: session ? (
       <IconButton title="Open Session" onClick={() => void openLinkedSession(session)}>
-        <AgentIcon agentId={session.agentId} className="line-icon" />
+        <AgentIcon agentId={session.agentId} />
       </IconButton>
     ) : (
       <button

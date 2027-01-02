@@ -2,22 +2,14 @@
  *  them, handed to the window and `tet-ctl` (`agents:list`, `agents-list`). */
 export type AgentId = string;
 
-/** One shape of an icon: an SVG element and its attributes, under React's names. */
-export interface IconShape {
-  element: "path" | "circle" | "rect";
-  attributes: Record<string, string | number>;
-}
-
 /**
  * An agent's icon as data, an outline drawn by the window (agent-icons.tsx) and fitted into the
- * shared box as icons.tsx's hand drawings are, on the 16 grid (Svg).
+ * shared box as icons.tsx's hand drawings are (Svg), on their grid and in their stroke.
  */
 export interface AgentIcon {
   extent: number;
-  cx?: number;
-  cy?: number;
-  stroke?: number;
-  shapes: IconShape[];
+  /** Each an SVG path's `d`. */
+  paths: string[];
 }
 
 export interface AgentInfo {
